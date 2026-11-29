@@ -1,6 +1,6 @@
 # 0029. Assisted creation by Tuga: drafts of agents and skills that a person creates
 
-- Status: Proposed
+- Status: Accepted (owner, 2026-11-29)
 - Date: 2026-11-29
 - Deciders: owner, Claude
 - Builds on: ADR 0028 (Tuga), ADR 0010 and 0011 (agents and skills), ADR 0015 (no templates), ADR 0025 and 0026
