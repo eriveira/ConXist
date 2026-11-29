@@ -24,8 +24,8 @@ without Claude Code plugins read that file directly (ADR 0016).
 A modular AI platform for development and product teams. It captures work
 information (meeting recordings, documents, repositories), turns it into
 requirements, and keeps a shared memory that coding agents reach through MCP.
-Phase 1 is Capture. Every source connects to one ConXist hub (an API module; the
-Sources page does not show it for now, owner decision 2026-11-17).
+Phase 1 is Capture. Every source connects to one ConXist hub (an API module; Home
+does not show it for now, owner decision 2026-11-17).
 
 ## What is in this repository
 
@@ -50,8 +50,9 @@ Sources page does not show it for now, owner decision 2026-11-17).
   (shared folder `App/mocks/`) before app code.
 - Capture has file upload and personal Plaud accounts (preview: "Sign in with Plaud" through Plaud's MCP
   OAuth sign-in, waiting on Plaud to confirm outside apps may use it; see
-  `docs/adr/0005-plaud-sign-in.md`) on the Sources page, back in the menu (ADR 0030): what ConXist keeps a copy of,
-  and apart, the MCP servers it reads live, each with its own view when ConXist has one. Connecting Plaud lists the
+  `docs/adr/0005-plaud-sign-in.md`) on Home (ADR 0031; Sources left the menu): what ConXist keeps a copy of, and the
+  connections that play Source, read live, each with its own view beside the lanes when ConXist has one. The upload
+  dialog says where files are kept (in ConXist, encrypted, on its server). Connecting Plaud lists the
   newest recordings to pick from (up to 500) and can follow new ones. Each source has its own page
   (`#/sources/{id}`): its meetings, each transcript, and an import history kept 90 days; a meeting can be deleted and is then not imported again (ADR 0006, ADR 0008), and corrected in ConXist (title, speaker names, lines) with the original kept to restore (ADR 0009). The Add menu lists only what can be
   added, so it goes straight to Capture. Plaud Team workspaces (ADR 0003) are on hold: the API code stays,
@@ -59,7 +60,8 @@ Sources page does not show it for now, owner decision 2026-11-17).
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
-  Home (empty for now), Agents, Skills, Sources; the app opens on Agents. Flow, Knowledge and Memories
+  Home, Agents, Skills; the app opens on Agents. Home (ADR 0031) has three lanes: Sources, Agents (not archived) and
+  Storage (ConXist itself until a storage connection exists); wiring them into workflows comes later. Flow, Knowledge and Memories
   come back when they work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
   deletes its rows through the platform port `WorkspaceData`, in one transaction).
@@ -89,15 +91,21 @@ Sources page does not show it for now, owner decision 2026-11-17).
   its own key uses `CONXIST_ANTHROPIC_API_KEY` or `CONXIST_OPENAI_API_KEY` when set; every model the key offers with an
   Allowed box (OpenAI's list keeps only the chat models agents can run on), who uses each and at what effort, a default model and effort per provider,
   and which provider new agents start on, grouped by provider in lists that fold away (ADR 0022, V23)),
-  Tuga (ADR 0028, below), MCPs (ADR 0017, below), Integrations (ADR 0027, below), Variables (ADR 0018, below), and Guardrails
+  Tuga (ADR 0028, below), Connections (ADR 0017 and ADR 0031, below; its APIs are Integrations, ADR 0027, below, with no menu item of their own), Variables (ADR 0018, below), and Guardrails
   (ADR 0025, V26; ADR 0026, V27: ConXist's rule, which a workspace may replace with its own version after a warning and
   restore (owner, 2026-11-28); the workspace's own rules up to 2,000 characters that every agent follows after it; and
   the copy guard, which it can only make stricter: 6 to 11 words in a row instead of 12, and the most text one outside
   call may send, 200 to 4,000).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`
   lists the ones a new workspace allows. A model an agent runs on, or new agents start on, stays allowed.
-- MCPs (ADR 0017, owner 2026-11-27; ADR 0030, owner 2026-11-29): a `connectors` module and Settings › MCPs. Add
-  opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view in Sources; adding any
+- Connections (ADR 0017, owner 2026-11-27; ADR 0030 and ADR 0031, owner 2026-11-29): a `connectors` module and
+  Settings › Connections (`#/settings/mcps`), a board with one column per role. Each connection plays one or more roles
+  (`ConnectionRole`, V31 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (on Home, its view opens), STORAGE
+  (none can yet; R2 next) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
+  can play comes from `SupportedServer.playable` (Plaud: Source and Tool, starts as Source; a server with no view and
+  any API: Tool only). Roles are given by dragging a card into a column or with its Roles button
+  (`PUT /api/mcps/{id}/roles`): at least one, only playable ones, and Tool stays while agents use its tools. Add
+  opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view on Home; adding any
   server or API by its address is on hold (`conxist.connectors.own-servers`, off; the code stays, servers added before
   keep working). ConXist finds the sign-in (the server's OAuth sign-in, else a pasted token, else public), shows its logo
   (else the icon its site links, else a public favicon service by host name; or one the person sets by its image address, fetched once and kept,
@@ -123,7 +131,8 @@ Sources page does not show it for now, owner decision 2026-11-17).
   place. Agents' and skills' instructions use one as `{{name}}`; a run puts the value in its place, and a name the
   workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
-- Plaud's view (ADR 0030): `#/sources/mcp/{id}` lists the meetings of a Plaud MCP server by day and opens one's
+- Plaud's view (ADR 0030, ADR 0031): `#/home/sources/{id}` (the old `#/sources/mcp/{id}` too) opens beside Home's
+  lanes, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
   kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
 - Tuga (ADR 0028, owner 2026-11-28): ConXist's own assistant, a button in the corner of every page that opens a plain

@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import com.conxist.connectors.McpToolbox;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
@@ -31,11 +32,11 @@ public final class BrowsePlaud {
 
     private final McpServerRepository servers;
     private final McpCatalogue catalogue;
-    private final McpToolbox toolbox;
+    private final CallMcpTools toolbox;
     private final PlaudAnswers answers;
     private final CurrentWorkspace workspace;
 
-    public BrowsePlaud(McpServerRepository servers, McpCatalogue catalogue, McpToolbox toolbox, PlaudAnswers answers,
+    public BrowsePlaud(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox, PlaudAnswers answers,
             CurrentWorkspace workspace) {
         this.servers = servers;
         this.catalogue = catalogue;
@@ -92,14 +93,18 @@ public final class BrowsePlaud {
         McpServer server = servers.find(workspace.id(), serverId)
                 .filter(found -> catalogue.at(found.address()).filter(s -> VIEW.equals(s.id())).isPresent())
                 .orElseThrow(() -> new NotFound("plaud.not-found", "This Plaud server is no longer in this workspace."));
+        if (!catalogue.plays(server, ConnectionRole.SOURCE)) {
+            throw new Conflict("plaud.not-a-source", server.name()
+                    + " isn't a source. Give it the Source role in Settings › Connections to see it here.");
+        }
         if (!server.allows(tool)) {
             throw new Conflict("plaud.tool-not-allowed", "Allow " + tool + " for " + server.name()
-                    + " in Settings › MCPs to see this.");
+                    + " in Settings › Connections to see this.");
         }
         if (server.status() == McpServer.Status.SIGN_IN_NEEDED) {
             throw signInNeeded(server);
         }
-        McpToolbox.Result result = toolbox.call(new McpToolbox.ToolRef(serverId, tool), arguments);
+        McpToolbox.Result result = toolbox.callForView(new McpToolbox.ToolRef(serverId, tool), arguments);
         if (result.error()) {
             // Only ids: an error may quote what Plaud holds.
             log.info("Workspace {}: Plaud view call {} on MCP server {} failed", server.workspaceId(), tool, serverId);
@@ -112,7 +117,7 @@ public final class BrowsePlaud {
     }
 
     private static Conflict signInNeeded(McpServer server) {
-        return new Conflict("plaud.sign-in-needed", server.name() + " needs you to sign in again in Settings › MCPs.");
+        return new Conflict("plaud.sign-in-needed", server.name() + " needs you to sign in again in Settings › Connections.");
     }
 
     private static String fileId(String fileId) {

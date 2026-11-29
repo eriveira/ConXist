@@ -3,6 +3,7 @@ package com.conxist.connectors.domain;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,9 +19,11 @@ import java.util.UUID;
  * @param icon   the logo ConXist found (the server's, else its site's) as a {@code data:image/...} address, or null
  * @param logo   the logo a person chose instead, or null to show the one ConXist found
  * @param status how the server answered when last asked
+ * @param roles  what it does for the workspace (ADR 0031), at least one; null for a server added before roles, which
+ *               plays what it did: a source when ConXist has a view for it, and a tool for the tools agents may use
  */
 public record McpServer(UUID id, UUID workspaceId, String name, URI address, McpAuth auth, String icon, Logo logo,
-        List<McpTool> tools, Status status, Instant addedAt, Instant checkedAt) {
+        List<McpTool> tools, Status status, Instant addedAt, Instant checkedAt, Set<ConnectionRole> roles) {
 
     /**
      * A logo a person chose by its address (ADR 0022). ConXist fetched it once and keeps its own copy, so it still
@@ -61,13 +64,19 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
             throw new InvalidMcp("tool-twice", "This server lists the same tool twice.");
         }
         status = Objects.requireNonNullElse(status, Status.WORKS);
+        if (roles != null) {
+            if (roles.isEmpty()) {
+                throw new InvalidMcp("role-required", "A connection keeps at least one role. Remove it instead.");
+            }
+            roles = Set.copyOf(EnumSet.copyOf(roles));
+        }
     }
 
     /** A server just added: the tools the person ticked are allowed, the rest are not. */
     public static McpServer add(UUID id, UUID workspaceId, String name, URI address, McpAuth auth, String icon,
             List<McpTool> listed, Set<String> allowed, Instant now) {
         McpServer server = new McpServer(id, workspaceId, name, address, auth, icon, null,
-                listed.stream().map(tool -> tool.withAllowed(false)).toList(), Status.WORKS, now, now);
+                listed.stream().map(tool -> tool.withAllowed(false)).toList(), Status.WORKS, now, now, null);
         return server.allow(allowed);
     }
 
@@ -81,7 +90,8 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
     }
 
     public McpServer renamed(String newName) {
-        return new McpServer(id, workspaceId, newName, address, auth, icon, logo, tools, status, addedAt, checkedAt);
+        return new McpServer(id, workspaceId, newName, address, auth, icon, logo, tools, status, addedAt,
+                checkedAt, roles);
     }
 
     /**
@@ -98,7 +108,7 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
             merged.add(tool.withAllowed(before != null && before.allowed() && stillAllowed(before, tool)));
         }
         return new McpServer(id, workspaceId, name, address, auth, newIcon == null ? icon : newIcon, logo, merged,
-                Status.WORKS, addedAt, now);
+                Status.WORKS, addedAt, now, roles);
     }
 
     private static boolean stillAllowed(McpTool before, McpTool now) {
@@ -116,12 +126,13 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
     }
 
     public McpServer withStatus(Status newStatus, Instant now) {
-        return new McpServer(id, workspaceId, name, address, auth, icon, logo, tools, newStatus, addedAt, now);
+        return new McpServer(id, workspaceId, name, address, auth, icon, logo, tools, newStatus, addedAt, now, roles);
     }
 
     /** The server signs in another way now, for example a new token in place of an expired sign-in. */
     public McpServer signedInWith(McpAuth newAuth) {
-        return new McpServer(id, workspaceId, name, address, newAuth, icon, logo, tools, status, addedAt, checkedAt);
+        return new McpServer(id, workspaceId, name, address, newAuth, icon, logo, tools, status, addedAt,
+                checkedAt, roles);
     }
 
     /** The logo to show: the one a person chose, else the one ConXist found; null when there is neither. */
@@ -131,7 +142,14 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
 
     /** Shows this logo in place of the one ConXist found; null goes back to the found one. */
     public McpServer withLogo(Logo newLogo) {
-        return new McpServer(id, workspaceId, name, address, auth, icon, newLogo, tools, status, addedAt, checkedAt);
+        return new McpServer(id, workspaceId, name, address, auth, icon, newLogo, tools, status, addedAt,
+                checkedAt, roles);
+    }
+
+    /** Plays exactly these roles from now on. */
+    public McpServer withRoles(Set<ConnectionRole> newRoles) {
+        return new McpServer(id, workspaceId, name, address, auth, icon, logo, tools, status, addedAt, checkedAt,
+                Objects.requireNonNull(newRoles, "newRoles"));
     }
 
     public boolean allows(String tool) {
@@ -144,7 +162,8 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
     }
 
     private McpServer withTools(List<McpTool> newTools) {
-        return new McpServer(id, workspaceId, name, address, auth, icon, logo, newTools, status, addedAt, checkedAt);
+        return new McpServer(id, workspaceId, name, address, auth, icon, logo, newTools, status, addedAt,
+                checkedAt, roles);
     }
 
     private Map<String, McpTool> byName() {

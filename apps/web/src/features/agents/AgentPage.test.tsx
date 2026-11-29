@@ -324,7 +324,7 @@ describe('AgentPage', () => {
     const serverId = '66666666-6666-6666-6666-666666666666';
     const server = {
       id: serverId, name: 'Acme Docs', address: 'https://mcp.acme.test/mcp', auth: 'NONE', icon: null, logo: null, status: 'WORKS',
-      addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z',
+      addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z', view: null, roles: ['TOOL'], playable: ['TOOL'],
       tools: [
         { name: 'search_docs', title: 'Search', description: 'Finds docs.', readOnly: true, allowed: true, usedBy: [] },
         { name: 'create_doc', title: 'Create', description: 'Makes a doc.', readOnly: false, allowed: false, usedBy: [] },
@@ -345,7 +345,7 @@ describe('AgentPage', () => {
     expect(within(group).queryByRole('checkbox', { name: /create_doc/ })).not.toBeInTheDocument();
     expect(screen.getByText('old_tool is no longer allowed in this workspace.')).toBeInTheDocument();
     expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Remove the MCP tools that are no longer allowed.');
-    expect(screen.getByRole('link', { name: 'Settings › MCPs' })).toHaveAttribute('href', '#/settings/mcps');
+    expect(screen.getByRole('link', { name: 'Settings › Connections' })).toHaveAttribute('href', '#/settings/mcps');
     expect(await accessibilityViolations(container)).toEqual([]);
 
     await userEvent.click(within(group).getByRole('checkbox', { name: /search_docs/ }));
@@ -355,11 +355,25 @@ describe('AgentPage', () => {
     expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.mcpTools).toEqual([{ serverId, tool: 'search_docs' }]);
   });
 
+  it('offers no tools of a connection that is only a source', async () => {
+    api(AGENT, {
+      'GET /api/mcps': () => ({ body: [{ id: '66666666-6666-6666-6666-666666666666', name: 'Plaud', address: 'https://mcp.plaud.ai/mcp',
+        auth: 'OAUTH', icon: null, logo: null, status: 'WORKS', addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z',
+        view: 'plaud', roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'],
+        tools: [{ name: 'list_files', title: 'List', description: 'Lists meetings.', readOnly: true, allowed: true, usedBy: [] }] }] }),
+    });
+    render(<AgentPage agentId={ID} />);
+
+    await screen.findByRole('link', { name: 'Settings › Connections' });
+    expect(screen.queryByRole('button', { name: /Plaud/ })).not.toBeInTheDocument();
+  });
+
   it('opens every tool group once the agent is archived in place, since their buttons are off', async () => {
     const serverId = '66666666-6666-6666-6666-666666666666';
     api(AGENT, {
       'GET /api/mcps': () => ({ body: [{ id: serverId, name: 'Acme Docs', address: 'https://mcp.acme.test/mcp', auth: 'NONE',
         icon: null, logo: null, status: 'WORKS', addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z',
+        view: null, roles: ['TOOL'], playable: ['TOOL'],
         tools: [{ name: 'search_docs', title: 'Search', description: 'Finds docs.', readOnly: true, allowed: true, usedBy: [] }] }] }),
       [`POST /api/agents/${ID}/archive`]: () => ({ body: { ...AGENT, status: 'ARCHIVED', revision: 2 } }),
     });
@@ -397,7 +411,7 @@ describe('AgentPage', () => {
     await userEvent.click(fold);
     const group = screen.getByRole('group', { name: /Northwind/ });
     expect(within(group).queryByRole('checkbox', { name: /get_deal/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Settings › Integrations' })).toHaveAttribute('href', '#/settings/integrations');
+    expect(screen.queryByRole('link', { name: 'Settings › Integrations' })).not.toBeInTheDocument();
     await userEvent.click(within(group).getByRole('checkbox', { name: /search_deals/ }));
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
     expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.mcpTools).toEqual([{ serverId: integrationId, tool: 'search_deals' }]);

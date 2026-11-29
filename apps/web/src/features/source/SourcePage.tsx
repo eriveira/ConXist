@@ -5,7 +5,7 @@ import { Pill } from '../../components/Pill';
 import type { Source } from '../../domain/model';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { SOURCES_HREF } from '../../navigation';
+import { HOME_HREF } from '../../navigation';
 import { providerName } from '../add-source/providerText';
 import { checkedText } from '../sources/SourceCard';
 import { useWorkspace } from '../sources/useWorkspace';
@@ -54,7 +54,7 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
         <div className="panel">
           <h2>{t('source.notFound.title')}</h2>
           <p>{t('source.notFound.body')}</p>
-          <a className="btn primary" href={SOURCES_HREF}>{t('source.back')}</a>
+          <a className="btn primary" href={HOME_HREF}>{t('source.back')}</a>
         </div>
       </div>
     );
@@ -93,7 +93,7 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
 
   return (
     <section className="page source-page" aria-labelledby={`${tabsId}-title`}>
-      <a className="back" href={SOURCES_HREF}><Icon name="back" size={16} /> {t('source.back')}</a>
+      <a className="back" href={HOME_HREF}><Icon name="back" size={16} /> {t('source.back')}</a>
       <header className="shead">
         <span className="nico"><Icon name={recorder ? 'mic' : 'upload'} /></span>
         <div className="sid">

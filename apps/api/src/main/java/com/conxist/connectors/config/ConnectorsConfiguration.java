@@ -26,6 +26,7 @@ import com.conxist.connectors.application.McpCredentials;
 import com.conxist.connectors.application.McpGateway;
 import com.conxist.connectors.application.McpServerRepository;
 import com.conxist.connectors.application.McpServerViews;
+import com.conxist.connectors.application.SetConnectionRoles;
 import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.CurrentWorkspace;
 import org.springframework.context.annotation.Bean;
@@ -86,7 +87,7 @@ class ConnectorsConfiguration {
     }
 
     @Bean
-    BrowsePlaud browsePlaud(McpServerRepository servers, McpCatalogue catalogue, McpToolbox toolbox,
+    BrowsePlaud browsePlaud(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox,
             CurrentWorkspace workspace) {
         return new BrowsePlaud(servers, catalogue, toolbox, new JacksonPlaudAnswers(), workspace);
     }
@@ -114,22 +115,29 @@ class ConnectorsConfiguration {
 
     @Bean
     ManageMcpServers manageMcpServers(McpServerRepository servers, McpConnections connections,
-            McpCredentials credentials, McpGateway gateway, McpServerViews views, CurrentWorkspace workspace,
-            Clock clock) {
-        return new ManageMcpServers(servers, connections, credentials, gateway, views, workspace, clock);
+            McpCredentials credentials, McpGateway gateway, McpServerViews views, McpCatalogue catalogue,
+            CurrentWorkspace workspace, Clock clock) {
+        return new ManageMcpServers(servers, connections, credentials, gateway, views, catalogue, workspace, clock);
+    }
+
+    @Bean
+    SetConnectionRoles setConnectionRoles(McpServerRepository servers, McpServerViews views, McpCatalogue catalogue,
+            CurrentWorkspace workspace) {
+        return new SetConnectionRoles(servers, views, catalogue, workspace);
     }
 
     /** Answers the agents module whether a tool is still allowed. */
     @Bean
     AgentMcpTools agentMcpTools(McpServerRepository servers, IntegrationRepository integrations,
-            CurrentWorkspace workspace) {
-        return new AllowedMcpTools(servers, integrations, workspace);
+            McpCatalogue catalogue, CurrentWorkspace workspace) {
+        return new AllowedMcpTools(servers, integrations, catalogue, workspace);
     }
 
     /** What runs offer and call. */
     @Bean
-    McpToolbox mcpToolbox(McpServerRepository servers, McpCredentials credentials, McpGateway gateway,
-            IntegrationRepository integrations, ApiGateway apis, CurrentWorkspace workspace, Clock clock) {
-        return new CallMcpTools(servers, credentials, gateway, integrations, apis, workspace, clock);
+    CallMcpTools mcpToolbox(McpServerRepository servers, McpCredentials credentials, McpGateway gateway,
+            IntegrationRepository integrations, ApiGateway apis, McpCatalogue catalogue, CurrentWorkspace workspace,
+            Clock clock) {
+        return new CallMcpTools(servers, credentials, gateway, integrations, apis, catalogue, workspace, clock);
     }
 }

@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpAuth;
 import com.conxist.connectors.domain.McpServer;
 
@@ -27,10 +28,13 @@ public final class McpViews {
     /**
      * @param icon the logo to show: the one a person chose, else the one ConXist found
      * @param logo where the chosen logo came from, or null when it is the found one
-     * @param view the view Sources shows for it (a supported server's id, ADR 0030), or null when it has none
+     * @param view     the view Home opens for it (a supported server's id, ADR 0030), or null when it has none
+     * @param roles    the roles it plays (ADR 0031), in the order SOURCE, STORAGE, TOOL
+     * @param playable the roles it can play; a person gives it only these
      */
     public record ServerView(UUID id, String name, URI address, McpAuth auth, String icon, LogoView logo,
-            McpServer.Status status, List<ToolView> tools, Instant addedAt, Instant checkedAt, String view) {
+            McpServer.Status status, List<ToolView> tools, Instant addedAt, Instant checkedAt, String view,
+            List<ConnectionRole> roles, List<ConnectionRole> playable) {
     }
 
     /**

@@ -1,9 +1,9 @@
-/** The words of Settings › MCPs and of MCP tools on an agent's page (ADR 0017). */
+/** The words of Settings › Connections (ADR 0017, ADR 0031) and of MCP tools on an agent's page. */
 export const mcpEn = {
-  'settings.mcps': 'MCPs',
-  'mcp.lead': 'MCP servers your agents can use, from the list ConXist supports. Agents only get the tools you allow. Tools that change things start off and ask before you allow them. Each one also shows in Sources.',
+  'settings.mcps': 'Connections',
+  'mcp.lead': 'Services this workspace is connected to, each in the roles it plays. Drag a card into another column to give it that role too, or use its Roles button. Agents only get the tools you allow, from connections that play Tool.',
   'mcp.add': 'Add',
-  'mcp.empty.title': 'No MCPs yet',
+  'mcp.empty.title': 'No connections yet',
   'mcp.empty.body': 'Add a server from the list ConXist supports, then choose which of its tools your agents may use. ConXist’s own tools are always there.',
   'mcp.status.WORKS': 'Connected',
   'mcp.status.SIGN_IN_NEEDED': 'Sign in again',
@@ -16,7 +16,7 @@ export const mcpEn = {
   'mcp.unused': 'No agents use it yet',
   'mcp.manage': 'Manage',
   'mcp.manage.label': 'Manage {name}',
-  'mcp.back': 'All MCPs',
+  'mcp.back': 'All connections',
   'mcp.tool.new': 'New',
   'mcp.added': 'Added {name}.',
   'mcp.useInAgent': 'Use it in an agent',
@@ -118,7 +118,7 @@ export const mcpEn = {
   'agent.tools.mcp': 'MCP',
   'agent.tools.mcpError': 'The tools of MCP servers and integrations could not load. The rest of the agent still saves.',
   'agent.tools.mcpMore': 'Missing a tool? Allow more in',
-  'agent.tools.mcpSettings': 'Settings › MCPs',
+  'agent.tools.mcpSettings': 'Settings › Connections',
   'agent.tools.mcpGone': '{tool} is no longer allowed in this workspace.',
   'agent.tools.mcpFull': 'An agent can use up to {max} MCP tools.',
   'agent.problem.mcp-tool-unavailable': 'Remove the MCP tools that are no longer allowed.',
@@ -153,10 +153,10 @@ export const mcpEn = {
 };
 
 export const mcpEs: Record<keyof typeof mcpEn, string> = {
-  'settings.mcps': 'MCPs',
-  'mcp.lead': 'Servidores MCP que pueden usar tus agentes, de la lista que ConXist admite. Los agentes solo reciben las herramientas que permites. Las que cambian cosas empiezan desactivadas y preguntan antes de permitirlas. Cada uno aparece también en Fuentes.',
+  'settings.mcps': 'Conexiones',
+  'mcp.lead': 'Servicios a los que está conectado este espacio de trabajo, cada uno con los roles que cumple. Arrastra una tarjeta a otra columna para darle también ese rol, o usa su botón Roles. Los agentes solo reciben las herramientas que permites, de conexiones que son Herramienta.',
   'mcp.add': 'Añadir',
-  'mcp.empty.title': 'Aún no hay MCPs',
+  'mcp.empty.title': 'Aún no hay conexiones',
   'mcp.empty.body': 'Añade un servidor de la lista que ConXist admite y elige qué herramientas pueden usar tus agentes. Las herramientas de ConXist siempre están.',
   'mcp.status.WORKS': 'Conectado',
   'mcp.status.SIGN_IN_NEEDED': 'Vuelve a iniciar sesión',
@@ -169,7 +169,7 @@ export const mcpEs: Record<keyof typeof mcpEn, string> = {
   'mcp.unused': 'Ningún agente lo usa aún',
   'mcp.manage': 'Gestionar',
   'mcp.manage.label': 'Gestionar {name}',
-  'mcp.back': 'Todos los MCPs',
+  'mcp.back': 'Todas las conexiones',
   'mcp.tool.new': 'Nueva',
   'mcp.added': 'Se añadió {name}.',
   'mcp.useInAgent': 'Úsalo en un agente',
@@ -271,7 +271,7 @@ export const mcpEs: Record<keyof typeof mcpEn, string> = {
   'agent.tools.mcp': 'MCP',
   'agent.tools.mcpError': 'No se pudieron cargar las herramientas de los servidores MCP y las integraciones. El resto del agente se sigue guardando.',
   'agent.tools.mcpMore': '¿Falta una herramienta? Permite más en',
-  'agent.tools.mcpSettings': 'Ajustes › MCPs',
+  'agent.tools.mcpSettings': 'Ajustes › Conexiones',
   'agent.tools.mcpGone': '{tool} ya no está permitida en este espacio de trabajo.',
   'agent.tools.mcpFull': 'Un agente puede usar hasta {max} herramientas MCP.',
   'agent.problem.mcp-tool-unavailable': 'Quita las herramientas MCP que ya no están permitidas.',

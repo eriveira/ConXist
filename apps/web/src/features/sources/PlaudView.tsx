@@ -91,7 +91,7 @@ export function PlaudView({ server }: { server: McpServer }) {
     );
   }
   if (load.meetings.length === 0) {
-    return <>{toolbar}<div className="state"><h2>{t('plaud.empty')}</h2></div></>;
+    return <>{toolbar}<div className="state"><h3>{t('plaud.empty')}</h3></div></>;
   }
 
   const needle = query.trim().toLocaleLowerCase();
@@ -103,14 +103,14 @@ export function PlaudView({ server }: { server: McpServer }) {
       <div className="plaud-split">
         <div className="plaud-list">
           {shown.length === 0 ? (
-            <div className="state"><h2>{t('plaud.noMatch')}</h2>
+            <div className="state"><h3>{t('plaud.noMatch')}</h3>
               <button type="button" className="btn" onClick={() => setQuery('')}>{t('meetings.clearSearch')}</button>
             </div>
           ) : (
             <div className="list">
               {byDay(shown, new Date()).map((day) => (
                 <section key={day.key} aria-labelledby={`${filterId}-${day.key}`}>
-                  <h2 id={`${filterId}-${day.key}`} className="group-h">{dayLabel(day.group, day.date, language, t)}</h2>
+                  <h3 id={`${filterId}-${day.key}`} className="group-h">{dayLabel(day.group, day.date, language, t)}</h3>
                   <ul>
                     {day.meetings.map((meeting) => (
                       <li key={meeting.id}>

@@ -2,31 +2,31 @@ import { useEffect, useState } from 'react';
 import { useNotice } from './components/useNotice';
 
 /**
- * The page the address shows: the Sources page, one stored source's page at #/sources/{id}, or an MCP server's view at
- * #/sources/mcp/{id} (ADR 0030).
+ * What Home shows (ADR 0031): its lanes, one kept source's page at #/sources/{id}, or a source's view beside the lanes
+ * at #/home/sources/{id}. Sources has no menu item since ADR 0031; #/sources and its old view addresses open Home.
  */
-export type Route = { page: 'sources' } | { page: 'source'; sourceId: string } | { page: 'mcp'; serverId: string };
+export type Route = { page: 'home' } | { page: 'source'; sourceId: string } | { page: 'explore'; serverId: string };
 
 const SOURCE = /^#\/sources\/([0-9a-fA-F-]{36})$/;
-const MCP_SOURCE = /^#\/sources\/mcp\/([0-9a-fA-F-]{36})$/;
+const EXPLORE = /^#\/(?:home\/sources|sources\/mcp)\/([0-9a-fA-F-]{36})$/;
 
 export function routeOf(hash: string): Route {
-  const mcp = MCP_SOURCE.exec(hash);
-  if (mcp) return { page: 'mcp', serverId: mcp[1] };
+  const explore = EXPLORE.exec(hash);
+  if (explore) return { page: 'explore', serverId: explore[1] };
   const source = SOURCE.exec(hash);
-  return source ? { page: 'source', sourceId: source[1] } : { page: 'sources' };
+  return source ? { page: 'source', sourceId: source[1] } : { page: 'home' };
 }
 
 export function sourceHref(sourceId: string): string {
   return `#/sources/${sourceId}`;
 }
 
-/** An MCP server's view in Sources. */
-export function mcpSourceHref(serverId: string): string {
-  return `#/sources/mcp/${serverId}`;
+/** A source's view, open beside Home's lanes. */
+export function exploreHref(serverId: string): string {
+  return `#/home/sources/${serverId}`;
 }
 
-export const SOURCES_HREF = '#/sources';
+export const HOME_HREF = '#/home';
 export const AGENTS_HREF = '#/agents';
 
 export const SKILLS_HREF = '#/skills';
@@ -72,9 +72,14 @@ export function useAgentsRoute(): AgentsRoute {
   return route;
 }
 
-/** The parts of a workspace's Settings, each at #/settings/{section}; #/settings opens General. */
+/**
+ * The parts of a workspace's Settings, each at #/settings/{section}; #/settings opens General. Connections keeps the
+ * address #/settings/mcps (ADR 0031); its APIs open at #/settings/integrations/{id}, which has no menu item of its own.
+ */
 export const SETTINGS_SECTIONS = ['general', 'llm', 'tuga', 'mcps', 'integrations', 'variables', 'guardrails'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+/** The sections the Settings menu lists. */
+export const SETTINGS_MENU: readonly SettingsSection[] = SETTINGS_SECTIONS.filter((section) => section !== 'integrations');
 
 export function settingsSectionOf(hash: string): SettingsSection {
   const name = /^#\/settings\/([a-z]+)(\/[0-9a-fA-F-]{36})?$/.exec(hash)?.[1];

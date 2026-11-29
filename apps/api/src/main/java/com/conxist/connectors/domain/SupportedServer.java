@@ -2,6 +2,7 @@ package com.conxist.connectors.domain;
 
 import java.net.URI;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * An MCP server ConXist supports (ADR 0030): a person adds it from the list, and it has its own view in Sources.
@@ -16,6 +17,20 @@ public record SupportedServer(String id, String name, Group group, URI address) 
     public enum Group {
         /** It has content a person can look through. */
         SOURCES
+    }
+
+    /** The roles it can play (ADR 0031): a source has a view, and its tools may serve agents too. */
+    public Set<ConnectionRole> playable() {
+        return switch (group) {
+            case SOURCES -> Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL);
+        };
+    }
+
+    /** The roles it starts in when a person adds it: what its group gives, never a tool unless a person says so. */
+    public Set<ConnectionRole> startRoles() {
+        return switch (group) {
+            case SOURCES -> Set.of(ConnectionRole.SOURCE);
+        };
     }
 
     public SupportedServer {

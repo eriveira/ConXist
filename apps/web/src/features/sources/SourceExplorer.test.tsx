@@ -4,8 +4,8 @@ import { accessibilityViolations } from '../../a11y';
 import type { McpServer } from '../../domain/mcps';
 import { byDay, minutes, timestamp } from '../../domain/plaud';
 import { stubApi } from '../../testing';
-import { McpSourcePage } from './McpSourcePage';
-import { SourcesPage } from './SourcesPage';
+import { HomePage } from '../home/HomePage';
+import { SourceExplorer } from './SourceExplorer';
 
 const ID = '77777777-7777-7777-7777-777777777777';
 const OTHER = '88888888-8888-8888-8888-888888888888';
@@ -13,6 +13,7 @@ const PLAUD: McpServer = {
   id: ID, name: 'Plaud', address: 'https://mcp.plaud.ai/mcp', auth: 'OAUTH', icon: null, logo: null, status: 'WORKS',
   tools: [{ name: 'list_files', title: '', description: '', readOnly: true, allowed: true, usedBy: [] }],
   addedAt: '2026-11-28T10:00:00Z', checkedAt: '2026-11-28T10:00:00Z', view: 'plaud',
+  roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'],
 };
 const today = new Date();
 today.setHours(10, 30, 0, 0);
@@ -22,7 +23,7 @@ const MEETINGS = [
 ];
 const path = `/api/mcps/${ID}/plaud/meetings`;
 
-describe('An MCP server in Sources', () => {
+describe('A source’s view beside Home', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists Plaud meetings by day, and opens one with its summary and transcript as plain text', async () => {
@@ -41,15 +42,16 @@ describe('An MCP server in Sources', () => {
       [`GET ${path}/f2/notes`]: () => ({ body: [] }),
       [`GET ${path}/f2/transcript`]: () => ({ body: { ready: false, next: null, lines: [] } }),
     });
-    const { container } = render(<McpSourcePage serverId={ID} />);
+    const { container } = render(<SourceExplorer serverId={ID} />);
 
-    expect(await screen.findByRole('heading', { name: 'Plaud', level: 1 })).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Today', level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Plaud', level: 2 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('href', '#/home');
+    expect(await screen.findByRole('heading', { name: 'Today', level: 3 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Northwind discovery call/ })).toHaveTextContent('31 min');
     expect(await accessibilityViolations(container)).toEqual([]);
 
     await userEvent.click(screen.getByRole('button', { name: 'Show older meetings' }));
-    expect(await screen.findByRole('heading', { name: 'No date', level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No date', level: 3 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Show older meetings' })).not.toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Filter meetings'), 'billing');
@@ -88,7 +90,7 @@ describe('An MCP server in Sources', () => {
       [`GET ${path}/f1/notes`]: () => ({ body: [] }),
       [`GET ${path}/f1/transcript`]: () => ({ status: 409, body: { code: 'plaud.tool-not-allowed' } }),
     });
-    render(<McpSourcePage serverId={ID} />);
+    render(<SourceExplorer serverId={ID} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Plaud didn’t answer.');
     expect(screen.getAllByRole('link', { name: /Open in Settings/ }).length).toBeGreaterThan(0);
@@ -97,23 +99,35 @@ describe('An MCP server in Sources', () => {
     const panel = await screen.findByRole('article', { name: /Northwind/ });
     expect(await within(panel).findByText('Plaud has no summary for this meeting yet.')).toBeInTheDocument();
     await userEvent.click(within(panel).getByRole('tab', { name: 'Transcript' }));
-    expect(await within(panel).findByRole('alert')).toHaveTextContent('Allow it in Settings › MCPs.');
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Allow it in Settings › Connections.');
   });
 
-  it('shows a server ConXist has no view for as one agents use, without a way in', async () => {
+  it('puts only sources on Home, and a source without a view has no way in', async () => {
     stubApi({
       'GET /api/providers': () => ({ body: [] }),
       'GET /api/sources': () => ({ body: [] }),
       'GET /api/recorders/plaud/connections': () => ({ body: [] }),
-      'GET /api/mcps': () => ({ body: [PLAUD, { ...PLAUD, id: OTHER, name: 'Internal docs', view: null }] }),
+      'GET /api/agents': () => ({ body: [] }),
+      'GET /api/mcps': () => ({ body: [PLAUD,
+        { ...PLAUD, id: OTHER, name: 'Internal docs', view: null },
+        { ...PLAUD, id: '99999999-9999-9999-9999-999999999999', name: 'Only a tool', view: null, roles: ['TOOL'], playable: ['TOOL'] }] }),
     });
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
 
     const plaud = (await screen.findByRole('heading', { name: 'Plaud', level: 3 })).closest('article')!;
-    expect(within(plaud).getByRole('link', { name: 'Open Plaud' })).toHaveAttribute('href', `#/sources/mcp/${ID}`);
+    expect(within(plaud).getByRole('link', { name: 'Open Plaud' })).toHaveAttribute('href', `#/home/sources/${ID}`);
     const other = screen.getByRole('heading', { name: 'Internal docs', level: 3 }).closest('article')!;
     expect(other).toHaveTextContent('Agents can use it. ConXist has no view for it.');
     expect(within(other).queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Only a tool' })).not.toBeInTheDocument();
+  });
+
+  it('says so when the connection is not a source', async () => {
+    stubApi({ [`GET /api/mcps/${ID}`]: () => ({ body: { ...PLAUD, roles: ['TOOL'] } }) });
+    render(<SourceExplorer serverId={ID} />);
+
+    expect(await screen.findByText(/It isn’t a source/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Filter meetings')).not.toBeInTheDocument();
   });
 });
 

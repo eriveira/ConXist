@@ -101,6 +101,17 @@ class McpServerTest {
         assertThat(withLogo.withLogo(null).shownIcon()).isEqualTo("data:image/png;base64,BB==");
     }
 
+    @Test
+    void a_server_keeps_the_roles_it_is_given_and_at_least_one() {
+        McpServer before = server(Set.of("search"));
+        assertThat(before.roles()).isNull();
+
+        McpServer source = before.withRoles(Set.of(ConnectionRole.SOURCE));
+        assertThat(source.renamed("Other").listed(source.tools(), null, NOW).roles())
+                .containsExactly(ConnectionRole.SOURCE);
+        assertCode(() -> before.withRoles(Set.of()), "mcp.role-required");
+    }
+
     private static McpServer server(Set<String> allowed) {
         return McpServer.add(UUID.randomUUID(), UUID.randomUUID(), "Acme", URI.create("https://mcp.acme.test/mcp"),
                 McpAuth.NONE, "data:image/png;base64,AA==",

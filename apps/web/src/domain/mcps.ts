@@ -1,6 +1,9 @@
 /** MCP servers a workspace adds so its agents can use their tools (ADR 0017). */
 
 export type McpAuth = 'OAUTH' | 'TOKEN' | 'NONE';
+/** What a connection does for its workspace (ADR 0031). One service may play several; it plays at least one. */
+export type ConnectionRole = 'SOURCE' | 'STORAGE' | 'TOOL';
+export const CONNECTION_ROLES: readonly ConnectionRole[] = ['SOURCE', 'STORAGE', 'TOOL'];
 export type McpStatus = 'WORKS' | 'SIGN_IN_NEEDED' | 'UNREACHABLE';
 
 /** An agent that uses a tool, in its draft, its live version or both. */
@@ -16,7 +19,7 @@ export interface McpTool {
   name: string;
   title: string;
   description: string;
-  /** True only when the server says the tool only reads; only those can be allowed. */
+  /** True only when the server says the tool only reads; a tool that changes things is allowed only after a warning. */
   readOnly: boolean;
   allowed: boolean;
   usedBy: McpAgentUse[];
@@ -35,8 +38,12 @@ export interface McpServer {
   tools: McpTool[];
   addedAt: string;
   checkedAt: string;
-  /** The view Sources shows for it, such as 'plaud' (ADR 0030); null when ConXist has none, so it only serves agents. */
+  /** The view Home opens for it, such as 'plaud' (ADR 0030); null when ConXist has none, so it only serves agents. */
   view: string | null;
+  /** The roles it plays (ADR 0031), in the order SOURCE, STORAGE, TOOL. */
+  roles: ConnectionRole[];
+  /** The roles it can play; a person gives it only these. */
+  playable: ConnectionRole[];
 }
 
 /** A server in the Add list: one ConXist supports, with its own view in Sources (ADR 0030). */
@@ -136,6 +143,11 @@ export function readTools(tools: readonly McpTool[]): McpTool[] {
 export function serverUsers(server: Pick<McpServer, 'tools'>): string[] {
   return Array.from(new Set(server.tools.flatMap((tool) => tool.usedBy.map((use) => use.agentName))))
     .sort((a, b) => a.localeCompare(b));
+}
+
+/** The roles after giving or taking one, in the usual order. */
+export function withRole(roles: readonly ConnectionRole[], role: ConnectionRole, on: boolean): ConnectionRole[] {
+  return CONNECTION_ROLES.filter((each) => (each === role ? on : roles.includes(each)));
 }
 
 /** Whether an agent's pick is still a tool the workspace allows. */

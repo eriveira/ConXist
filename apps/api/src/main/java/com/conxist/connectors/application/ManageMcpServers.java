@@ -22,8 +22,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The MCP servers a workspace added (ADR 0017): add one from a ready connection, rename it and tick the tools agents
- * may use, check it again for new tools, sign in again, and remove it. A tool or a server that agents use stays: the
- * person removes it from those agents first.
+ * may use, check it again for new tools, sign in again, and remove it. Its roles are set apart
+ * ({@link SetConnectionRoles}). A tool or a server that agents use stays: the person removes it from those agents first.
  */
 public final class ManageMcpServers {
 
@@ -36,12 +36,15 @@ public final class ManageMcpServers {
     private final McpCredentials credentials;
     private final McpGateway gateway;
     private final McpServerViews views;
+    private final McpCatalogue catalogue;
     private final CurrentWorkspace workspace;
     private final Clock clock;
 
     public ManageMcpServers(McpServerRepository servers, McpConnections connections, McpCredentials credentials,
-            McpGateway gateway, McpServerViews views, CurrentWorkspace workspace, Clock clock) {
+            McpGateway gateway, McpServerViews views, McpCatalogue catalogue, CurrentWorkspace workspace,
+            Clock clock) {
         this.servers = servers;
+        this.catalogue = catalogue;
         this.connections = connections;
         this.credentials = credentials;
         this.gateway = gateway;
@@ -77,7 +80,7 @@ public final class ManageMcpServers {
         }
         McpServer server = McpServer.add(UUID.randomUUID(), workspaceId, name, connection.address(),
                 connection.credential().auth(), connection.facts().icon(), connection.facts().tools(), allowed,
-                clock.instant());
+                clock.instant()).withRoles(catalogue.startRoles(connection.address()));
         if (!servers.insertIfNameFree(server, connection.credential())) {
             throw nameTaken(server.name());
         }

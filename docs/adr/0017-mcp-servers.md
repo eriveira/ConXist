@@ -5,6 +5,7 @@
 - Deciders: owner, Claude
 - Changed by: ADR 0022 (2026-11-27): tools that change things can be ticked after a warning; the site's icon stands
   in for a missing logo.
+- Changed by: ADR 0031 (2026-11-29): Settings › MCPs becomes Settings › Connections, where each server plays roles.
 - Changes: ADR 0014's Settings sections (Connectors becomes MCPs, Integrations and Variables; see "Settings")
 
 ## Context

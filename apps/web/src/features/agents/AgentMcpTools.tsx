@@ -65,8 +65,7 @@ export function AgentMcpTools({ draft, servers, onChange, locked }: {
       ))}
       {full && <p className="hint">{t('agent.tools.mcpFull', { max: MAX_MCP_TOOLS_PER_AGENT })}</p>}
       <p className="hint">
-        {t('agent.tools.mcpMore')} <a href={settingsHref('mcps')}>{t('agent.tools.mcpSettings')}</a>{' '}
-        {t('agent.tools.integrationMore')} <a href={settingsHref('integrations')}>{t('agent.tools.integrationSettings')}</a>.
+        {t('agent.tools.mcpMore')} <a href={settingsHref('mcps')}>{t('agent.tools.mcpSettings')}</a>.
       </p>
     </>
   );

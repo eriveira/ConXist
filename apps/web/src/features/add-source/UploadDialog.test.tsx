@@ -44,6 +44,15 @@ describe('UploadDialog', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Add at least one file.');
   });
 
+  it('says where the files and their text are kept before anything is sent', async () => {
+    const { container } = render(<UploadDialog existing={SOURCE as never} onClose={vi.fn()} onCaptured={vi.fn()} />);
+
+    const note = screen.getByRole('region', { name: 'Where your files are kept' });
+    expect(note).toHaveTextContent('The file: in ConXist, encrypted, on the server it runs on.');
+    expect(note).toHaveTextContent('Delete it from its page and ConXist removes both.');
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
   it('marks a file it cannot take and leaves it out', async () => {
     render(<UploadDialog existing={SOURCE as never} onClose={vi.fn()} onCaptured={vi.fn()} />);
 

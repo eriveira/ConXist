@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { Workspace } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
-import { SETTINGS_SECTIONS, settingsHref, useSettingsSection } from '../../navigation';
+import { SETTINGS_MENU, settingsHref, useSettingsSection } from '../../navigation';
 import { GeneralSection } from './GeneralSection';
 import { GuardrailsSection } from './GuardrailsSection';
 import { LlmProvidersSection } from './LlmProvidersSection';
@@ -11,7 +11,10 @@ import { VariablesSection } from './VariablesSection';
 import { IntegrationsSection } from '../integrations/IntegrationsSection';
 import { McpsSection } from '../mcps/McpsSection';
 
-/** A workspace's Settings, opened from the workspace menu: General, LLM providers, Tuga, MCPs, Integrations and Variables. */
+/**
+ * A workspace's Settings, opened from the workspace menu: General, LLM providers, Tuga, Connections, Variables and
+ * Guardrails. An API's page opens under Connections, where its card is (ADR 0031).
+ */
 export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
   workspace: Workspace; onSaved: (workspace: Workspace) => void;
   /** False for the only workspace, which stays. */
@@ -39,8 +42,9 @@ export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
       </div>
       <div className="settings-layout">
         <nav ref={nav} className="settings-nav" aria-label={t('settings.sections')}>
-          {SETTINGS_SECTIONS.map((id) => (
-            <a key={id} href={settingsHref(id)} aria-current={id === section ? 'page' : undefined}>
+          {SETTINGS_MENU.map((id) => (
+            <a key={id} href={settingsHref(id)}
+              aria-current={id === section || (id === 'mcps' && section === 'integrations') ? 'page' : undefined}>
               {t(`settings.${id}` as MessageKey)}
             </a>
           ))}

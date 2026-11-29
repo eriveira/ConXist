@@ -21,7 +21,7 @@ export interface SourceCardProps {
   onSignInAgain?: () => void;
 }
 
-/** One connected source on the Sources page: what it is, what it holds, its state, and one action. */
+/** One kept source on Home: what it is, what it holds, its state, and one action. */
 export function SourceCard(props: SourceCardProps) {
   const t = useT();
   const { source, label, documentCount, connection, syncing, lastImported, syncProblem, now, onAddFiles, onSync, onSignInAgain } = props;

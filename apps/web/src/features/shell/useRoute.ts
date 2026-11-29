@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 
-export const PAGES = ['home', 'agents', 'skills', 'sources'] as const;
+export const PAGES = ['home', 'agents', 'skills'] as const;
 export type Page = (typeof PAGES)[number];
 /**
- * The pages in the address: the menu's, and Settings (opened from the workspace menu). Sources is back in the menu
- * since it shows every source the workspace reads, MCP servers too (ADR 0030).
+ * The pages in the address: the menu's, a kept source's page (#/sources/{id}, under Home since ADR 0031), and Settings
+ * (opened from the workspace menu).
  */
-export const ROUTES = [...PAGES, 'settings'] as const;
+export const ROUTES = [...PAGES, 'sources', 'settings'] as const;
 export type RoutePage = (typeof ROUTES)[number];
 
-/** Home is empty for now, so the app opens on Agents until Home shows something. */
+/** The app opens on Agents (owner, 2026-11-27); Home holds the sources, agents and storage since ADR 0031. */
 export const START_PAGE: Page = 'agents';
 
 export function pageOf(hash: string): RoutePage {

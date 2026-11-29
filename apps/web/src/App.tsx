@@ -8,11 +8,9 @@ import { SkillsPage } from './features/skills/SkillsPage';
 import type { Workspace } from './domain/workspaces';
 import { AppHeader } from './features/shell/AppHeader';
 import { THEMES, type Theme } from './features/shell/AccountMenu';
-import { HomePage } from './features/shell/HomePage';
+import { HomePage } from './features/home/HomePage';
 import { useRoute } from './features/shell/useRoute';
 import { SourcePage } from './features/source/SourcePage';
-import { McpSourcePage } from './features/sources/McpSourcePage';
-import { SourcesPage } from './features/sources/SourcesPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { TugaChat } from './features/tuga/TugaChat';
 import { CreateWorkspacePage } from './features/workspaces/CreateWorkspacePage';
@@ -92,11 +90,10 @@ function Workspaces(settings: SettingsProps) {
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
       {/* A new key on switching remounts the page, so nothing from the previous workspace stays on screen. */}
       <main className="stage" key={state.current.id}>
-        {page === 'home' && <HomePage />}
-        {page === 'sources' && (sourceRoute.page === 'source'
+        {/* Home holds the sources since ADR 0031; a kept source's page still opens at #/sources/{id}. */}
+        {(page === 'home' || page === 'sources') && (sourceRoute.page === 'source'
           ? <SourcePage key={sourceRoute.sourceId} sourceId={sourceRoute.sourceId} />
-          : sourceRoute.page === 'mcp' ? <McpSourcePage key={sourceRoute.serverId} serverId={sourceRoute.serverId} />
-            : <SourcesPage />)}
+          : <HomePage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null} />)}
         {(page === 'agents' || page === 'skills') && <AgentsArea route={agentsRoute} />}
         {page === 'settings' && (
           <SettingsPage workspace={state.current} onSaved={updated} canDelete={state.workspaces.length > 1}

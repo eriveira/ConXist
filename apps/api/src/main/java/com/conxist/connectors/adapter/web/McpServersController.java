@@ -6,6 +6,8 @@ import java.util.UUID;
 import com.conxist.connectors.application.ConnectMcpServer;
 import com.conxist.connectors.application.ManageMcpServers;
 import com.conxist.connectors.application.McpViews;
+import com.conxist.connectors.application.SetConnectionRoles;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.connectors.domain.McpTool;
 import jakarta.validation.Valid;
@@ -26,7 +28,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Settings › MCPs: connect to a server by its address, sign in, tick the tools agents may use (ADR 0017). */
+/**
+ * Settings › Connections: connect to a server by its address, sign in, tick the tools agents may use (ADR 0017), and
+ * give it its roles (ADR 0031).
+ */
 @RestController
 @RequestMapping("/api/mcps")
 class McpServersController {
@@ -35,10 +40,12 @@ class McpServersController {
 
     private final ConnectMcpServer connect;
     private final ManageMcpServers servers;
+    private final SetConnectionRoles roles;
 
-    McpServersController(ConnectMcpServer connect, ManageMcpServers servers) {
+    McpServersController(ConnectMcpServer connect, ManageMcpServers servers, SetConnectionRoles roles) {
         this.connect = connect;
         this.servers = servers;
+        this.roles = roles;
     }
 
     @GetMapping
@@ -88,6 +95,12 @@ class McpServersController {
         return servers.update(serverId, request.name(), Set.copyOf(request.allowedTools()));
     }
 
+    /** Gives the connection exactly these roles (ADR 0031). */
+    @PutMapping("/{serverId}/roles")
+    McpViews.ServerView roles(@PathVariable UUID serverId, @Valid @RequestBody RolesRequest request) {
+        return roles.set(serverId, Set.copyOf(request.roles()));
+    }
+
     /** Asks the server now: does it answer, and which tools does it list? */
     @PostMapping("/{serverId}/check")
     McpViews.CheckView check(@PathVariable UUID serverId) {
@@ -130,6 +143,9 @@ class McpServersController {
 
     record AddRequest(@NotNull UUID connectionId, @Size(max = McpServer.MAX_NAME_LENGTH * 2) String name,
             @NotNull @Size(max = McpServer.MAX_TOOLS) List<@NotNull @Pattern(regexp = McpTool.NAME_PATTERN) String> allowedTools) {
+    }
+
+    record RolesRequest(@NotNull @Size(max = 3) List<@NotNull ConnectionRole> roles) {
     }
 
     record UpdateRequest(@Size(max = McpServer.MAX_NAME_LENGTH * 2) String name,

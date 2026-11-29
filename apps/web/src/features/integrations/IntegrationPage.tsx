@@ -54,7 +54,7 @@ export function IntegrationPage({ integrationId, newTool, onRemoved }: {
 
   useEffect(() => { void load(); }, [load]);
 
-  const back = <a className="back" href={settingsHref('integrations')}><Icon name="back" size={16} /> {t('api.back')}</a>;
+  const back = <a className="back" href={settingsHref('mcps')}><Icon name="back" size={16} /> {t('api.back')}</a>;
   if (state.status === 'loading') return <section className="settings-card">{back}<LoadingState /></section>;
   if (state.status === 'error') return <section className="settings-card">{back}<ErrorState onRetry={() => void load()} /></section>;
   if (state.status === 'gone') {
