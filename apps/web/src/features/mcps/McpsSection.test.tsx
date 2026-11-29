@@ -138,17 +138,27 @@ describe('Settings › Connections', () => {
     open('#/settings/mcps');
     const card = (await screen.findByRole('link', { name: 'Manage Plaud' })).closest('li')!;
     const column = (name: string) => screen.getByRole('heading', { level: 3, name }).closest('section')!;
-    const data = { setData: vi.fn(), effectAllowed: '' };
+    // jsdom has no PointerEvent and lays nothing out: pointer events are mouse events, and the pointer is "over"
+    // whichever group the test points at.
+    if (!('PointerEvent' in window)) vi.stubGlobal('PointerEvent', class extends MouseEvent {});
+    let under: Element = column('Sources');
+    document.elementFromPoint = () => under;
+    const drag = (to: string) => {
+      fireEvent.pointerDown(card, { button: 0, clientX: 10, clientY: 10 });
+      under = column(to);
+      fireEvent.pointerMove(window, { clientX: 10, clientY: 200 });
+    };
 
-    fireEvent.dragStart(card, { dataTransfer: data });
+    drag('Storage');
     expect(column('Storage')).toHaveClass('no');
     expect(column('Storage')).toHaveTextContent('Can’t store files');
-    fireEvent.drop(column('Storage'), { dataTransfer: data });
+    expect(column('Storage')).not.toHaveClass('over');
+    fireEvent.pointerUp(window, { clientX: 10, clientY: 200 });
     expect(calls.some((call) => call.key.startsWith('PUT'))).toBe(false);
 
-    fireEvent.dragStart(card, { dataTransfer: data });
-    fireEvent.dragOver(column('Tools'), { dataTransfer: data });
-    fireEvent.drop(column('Tools'), { dataTransfer: data });
+    drag('Tools');
+    expect(column('Tools')).toHaveClass('over');
+    fireEvent.pointerUp(window, { clientX: 10, clientY: 200 });
     expect(await screen.findByText('Plaud plays Tool now.')).toBeInTheDocument();
     expect(bodyOf(calls, `PUT /api/mcps/${plaud.id}/roles`)).toEqual({ roles: ['TOOL'] });
   });

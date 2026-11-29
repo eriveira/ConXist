@@ -107,7 +107,7 @@ does not show it for now, owner decision 2026-11-17).
   (`ConnectionRole`, V32 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (in Sources, its view opens), STORAGE
   (Cloudflare R2, below) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
   can play comes from `SupportedServer.playable` (Plaud: Source and Tool, starts as Source; a server with no view and
-  any API: Tool only). Dragging a row up or down into another group moves it to that role; the Roles button gives or takes off one
+  any API: Tool only). Dragging a row up or down into another group (pointer events, not the browser's drag and drop) moves it to that role; the Roles button gives or takes off one
   (`PUT /api/mcps/{id}/roles`): at least one, only playable ones, and Tool stays while agents use its tools. Add
   opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view in Sources; adding any
   server or API by its address is on hold (`conxist.connectors.own-servers`, off; the code stays, servers added before
