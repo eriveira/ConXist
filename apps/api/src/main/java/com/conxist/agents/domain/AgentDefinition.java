@@ -7,8 +7,9 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What an agent is: its purpose, its brief, the skills it follows, the tools it may use (its own and those of MCP
- * servers the workspace added) and how it thinks. Where a run stops is the workspace's run limits (ADR 0023). A draft
+ * What an agent is: its purpose, its brief, the skills it follows, the tools it may use (its own, those of MCP
+ * servers the workspace added, and the workspace's own storage with the folders it reaches there, ADR 0037) and how it
+ * thinks. Where a run stops is the workspace's run limits (ADR 0023). A draft
  * may be unfinished (even without a model); {@link #problems()} says what must be done before it is published.
  */
 public record AgentDefinition(
@@ -18,7 +19,8 @@ public record AgentDefinition(
         List<SkillPin> skills,
         List<AgentTool> tools,
         AgentModel model,
-        List<McpToolPick> mcpTools) {
+        List<McpToolPick> mcpTools,
+        StorageAccess storage) {
 
     public static final int MAX_NAME_LENGTH = 60;
     public static final int MAX_PURPOSE_LENGTH = 200;
@@ -46,6 +48,13 @@ public record AgentDefinition(
         if (mcpTools.size() > MAX_MCP_TOOLS) {
             throw new InvalidAgent("too-many-mcp-tools", "An agent can use up to " + MAX_MCP_TOOLS + " MCP tools.");
         }
+        storage = storage == null ? StorageAccess.NONE : storage;
+    }
+
+    /** A definition that uses no storage. */
+    public AgentDefinition(String name, String purpose, String instructions, List<SkillPin> skills,
+            List<AgentTool> tools, AgentModel model, List<McpToolPick> mcpTools) {
+        this(name, purpose, instructions, skills, tools, model, mcpTools, StorageAccess.NONE);
     }
 
     /** A new agent's first draft: only its name and model. It needs instructions before it can be published. */

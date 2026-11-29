@@ -161,3 +161,15 @@
 .test-requests q { display: block; color: var(--cx-fg); overflow-wrap: anywhere; white-space: pre-wrap; }
 .test-requests .where { display: block; font-size: 12px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }
 .test-guard { display: block; font-size: 12px; overflow-wrap: anywhere; }
+
+/* The agent's folders in the workspace's storage (ADR 0037) */
+.agent-folders { display: flex; flex-direction: column; gap: 12px; padding: 10px 0 4px; }
+.folder-picks { display: flex; flex-direction: column; gap: 6px; }
+.folder-picks-label { font-weight: 600; font-size: 13.5px; }
+.folder-picks .chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.folder-picks .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: var(--cx-radius-pill);
+  background: var(--cx-accent-soft); color: var(--cx-accent-text); font-size: 13px; max-width: 100%; overflow-wrap: anywhere; }
+.folder-picks .chip.error { background: var(--cx-err-bg); color: var(--cx-err-fg); }
+.folder-picks .chip-x { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: var(--cx-radius-pill); display: inline-flex; }
+.folder-add { display: flex; gap: 8px; flex-wrap: wrap; }
+.folder-add input { flex: 1 1 200px; min-width: 0; }

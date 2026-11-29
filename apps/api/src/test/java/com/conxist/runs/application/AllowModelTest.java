@@ -47,6 +47,11 @@ class AllowModelTest {
         public List<McpToolUse> mcpToolUses() {
             return List.of();
         }
+
+        @Override
+        public List<StorageUse> storageUses() {
+            return List.of();
+        }
     }, FixedWorkspace.standard(), TestClock.fixed());
 
     @Test

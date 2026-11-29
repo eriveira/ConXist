@@ -11,6 +11,7 @@ import { toolDescription, toolLabel, useT } from '../../i18n/i18n';
 import { settingsHref } from '../../navigation';
 import type { Choices } from './AgentPage';
 import { AgentMcpTools } from './AgentMcpTools';
+import { AgentStorageTools } from './AgentStorageTools';
 import { AgentModelPicker } from './AgentModelPicker';
 import { AgentSkills } from './AgentSkills';
 import { AgentToolGroup } from './AgentToolGroup';
@@ -91,7 +92,7 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
 
       <Section number={4} title={t('agent.section.tools')} lead={t('agent.section.tools.lead')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
-          {({ tools, skills, mcps }) => {
+          {({ tools, skills, mcps, storage }) => {
             const rows = skillRows(draft.skills, pinned, skills);
             const alone = mcps !== null && !mcps.some((server) => server.tools.some((tool) => tool.allowed));
             const picked = tools.filter((tool) => draft.tools.includes(tool.id)).length;
@@ -127,6 +128,15 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
               <button type="button" className="link" onClick={onRetryChoices}>{t('sources.retry')}</button>
             </p>
           ) : <AgentMcpTools draft={draft} servers={mcps} onChange={onChange} locked={disabled} />}
+          {storage === 'error' ? (
+            <p className="alert error" role="alert">
+              <Icon name="alert" /> <span className="grow">{t('agent.storage.error')}</span>
+              <button type="button" className="link" onClick={onRetryChoices}>{t('sources.retry')}</button>
+            </p>
+          ) : storage !== 'none' && (
+            <AgentStorageTools draft={draft} storage={storage.connection} settings={storage.settings} onChange={onChange}
+              locked={disabled} />
+          )}
           </>
             );
           }}

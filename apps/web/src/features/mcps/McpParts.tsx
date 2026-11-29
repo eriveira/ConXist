@@ -26,9 +26,11 @@ export function McpStatusPill({ status }: { status: McpStatus }) {
  * use. A tool agents use stays ticked until it is turned off in those agents. Names and descriptions are the
  * server's text, shown as text only.
  */
-export function McpToolTable({ server, tools, allowed, busy, fresh, onToggle }: {
+export function McpToolTable({ server, tools, allowed, busy, fresh, onToggle, words }: {
   server: Pick<McpServer, 'name'>; tools: readonly McpTool[]; allowed: ReadonlySet<string>; busy?: string | null;
   fresh?: ReadonlySet<string>; onToggle: (tool: McpTool) => void;
+  /** What a tool that changes things says, when ConXist itself knows what it changes (its storage, ADR 0037). */
+  words?: { changesNote: string; warnBody: string; warnUndo: string };
 }) {
   const t = useT();
   const idBase = useId();
@@ -89,7 +91,7 @@ export function McpToolTable({ server, tools, allowed, busy, fresh, onToggle }: 
                     {fresh?.has(tool.name) && <> <Pill tone="info">{t('mcp.tool.new')}</Pill></>}
                     <span id={`${box}-about`}>
                       {about && <small>{about}</small>}
-                      {!tool.readOnly && <small className="warn">{t('mcp.tool.changesNote')}</small>}
+                      {!tool.readOnly && <small className="warn">{words?.changesNote ?? t('mcp.tool.changesNote')}</small>}
                       {users.length > 0 && allowed.has(tool.name) && (
                         <small>{t('mcp.tool.inUse', { names: users.join(', ') })}</small>
                       )}
@@ -107,8 +109,8 @@ export function McpToolTable({ server, tools, allowed, busy, fresh, onToggle }: 
                         aria-labelledby={`${box}-ask`} aria-describedby={`${box}-ask-body`}>
                         <b id={`${box}-ask`}>{t('mcp.warn.title', { name: tool.name })}</b>
                         <span id={`${box}-ask-body`}>
-                          <span className="tool-ask-text">{t('mcp.warn.body', { server: server.name })}</span>
-                          <span className="tool-ask-text warn"><Icon name="alert" size={14} /> {t('mcp.warn.undo', { server: server.name })}</span>
+                          <span className="tool-ask-text">{words?.warnBody ?? t('mcp.warn.body', { server: server.name })}</span>
+                          <span className="tool-ask-text warn"><Icon name="alert" size={14} /> {words?.warnUndo ?? t('mcp.warn.undo', { server: server.name })}</span>
                         </span>
                         <span className="tool-ask-actions">
                           <button type="button" className="btn sm" onClick={() => answer(tool, false)}>{t('mcp.warn.keep')}</button>

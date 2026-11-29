@@ -7,6 +7,7 @@ import com.conxist.agents.domain.AgentModel;
 import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.McpToolPick;
 import com.conxist.agents.domain.SkillPin;
+import com.conxist.agents.domain.StorageAccess;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -34,7 +35,10 @@ final class JsonAgentDefinitions {
                 definition.tools().stream().map(Enum::name).toList(),
                 model == null ? null : model.provider(), model == null ? null : model.model(),
                 model == null ? null : model.effort().name(),
-                definition.mcpTools().stream().map(pick -> new StoredMcpTool(pick.serverId(), pick.tool())).toList()));
+                definition.mcpTools().stream().map(pick -> new StoredMcpTool(pick.serverId(), pick.tool())).toList(),
+                definition.storage().equals(StorageAccess.NONE) ? null
+                        : new StoredStorage(definition.storage().tools(), definition.storage().read(),
+                                definition.storage().write())));
     }
 
     AgentDefinition read(String text) {
@@ -45,7 +49,9 @@ final class JsonAgentDefinitions {
         }
         Stored stored = (shape == FIRST_SHAPE ? firstShape : json).treeToValue(tree, Stored.class);
         return new AgentDefinition(stored.name(), stored.purpose(), stored.instructions(), pins(stored.skills()),
-                stored.tools().stream().map(AgentTool::valueOf).toList(), model(stored), mcpTools(stored.mcpTools()));
+                stored.tools().stream().map(AgentTool::valueOf).toList(), model(stored), mcpTools(stored.mcpTools()),
+                stored.storage() == null ? StorageAccess.NONE
+                        : new StorageAccess(stored.storage().tools(), stored.storage().read(), stored.storage().write()));
     }
 
     /** Definitions saved before ADR 0017 use no MCP tools. */
@@ -70,9 +76,13 @@ final class JsonAgentDefinitions {
      * @param skills   added after shape 1 was first written; absent in older rows, which read as no skills
      * @param provider added with ADR 0014, with {@code effort}; {@code model} was FAST, BALANCED or THOROUGH before
      * @param mcpTools added with ADR 0017; absent in older rows, which read as none
+     * @param storage  added with ADR 0037; absent in older rows and when the agent uses no storage, read as none
      */
     record Stored(int v, String name, String purpose, String instructions, List<StoredPin> skills, List<String> tools,
-            String provider, String model, String effort, List<StoredMcpTool> mcpTools) {
+            String provider, String model, String effort, List<StoredMcpTool> mcpTools, StoredStorage storage) {
+    }
+
+    record StoredStorage(List<String> tools, List<String> read, List<String> write) {
     }
 
     record StoredMcpTool(UUID serverId, String tool) {

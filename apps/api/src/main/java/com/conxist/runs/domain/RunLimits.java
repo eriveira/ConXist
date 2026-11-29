@@ -3,13 +3,17 @@ package com.conxist.runs.domain;
 import com.conxist.platform.RuleViolation;
 
 /**
- * Where every agent run of a workspace stops, whichever comes first: model turns, seconds and tool calls (ADR 0023).
- * The run loop keeps them, not the prompt.
+ * Where every agent run of a workspace stops, whichever comes first: model turns, seconds and tool calls (ADR 0023),
+ * and how much its agents may write to the workspace's storage in one run: the largest file and the number of files
+ * (ADR 0037). The run loop and the storage tools keep them, not the prompt.
  */
-public record RunLimits(int maxSteps, int timeoutSeconds, int maxToolCalls) {
+public record RunLimits(int maxSteps, int timeoutSeconds, int maxToolCalls, int maxWriteMegabytes, int maxWrites) {
 
     /** What a workspace that never changed its limits uses. */
     public static final RunLimits DEFAULT = new RunLimits(6, 120, 10);
+    /** The upload limit (25 MB): an agent never writes a larger file than a person may upload. */
+    public static final int MAX_WRITE_MEGABYTES = 25;
+    public static final int MAX_WRITES = 100;
     public static final int MAX_STEPS = 20;
     public static final int MIN_TIMEOUT_SECONDS = 10;
     public static final int MAX_TIMEOUT_SECONDS = 600;
@@ -27,5 +31,20 @@ public record RunLimits(int maxSteps, int timeoutSeconds, int maxToolCalls) {
             throw new RuleViolation("run-limits.tool-calls",
                     "Tool calls must be between 0 and " + MAX_TOOL_CALLS + ".");
         }
+        if (maxWriteMegabytes < 1 || maxWriteMegabytes > MAX_WRITE_MEGABYTES) {
+            throw new RuleViolation("run-limits.write-size",
+                    "The largest file must be between 1 and " + MAX_WRITE_MEGABYTES + " MB.");
+        }
+        if (maxWrites < 0 || maxWrites > MAX_WRITES) {
+            throw new RuleViolation("run-limits.writes", "Files per run must be between 0 and " + MAX_WRITES + ".");
+        }
     }
+
+    /** Limits with ConXist's default storage writes. */
+    public RunLimits(int maxSteps, int timeoutSeconds, int maxToolCalls) {
+        this(maxSteps, timeoutSeconds, maxToolCalls, DEFAULT_WRITE_MEGABYTES, DEFAULT_WRITES);
+    }
+
+    private static final int DEFAULT_WRITE_MEGABYTES = 1;
+    private static final int DEFAULT_WRITES = 20;
 }

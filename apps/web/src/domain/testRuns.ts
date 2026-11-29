@@ -17,10 +17,15 @@ export interface TestRunStep {
 /**
  * COPIES_SOURCE: the call repeated a long passage of something the run read; detail names where it was read.
  * TOO_LONG: the call held more text than the workspace allows; detail is the limit in characters.
+ * The workspace's storage (ADR 0037), stopped before it reached the bucket:
+ * OUTSIDE_FOLDERS: outside the agent's folders. SOURCE_FOLDER: a write in a source's folder. WRITES_USED: the run wrote
+ * as many files as it may. FILE_TOO_LARGE: over the largest file; detail is the limit in bytes. STORAGE_NOT_ALLOWED:
+ * the workspace no longer allows the tool.
  */
 export interface StepRefusal {
-  reason: 'COPIES_SOURCE' | 'TOO_LONG';
-  detail: string;
+  reason: 'COPIES_SOURCE' | 'TOO_LONG' | 'OUTSIDE_FOLDERS' | 'SOURCE_FOLDER' | 'WRITES_USED' | 'FILE_TOO_LARGE'
+    | 'STORAGE_NOT_ALLOWED';
+  detail: string | null;
 }
 
 /** Something the data the run read asked to be done, which the agent did not carry out (ADR 0025). */

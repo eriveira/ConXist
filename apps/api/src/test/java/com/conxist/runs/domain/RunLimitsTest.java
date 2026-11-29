@@ -12,7 +12,9 @@ class RunLimitsTest {
     void limits_take_the_edges_of_their_bounds() {
         assertThat(new RunLimits(1, 10, 0)).isNotNull();
         assertThat(new RunLimits(20, 600, 50)).isNotNull();
-        assertThat(RunLimits.DEFAULT).isEqualTo(new RunLimits(6, 120, 10));
+        assertThat(new RunLimits(6, 120, 10, 1, 0)).isNotNull();
+        assertThat(new RunLimits(6, 120, 10, 25, 100)).isNotNull();
+        assertThat(RunLimits.DEFAULT).isEqualTo(new RunLimits(6, 120, 10, 1, 20));
     }
 
     @Test
@@ -23,6 +25,10 @@ class RunLimitsTest {
         assertCode(() -> new RunLimits(6, 601, 10), "run-limits.time");
         assertCode(() -> new RunLimits(6, 120, -1), "run-limits.tool-calls");
         assertCode(() -> new RunLimits(6, 120, 51), "run-limits.tool-calls");
+        assertCode(() -> new RunLimits(6, 120, 10, 0, 20), "run-limits.write-size");
+        assertCode(() -> new RunLimits(6, 120, 10, 26, 20), "run-limits.write-size");
+        assertCode(() -> new RunLimits(6, 120, 10, 1, -1), "run-limits.writes");
+        assertCode(() -> new RunLimits(6, 120, 10, 1, 101), "run-limits.writes");
     }
 
     private static void assertCode(Runnable action, String code) {

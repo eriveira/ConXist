@@ -1,4 +1,6 @@
-import type { IfExists, R2Form, StorageConnection, StorageFileEntry, StorageFolder, StorageText } from '../domain/storage';
+import type {
+  AgentStorageSettings, IfExists, R2Form, StorageConnection, StorageFileEntry, StorageFolder, StorageText, StorageToolId,
+} from '../domain/storage';
 import type {
   CapturedDocument, ConnectedPlaudAccount, DocumentView, PlaudSignIn, Provider, ProviderId, RecorderConnection, SignInStart, Source, SyncResult, SyncRun,
 } from '../domain/model';
@@ -202,6 +204,13 @@ export const api = {
   /** The file as it is kept, for the browser to save. */
   storageDownload: (path: string) => download(`/api/storage/files/download?${new URLSearchParams({ path }).toString()}`),
   /** Puts a file in a folder as it is; ConXist does not read it. */
+  /** What agents may do in the workspace's storage (ADR 0037). */
+  agentStorage: () => request<AgentStorageSettings>('/api/storage/agents'),
+  setAgentStorageTools: (tools: StorageToolId[]) => putJson<AgentStorageSettings>('/api/storage/agents/tools', { tools }),
+  setAgentStorageFolder: (path: string, writable: boolean) =>
+    putJson<AgentStorageSettings>('/api/storage/agents/folders', { path, writable }),
+  removeAgentStorageFolder: (path: string) =>
+    request<AgentStorageSettings>(`/api/storage/agents/folders?${new URLSearchParams({ path }).toString()}`, { method: 'DELETE' }),
   storageUpload: (folder: string, file: File, ifExists: IfExists) => {
     const form = new FormData();
     form.append('file', file);

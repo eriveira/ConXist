@@ -1,5 +1,6 @@
 import type { McpToolPick } from './mcps';
 import type { PinnedSkill, SkillPin } from './skills';
+import type { AgentStorageAccess } from './storage';
 
 export const EFFORTS = ['LOW', 'MEDIUM', 'HIGH'] as const;
 export type Effort = (typeof EFFORTS)[number];
@@ -25,6 +26,8 @@ export interface AgentDefinition {
   tools: string[];
   /** Tools of the workspace's MCP servers (ADR 0017). */
   mcpTools: McpToolPick[];
+  /** Its tools and folders in the workspace's own storage (ADR 0037); absent in older answers, read as none. */
+  storage?: AgentStorageAccess;
   /** Null only for an agent saved before agents picked their own model, until someone picks one. */
   model: AgentModel | null;
 }

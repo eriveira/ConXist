@@ -41,6 +41,7 @@ function api(agent: Agent, routes: Parameters<typeof stubApi>[0] = {}) {
     'GET /api/variables': () => ({ body: [{ id: 'v1', name: 'company_name', value: 'Acme Inc.' }] }),
     'GET /api/test-runs/status': () => ({ body: { ready: true } }),
     [`GET /api/sources/${SOURCE.id}/documents`]: () => ({ body: [] }),
+    'GET /api/storage': () => ({ status: 204, body: null }),
     ...routes,
   });
 }
@@ -477,5 +478,62 @@ describe('AgentPage', () => {
     expect(within(blocked).getByText('1 thing uses this agent.')).toBeInTheDocument();
     expect(within(blocked).getByRole('button', { name: 'Archive instead' })).toBeInTheDocument();
     expect(calls.filter((call) => call.key.startsWith('DELETE'))).toHaveLength(1);
+  });
+
+  it('picks the workspace’s storage tools and folders inside what the workspace allows, and says what is missing', async () => {
+    const calls = api(AGENT, {
+      'GET /api/storage': () => ({ body: { id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme',
+        folder: 'conxist/', place: 'acme/conxist/', accessKeyId: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z',
+        checkedAt: '2026-11-29T10:00:00Z' } }),
+      'GET /api/storage/agents': () => ({ body: {
+        tools: [
+          { tool: 'list_files', allowed: true, changesThings: false, usedBy: [] },
+          { tool: 'read_file', allowed: true, changesThings: false, usedBy: [] },
+          { tool: 'write_file', allowed: true, changesThings: true, usedBy: [] },
+          { tool: 'delete_file', allowed: false, changesThings: true, usedBy: [] },
+        ],
+        folders: [
+          { path: `${SOURCE.id}/`, writable: false, source: 'Specs', usedBy: [] },
+          { path: 'agents/', writable: true, source: null, usedBy: [] },
+        ],
+      } }),
+      [`PUT /api/agents/${ID}/draft`]: (init) => {
+        const { draft } = JSON.parse(String(init?.body)) as { draft: AgentDefinition };
+        return { body: { ...AGENT, revision: 2, draft } };
+      },
+    });
+    const { container } = render(<AgentPage agentId={ID} />);
+    await screen.findByRole('heading', { name: 'Summarizer', level: 1 });
+
+    await userEvent.click(await screen.findByRole('button', { name: /Cloudflare R2/ }));
+    expect(screen.queryByRole('checkbox', { name: /Delete a file/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Read a file/ }));
+    // A storage tool with no folder reaches nothing, so the page says so before it is saved.
+    expect(await screen.findByText(/a tool or folder it picked isn’t allowed any more, or it has a storage tool and no folder/))
+      .toBeInTheDocument();
+    expect(screen.queryByText('May write')).not.toBeInTheDocument();
+
+    const read = screen.getByRole('combobox', { name: 'Add a folder it may read' });
+    await userEvent.type(read, 'contracts/');
+    expect(screen.getByText('Pick a folder inside one the workspace lets agents reach.')).toBeInTheDocument();
+    await userEvent.clear(read);
+    await userEvent.type(read, `${SOURCE.id}{Enter}`);
+    expect(screen.getByRole('list', { name: 'May read' })).toHaveTextContent('Specs');
+
+    await userEvent.click(screen.getByRole('checkbox', { name: /Write a file/ }));
+    const write = screen.getByRole('combobox', { name: 'Add a folder it may write to' });
+    await userEvent.type(write, `${SOURCE.id}/notes`);
+    expect(screen.getByText(/A source’s folder can only be read/)).toBeInTheDocument();
+    await userEvent.clear(write);
+    await userEvent.type(write, 'agents/digests');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Add folder' })[1]);
+    expect(screen.queryByText(/it has a storage tool and no folder/)).not.toBeInTheDocument();
+    expect(screen.getByText(/This run may use Write a file for real/)).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
+    expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.storage).toEqual({
+      tools: ['read_file', 'write_file'], read: [`${SOURCE.id}/`], write: ['agents/digests/'],
+    });
   });
 });

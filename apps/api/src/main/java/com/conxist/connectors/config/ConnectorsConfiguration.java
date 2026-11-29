@@ -25,6 +25,10 @@ import com.conxist.connectors.application.ManageMcpServers;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.connectors.application.BrowseStorage;
 import com.conxist.connectors.application.ManageStorage;
+import com.conxist.connectors.application.AgentStorageRepository;
+import com.conxist.connectors.application.AllowedAgentStorage;
+import com.conxist.connectors.application.ManageAgentStorage;
+import com.conxist.connectors.application.StorageForAgents;
 import com.conxist.connectors.application.McpCatalogue;
 import com.conxist.connectors.application.McpConnections;
 import com.conxist.connectors.application.KeepThroughPlaud;
@@ -166,8 +170,30 @@ class ConnectorsConfiguration {
     /** Settings › Connections' storage, and where other modules keep files ({@code WorkspaceStorage}). */
     @Bean
     ManageStorage manageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace,
+            Clock clock, AgentBriefs agents) {
+        return new ManageStorage(connections, objects, workspace, clock, agents);
+    }
+
+    /** What the workspace lets agents do in its storage now; answers the agents module too (ADR 0037). */
+    @Bean
+    AllowedAgentStorage allowedAgentStorage(AgentStorageRepository settings, StorageRepository connections,
+            StoredFileLabels labels, CurrentWorkspace workspace) {
+        return new AllowedAgentStorage(settings, connections, labels, workspace);
+    }
+
+    /** Settings › Connections › storage: the tools and folders agents may use (ADR 0037). */
+    @Bean
+    ManageAgentStorage manageAgentStorage(AgentStorageRepository settings, AllowedAgentStorage allowed,
+            StorageRepository connections, StoredFileLabels labels, AgentBriefs agents, CurrentWorkspace workspace,
             Clock clock) {
-        return new ManageStorage(connections, objects, workspace, clock);
+        return new ManageAgentStorage(settings, allowed, connections, labels, agents, workspace, clock);
+    }
+
+    /** The storage as a tool of agents' runs (ADR 0037). */
+    @Bean
+    StorageForAgents agentFiles(AllowedAgentStorage allowed, AgentStorageRepository settings,
+            StorageRepository connections, BrowseStorage storage, CurrentWorkspace workspace) {
+        return new StorageForAgents(allowed, settings, connections, storage, workspace);
     }
 
     /** The storage explorer in Sources (ADR 0036); uploads it keeps as they are have the same limit as Capture's. */

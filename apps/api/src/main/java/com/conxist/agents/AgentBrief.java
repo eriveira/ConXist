@@ -15,6 +15,8 @@ import java.util.UUID;
  * @param archived  whether the agent is archived; a run refuses it
  * @param mcpTools  the tools of the workspace's MCP servers the agent may use (ADR 0017); a run offers only those the
  *                  workspace still allows
+ * @param storage   the storage tools and folders the agent picked (ADR 0037); a run offers and reaches only what the
+ *                  workspace still allows
  */
 public record AgentBrief(
         UUID id,
@@ -28,9 +30,11 @@ public record AgentBrief(
         List<Skill> skills,
         List<String> problems,
         boolean archived,
-        List<McpTool> mcpTools) {
+        List<McpTool> mcpTools,
+        Storage storage) {
 
     public AgentBrief {
+        storage = storage == null ? Storage.NONE : storage;
         mcpTools = List.copyOf(mcpTools);
         tools = List.copyOf(tools);
         skills = List.copyOf(skills);
@@ -40,7 +44,32 @@ public record AgentBrief(
     /** A brief without MCP tools. */
     public AgentBrief(UUID id, String name, String purpose, String instructions, List<String> tools, String provider,
             String model, String effort, List<Skill> skills, List<String> problems, boolean archived) {
-        this(id, name, purpose, instructions, tools, provider, model, effort, skills, problems, archived, List.of());
+        this(id, name, purpose, instructions, tools, provider, model, effort, skills, problems, archived, List.of(),
+                Storage.NONE);
+    }
+
+    /** A brief that uses no storage. */
+    public AgentBrief(UUID id, String name, String purpose, String instructions, List<String> tools, String provider,
+            String model, String effort, List<Skill> skills, List<String> problems, boolean archived,
+            List<McpTool> mcpTools) {
+        this(id, name, purpose, instructions, tools, provider, model, effort, skills, problems, archived, mcpTools,
+                Storage.NONE);
+    }
+
+    /**
+     * @param tools such as {@code read_file}
+     * @param read  the folders it may read, relative to the workspace's folder and ending in {@code /}
+     * @param write the folders it may write to; it may read them too
+     */
+    public record Storage(List<String> tools, List<String> read, List<String> write) {
+
+        public static final Storage NONE = new Storage(List.of(), List.of(), List.of());
+
+        public Storage {
+            tools = List.copyOf(tools);
+            read = List.copyOf(read);
+            write = List.copyOf(write);
+        }
     }
 
     /** A tool of an MCP server: the server's id and the tool's name as the server lists it. */

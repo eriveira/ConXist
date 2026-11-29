@@ -18,6 +18,7 @@ import com.conxist.agents.domain.AgentDefinition;
 import com.conxist.agents.domain.AgentModel;
 import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.McpToolPick;
+import com.conxist.agents.domain.StorageAccess;
 import com.conxist.agents.domain.AgentVersion;
 import com.conxist.agents.domain.SkillPin;
 import jakarta.validation.Valid;
@@ -154,7 +155,8 @@ class AgentsController {
             @Size(max = MAX_LIST_INPUT) List<@Valid SkillPinBody> skills,
             @Size(max = MAX_LIST_INPUT) List<AgentTool> tools,
             @Valid ModelBody model,
-            @Size(max = MAX_LIST_INPUT) List<@Valid McpToolBody> mcpTools) {
+            @Size(max = MAX_LIST_INPUT) List<@Valid McpToolBody> mcpTools,
+            @Valid StorageBody storage) {
 
         AgentDefinition toDefinition() {
             List<SkillPin> pins = skills == null ? null
@@ -163,8 +165,15 @@ class AgentsController {
             AgentModel picked = model == null ? null : new AgentModel(model.provider(), model.model(), model.effort());
             return new AgentDefinition(name, purpose, instructions, pins, tools, picked, mcpTools == null ? null
                     : mcpTools.stream().map(tool -> tool == null ? null : new McpToolPick(tool.serverId(), tool.tool()))
-                            .toList());
+                            .toList(),
+                    storage == null ? null : new StorageAccess(storage.tools(), storage.read(), storage.write()));
         }
+    }
+
+    /** The storage tools and folders the agent picked (ADR 0037). */
+    record StorageBody(@Size(max = MAX_LIST_INPUT) List<@Size(max = MAX_LINE_INPUT) String> tools,
+            @Size(max = MAX_LIST_INPUT) List<@Size(max = StorageAccess.MAX_FOLDER_LENGTH) String> read,
+            @Size(max = MAX_LIST_INPUT) List<@Size(max = StorageAccess.MAX_FOLDER_LENGTH) String> write) {
     }
 
     record ModelBody(@Size(max = AgentModel.MAX_NAME_LENGTH) String provider,

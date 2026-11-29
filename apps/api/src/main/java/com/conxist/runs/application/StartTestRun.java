@@ -11,6 +11,7 @@ import com.conxist.platform.WorkspaceVariables;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 import com.conxist.runs.domain.Guardrails;
+import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunPrompt;
 
 /**
@@ -119,11 +120,12 @@ public final class StartTestRun {
     /** Runs the agent on the meeting or text in ConXist's run loop, which keeps the limits and the checks. */
     private TestRunResult start(AgentBrief agent, MeetingLibrary.Text meeting, LlmProviders.Call call) {
         Guardrails rules = guardrails.current();
-        RunTools.Scope scope = new RunTools.Scope(agent.tools(), tools.mcpTools(agent));
+        RunLimits runLimits = limits.current();
+        RunTools.Scope scope = tools.scopeFor(agent, runLimits);
         String system = RunPrompt.system(agent, ToolLoop.descriptions(tools, scope), variables.of(workspace.id()),
                 rules);
         ToolLoop.Ended ended = new ToolLoop(new ToolLoop.Setup("agent " + agent.id(), "meeting " + meeting.id(),
-                workspace.id(), call, limits.current(), rules, scope, system, List.of(),
+                workspace.id(), call, runLimits, rules, scope, system, List.of(),
                 RunPrompt.firstMessage(meeting.title(), meeting.text()), meeting.text(), List.of(),
                 RunPrompt.version(rules)), tools, clock).run();
         return new TestRunResult(agent.id(), ended.outcome(), call.choice().effort().name(), call.choice().id(),

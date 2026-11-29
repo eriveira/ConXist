@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import type { CapturedDocument, Source } from '../../domain/model';
+import { sizeOf } from '../../domain/storage';
 import {
   type FoundRequest, type StepRefusal, type TestRunResult, type TestRunStep, firstChoice, runChoiceGroups,
 } from '../../domain/testRuns';
@@ -267,9 +268,17 @@ function RequestsFound({ id, requests }: { id: string; requests: FoundRequest[] 
 function refusalText(t: Translate, refusal: StepRefusal, language: string): string {
   if (refusal.reason === 'TOO_LONG') {
     const limit = Number(refusal.detail);
-    return t('run.refused.TOO_LONG', { limit: Number.isFinite(limit) ? new Intl.NumberFormat(language).format(limit) : refusal.detail });
+    return t('run.refused.TOO_LONG', { limit: Number.isFinite(limit) ? new Intl.NumberFormat(language).format(limit) : refusal.detail ?? '' });
   }
-  if (refusal.reason === 'COPIES_SOURCE') return t('run.refused.COPIES_SOURCE', { place: refusal.detail });
+  if (refusal.reason === 'COPIES_SOURCE') return t('run.refused.COPIES_SOURCE', { place: refusal.detail ?? '' });
+  if (refusal.reason === 'FILE_TOO_LARGE') {
+    const bytes = Number(refusal.detail);
+    return t('run.refused.FILE_TOO_LARGE', { size: Number.isFinite(bytes) ? sizeOf(bytes, language) : refusal.detail ?? '' });
+  }
+  if (refusal.reason === 'OUTSIDE_FOLDERS' || refusal.reason === 'SOURCE_FOLDER' || refusal.reason === 'WRITES_USED'
+    || refusal.reason === 'STORAGE_NOT_ALLOWED') {
+    return t(`run.refused.${refusal.reason}`);
+  }
   return t('run.refused.other');
 }
 

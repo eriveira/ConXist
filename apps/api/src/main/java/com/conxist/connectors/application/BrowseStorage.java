@@ -187,6 +187,50 @@ public final class BrowseStorage {
         return new FileEntry(StoragePath.nameOf(finalPath), finalPath, content.length, null, null);
     }
 
+    /**
+     * Writes a file for an agent (ADR 0037), replacing one at that path, and says whether it did. The caller checked
+     * the agent may write there; this still never writes in ConXist's own folder or over a file a document holds.
+     */
+    public boolean write(String rawPath, byte[] content) {
+        String path = StoragePath.file(rawPath);
+        StoragePath.name(StoragePath.nameOf(path));
+        if (StoragePath.reserved(path)) {
+            throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
+        }
+        Place place = place();
+        if (heldByDocument(place, path)) {
+            throw new InvalidStorage("source-file", "That file belongs to a source, so it can't be replaced here.");
+        }
+        boolean replaced = exists(place, path);
+        call(() -> {
+            objects.put(place.bucket(), key(place, path), content);
+            return null;
+        }, Step.PUT);
+        log.info("Workspace {}: an agent wrote a file in its storage {} ({} bytes)", place.workspaceId(),
+                place.connection().id(), content.length);
+        return replaced;
+    }
+
+    /** Removes a file for an agent (ADR 0037); never in ConXist's own folder or a file a document holds. */
+    public void remove(String rawPath) {
+        String path = StoragePath.file(rawPath);
+        if (StoragePath.reserved(path)) {
+            throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
+        }
+        Place place = place();
+        if (heldByDocument(place, path)) {
+            throw new InvalidStorage("source-file", "That file belongs to a source, so it can't be deleted here.");
+        }
+        if (!exists(place, path)) {
+            throw new FileGone();
+        }
+        call(() -> {
+            objects.delete(place.bucket(), key(place, path));
+            return null;
+        }, Step.DELETE);
+        log.info("Workspace {}: an agent deleted a file in its storage {}", place.workspaceId(), place.connection().id());
+    }
+
     private String freeName(Place place, String folder, String name) {
         int dot = name.lastIndexOf('.');
         String stem = dot > 0 ? name.substring(0, dot) : name;
@@ -297,7 +341,7 @@ public final class BrowseStorage {
         return new Place(workspaceId, connection, ManageStorage.bucket(connection, secret));
     }
 
-    private enum Step { LIST, HEAD, GET, PUT }
+    private enum Step { LIST, HEAD, GET, PUT, DELETE }
 
     private interface Call<T> {
         T run();

@@ -149,8 +149,15 @@ does not show it for now, owner decision 2026-11-17).
   file linked to its document through the port `StoredFileLabels` (Capture answers it). A file shows the text ConXist
   read, or a text file's own first 200 KB, as plain text; any file downloads. Upload: into a source (through Capture) or
   "Only in the bucket" (not read, agents don't see it), Replace or Keep both on a taken name. `.conxist/` is kept for
-  memories and knowledge and never written from the explorer. Agents using the bucket (folder scope, write limits) are
-  the next step.
+  memories and knowledge and never written from the explorer.
+- Storage for agents (ADR 0037, owner 2026-11-29): four storage tools (`StorageTool`: List files and Read a file start
+  allowed, Write a file and Delete a file are ticked after a warning) set on the storage card's Agents page
+  (`#/settings/mcps/storage`, V35 `storage_agent_tools`), with the folders agents may reach (`storage_agent_folders`, a
+  source's folder read only, never `.conxist/`). Each agent picks its tools and read and write folders inside those
+  (`AgentDefinition.storage`); every call is checked again (`StorageForAgents` through the port `AgentFiles`,
+  `StorageReach`). Run limits add the largest file (1 to 25 MB) and files per run (0 to 100). Writes to the workspace's
+  own bucket are not outside calls, so the copy guard does not check them; Try it shows refusals. What an agent uses
+  can't be unticked, removed or disconnected.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

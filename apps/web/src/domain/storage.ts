@@ -127,3 +127,71 @@ export function sizeOf(bytes: number, language: string): string {
   if (bytes < 1024 * 1024) return format(bytes / 1024, 'KB');
   return format(bytes / (1024 * 1024), 'MB');
 }
+
+/** The storage tools agents may use (ADR 0037), by the names the workspace ticks them under. */
+export const STORAGE_TOOLS = ['list_files', 'read_file', 'write_file', 'delete_file'] as const;
+export type StorageToolId = (typeof STORAGE_TOOLS)[number];
+
+/** A storage tool in Settings: whether agents may use it, and which agents do. */
+export interface AgentStorageTool {
+  tool: StorageToolId;
+  allowed: boolean;
+  changesThings: boolean;
+  usedBy: string[];
+}
+
+/** A folder agents may reach: the most any agent gets. {@code source} names the source whose folder it is. */
+export interface AgentStorageFolder {
+  path: string;
+  writable: boolean;
+  source: string | null;
+  usedBy: string[];
+}
+
+export interface AgentStorageSettings {
+  tools: AgentStorageTool[];
+  folders: AgentStorageFolder[];
+}
+
+/** What an agent picked in its workspace's storage: tools, and the folders it reads and writes. */
+export interface AgentStorageAccess {
+  tools: StorageToolId[];
+  read: string[];
+  write: string[];
+}
+
+export const NO_STORAGE: AgentStorageAccess = { tools: [], read: [], write: [] };
+
+/** A folder as a person types it: no leading or doubled slashes, ending in one. Empty when nothing is left. */
+export function folderPath(typed: string): string {
+  const parts = typed.trim().split('/').map((part) => part.trim()).filter((part) => part.length > 0);
+  return parts.length === 0 ? '' : `${parts.join('/')}/`;
+}
+
+/** Whether the workspace lets agents reach this folder; to write, write in it (ADR 0037). Mirrors the API's check. */
+export function storageReaches(settings: AgentStorageSettings, folder: string, write: boolean): boolean {
+  if (!folder.endsWith('/') || folder.startsWith(RESERVED_FOLDER)) return false;
+  return settings.folders.some((allowed) => folder.startsWith(allowed.path)
+    && (!write || (allowed.writable && !settings.folders.some((each) => each.source && folder.startsWith(each.path)))));
+}
+
+/**
+ * Whether the workspace still allows what the agent picked: every tool, and every folder. A tool needs a folder to use
+ * it on. The API says the same as the problem "storage-unavailable".
+ */
+export function storagePicksAllowed(settings: AgentStorageSettings, access: AgentStorageAccess): boolean {
+  const folders = [...access.read, ...access.write];
+  if (access.tools.length === 0) return folders.length === 0;
+  const allowed = new Set(settings.tools.filter((tool) => tool.allowed).map((tool) => tool.tool));
+  return folders.length > 0 && access.tools.every((tool) => allowed.has(tool))
+    && access.read.every((folder) => storageReaches(settings, folder, false))
+    && access.write.every((folder) => storageReaches(settings, folder, true));
+}
+
+/** A folder as a person reads it: a source's folder by the source's name, else its path. */
+export function storageFolderLabel(settings: AgentStorageSettings, path: string): string {
+  const source = settings.folders.find((folder) => folder.source && path.startsWith(folder.path));
+  if (!source?.source) return path;
+  const rest = path.slice(source.path.length);
+  return rest ? `${source.source} › ${rest}` : source.source;
+}
