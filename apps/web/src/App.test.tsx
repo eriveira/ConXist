@@ -14,6 +14,7 @@ function api(workspaces: object[], routes: Parameters<typeof stubApi>[0] = {}) {
     'GET /api/sources': () => ({ body: [] }),
     'GET /api/agents': () => ({ body: [] }),
     'GET /api/recorders/plaud/connections': () => ({ body: [] }),
+    'GET /api/mcps': () => ({ body: [] }),
     ...routes,
   });
 }
@@ -48,7 +49,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Agents', level: 1 });
 
     const menu = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Agents', 'Skills']);
+    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Agents', 'Skills', 'Sources']);
     expect(within(menu).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 
     await userEvent.click(within(menu).getByRole('link', { name: 'Home' }));
@@ -65,13 +66,17 @@ describe('App', () => {
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('leaves Sources out of the menu while its address still opens it', async () => {
-    window.location.hash = '#/sources';
+  it('opens Sources from the menu, with what ConXist keeps and what it reads live', async () => {
     api([ACME]);
     render(<App />);
+    await screen.findByRole('heading', { name: 'Agents', level: 1 });
 
+    const menu = screen.getByRole('navigation', { name: 'Main' });
+    await userEvent.click(within(menu).getByRole('link', { name: 'Sources' }));
     expect(await screen.findByRole('heading', { name: 'Sources', level: 1 })).toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Main' })).queryByRole('link', { name: 'Sources' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: 'Sources' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('heading', { name: 'Kept in ConXist', level: 2 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'From MCPs', level: 2 })).toBeInTheDocument();
   });
 
   it('opens Skills from the menu, and keeps Skills marked on its page', async () => {

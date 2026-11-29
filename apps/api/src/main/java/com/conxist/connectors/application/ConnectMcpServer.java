@@ -30,15 +30,17 @@ public final class ConnectMcpServer {
     private final McpConnections connections;
     private final McpServerRepository servers;
     private final McpServerViews views;
+    private final McpCatalogue catalogue;
     private final CurrentWorkspace workspace;
     private final SecureRandom random = new SecureRandom();
 
     public ConnectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, CurrentWorkspace workspace) {
+            McpServerViews views, McpCatalogue catalogue, CurrentWorkspace workspace) {
         this.gateway = gateway;
         this.connections = connections;
         this.servers = servers;
         this.views = views;
+        this.catalogue = catalogue;
         this.workspace = workspace;
     }
 
@@ -50,6 +52,9 @@ public final class ConnectMcpServer {
     public McpViews.ConnectionView start(String address, String token, UUID serverId) {
         UUID workspaceId = workspace.id();
         URI uri = serverId == null ? checked(address) : server(workspaceId, serverId).address();
+        if (serverId == null && !catalogue.allows(uri)) {
+            throw new InvalidMcp("not-supported", "ConXist connects only to the MCP servers in its list for now.");
+        }
         Optional<String> pasted = pastedToken(token);
         Connection started = new Connection(UUID.randomUUID(), workspaceId, serverId, uri, Status.FAILED, null, null,
                 null, null, null, null, null, connections.now());

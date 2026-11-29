@@ -1,10 +1,10 @@
 /** The words of Settings › MCPs and of MCP tools on an agent's page (ADR 0017). */
 export const mcpEn = {
   'settings.mcps': 'MCPs',
-  'mcp.lead': 'MCP servers your team or a vendor runs. Agents only get the tools you allow. Tools that change things start off and ask before you allow them.',
+  'mcp.lead': 'MCP servers your agents can use, from the list ConXist supports. Agents only get the tools you allow. Tools that change things start off and ask before you allow them. Each one also shows in Sources.',
   'mcp.add': 'Add',
   'mcp.empty.title': 'No MCPs yet',
-  'mcp.empty.body': 'Add an MCP server your team or a vendor runs, then choose which of its tools your agents may use. ConXist’s own tools are always there.',
+  'mcp.empty.body': 'Add a server from the list ConXist supports, then choose which of its tools your agents may use. ConXist’s own tools are always there.',
   'mcp.status.WORKS': 'Connected',
   'mcp.status.SIGN_IN_NEEDED': 'Sign in again',
   'mcp.status.UNREACHABLE': 'Not answering',
@@ -154,10 +154,10 @@ export const mcpEn = {
 
 export const mcpEs: Record<keyof typeof mcpEn, string> = {
   'settings.mcps': 'MCPs',
-  'mcp.lead': 'Servidores MCP que gestiona tu equipo o un proveedor. Los agentes solo reciben las herramientas que permites. Las que cambian cosas empiezan desactivadas y preguntan antes de permitirlas.',
+  'mcp.lead': 'Servidores MCP que pueden usar tus agentes, de la lista que ConXist admite. Los agentes solo reciben las herramientas que permites. Las que cambian cosas empiezan desactivadas y preguntan antes de permitirlas. Cada uno aparece también en Fuentes.',
   'mcp.add': 'Añadir',
   'mcp.empty.title': 'Aún no hay MCPs',
-  'mcp.empty.body': 'Añade un servidor MCP que gestione tu equipo o un proveedor y elige qué herramientas pueden usar tus agentes. Las herramientas de ConXist siempre están.',
+  'mcp.empty.body': 'Añade un servidor de la lista que ConXist admite y elige qué herramientas pueden usar tus agentes. Las herramientas de ConXist siempre están.',
   'mcp.status.WORKS': 'Conectado',
   'mcp.status.SIGN_IN_NEEDED': 'Vuelve a iniciar sesión',
   'mcp.status.UNREACHABLE': 'No responde',

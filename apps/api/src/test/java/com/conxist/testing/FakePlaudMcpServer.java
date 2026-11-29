@@ -224,7 +224,12 @@ public final class FakePlaudMcpServer implements AutoCloseable {
         if (method.equals("initialize")) {
             exchange.getResponseHeaders().set("Mcp-Session-Id", UUID.randomUUID().toString());
             result = Map.of("protocolVersion", request.path("params").path("protocolVersion").asString(),
-                    "capabilities", Map.of("tools", Map.of()), "serverInfo", Map.of("name", "fake-plaud", "version", "1"));
+                    "capabilities", Map.of("tools", Map.of()), "serverInfo", Map.of("name", "fake-plaud", "title", "Plaud", "version", "1"));
+        } else if (method.equals("tools/list")) {
+            result = Map.of("tools", List.of(readTool("get_current_user", "Who is signed in."),
+                    readTool("list_files", "Lists recordings, newest first."),
+                    readTool("get_transcript", "Reads a recording's transcript."),
+                    readTool("get_note", "Reads a recording's summary and notes.")));
         } else if (method.equals("tools/call")) {
             result = Map.of("content", List.of(Map.of("type", "text",
                     "text", tool(request.path("params").path("name").asString(""), request.path("params").path("arguments")))));
@@ -246,6 +251,12 @@ public final class FakePlaudMcpServer implements AutoCloseable {
             case "get_note" -> notes(arguments.path("file_id").asString(""));
             default -> "Unknown tool";
         };
+    }
+
+    private static Map<String, Object> readTool(String name, String description) {
+        return Map.of("name", name, "description", description,
+                "inputSchema", Map.of("type", "object", "properties", Map.of()),
+                "annotations", Map.of("readOnlyHint", true));
     }
 
     private Map<String, Object> files(JsonNode arguments) {

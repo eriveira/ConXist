@@ -56,6 +56,11 @@ public final class ManageMcpServers {
                 .map(server -> views.server(server, uses.getOrDefault(server.id(), Map.of()))).toList();
     }
 
+    /** The servers ConXist supports, for the Add list (ADR 0030). */
+    public McpViews.CatalogueView catalogue() {
+        return views.catalogue(servers.findAll(workspace.id()));
+    }
+
     public McpViews.ServerView get(UUID serverId) {
         return views.server(load(serverId));
     }

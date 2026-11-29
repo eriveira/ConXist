@@ -73,6 +73,8 @@ public class FakePlaudConfiguration {
             // The fake MCP servers run on this computer, over plain http.
             registry.add("conxist.connectors.allow-loopback", () -> "true");
             registry.add("conxist.connectors.favicon-service", () -> "false");
+            // Plaud is the server ConXist supports first (ADR 0030): here, the fake one.
+            registry.add("conxist.connectors.plaud-address", () -> mcp.mcpUrl().toString());
         };
     }
 }

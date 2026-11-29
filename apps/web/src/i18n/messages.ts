@@ -11,6 +11,7 @@ import { mcpEn, mcpEs } from './mcpMessages';
 import { integrationEn, integrationEs } from './integrationMessages';
 import { guardrailsEn, guardrailsEs } from './guardrailsMessages';
 import { tugaEn, tugaEs } from './tugaMessages';
+import { browseEn, browseEs } from './browseMessages';
 import { draftingEn, draftingEs } from './draftingMessages';
 
 const en = {
@@ -19,7 +20,7 @@ const en = {
   ...editEn,
   ...shellEn,
   ...agentEn,
-  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...draftingEn,
+  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...browseEn, ...draftingEn,
   'app.theme': 'Theme',
   'app.theme.system': 'System',
   'app.theme.light': 'Light', 'app.theme.dark': 'Dark',
@@ -212,7 +213,7 @@ const es: Messages = {
   ...editEs,
   ...shellEs,
   ...agentEs,
-  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...draftingEs,
+  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...browseEs, ...draftingEs,
   'app.theme': 'Tema',
   'app.theme.system': 'Sistema',
   'app.theme.light': 'Claro', 'app.theme.dark': 'Oscuro',

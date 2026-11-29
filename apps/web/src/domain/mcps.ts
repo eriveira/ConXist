@@ -35,6 +35,24 @@ export interface McpServer {
   tools: McpTool[];
   addedAt: string;
   checkedAt: string;
+  /** The view Sources shows for it, such as 'plaud' (ADR 0030); null when ConXist has none, so it only serves agents. */
+  view: string | null;
+}
+
+/** A server in the Add list: one ConXist supports, with its own view in Sources (ADR 0030). */
+export interface SupportedServer {
+  id: string;
+  name: string;
+  group: 'SOURCES';
+  address: string;
+  /** This workspace's server at that address, when it was added already. */
+  serverId: string | null;
+}
+
+export interface McpCatalogue {
+  servers: SupportedServer[];
+  /** Whether a person may also add any server by its address (on hold since ADR 0030). */
+  ownServers: boolean;
 }
 
 /** A logo a person chose: by its address (fetched once), or a file they uploaded (no address). ConXist keeps a copy. */

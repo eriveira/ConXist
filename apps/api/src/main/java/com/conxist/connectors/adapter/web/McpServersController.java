@@ -46,6 +46,12 @@ class McpServersController {
         return servers.list();
     }
 
+    /** The servers ConXist supports, for the Add list (ADR 0030). */
+    @GetMapping("/supported")
+    McpViews.CatalogueView supported() {
+        return servers.catalogue();
+    }
+
     /** Checks the address and finds how to sign in; with a token, checks the token. */
     @PostMapping("/connections")
     ResponseEntity<McpViews.ConnectionView> start(@Valid @RequestBody ConnectionRequest request) {

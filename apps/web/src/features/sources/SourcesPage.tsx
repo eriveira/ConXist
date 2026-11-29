@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
+import type { McpServer } from '../../domain/mcps';
 import type { Provider, Source } from '../../domain/model';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
@@ -9,6 +10,8 @@ import { PlaudDialog } from '../add-source/PlaudDialog';
 import { SignInAgainDialog } from '../add-source/SignInAgainDialog';
 import { providerName } from '../add-source/providerText';
 import { UploadDialog } from '../add-source/UploadDialog';
+import { settingsHref } from '../../navigation';
+import { McpSourceCard } from './McpSourceCard';
 import { SourceCard } from './SourceCard';
 import { useWorkspace } from './useWorkspace';
 
@@ -20,10 +23,19 @@ type OpenDialog =
 /** How often "Checked 2 min ago" is brought up to date while the page is open. */
 const CLOCK_TICK_MS = 30_000;
 
-/** The Sources page: every connected source as a card, oldest first, and the Add source menu. */
+/**
+ * The Sources page: what the workspace reads. Sources ConXist keeps a copy of, oldest first with the Add source menu,
+ * then the MCP servers it reads live, each with its own view when ConXist has one (ADR 0030).
+ */
 export function SourcesPage() {
   const t = useT();
   const { state, retry, refresh } = useWorkspace();
+  const [mcps, setMcps] = useState<McpServer[] | 'loading' | 'error'>('loading');
+  const loadMcps = () => {
+    setMcps('loading');
+    api.mcps().then((servers) => setMcps([...servers].sort((a, b) => a.name.localeCompare(b.name))), () => setMcps('error'));
+  };
+  useEffect(loadMcps, []);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [syncing, setSyncing] = useState<string | null>(null);
@@ -81,6 +93,8 @@ export function SourcesPage() {
         <AddMenu providers={state.providers} onChoose={chooseProvider} open={addMenuOpen} onOpenChange={setAddMenuOpen} />
         <p>{t('sources.lead')}</p>
       </div>
+      <section className="src-group" aria-labelledby="sources-kept">
+      <div className="src-group-h"><h2 id="sources-kept">{t('sources.kept.title')}</h2><p>{t('sources.kept.lead')}</p></div>
       {sources.length === 0 ? (
         <button type="button" className="empty empty-action" aria-haspopup="true" aria-expanded={addMenuOpen}
           onClick={() => setAddMenuOpen(true)}>
@@ -108,6 +122,25 @@ export function SourcesPage() {
           ))}
         </div>
       )}
+      </section>
+      <section className="src-group" aria-labelledby="sources-live">
+        <div className="src-group-h"><h2 id="sources-live">{t('sources.live.title')}</h2><p>{t('sources.live.lead')}</p></div>
+        {mcps === 'loading' && <p className="muted" role="status"><Icon name="sync" size={16} /> {t('sources.loading')}</p>}
+        {mcps === 'error' && (
+          <p className="alert error" role="alert">
+            <Icon name="alert" size={18} /><span className="grow">{t('sources.error.title')}</span>
+            <button type="button" className="btn sm" onClick={loadMcps}>{t('sources.retry')}</button>
+          </p>
+        )}
+        {Array.isArray(mcps) && mcps.length === 0 && (
+          <p className="src-live-empty">
+            {t('sources.live.empty')} <a href={settingsHref('mcps')}>{t('sources.live.add')}</a>
+          </p>
+        )}
+        {Array.isArray(mcps) && mcps.length > 0 && (
+          <div className="grid">{mcps.map((server) => <McpSourceCard key={server.id} server={server} />)}</div>
+        )}
+      </section>
       {dialog?.kind === 'upload' && (
         <UploadDialog existing={dialog.existing} onClose={() => setDialog(null)} onCaptured={refresh} />
       )}

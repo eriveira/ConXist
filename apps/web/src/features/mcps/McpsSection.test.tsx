@@ -20,7 +20,7 @@ const ready = (overrides: Partial<McpConnection> = {}): McpConnection => ({
 const SERVER: McpServer = {
   id: SERVER_ID, name: 'Acme Docs', address: 'https://mcp.acme.test/mcp', auth: 'OAUTH', icon: ICON, logo: null, status: 'WORKS',
   tools: [tool('search_docs', true, true, ['Researcher']), tool('get_doc', true, true), tool('create_doc', false)],
-  addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z',
+  addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z', view: null,
 };
 
 function open(hash: string) {
@@ -39,6 +39,7 @@ describe('Settings › MCPs', () => {
 
   it('adds a public server with its read tools ticked, and asks first before a tool that changes things', async () => {
     const calls = stubApi({
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
       'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': () => ({ body: ready() }),
       'POST /api/mcps': (init) => ({ status: 201, body: {
@@ -50,6 +51,7 @@ describe('Settings › MCPs', () => {
     expect(await screen.findByRole('heading', { name: 'No MCPs yet' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Your own server/ }));
     await userEvent.type(within(dialog).getByLabelText('Server address'), 'https://mcp.acme.test/mcp');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
 
@@ -90,12 +92,14 @@ describe('Settings › MCPs', () => {
 
   it('says what is wrong with an address, before and after asking the server', async () => {
     stubApi({
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
       'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': () => ({ status: 422, body: { code: 'mcp.address-private', detail: 'private' } }),
     });
     open('#/settings/mcps');
     await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Your own server/ }));
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Type the server’s address.');
@@ -111,6 +115,7 @@ describe('Settings › MCPs', () => {
   it('signs in on the server’s own page, or with a token when it asks for one', async () => {
     let polls = 0;
     const calls = stubApi({
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
       'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': (init) => {
         const body = JSON.parse(String(init?.body)) as { token?: string };
@@ -124,6 +129,7 @@ describe('Settings › MCPs', () => {
     open('#/settings/mcps');
     await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Your own server/ }));
     await userEvent.type(within(dialog).getByLabelText('Server address'), 'https://mcp.acme.test/mcp');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
 
@@ -139,6 +145,7 @@ describe('Settings › MCPs', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     const again = screen.getByRole('dialog', { name: 'Add an MCP' });
+    await userEvent.click(await within(again).findByRole('button', { name: /Your own server/ }));
     await userEvent.type(within(again).getByLabelText('Server address'), 'https://mcp.acme.test/mcp');
     await userEvent.click(within(again).getByRole('button', { name: 'Next' }));
     await userEvent.click(await within(again).findByRole('button', { name: 'Use a token instead' }));
@@ -150,18 +157,21 @@ describe('Settings › MCPs', () => {
 
   it('goes back to the address, and offers to try again when a server has no tools', async () => {
     stubApi({
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
       'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': () => ({ body: ready({ tools: [] }) }),
     });
     open('#/settings/mcps');
     await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Your own server/ }));
     await userEvent.type(within(dialog).getByLabelText('Server address'), 'https://mcp.acme.test/mcp');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
 
     expect(await within(dialog).findByText(/offers no tools agents can use yet/)).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Retry' })).toBeEnabled();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Back' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /Your own server/ }));
     expect(within(dialog).getByLabelText('Server address')).toHaveValue('https://mcp.acme.test/mcp');
   });
 
@@ -249,5 +259,44 @@ describe('Settings › MCPs', () => {
     await userEvent.upload(input, new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' }));
     expect(await screen.findByText('Your uploaded logo. ConXist keeps its own copy.')).toBeInTheDocument();
     expect(String(bodyOf(calls, `PUT /api/mcps/${SERVER_ID}/logo`).image)).toMatch(/^data:image\/png;base64,/);
+  });
+
+  it('adds a server from the list ConXist supports, and links one already added', async () => {
+    const PLAUD_ADDRESS = 'https://mcp.plaud.ai/mcp';
+    const supported = { id: 'plaud', name: 'Plaud', group: 'SOURCES', address: PLAUD_ADDRESS };
+    const calls = stubApi({
+      'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/mcps/supported': () => ({ body: { servers: [{ ...supported, serverId: null }], ownServers: false } }),
+      'POST /api/mcps/connections': () => ({ body: ready({ suggestedName: 'Plaud', tools: [tool('list_files', true)] }) }),
+      'POST /api/mcps': () => ({ status: 201, body: { ...SERVER, name: 'Plaud', address: PLAUD_ADDRESS, view: 'plaud' } }),
+    });
+    const { container } = open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    const sources = await within(dialog).findByRole('region', { name: 'Sources' });
+    expect(within(dialog).queryByLabelText('Server address')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: /Your own server/ })).not.toBeInTheDocument();
+    expect(await accessibilityViolations(container.ownerDocument.body)).toEqual([]);
+
+    await userEvent.click(within(sources).getByRole('button', { name: /Plaud/ }));
+    expect(await within(dialog).findByRole('heading', { name: 'Plaud offers 1 tool' })).toBeInTheDocument();
+    expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ address: PLAUD_ADDRESS });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    expect(await screen.findByText('Added Plaud.')).toBeInTheDocument();
+  });
+
+  it('links a supported server this workspace added already', async () => {
+    stubApi({
+      'GET /api/mcps': () => ({ body: [SERVER] }),
+      'GET /api/mcps/supported': () => ({ body: { servers: [{ id: 'plaud', name: 'Plaud', group: 'SOURCES',
+        address: 'https://mcp.plaud.ai/mcp', serverId: SERVER_ID }], ownServers: false } }),
+    });
+    open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    expect(await within(dialog).findByRole('link', { name: 'Plaud, Added: already in this workspace' }))
+      .toHaveAttribute('href', `#/settings/mcps/${SERVER_ID}`);
   });
 });

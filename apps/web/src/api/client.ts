@@ -7,7 +7,8 @@ import type { Workspace } from '../domain/workspaces';
 import type {
   ApiConnection, ApiImport, ApiToolDraft, ApiTry, Integration, IntegrationCheck,
 } from '../domain/integrations';
-import type { McpCheck, McpConnection, McpServer } from '../domain/mcps';
+import type { McpCatalogue, McpCheck, McpConnection, McpServer } from '../domain/mcps';
+import type { PlaudMeetingsPage, PlaudNote, PlaudTranscript } from '../domain/plaud';
 import type { ConnectionCheck, LlmProvider, LlmProviders, OfferedModels } from '../domain/settings';
 import type { RunLimits } from '../domain/runLimits';
 import type { Guardrails, GuardrailsChange } from '../domain/guardrails';
@@ -152,6 +153,15 @@ export const api = {
     putJson<Variable>(`/api/variables/${encodeURIComponent(id)}`, variable),
   removeVariable: (id: string) => request<void>(`/api/variables/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   mcps: () => request<McpServer[]>('/api/mcps'),
+  /** The servers ConXist supports, for the Add list (ADR 0030). */
+  supportedMcps: () => request<McpCatalogue>('/api/mcps/supported'),
+  plaudMeetings: (serverId: string, page: number) =>
+    request<PlaudMeetingsPage>(`${mcpPath(serverId)}/plaud/meetings?page=${page}`),
+  plaudNotes: (serverId: string, fileId: string) =>
+    request<PlaudNote[]>(`${mcpPath(serverId)}/plaud/meetings/${encodeURIComponent(fileId)}/notes`),
+  plaudTranscript: (serverId: string, fileId: string, cursor: string | null) =>
+    request<PlaudTranscript>(`${mcpPath(serverId)}/plaud/meetings/${encodeURIComponent(fileId)}/transcript${
+      cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
   mcp: (serverId: string) => request<McpServer>(mcpPath(serverId)),
   /** Checks the address and finds how to sign in; with a token, checks it. `serverId` signs an added server in again. */
   startMcpConnection: (start: { address?: string; token?: string; serverId?: string }) =>
