@@ -5,6 +5,7 @@ import java.net.http.HttpClient;
 import com.conxist.capture.adapter.extraction.TikaTextExtractor;
 import com.conxist.capture.adapter.files.LocalFileStore;
 import com.conxist.capture.adapter.files.RoutingFileStore;
+import com.conxist.connectors.PlaudAccess;
 import com.conxist.connectors.WorkspaceStorage;
 import com.conxist.capture.application.CaptureContext;
 import com.conxist.capture.application.CaptureUpload;
@@ -86,9 +87,9 @@ class CaptureConfiguration {
 
     @Bean
     PlaudAccounts plaudAccounts(PlaudProperties plaud, CaptureProperties capture, JdbcClient jdbc, SecretBox box,
-            Clock clock) {
+            PlaudAccess connections, Clock clock) {
         return PlaudMcpAccounts.create(plaudHttp(plaud), plaud.account().mcpUrl(), plaud.account().redirectUri(),
-                clock, jdbc, box, capture.maxTextCharacters());
+                clock, jdbc, box, connections, capture.maxTextCharacters());
     }
 
     @Bean

@@ -1,5 +1,6 @@
 package com.conxist.connectors.application;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +24,12 @@ public interface McpServerRepository {
      * a person chose. False when the name is taken by another of its servers.
      */
     boolean update(McpServer server);
+
+    /**
+     * Sets only the status, such as when a server refuses ConXist's sign-in during a call: the rest of the row may have
+     * changed while the call was out, and a copy read before it must not be written back.
+     */
+    boolean markStatus(UUID workspaceId, UUID serverId, McpServer.Status status, Instant at);
 
     /** Saves only the roles it plays (ADR 0032), so no other write undoes them. False when it is gone. */
     boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles);

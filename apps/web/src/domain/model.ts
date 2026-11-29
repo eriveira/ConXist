@@ -131,6 +131,19 @@ export interface PlaudSignIn {
   accountLabel: string | null;
 }
 
+/**
+ * A Plaud connection of the workspace (Settings › Connections) that Keep Plaud meetings can use without a second
+ * sign-in (ADR 0034). {@code accountLabel} is set when it is READY; {@code keptBySourceId} names the source that already
+ * keeps that account.
+ */
+export interface ConnectedPlaudAccount {
+  connectionId: string;
+  name: string;
+  state: 'READY' | 'SIGNED_OUT' | 'UNREACHABLE';
+  accountLabel: string | null;
+  keptBySourceId: string | null;
+}
+
 /** Matches Source.MAX_NAME_LENGTH in the API. */
 export const MAX_SOURCE_NAME_LENGTH = 80;
 

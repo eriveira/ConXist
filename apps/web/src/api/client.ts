@@ -1,6 +1,6 @@
 import type { R2Form, StorageConnection } from '../domain/storage';
 import type {
-  CapturedDocument, DocumentView, PlaudSignIn, Provider, ProviderId, RecorderConnection, SignInStart, Source, SyncResult, SyncRun,
+  CapturedDocument, ConnectedPlaudAccount, DocumentView, PlaudSignIn, Provider, ProviderId, RecorderConnection, SignInStart, Source, SyncResult, SyncRun,
 } from '../domain/model';
 import type { MeetingChanges } from '../domain/meetingEdits';
 import type { RecordingList } from '../domain/recordings';
@@ -261,6 +261,8 @@ export const api = {
     return request<CapturedDocument>(`/api/sources/${sourceId}/files`, { method: 'POST', body: form });
   },
   startPlaudSignIn: () => request<SignInStart>('/api/recorders/plaud/sign-ins', { method: 'POST' }),
+  plaudConnectedAccounts: () => request<ConnectedPlaudAccount[]>('/api/recorders/plaud/connected-accounts'),
+  plaudSignInFromConnection: (connectionId: string) => postJson<PlaudSignIn>('/api/recorders/plaud/sign-ins/from-connection', { connectionId }),
   plaudSignIn: (signInId: string) => request<PlaudSignIn>(`/api/recorders/plaud/sign-ins/${encodeURIComponent(signInId)}`),
   plaudRecordings: (signInId: string, range: DateRange) => {
     const query = new URLSearchParams();

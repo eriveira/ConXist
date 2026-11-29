@@ -68,6 +68,25 @@ class PlaudAccountStore {
                 .update();
     }
 
+    /**
+     * A sign-in already finished through the workspace's Plaud connection (ADR 0034): it names the connection and
+     * holds no tokens.
+     */
+    void borrowed(UUID id, UUID workspaceId, UUID connectionId, String accountLabel, String accountKey, Instant at) {
+        jdbc.sql("""
+                insert into plaud_sign_ins (id, workspace_id, connection_id, status, account_label, account_key,
+                  started_at, finished_at)
+                values (:id, :workspaceId, :connectionId, 'SIGNED_IN', :label, :key, :at, :at)
+                """)
+                .param("id", id)
+                .param("workspaceId", workspaceId)
+                .param("connectionId", connectionId)
+                .param("label", accountLabel)
+                .param("key", accountKey)
+                .param("at", Timestamp.from(at))
+                .update();
+    }
+
     void ended(UUID id, SignInStatus status, Instant at) {
         jdbc.sql("update plaud_sign_ins set status = :status, finished_at = :at where id = :id and status = 'WAITING'")
                 .param("id", id)
@@ -100,24 +119,27 @@ class PlaudAccountStore {
 
     /** Moves a finished sign-in's tokens to the source and marks the sign-in used. False when there was none. */
     boolean attach(UUID workspaceId, UUID signInId, UUID sourceId, Instant usableSince, Instant at) {
-        Optional<byte[]> sealed = jdbc.sql("""
-                select tokens_sealed from plaud_sign_ins
+        Optional<Held> held = jdbc.sql("""
+                select tokens_sealed, connection_id from plaud_sign_ins
                 where id = :id and workspace_id = :workspaceId and status = 'SIGNED_IN' and started_at >= :since
                 for update
                 """)
                 .param("id", signInId)
                 .param("workspaceId", workspaceId)
                 .param("since", Timestamp.from(usableSince))
-                .query(byte[].class)
+                .query((row, n) -> new Held(row.getBytes("tokens_sealed"), row.getObject("connection_id", UUID.class)))
                 .optional();
-        if (sealed.isEmpty()) {
+        if (held.isEmpty()) {
             return false;
         }
         jdbc.sql("update plaud_sign_ins set status = 'USED', tokens_sealed = null where id = :id")
                 .param("id", signInId)
                 .update();
-        Tokens tokens = open(sealed.get(), context("sign-in", signInId));
-        saveTokens(workspaceId, sourceId, tokens, at);
+        if (held.get().connectionId() != null) {
+            saveConnection(workspaceId, sourceId, held.get().connectionId(), at);
+        } else {
+            saveTokens(workspaceId, sourceId, open(held.get().tokens(), context("sign-in", signInId)), at);
+        }
         return true;
     }
 
@@ -126,6 +148,7 @@ class PlaudAccountStore {
         return jdbc.sql("""
                 select tokens_sealed from plaud_sign_ins
                 where id = :id and workspace_id = :workspaceId and status = 'SIGNED_IN' and started_at >= :since
+                  and tokens_sealed is not null
                 """)
                 .param("id", signInId)
                 .param("workspaceId", workspaceId)
@@ -135,9 +158,36 @@ class PlaudAccountStore {
                 .map(sealed -> open(sealed, context("sign-in", signInId)));
     }
 
+    /** The Plaud connection a finished sign-in borrowed, while it can still be used (ADR 0034). */
+    Optional<UUID> signInConnection(UUID workspaceId, UUID signInId, Instant usableSince) {
+        return jdbc.sql("""
+                select connection_id from plaud_sign_ins
+                where id = :id and workspace_id = :workspaceId and status = 'SIGNED_IN' and started_at >= :since
+                  and connection_id is not null
+                """)
+                .param("id", signInId)
+                .param("workspaceId", workspaceId)
+                .param("since", Timestamp.from(usableSince))
+                .query(UUID.class)
+                .optional();
+    }
+
+    /** The workspace and Plaud connection a source keeps its meetings through, when it has no tokens of its own. */
+    Optional<Through> sourceConnection(UUID sourceId) {
+        return jdbc.sql("""
+                select workspace_id, connection_id from plaud_account_tokens
+                where source_id = :sourceId and connection_id is not null
+                """)
+                .param("sourceId", sourceId)
+                .query((row, n) -> new Through(row.getObject("workspace_id", UUID.class),
+                        row.getObject("connection_id", UUID.class)))
+                .optional();
+    }
+
     /** False when the sign-in was used or forgotten meanwhile: the fresh tokens have nowhere to go. */
     boolean replaceSignInTokens(UUID signInId, Tokens tokens) {
-        return jdbc.sql("update plaud_sign_ins set tokens_sealed = :tokens where id = :id and status = 'SIGNED_IN'")
+        return jdbc.sql("update plaud_sign_ins set tokens_sealed = :tokens where id = :id and status = 'SIGNED_IN'"
+                        + " and connection_id is null")
                 .param("id", signInId)
                 .param("tokens", seal(tokens, context("sign-in", signInId)))
                 .update() == 1;
@@ -151,7 +201,8 @@ class PlaudAccountStore {
     }
 
     Optional<Tokens> tokens(UUID sourceId) {
-        return jdbc.sql("select tokens_sealed from plaud_account_tokens where source_id = :sourceId")
+        return jdbc.sql("select tokens_sealed from plaud_account_tokens where source_id = :sourceId"
+                        + " and tokens_sealed is not null")
                 .param("sourceId", sourceId)
                 .query(byte[].class)
                 .optional()
@@ -162,7 +213,7 @@ class PlaudAccountStore {
         jdbc.sql("""
                 insert into plaud_account_tokens (source_id, workspace_id, tokens_sealed, updated_at)
                 values (:sourceId, :workspaceId, :tokens, :at)
-                on conflict (source_id) do update set tokens_sealed = excluded.tokens_sealed,
+                on conflict (source_id) do update set tokens_sealed = excluded.tokens_sealed, connection_id = null,
                   updated_at = excluded.updated_at
                 where plaud_account_tokens.workspace_id = excluded.workspace_id
                 """)
@@ -173,8 +224,25 @@ class PlaudAccountStore {
                 .update();
     }
 
+    /** The source keeps its meetings through the connection; any tokens of its own are dropped. */
+    void saveConnection(UUID workspaceId, UUID sourceId, UUID connectionId, Instant at) {
+        jdbc.sql("""
+                insert into plaud_account_tokens (source_id, workspace_id, connection_id, updated_at)
+                values (:sourceId, :workspaceId, :connectionId, :at)
+                on conflict (source_id) do update set connection_id = excluded.connection_id, tokens_sealed = null,
+                  updated_at = excluded.updated_at
+                where plaud_account_tokens.workspace_id = excluded.workspace_id
+                """)
+                .param("sourceId", sourceId)
+                .param("workspaceId", workspaceId)
+                .param("connectionId", connectionId)
+                .param("at", Timestamp.from(at))
+                .update();
+    }
+
     void replaceTokens(UUID sourceId, Tokens tokens, Instant at) {
-        jdbc.sql("update plaud_account_tokens set tokens_sealed = :tokens, updated_at = :at where source_id = :sourceId")
+        jdbc.sql("update plaud_account_tokens set tokens_sealed = :tokens, updated_at = :at"
+                        + " where source_id = :sourceId and connection_id is null")
                 .param("sourceId", sourceId)
                 .param("tokens", seal(tokens, context("account", sourceId)))
                 .param("at", Timestamp.from(at))
@@ -197,5 +265,12 @@ class PlaudAccountStore {
     }
 
     record Waiting(UUID id, String verifier) {
+    }
+
+    /** A Plaud connection of the workspace, from Settings › Connections (ADR 0034). */
+    record Through(UUID workspaceId, UUID connectionId) {
+    }
+
+    private record Held(byte[] tokens, UUID connectionId) {
     }
 }

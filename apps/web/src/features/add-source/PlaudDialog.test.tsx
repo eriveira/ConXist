@@ -19,6 +19,7 @@ describe('PlaudDialog', () => {
 
   function signInRoutes(status: string, overrides: Record<string, Parameters<typeof stubApi>[0][string]> = {}) {
     return stubApi({
+      'GET /api/recorders/plaud/connected-accounts': () => ({ body: [] }),
       'POST /api/recorders/plaud/sign-ins': () => ({ status: 201, body: START }),
       'GET /api/recorders/plaud/sign-ins/si-1': () => ({ body: { id: 'si-1', status, accountLabel: status === 'SIGNED_IN' ? 'alex@acme.test' : null } }),
       'GET /api/recorders/plaud/sign-ins/si-1/recordings': () => ({ body: { recordings: RECORDINGS, capped: false, max: 500 } }),
@@ -42,7 +43,7 @@ describe('PlaudDialog', () => {
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
 
     expect(screen.getByText('Sign in', { selector: '.stepper *' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
     expect(open).toHaveBeenCalledWith('about:blank', 'plaud-sign-in', expect.any(String));
     expect(popup.opener).toBeNull();
     expect(await screen.findByText(/Finish signing in in the Plaud window/)).toBeInTheDocument();
@@ -66,11 +67,93 @@ describe('PlaudDialog', () => {
     expect(body('POST /api/sources/rec-1/plaud-account')).toEqual({ signInId: 'si-1', recordingIds: ['of_2'], importNew: true, includeSummaries: true });
   });
 
+  const CONNECTED = [
+    { connectionId: 'c1', name: 'Plaud', state: 'READY', accountLabel: 'alex@acme.test', keptBySourceId: null },
+    { connectionId: 'c2', name: 'Plaud', state: 'READY', accountLabel: 'sam@acme.test', keptBySourceId: 'src-9' },
+    { connectionId: 'c3', name: 'Plaud (old)', state: 'SIGNED_OUT', accountLabel: null, keptBySourceId: null },
+  ];
+
+  it('keeps meetings from a Plaud account the workspace already connected, with no second sign-in', async () => {
+    const calls = signInRoutes('SIGNED_IN', {
+      'GET /api/recorders/plaud/connected-accounts': () => ({ body: CONNECTED }),
+      'POST /api/recorders/plaud/sign-ins/from-connection': () => ({ status: 201, body: { id: 'si-1', status: 'SIGNED_IN', accountLabel: 'alex@acme.test' } }),
+    });
+    const { open } = stubPopup();
+    const onClose = vi.fn();
+    const { container } = render(<PlaudDialog onClose={onClose} onCaptured={vi.fn()} />);
+
+    const ready = await screen.findByRole('button', { name: /alex@acme.test.*Already connected. No sign-in needed./ });
+    expect(screen.getByRole('link', { name: /sam@acme.test.*Already kept. Open its page./ })).toHaveAttribute('href', '#/sources/src-9');
+    expect(screen.getByText(/Plaud signed ConXist out of this connection/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '#/settings/mcps');
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(ready);
+
+    expect(open).not.toHaveBeenCalled();
+    expect(await screen.findByText('Signed in')).toBeInTheDocument();
+    expect(JSON.parse(String(calls.find((call) => call.key === 'POST /api/recorders/plaud/sign-ins/from-connection')?.init?.body)))
+      .toEqual({ connectionId: 'c1' });
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('checkbox', { name: /Meeting 02/ })).toBeInTheDocument();
+  });
+
+  it('comes back to the connected accounts after the person stops signing in on Plaud’s page', async () => {
+    signInRoutes('WAITING', { 'GET /api/recorders/plaud/connected-accounts': () => ({ body: CONNECTED }) });
+    stubPopup();
+    render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
+
+    expect(await screen.findByRole('heading', { name: 'Pick a Plaud account' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Another Plaud account/ }));
+    expect(await screen.findByText(/Finish signing in in the Plaud window/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Sign in with Plaud' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+
+    expect(await screen.findByRole('button', { name: /alex@acme.test/ })).toBeInTheDocument();
+  });
+
+  it('asks Plaud again for a connection that did not answer', async () => {
+    let answered = false;
+    signInRoutes('SIGNED_IN', { 'GET /api/recorders/plaud/connected-accounts': () => {
+      const body = answered ? [CONNECTED[0]] : [{ ...CONNECTED[0], state: 'UNREACHABLE', accountLabel: null }];
+      answered = true;
+      return { body };
+    } });
+    render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
+
+    expect(await screen.findByText('Plaud didn’t answer for this connection. Try again in a moment.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('button', { name: /alex@acme.test/ })).toBeInTheDocument();
+  });
+
+  it('opens the source that already keeps an account instead of adding it twice', async () => {
+    signInRoutes('SIGNED_IN', { 'GET /api/recorders/plaud/connected-accounts': () => ({ body: CONNECTED }) });
+    const onClose = vi.fn();
+    render(<PlaudDialog onClose={onClose} onCaptured={vi.fn()} />);
+
+    await userEvent.click(await screen.findByRole('link', { name: /sam@acme.test/ }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('signs in on Plaud’s page for another account, and says why a connection can’t be used', async () => {
+    signInRoutes('SIGNED_IN', {
+      'GET /api/recorders/plaud/connected-accounts': () => ({ body: CONNECTED }),
+      'POST /api/recorders/plaud/sign-ins/from-connection': () => ({ status: 422, body: { code: 'plaud.connection-signed-out' } }),
+    });
+    const { open } = stubPopup();
+    render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: /alex@acme.test/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Plaud no longer accepts this connection’s sign-in');
+    await userEvent.click(screen.getByRole('button', { name: /Another Plaud account/ }));
+    expect(open).toHaveBeenCalledWith('about:blank', 'plaud-sign-in', expect.any(String));
+    expect(await screen.findByText(/Finish signing in in the Plaud window/)).toBeInTheDocument();
+  });
+
   it('says so when the person cancels on Plaud, and lets them try again', async () => {
     signInRoutes('CANCELLED');
     stubPopup();
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent('Plaud sign-in was cancelled. Nothing was connected.');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
@@ -81,7 +164,7 @@ describe('PlaudDialog', () => {
     signInRoutes('WAITING');
     stubPopup(false);
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByText(/Your browser blocked the Plaud window/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Open Plaud sign-in/ })).toHaveAttribute('href', START.authorizationUrl);
@@ -94,14 +177,14 @@ describe('PlaudDialog', () => {
     });
     stubPopup();
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
 
     expect(await screen.findByRole('alert', {}, { timeout: 4000 })).toHaveTextContent('This Plaud sign-in has expired.');
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeEnabled();
   });
 
   async function signInAndContinue() {
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
     await screen.findByText('alex@acme.test', {}, { timeout: 4000 });
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -111,7 +194,7 @@ describe('PlaudDialog', () => {
     signInRoutes('WAITING');
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
 
-    expect(screen.getByRole('heading', { name: 'Sign in with Plaud' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Sign in with Plaud' })).toBeInTheDocument();
     expect(screen.queryByText(/Plaud Team/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     expect(await accessibilityViolations(document.body)).toEqual([]);
@@ -141,7 +224,7 @@ describe('PlaudDialog', () => {
     signInRoutes('SIGNED_IN');
     stubPopup();
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
     await screen.findByText('alex@acme.test', {}, { timeout: 4000 });
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     await screen.findByRole('checkbox', { name: /Meeting 01/ });
@@ -196,7 +279,7 @@ describe('PlaudDialog', () => {
     });
     stubPopup();
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
     await screen.findByText('alex@acme.test', {}, { timeout: 4000 });
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 
@@ -288,7 +371,7 @@ describe('PlaudDialog', () => {
     });
     stubPopup();
     render(<PlaudDialog onClose={vi.fn()} onCaptured={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
     await screen.findByText('alex@acme.test', {}, { timeout: 4000 });
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 

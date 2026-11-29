@@ -20,11 +20,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import com.conxist.capture.adapter.plaudaccount.PlaudOAuth.Tokens;
+import com.conxist.capture.adapter.plaudaccount.PlaudAccountStore.Through;
 import com.conxist.capture.adapter.plaudaccount.PlaudAccountStore.Waiting;
 import com.conxist.capture.adapter.plaudaccount.PlaudTokenSlots.Slot;
 import com.conxist.capture.application.PlaudAccounts;
 import com.conxist.capture.application.PlaudTeam.Transcript;
 import com.conxist.capture.domain.MeetingText.Line;
+import com.conxist.connectors.PlaudAccess;
 import com.conxist.platform.SecretBox;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,6 +56,7 @@ public class PlaudMcpAccounts implements PlaudAccounts {
     private final PlaudOAuth oauth;
     private final McpClient mcp;
     private final PlaudAccountStore store;
+    private final PlaudAccess connections;
     private final Clock clock;
     private final int maxTextCharacters;
     private final PlaudTokenSlots slots;
@@ -61,19 +64,21 @@ public class PlaudMcpAccounts implements PlaudAccounts {
 
     /** {@code mcpUrl} is Plaud's MCP endpoint; its authorization server is found from it. */
     public static PlaudMcpAccounts create(RestClient http, URI mcpUrl, URI redirectUri, Clock clock, JdbcClient jdbc,
-            SecretBox box, int maxTextCharacters) {
+            SecretBox box, PlaudAccess connections, int maxTextCharacters) {
         PlaudOAuth oauth = new PlaudOAuth(http, mcpUrl, redirectUri, "ConXist", clock, new ClientRegistrations(jdbc));
-        return new PlaudMcpAccounts(oauth, new McpClient(http, mcpUrl), new PlaudAccountStore(jdbc, box), clock,
-                maxTextCharacters);
+        return new PlaudMcpAccounts(oauth, new McpClient(http, mcpUrl), new PlaudAccountStore(jdbc, box), connections,
+                clock, maxTextCharacters);
     }
 
-    PlaudMcpAccounts(PlaudOAuth oauth, McpClient mcp, PlaudAccountStore store, Clock clock, int maxTextCharacters) {
+    PlaudMcpAccounts(PlaudOAuth oauth, McpClient mcp, PlaudAccountStore store, PlaudAccess connections, Clock clock,
+            int maxTextCharacters) {
         this.oauth = oauth;
         this.mcp = mcp;
         this.store = store;
+        this.connections = connections;
         this.clock = clock;
         this.maxTextCharacters = maxTextCharacters;
-        this.slots = new PlaudTokenSlots(oauth, mcp, store, clock, SIGNED_IN_TIME);
+        this.slots = new PlaudTokenSlots(oauth, mcp, store, connections, clock, SIGNED_IN_TIME);
     }
 
     @Override
@@ -124,6 +129,51 @@ public class PlaudMcpAccounts implements PlaudAccounts {
     public Optional<SignIn> signIn(UUID workspaceId, UUID signInId) {
         Instant now = clock.instant();
         return store.signIn(workspaceId, signInId, now.minus(SIGN_IN_TIME), now.minus(SIGNED_IN_TIME));
+    }
+
+    @Override
+    public List<ConnectedAccount> connectedAccounts(UUID workspaceId) {
+        List<ConnectedAccount> accounts = new ArrayList<>();
+        for (PlaudAccess.PlaudConnection connection : connections.connections(workspaceId)) {
+            if (connection.signedOut()) {
+                accounts.add(new ConnectedAccount(connection.id(), connection.name(), ConnectedState.SIGNED_OUT, null,
+                        null));
+                continue;
+            }
+            try {
+                Account account = account(slots.callThrough(new Through(workspaceId, connection.id()),
+                        "get_current_user", Map.of()));
+                accounts.add(new ConnectedAccount(connection.id(), connection.name(), ConnectedState.READY,
+                        account.label(), account.key()));
+            } catch (AccessDenied signedOut) {
+                accounts.add(new ConnectedAccount(connection.id(), connection.name(), ConnectedState.SIGNED_OUT, null,
+                        null));
+            } catch (Unavailable | McpClient.ToolFailed unreachable) {
+                accounts.add(new ConnectedAccount(connection.id(), connection.name(), ConnectedState.UNREACHABLE, null,
+                        null));
+            }
+        }
+        return accounts;
+    }
+
+    @Override
+    public ConnectedAccount connectedAccount(UUID workspaceId, UUID connectionId) {
+        Account account;
+        try {
+            account = account(slots.callThrough(new Through(workspaceId, connectionId), "get_current_user", Map.of()));
+        } catch (McpClient.ToolFailed failed) {
+            throw new Unavailable("get_current_user failed");
+        }
+        return new ConnectedAccount(connectionId, null, ConnectedState.READY, account.label(), account.key());
+    }
+
+    @Override
+    public SignIn borrow(UUID workspaceId, ConnectedAccount account) {
+        UUID id = UUID.randomUUID();
+        store.forgetOldSignIns(clock.instant().minus(SIGNED_IN_TIME));
+        store.borrowed(id, workspaceId, account.connectionId(), account.accountLabel(), account.accountKey(),
+                clock.instant());
+        return new SignIn(id, SignInStatus.SIGNED_IN, account.accountLabel(), account.accountKey());
     }
 
     @Override
@@ -248,7 +298,11 @@ public class PlaudMcpAccounts implements PlaudAccounts {
 
     /** Who signed in. Without Plaud's user id the sign-in fails: the label alone cannot tell two accounts apart. */
     private Account account(Tokens tokens) {
-        JsonNode user = parse(mcp.callTool(tokens.accessToken(), "get_current_user", Map.of()));
+        return account(mcp.callTool(tokens.accessToken(), "get_current_user", Map.of()));
+    }
+
+    private Account account(String answer) {
+        JsonNode user = parse(answer);
         String id = user.path("id").asString("");
         if (id.isBlank()) {
             throw new Unavailable("current user without an id");

@@ -17,6 +17,7 @@ public final class McpCredentials {
     private final McpServerRepository servers;
     private final McpGateway gateway;
     private final Clock clock;
+    private final java.util.Map<java.util.UUID, Object> refreshLocks = new java.util.concurrent.ConcurrentHashMap<>();
 
     public McpCredentials(McpServerRepository servers, McpGateway gateway, Clock clock) {
         this.servers = servers;
@@ -29,16 +30,43 @@ public final class McpCredentials {
         McpCredential credential = servers.credential(server.workspaceId(), server.id())
                 .orElseThrow(() -> new McpGateway.SignInRefused("no credential"));
         if (credential.expiresBefore(clock.instant().plus(REFRESH_AHEAD))) {
-            return refresh(server, credential);
+            return refreshUnderLock(server);
         }
         return credential.token();
     }
 
-    /** A fresh token after the server refused the one sent; throws when there is no way to get one. */
-    String refreshed(McpServer server) {
-        McpCredential credential = servers.credential(server.workspaceId(), server.id())
-                .orElseThrow(() -> new McpGateway.SignInRefused("no credential"));
-        return refresh(server, credential);
+    /**
+     * A fresh token after the server refused {@code used}; throws when there is no way to get one. If another call
+     * refreshed meanwhile, its token is taken as it is.
+     */
+    String refreshed(McpServer server, String used) {
+        synchronized (lock(server)) {
+            McpCredential credential = servers.credential(server.workspaceId(), server.id())
+                    .orElseThrow(() -> new McpGateway.SignInRefused("no credential"));
+            if (used != null && !used.equals(credential.token())) {
+                return credential.token();
+            }
+            return refresh(server, credential);
+        }
+    }
+
+    /**
+     * One refresh at a time per server: Plaud and other servers rotate refresh tokens, so two refreshes at once, such
+     * as a meeting recorder's sync and a person's look at the view (ADR 0034), would sign each other out.
+     */
+    private Object lock(McpServer server) {
+        return refreshLocks.computeIfAbsent(server.id(), id -> new Object());
+    }
+
+    private String refreshUnderLock(McpServer server) {
+        synchronized (lock(server)) {
+            McpCredential credential = servers.credential(server.workspaceId(), server.id())
+                    .orElseThrow(() -> new McpGateway.SignInRefused("no credential"));
+            if (!credential.expiresBefore(clock.instant().plus(REFRESH_AHEAD))) {
+                return credential.token();
+            }
+            return refresh(server, credential);
+        }
     }
 
     private String refresh(McpServer server, McpCredential credential) {

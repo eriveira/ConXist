@@ -50,6 +50,12 @@ class CallMcpToolsTest {
         }
         public boolean insertIfNameFree(McpServer server, McpCredential credential) { stored.put(server.id(), server); return true; }
         public boolean update(McpServer server) { stored.put(server.id(), server); return true; }
+        public boolean markStatus(UUID workspaceId, UUID serverId, McpServer.Status status, java.time.Instant at) {
+            McpServer found = stored.get(serverId);
+            if (found == null) return false;
+            stored.put(serverId, found.withStatus(status, at));
+            return true;
+        }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
         public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) {
             McpServer found = stored.get(serverId);

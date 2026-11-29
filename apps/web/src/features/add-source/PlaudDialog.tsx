@@ -8,6 +8,7 @@ import { MAX_SOURCE_NAME_LENGTH } from '../../domain/model';
 import type { Recording } from '../../domain/recordings';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
+import { PlaudAccountChoice } from './PlaudAccountChoice';
 import { RecordingPicker } from './RecordingPicker';
 import { SignInWaiting } from './SignInWaiting';
 import { usePlaudSignIn } from './usePlaudSignIn';
@@ -21,7 +22,8 @@ interface PlaudDialogProps {
 }
 
 /**
- * Connects a person's own Plaud account: they sign in on Plaud's page in a new window, pick the recordings to import
+ * Connects a person's own Plaud account: they pick one the workspace already connected in Settings › Connections
+ * (ADR 0034), or sign in on Plaud's page in a new window, pick the recordings to import
  * now and whether new ones follow, name the source and add it. (Plaud Team workspaces are not offered for now, owner decision 2026-11-19.)
  */
 export function PlaudDialog({ onClose, onCaptured }: PlaudDialogProps) {
@@ -154,24 +156,29 @@ export function PlaudDialog({ onClose, onCaptured }: PlaudDialogProps) {
         {(problem ?? signIn.problem) && <p className="alert error" role="alert"><Icon name="alert" size={18} />{problem ?? signIn.problem}</p>}
         {step === 'signIn' && (
           <>
-            <h3>{t('plaud.signIn.heading')}</h3>
             {account ? (
+              <>
+              <h3>{t('plaud.signIn.heading')}</h3>
               <div className="account">
                 <span className="av"><Icon name="check" size={16} /></span>
                 <span className="grow"><b>{account.accountLabel}</b><br /><span className="muted">{t('plaud.account')}</span></span>
                 <Pill tone="live">{t('plaud.signedIn')}</Pill>
               </div>
-            ) : (
-              <>
-                <p className="lead">{t('plaud.signIn.lead')}</p>
-                {signIn.state.phase === 'waiting' ? (
-                  <SignInWaiting ref={reopenRef} authorizationUrl={signIn.state.authorizationUrl} blocked={signIn.state.blocked} />
-                ) : (
-                  <button type="button" className="btn primary" onClick={signIn.start} disabled={signIn.starting}>
-                    {t('plaud.signIn')}
-                  </button>
-                )}
               </>
+            ) : (
+              <PlaudAccountChoice busy={signIn.starting} signingInOnPlaud={waitingForPlaud} onUse={signIn.fromConnection} onAnother={signIn.start}
+                onLeave={onClose} signInOnPlaud={(
+                  <>
+                    <p className="lead">{t('plaud.signIn.lead')}</p>
+                    {signIn.state.phase === 'waiting' ? (
+                      <SignInWaiting ref={reopenRef} authorizationUrl={signIn.state.authorizationUrl} blocked={signIn.state.blocked} />
+                    ) : (
+                      <button type="button" className="btn primary" onClick={signIn.start} disabled={signIn.starting}>
+                        {t('plaud.signIn')}
+                      </button>
+                    )}
+                  </>
+                )} />
             )}
             <p className="sr-only" role="status">{account ? t('plaud.signedInAs', { account: account.accountLabel }) : ''}</p>
             <p className="note"><Icon name="lock" size={16} /><span>{t('plaud.readOnly')}</span></p>

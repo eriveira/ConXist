@@ -30,6 +30,26 @@ public interface PlaudAccounts {
 
     Optional<SignIn> signIn(UUID workspaceId, UUID signInId);
 
+    /**
+     * The workspace's Plaud connections (Settings › Connections, ADR 0034), oldest first, each with the account it signs
+     * in as when Plaud answers.
+     */
+    List<ConnectedAccount> connectedAccounts(UUID workspaceId);
+
+    /**
+     * Who one of those connections signs in as, read from Plaud now.
+     *
+     * @throws AccessDenied the connection is gone, isn't a source, or Plaud refused its sign-in
+     * @throws Unavailable  Plaud did not answer
+     */
+    ConnectedAccount connectedAccount(UUID workspaceId, UUID connectionId);
+
+    /**
+     * A sign-in already finished through that connection, as {@link #connectedAccount} read it, so the person does not
+     * sign in again: it is used like any other, and the source it is given to reads through the connection.
+     */
+    SignIn borrow(UUID workspaceId, ConnectedAccount account);
+
     /** Hands a finished sign-in's tokens to a source; the sign-in can no longer be used. */
     void attach(UUID workspaceId, UUID signInId, UUID sourceId);
 
@@ -61,6 +81,13 @@ public interface PlaudAccounts {
      * so it decides whether two sign-ins are the same account. Both are null until signed in.
      */
     record SignIn(UUID id, SignInStatus status, String accountLabel, String accountKey) {
+    }
+
+    enum ConnectedState { READY, SIGNED_OUT, UNREACHABLE }
+
+    /** {@code accountLabel} and {@code accountKey} are null unless {@code state} is READY. */
+    record ConnectedAccount(UUID connectionId, String name, ConnectedState state, String accountLabel,
+            String accountKey) {
     }
 
     /** {@code length} is null when Plaud does not say. */

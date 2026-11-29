@@ -53,7 +53,8 @@ does not show it for now, owner decision 2026-11-17).
   `docs/adr/0005-plaud-sign-in.md`) on Home (ADR 0032; Sources left the menu): what ConXist keeps a copy of, and the
   connections that play Source, read live, each with its own view beside the lanes when ConXist has one. The upload
   dialog says where files are kept: in the workspace's Cloudflare R2 bucket when it connected one (ADR 0033), else in
-  ConXist, encrypted, on its server; the text read from them stays in ConXist, encrypted. Connecting Plaud lists the
+  ConXist, encrypted, on its server; the text read from them stays in ConXist, encrypted. Connecting Plaud offers the Plaud accounts the workspace already connected in Settings ›
+  Connections, with no second sign-in (ADR 0034; an account already kept opens its source), or a new sign-in; it lists the
   newest recordings to pick from (up to 500) and can follow new ones. Each source has its own page
   (`#/sources/{id}`): its meetings, each transcript, and an import history kept 90 days; a meeting can be deleted and is then not imported again (ADR 0006, ADR 0008), and corrected in ConXist (title, speaker names, lines) with the original kept to restore (ADR 0009). The Add menu lists only what can be
   added, so it goes straight to Capture. Plaud Team workspaces (ADR 0003) are on hold: the API code stays,
