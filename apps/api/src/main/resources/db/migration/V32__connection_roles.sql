@@ -1,4 +1,4 @@
--- Owner, 2026-11-29 (ADR 0031): Settings › MCPs becomes Settings › Connections, and each connection plays one or more
+-- Owner, 2026-11-29 (ADR 0032): Settings › MCPs becomes Settings › Connections, and each connection plays one or more
 -- roles: Source (ConXist reads from it, on Home), Storage (the workspace keeps files there) and Tool (agents may use its
 -- ticked tools). A server added before has none stored (all three null): it plays what it did, a source when ConXist has
 -- a view for it, and a tool. Once set, all three are set and at least one is true.

@@ -11,6 +11,7 @@ import { settingsHref } from '../../navigation';
 import { AgentModelPicker } from '../agents/AgentModelPicker';
 import { Counter } from '../agents/FormParts';
 import { SavedStatus, SettingsCard } from './SettingsParts';
+import { SuggestedRulesCard } from './SuggestedRulesCard';
 import { SaveProblem, useCardSave } from './useCardSave';
 
 interface CardProps {
@@ -20,8 +21,8 @@ interface CardProps {
 }
 
 /**
- * Settings › Tuga › Assisted creation (ADR 0029): whether Tuga drafts agents and skills, on which model, and the
- * workspace's own writing rules. Tuga only drafts; a person creates, edits and publishes.
+ * Settings › Tuga › Assisted creation (ADR 0029): whether Tuga drafts agents and skills, and on which model. Tuga only
+ * drafts; a person creates, edits and publishes.
  */
 export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps & { providers: LlmProviders }) {
   const t = useT();
@@ -30,13 +31,11 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
   const [model, setModel] = useState<AgentModel>(saved.model);
   const [agents, setAgents] = useState(saved.draftAgents);
   const [skills, setSkills] = useState(saved.draftSkills);
-  const [rules, setRules] = useState(saved.writingRules);
   const save = useCardSave(api.saveDrafting, onSaved);
-  const ids = { rules: useId(), rulesHint: useId(), count: useId() };
   const modelChanged = ownModel !== saved.modelPicked || (ownModel && (model.provider !== saved.model.provider
     || model.model !== saved.model.model || model.effort !== saved.model.effort));
   const dirty = enabled !== saved.enabled || modelChanged || agents !== saved.draftAgents
-    || skills !== saved.draftSkills || rules.trim() !== saved.writingRules;
+    || skills !== saved.draftSkills;
 
   function change<T>(set: (value: T) => void) {
     return (value: T) => { save.reset(); set(value); };
@@ -46,7 +45,7 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
     event.preventDefault();
     if (!dirty || nothing) return;
     void save.run({
-      ...unchangedDrafting(saved), enabled, draftAgents: agents, draftSkills: skills, writingRules: rules,
+      ...unchangedDrafting(saved), enabled, draftAgents: agents, draftSkills: skills,
       provider: ownModel ? model.provider : null, model: ownModel ? model.model : null,
       effort: ownModel ? model.effort : null,
     });
@@ -93,15 +92,6 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
                   onChange={(event) => change(setSkills)(event.target.checked)} /> {t('settings.drafting.may.skills')}</label>
               </div>
             </fieldset>
-            <div className="field drafting-part">
-              <label htmlFor={ids.rules}>{t('settings.drafting.rules')}</label>
-              <textarea id={ids.rules} rows={4} value={rules} aria-describedby={`${ids.rulesHint} ${ids.count}`}
-                onChange={(event) => change(setRules)(limitCharacters(event.target.value, saved.maxWritingRules))} />
-              <div className="field-foot">
-                <span id={ids.rulesHint} className="hint">{t('settings.drafting.rules.hint')}</span>
-                <Counter id={ids.count} count={characterCount(rules)} max={saved.maxWritingRules} />
-              </div>
-            </div>
             <p className="tuga-before">
               {t('settings.drafting.before')} <a href={settingsHref('guardrails')}>{t('settings.tuga.prompt.beforeLink')}</a>.
             </p>
@@ -116,6 +106,20 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
         </div>
       </form>
     </SettingsCard>
+  );
+}
+
+/** The workspace's writing rules (ADR 0031): ConXist's suggestions to start, more to add, Reset to put them back. */
+export function WritingRulesCard({ saved, onSaved, onReload }: CardProps) {
+  const t = useT();
+  const save = useCardSave(api.saveDrafting, onSaved);
+  return (
+    <SuggestedRulesCard id="tuga-writing-rules" title={t('settings.drafting.rules')}
+      lead={t('settings.drafting.rules.lead')} label={t('settings.drafting.rules.label')}
+      hint={t('settings.drafting.rules.hint')} save={save} onReload={onReload}
+      rules={{ text: saved.writingRules, edited: saved.writingRulesEdited, suggested: saved.suggestedWritingRules,
+        more: saved.moreWritingRules, max: saved.maxWritingRules }}
+      onSave={(writingRules) => save.run({ ...unchangedDrafting(saved), writingRules })} />
   );
 }
 

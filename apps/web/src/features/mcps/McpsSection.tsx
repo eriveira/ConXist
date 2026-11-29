@@ -19,7 +19,7 @@ type Notice = { kind: 'added' | 'removed'; name: string } | null;
 const byName = (a: McpServer, b: McpServer) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
 /**
- * Settings › Connections (ADR 0031): what this workspace is connected to, on a board by role, and one connection's page
+ * Settings › Connections (ADR 0032): what this workspace is connected to, on a board by role, and one connection's page
  * at #/settings/mcps/{id}. APIs added before ADR 0030 show among the tools and open at #/settings/integrations/{id}.
  */
 export function McpsSection() {

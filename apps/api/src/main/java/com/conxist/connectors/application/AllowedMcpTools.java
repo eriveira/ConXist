@@ -23,7 +23,7 @@ public final class AllowedMcpTools implements AgentMcpTools {
 
     /**
      * The id is an MCP server's or an integration's (ADR 0019): agents pick both the same way. A server serves agents
-     * only while it plays Tool (ADR 0031).
+     * only while it plays Tool (ADR 0032).
      */
     @Override
     public boolean allowed(UUID serverId, String tool) {

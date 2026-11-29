@@ -25,7 +25,7 @@ export interface Connection {
 const roleName = (role: ConnectionRole, t: Translate) => t(`conn.role.${role}` as MessageKey);
 
 /**
- * Settings › Connections (ADR 0031): one column per role, Sources, Storage and Tools, each listing the connections
+ * Settings › Connections (ADR 0032): one column per role, Sources, Storage and Tools, each listing the connections
  * that play it; a connection with two roles shows in both. Dragging a card into another column gives it that role too,
  * and a column it can't play is dimmed and takes no drop. The card's Roles button does the same with a keyboard or a
  * screen reader, and takes a role off. A connection keeps at least one role.

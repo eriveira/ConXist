@@ -148,7 +148,7 @@ function FilesStep({ files, onAdd, onRemove }: FilesStepProps) {
   );
 }
 
-/** Where an upload ends up (ADR 0031): the person asked, and it is theirs to know before sending anything. */
+/** Where an upload ends up (ADR 0032): the person asked, and it is theirs to know before sending anything. */
 function KeptNote() {
   const t = useT();
   return (

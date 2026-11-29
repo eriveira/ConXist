@@ -23,7 +23,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The current workspace's MCP tools, and its APIs' tools (ADR 0027), as a run offers and calls them (ADR 0017). A tool
- * is offered and called only while the workspace allows it and its connection plays Tool (ADR 0031), checked again on
+ * is offered and called only while the workspace allows it and its connection plays Tool (ADR 0032), checked again on
  * every call; a source's view calls the allowed tools of a connection that plays Source ({@link #callForView}). What a tool answers is
  * untrusted data, cut to {@link #MAX_ANSWER_CHARACTERS}; a run wraps it as data before the model reads it.
  */
@@ -83,7 +83,7 @@ public final class CallMcpTools implements McpToolbox {
                 continue;
             }
             McpServer server = byId.get(pick.serverId());
-            // Only a connection that plays Tool serves agents (ADR 0031).
+            // Only a connection that plays Tool serves agents (ADR 0032).
             if (server == null || !catalogue.plays(server, ConnectionRole.TOOL) || !server.allows(pick.tool())) {
                 continue;
             }
@@ -117,7 +117,7 @@ public final class CallMcpTools implements McpToolbox {
     }
 
     /**
-     * Calls an allowed tool of a connection that plays Source, for its view while a person looks (ADR 0030, ADR 0031).
+     * Calls an allowed tool of a connection that plays Source, for its view while a person looks (ADR 0030, ADR 0032).
      * Never an agent's path: a run calls only through {@link #call}, which needs Tool.
      */
     public Result callForView(ToolRef ref, Map<String, Object> arguments) {

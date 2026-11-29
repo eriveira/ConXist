@@ -46,8 +46,9 @@ public final class WorkspaceGuardrails {
             throw stale();
         }
         // Sizes only: the rules are the workspace's own words.
-        log.log(System.Logger.Level.INFO, "Workspace {0} changed its guardrails: {1} characters of rules, {2} per call, "
-                + "ConXist''s rule {3}, copy guard {4} words", workspace.id(), saved.rules().length(),
+        log.log(System.Logger.Level.INFO, "Workspace {0} changed its guardrails: rules {1} characters, {2} per call, "
+                + "ConXist''s rule {3}, copy guard {4} words", workspace.id(),
+                saved.rulesEdited() ? saved.rules().length() : "ConXist's suggested",
                 saved.maxInputCharacters(), saved.baseRuleEdited() ? "edited (" + saved.baseRule().length()
                         + " characters)" : "as ConXist wrote it", saved.copyGuardWords());
         return new GuardrailsRepository.Saved(saved, revision + 1);

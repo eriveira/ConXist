@@ -171,7 +171,7 @@ export const api = {
     postJson<McpServer>('/api/mcps', { connectionId, name, allowedTools }),
   updateMcp: (serverId: string, name: string, allowedTools: string[]) =>
     putJson<McpServer>(mcpPath(serverId), { name, allowedTools }),
-  /** Gives the connection exactly these roles (ADR 0031). */
+  /** Gives the connection exactly these roles (ADR 0032). */
   setMcpRoles: (serverId: string, roles: ConnectionRole[]) => putJson<McpServer>(`${mcpPath(serverId)}/roles`, { roles }),
   checkMcp: (serverId: string) => postJson<McpCheck>(`${mcpPath(serverId)}/check`, {}),
   /** Fetches the image at this address once and shows it as the server's logo. */

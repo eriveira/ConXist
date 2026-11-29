@@ -24,6 +24,7 @@ import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 import com.conxist.runs.application.ModelPort.Stop;
 import com.conxist.runs.domain.Guardrails;
+import com.conxist.runs.domain.SuggestedRules;
 import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunOutcome;
 import com.conxist.runs.domain.RunPrompt;
@@ -545,7 +546,19 @@ class StartTestRunTest {
     }
 
     @Test
-    void a_workspace_without_rules_of_its_own_adds_no_block() {
+    void a_workspace_that_never_wrote_rules_follows_conxists_suggested_ones() {
+        agent(List.of());
+        model.then(request -> answer("Done."));
+
+        run.run(AGENT_ID, SOURCE_ID, MEETING_ID);
+
+        assertThat(model.requests.get(0).system()).contains("<workspace-rules>\n")
+                .contains(SuggestedRules.GUARDRAILS.get(0));
+    }
+
+    @Test
+    void a_workspace_that_cleared_its_rules_adds_no_block() {
+        guardrails.change(new Guardrails("", 4_000), 0);
         agent(List.of());
         model.then(request -> answer("Done."));
 

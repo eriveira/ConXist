@@ -15,7 +15,14 @@ export interface Guardrails {
   /** When the workspace saved its own version, as an ISO date, or null. */
   baseRuleChangedAt: string | null;
   maxBaseRule: number;
+  /** The rules every agent follows after ConXist's: the workspace's own, or ConXist's suggested ones. */
   rules: string;
+  /** Whether the workspace saved its own rules; if not, `rules` are ConXist's suggestions. */
+  rulesEdited: boolean;
+  /** ConXist's suggested rules, which Reset puts back. */
+  suggestedRules: string;
+  /** More rules a person may add, one press each. */
+  moreRules: string[];
   /** The most characters one call to an outside tool may send. */
   maxInputCharacters: number;
   maxRules: number;
@@ -28,10 +35,10 @@ export interface Guardrails {
   maxCopyWords: number;
 }
 
-/** Everything a save sends; a null `baseRule` restores ConXist's rule. */
+/** Everything a save sends; a null `baseRule` restores ConXist's rule, and null `rules` ConXist's suggested rules. */
 export interface GuardrailsChange {
   revision: number;
-  rules: string;
+  rules: string | null;
   maxInputCharacters: number;
   baseRule: string | null;
   copyWords: number | null;
@@ -41,7 +48,7 @@ export interface GuardrailsChange {
 export function unchanged(saved: Guardrails): GuardrailsChange {
   return {
     revision: saved.revision,
-    rules: saved.rules,
+    rules: saved.rulesEdited ? saved.rules : null,
     maxInputCharacters: saved.maxInputCharacters,
     baseRule: saved.baseRuleEdited ? saved.editableBaseRule : null,
     copyWords: saved.copyWords,

@@ -10,7 +10,7 @@ import { PlaudView } from './PlaudView';
 type Load = { state: 'loading' } | { state: 'gone' } | { state: 'failed' } | { state: 'ready'; server: McpServer };
 
 /**
- * A source's view, beside Home's lanes (ADR 0030, ADR 0031), at #/home/sources/{id}: the view ConXist built for that
+ * A source's view, beside Home's lanes (ADR 0030, ADR 0032), at #/home/sources/{id}: the view ConXist built for that
  * server, read live. Close goes back to the lanes alone. A server that isn't a source, or has no view, says so.
  */
 export function SourceExplorer({ serverId }: { serverId: string }) {

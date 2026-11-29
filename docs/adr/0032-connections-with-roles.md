@@ -1,4 +1,4 @@
-# 0031. Connections with roles, and Home in place of Sources
+# 0032. Connections with roles, and Home in place of Sources
 
 - Status: Proposed (owner's go on mock v2 of `App/mocks/connections-v2`, 2026-11-29; accepted with the pull request)
 - Date: 2026-11-29
@@ -18,7 +18,7 @@ approved mock v2 and the answer on when a role is chosen ("sounds good").
 
 1. **Roles.** A connection plays one or more of three roles (`ConnectionRole`): SOURCE (ConXist reads from it, on Home),
    STORAGE (the workspace keeps files there) and TOOL (agents may use the tools a person ticked). It plays at least one.
-   V31 keeps them in three columns of `mcp_servers` (`plays_source`, `plays_storage`, `plays_tool`), all null for a
+   V32 keeps them in three columns of `mcp_servers` (`plays_source`, `plays_storage`, `plays_tool`), all null for a
    server added before roles, which plays what it did: a server ConXist has a view for is a source and a tool, any other
    a tool (`McpCatalogue.roles`, the one place that reads them). Roles are saved on their own (`saveRoles`), so editing
    a server's name or ticks never writes over them.
@@ -53,4 +53,4 @@ approved mock v2 and the answer on when a role is chosen ("sounds good").
 - Adding a connection still offers only what ConXist supports, grouped by the role it starts in ("Read from it").
 - R2 as Storage (uploads saved there) and reusing the connected Plaud sign-in for "Keep Plaud meetings" follow in their
   own pull requests.
-- V31 is a migration: it waits for the owner's go to apply.
+- V32 is a migration: it waits for the owner's go to apply.

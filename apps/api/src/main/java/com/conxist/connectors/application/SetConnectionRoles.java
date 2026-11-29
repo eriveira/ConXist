@@ -14,7 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Gives a connection its roles (ADR 0031), from Settings › Connections: by dragging its card into a column or with its
+ * Gives a connection its roles (ADR 0032), from Settings › Connections: by dragging its card into a column or with its
  * Roles button. Only roles the service can play; at least one; and it stays a tool while agents use its tools.
  */
 public final class SetConnectionRoles {

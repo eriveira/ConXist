@@ -1,4 +1,4 @@
-/** The words of Settings › Connections (ADR 0017, ADR 0031) and of MCP tools on an agent's page. */
+/** The words of Settings › Connections (ADR 0017, ADR 0032) and of MCP tools on an agent's page. */
 export const mcpEn = {
   'settings.mcps': 'Connections',
   'mcp.lead': 'Services this workspace is connected to, each in the roles it plays. Drag a card into another column to give it that role too, or use its Roles button. Agents only get the tools you allow, from connections that play Tool.',

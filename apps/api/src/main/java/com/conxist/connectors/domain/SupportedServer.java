@@ -19,7 +19,7 @@ public record SupportedServer(String id, String name, Group group, URI address) 
         SOURCES
     }
 
-    /** The roles it can play (ADR 0031): a source has a view, and its tools may serve agents too. */
+    /** The roles it can play (ADR 0032): a source has a view, and its tools may serve agents too. */
     public Set<ConnectionRole> playable() {
         return switch (group) {
             case SOURCES -> Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL);

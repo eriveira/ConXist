@@ -13,7 +13,7 @@ import { McpsSection } from '../mcps/McpsSection';
 
 /**
  * A workspace's Settings, opened from the workspace menu: General, LLM providers, Tuga, Connections, Variables and
- * Guardrails. An API's page opens under Connections, where its card is (ADR 0031).
+ * Guardrails. An API's page opens under Connections, where its card is (ADR 0032).
  */
 export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
   workspace: Workspace; onSaved: (workspace: Workspace) => void;

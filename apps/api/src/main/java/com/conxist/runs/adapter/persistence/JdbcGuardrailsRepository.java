@@ -53,7 +53,7 @@ class JdbcGuardrailsRepository implements GuardrailsRepository {
                 """;
         return jdbc.sql(sql)
                 .param("workspaceId", workspaceId)
-                .param("rules", guardrails.rules())
+                .param("rules", guardrails.ownRules(), Types.VARCHAR)
                 .param("maxInputCharacters", guardrails.maxInputCharacters())
                 .param("baseRule", guardrails.baseRule())
                 .param("baseRuleChangedAt", changedAt == null ? null : Timestamp.from(changedAt), Types.TIMESTAMP)

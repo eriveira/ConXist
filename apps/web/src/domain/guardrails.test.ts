@@ -3,7 +3,8 @@ import { copyWordsInput, copyWordsValid, type Guardrails, inputLimitValid, uncha
 
 const guardrails: Guardrails = {
   revision: 3, baseRule: 'Rule.', editableBaseRule: 'Rule.', conxistRule: 'Rule.', baseRuleEdited: false, baseRuleChangedAt: null,
-  maxBaseRule: 4000, rules: '', maxInputCharacters: 4000, maxRules: 2000, minInputCharacters: 200,
+  maxBaseRule: 4000, rules: 'Say so.', rulesEdited: false, suggestedRules: 'Say so.', moreRules: [],
+  maxInputCharacters: 4000, maxRules: 2000, minInputCharacters: 200,
   maxInputCharactersAllowed: 4000, copyWords: null, standardCopyWords: 12, minCopyWords: 6, maxCopyWords: 11,
 };
 
@@ -36,8 +37,13 @@ describe('copy guard words', () => {
 
 describe('unchanged', () => {
   it('sends the workspace’s own rule only when it edited it, so a save never edits ConXist’s by accident', () => {
-    expect(unchanged(guardrails)).toEqual({ revision: 3, rules: '', maxInputCharacters: 4000, baseRule: null,
+    expect(unchanged(guardrails)).toEqual({ revision: 3, rules: null, maxInputCharacters: 4000, baseRule: null,
       copyWords: null });
     expect(unchanged({ ...guardrails, baseRuleEdited: true, editableBaseRule: 'Mine.' }).baseRule).toBe('Mine.');
+  });
+
+  it('sends the workspace’s rules only when it saved its own, so it stays on ConXist’s suggestions otherwise', () => {
+    expect(unchanged({ ...guardrails, rules: 'Ours.', rulesEdited: true })).toMatchObject({ rules: 'Ours.' });
+    expect(unchanged({ ...guardrails, rules: '', rulesEdited: true })).toMatchObject({ rules: '' });
   });
 });

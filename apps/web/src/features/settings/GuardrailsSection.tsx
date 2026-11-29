@@ -11,6 +11,7 @@ import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
 import { Counter } from '../agents/FormParts';
 import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
+import { SuggestedRulesCard } from './SuggestedRulesCard';
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; saved: Guardrails };
 
@@ -211,43 +212,17 @@ function BaseRuleCard({ saved, onSaved, onReload }: CardProps) {
   );
 }
 
+/** The workspace's own rules (ADR 0031): ConXist's suggested limits to start, more to add, Reset to put them back. */
 function RulesCard({ saved, onSaved, onReload }: CardProps) {
   const t = useT();
-  const [rules, setRules] = useState(saved.rules);
   const save = useSave(onSaved);
-  const ids = { field: useId(), hint: useId(), count: useId() };
-  const count = characterCount(rules);
-  const dirty = rules.trim() !== saved.rules;
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (dirty) void save.run({ ...unchanged(saved), rules });
-  }
-
   return (
-    <SettingsCard id="guardrails-rules" title={t('settings.guardrails.rules')} lead={t('settings.guardrails.rules.lead')}>
-      <form className="guardrails-form" noValidate onSubmit={submit}>
-        <SaveProblem save={save} onReload={onReload} />
-        <div className="field">
-          <label htmlFor={ids.field}>{t('settings.guardrails.rules.label')}</label>
-          <textarea id={ids.field} rows={6} value={rules} readOnly={save.busy}
-            placeholder={t('settings.guardrails.rules.placeholder')}
-            onChange={(event) => { save.reset(); setRules(limitCharacters(event.target.value, saved.maxRules)); }}
-            aria-describedby={`${ids.hint} ${ids.count}`} />
-          <div className="field-foot">
-            <span id={ids.hint} className="hint">{t('settings.guardrails.rules.hint')}</span>
-            <Counter id={ids.count} count={count} max={saved.maxRules} />
-          </div>
-        </div>
-        <div className="settings-actions">
-          <SavedStatus saved={save.saved && !dirty} />
-          {/* Kept focusable while it saves, so a keyboard user stays on it. */}
-          <button type="submit" className="btn primary" disabled={!save.busy && !dirty} aria-disabled={save.busy || undefined}>
-            {save.busy ? t('settings.saving') : t('settings.save')}
-          </button>
-        </div>
-      </form>
-    </SettingsCard>
+    <SuggestedRulesCard id="guardrails-rules" title={t('settings.guardrails.rules')}
+      lead={t('settings.guardrails.rules.lead')} label={t('settings.guardrails.rules.label')}
+      hint={t('settings.guardrails.rules.hint')} save={save} onReload={onReload}
+      rules={{ text: saved.rules, edited: saved.rulesEdited, suggested: saved.suggestedRules, more: saved.moreRules,
+        max: saved.maxRules }}
+      onSave={(rules) => save.run({ ...unchanged(saved), rules })} />
   );
 }
 

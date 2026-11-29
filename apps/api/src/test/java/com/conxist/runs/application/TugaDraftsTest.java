@@ -24,6 +24,7 @@ import com.conxist.runs.domain.DraftingSettings;
 import com.conxist.runs.domain.Guardrails;
 import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.SkillDraft;
+import com.conxist.runs.domain.SuggestedRules;
 import com.conxist.runs.domain.TugaSettings;
 import com.conxist.sources.SourceCatalog;
 import com.conxist.sources.SourceSummary;
@@ -186,6 +187,19 @@ class TugaDraftsTest {
                 .doesNotContain(DraftPrompt.DEFAULT_GUIDE.strip());
         assertCode(() -> drafts.draftSkill("Triage", "Spot bugs."), "drafting.off");
         assertThat(model.requests).hasSize(1);
+    }
+
+    @Test
+    void a_workspace_on_conxists_suggestions_drafts_with_them_and_one_that_cleared_its_rules_with_none() {
+        model.then(draftCall(Map.of("description", "Spots bugs.", "instructions", "1. Spot.")));
+        drafts.draftSkill("Triage", "Spot bugs.");
+        assertThat(model.requests.getLast().system())
+                .contains("<writing-rules>\n" + SuggestedRules.writing() + "\n</writing-rules>");
+
+        drafts.change(new DraftingSettings(true, null, null, null, true, true, "", "", null), 0);
+        model.then(draftCall(Map.of("description", "Spots bugs.", "instructions", "1. Spot.")));
+        drafts.draftSkill("Triage", "Spot bugs.");
+        assertThat(model.requests.getLast().system()).doesNotContain("<writing-rules>\n");
     }
 
     @Test

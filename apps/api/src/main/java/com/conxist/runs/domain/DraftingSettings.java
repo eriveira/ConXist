@@ -12,7 +12,9 @@ import com.conxist.platform.RuleViolation;
  * @param effort         {@code LOW}, {@code MEDIUM} or {@code HIGH}, set together with {@code provider}
  * @param draftAgents    whether Tuga may draft agents
  * @param draftSkills    whether Tuga may draft skills
- * @param writingRules   the workspace's own rules, added after the writing guide on every draft
+ * @param writingRules   the workspace's rules, added after the writing guide on every draft, may be empty;
+ *                       {@code null} while it is on ConXist's suggested rules ({@link SuggestedRules#WRITING}), which the
+ *                       accessor then returns (their text saved unchanged counts as {@code null})
  * @param guide          the workspace's version of ConXist's writing guide, or empty for ConXist's (ConXist's text saved
  *                       as it is counts as empty, so it keeps getting ConXist's updates)
  * @param guideChangedAt when the workspace last saved its own guide, or {@code null} when it uses ConXist's
@@ -25,8 +27,12 @@ public record DraftingSettings(boolean enabled, String provider, String model, S
     /** The most characters a workspace's version of the writing guide may hold. */
     public static final int MAX_GUIDE = 6_000;
 
-    /** What a workspace that never set up drafting uses: on, on Tuga's model, both kinds, ConXist's guide. */
-    public static final DraftingSettings DEFAULT = new DraftingSettings(true, null, null, null, true, true, "", "", null);
+    /**
+     * What a workspace that never set up drafting uses: on, on Tuga's model, both kinds, ConXist's guide and ConXist's
+     * suggested writing rules.
+     */
+    public static final DraftingSettings DEFAULT = new DraftingSettings(true, null, null, null, true, true, null, "",
+            null);
 
     public DraftingSettings {
         if ((provider == null) != (model == null) || (provider == null) != (effort == null)) {
@@ -35,13 +41,16 @@ public record DraftingSettings(boolean enabled, String provider, String model, S
         if (effort != null && !effort.matches("LOW|MEDIUM|HIGH")) {
             throw new RuleViolation("model.unknown-effort", "Pick low, medium or high effort.");
         }
-        writingRules = cleaned(writingRules);
+        writingRules = writingRules == null ? null : cleaned(writingRules);
+        if (writingRules != null && SuggestedRules.same(writingRules, SuggestedRules.writing())) {
+            writingRules = null;
+        }
         guide = cleaned(guide);
         if (!guide.isEmpty() && DraftPrompt.isDefaultGuide(guide)) {
             guide = "";
         }
         // Counted in characters as people see them, as the app counts them, so an emoji is one.
-        if (writingRules.codePointCount(0, writingRules.length()) > MAX_WRITING_RULES) {
+        if (writingRules != null && writingRules.codePointCount(0, writingRules.length()) > MAX_WRITING_RULES) {
             throw new RuleViolation("drafting.rules-too-long",
                     "Your writing rules can be up to " + MAX_WRITING_RULES + " characters.");
         }
@@ -60,8 +69,24 @@ public record DraftingSettings(boolean enabled, String provider, String model, S
      */
     public DraftingSettings savedOver(DraftingSettings before, Instant at) {
         Instant changedAt = guide.equals(before.guide) ? before.guideChangedAt : at;
-        return new DraftingSettings(enabled, provider, model, effort, draftAgents, draftSkills, writingRules, guide,
-                changedAt);
+        return new DraftingSettings(enabled, provider, model, effort, draftAgents, draftSkills, ownWritingRules(),
+                guide, changedAt);
+    }
+
+    /** The rules Tuga follows after the writing guide: the workspace's own, or ConXist's suggested ones. */
+    @Override
+    public String writingRules() {
+        return writingRules == null ? SuggestedRules.writing() : writingRules;
+    }
+
+    /** Whether the workspace saved writing rules of its own instead of ConXist's suggested ones. */
+    public boolean writingRulesEdited() {
+        return writingRules != null;
+    }
+
+    /** What the workspace saved as its writing rules: its own text, or {@code null} while on ConXist's suggestions. */
+    public String ownWritingRules() {
+        return writingRulesEdited() ? writingRules() : null;
     }
 
     /** Whether the workspace replaced ConXist's writing guide with its own version. */

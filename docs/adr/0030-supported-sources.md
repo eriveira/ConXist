@@ -5,7 +5,7 @@
 - Deciders: owner, Claude
 - Changes: ADR 0017 (any MCP server by its address) and ADR 0027 (any API by its address): both on hold, the code stays
 - Changes: ADR 0022 (Sources out of the menu): Sources is back in the menu
-- Changed by: ADR 0031 (Connections with roles): Sources leaves the menu, its sources move to Home
+- Changed by: ADR 0032 (Connections with roles): Sources leaves the menu, its sources move to Home
 
 ## Context
 

@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Settings › Connections: connect to a server by its address, sign in, tick the tools agents may use (ADR 0017), and
- * give it its roles (ADR 0031).
+ * give it its roles (ADR 0032).
  */
 @RestController
 @RequestMapping("/api/mcps")
@@ -95,7 +95,7 @@ class McpServersController {
         return servers.update(serverId, request.name(), Set.copyOf(request.allowedTools()));
     }
 
-    /** Gives the connection exactly these roles (ADR 0031). */
+    /** Gives the connection exactly these roles (ADR 0032). */
     @PutMapping("/{serverId}/roles")
     McpViews.ServerView roles(@PathVariable UUID serverId, @Valid @RequestBody RolesRequest request) {
         return roles.set(serverId, Set.copyOf(request.roles()));

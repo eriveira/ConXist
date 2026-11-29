@@ -29,7 +29,7 @@ type Loaded<T> = T[] | 'loading' | 'error';
 const CLOCK_TICK_MS = 30_000;
 
 /**
- * Home (ADR 0031): the workspace's sources, agents and storage in three lanes. Sources are what ConXist keeps a copy of,
+ * Home (ADR 0032): the workspace's sources, agents and storage in three lanes. Sources are what ConXist keeps a copy of,
  * oldest first, and the connections that play Source, read live; one of those opens its view beside the lanes. Uploads
  * and Plaud recordings are added from here. How sources reach agents is not wired here yet: each lane stands alone.
  */

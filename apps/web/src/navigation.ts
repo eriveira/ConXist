@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useNotice } from './components/useNotice';
 
 /**
- * What Home shows (ADR 0031): its lanes, one kept source's page at #/sources/{id}, or a source's view beside the lanes
- * at #/home/sources/{id}. Sources has no menu item since ADR 0031; #/sources and its old view addresses open Home.
+ * What Home shows (ADR 0032): its lanes, one kept source's page at #/sources/{id}, or a source's view beside the lanes
+ * at #/home/sources/{id}. Sources has no menu item since ADR 0032; #/sources and its old view addresses open Home.
  */
 export type Route = { page: 'home' } | { page: 'source'; sourceId: string } | { page: 'explore'; serverId: string };
 
@@ -74,7 +74,7 @@ export function useAgentsRoute(): AgentsRoute {
 
 /**
  * The parts of a workspace's Settings, each at #/settings/{section}; #/settings opens General. Connections keeps the
- * address #/settings/mcps (ADR 0031); its APIs open at #/settings/integrations/{id}, which has no menu item of its own.
+ * address #/settings/mcps (ADR 0032); its APIs open at #/settings/integrations/{id}, which has no menu item of its own.
  */
 export const SETTINGS_SECTIONS = ['general', 'llm', 'tuga', 'mcps', 'integrations', 'variables', 'guardrails'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];

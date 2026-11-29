@@ -50,7 +50,7 @@ does not show it for now, owner decision 2026-11-17).
   (shared folder `App/mocks/`) before app code.
 - Capture has file upload and personal Plaud accounts (preview: "Sign in with Plaud" through Plaud's MCP
   OAuth sign-in, waiting on Plaud to confirm outside apps may use it; see
-  `docs/adr/0005-plaud-sign-in.md`) on Home (ADR 0031; Sources left the menu): what ConXist keeps a copy of, and the
+  `docs/adr/0005-plaud-sign-in.md`) on Home (ADR 0032; Sources left the menu): what ConXist keeps a copy of, and the
   connections that play Source, read live, each with its own view beside the lanes when ConXist has one. The upload
   dialog says where files are kept (in ConXist, encrypted, on its server). Connecting Plaud lists the
   newest recordings to pick from (up to 500) and can follow new ones. Each source has its own page
@@ -60,7 +60,7 @@ does not show it for now, owner decision 2026-11-17).
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
-  Home, Agents, Skills; the app opens on Agents. Home (ADR 0031) has three lanes: Sources, Agents (not archived) and
+  Home, Agents, Skills; the app opens on Agents. Home (ADR 0032) has three lanes: Sources, Agents (not archived) and
   Storage (ConXist itself until a storage connection exists); wiring them into workflows comes later. Flow, Knowledge and Memories
   come back when they work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
@@ -91,16 +91,18 @@ does not show it for now, owner decision 2026-11-17).
   its own key uses `CONXIST_ANTHROPIC_API_KEY` or `CONXIST_OPENAI_API_KEY` when set; every model the key offers with an
   Allowed box (OpenAI's list keeps only the chat models agents can run on), who uses each and at what effort, a default model and effort per provider,
   and which provider new agents start on, grouped by provider in lists that fold away (ADR 0022, V23)),
-  Tuga (ADR 0028, below), Connections (ADR 0017 and ADR 0031, below; its APIs are Integrations, ADR 0027, below, with no menu item of their own), Variables (ADR 0018, below), and Guardrails
+  Tuga (ADR 0028, below), Connections (ADR 0017 and ADR 0032, below; its APIs are Integrations, ADR 0027, below, with no menu item of their own), Variables (ADR 0018, below), and Guardrails
   (ADR 0025, V26; ADR 0026, V27: ConXist's rule, which a workspace may replace with its own version after a warning and
-  restore (owner, 2026-11-28); the workspace's own rules up to 2,000 characters that every agent follows after it; and
+  restore (owner, 2026-11-28); the workspace's own rules up to 2,000 characters that every agent follows after it,
+  starting on ConXist's suggested ones (`SuggestedRules`, ADR 0031, V31: null = suggestions, also in the Tuga chat and
+  drafting; more to add with one press, Reset to suggestions; `SuggestedRulesTest` pins them to the prompt versions); and
   the copy guard, which it can only make stricter: 6 to 11 words in a row instead of 12, and the most text one outside
   call may send, 200 to 4,000).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`
   lists the ones a new workspace allows. A model an agent runs on, or new agents start on, stays allowed.
-- Connections (ADR 0017, owner 2026-11-27; ADR 0030 and ADR 0031, owner 2026-11-29): a `connectors` module and
+- Connections (ADR 0017, owner 2026-11-27; ADR 0030 and ADR 0032, owner 2026-11-29): a `connectors` module and
   Settings › Connections (`#/settings/mcps`), a board with one column per role. Each connection plays one or more roles
-  (`ConnectionRole`, V31 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (on Home, its view opens), STORAGE
+  (`ConnectionRole`, V32 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (on Home, its view opens), STORAGE
   (none can yet; R2 next) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
   can play comes from `SupportedServer.playable` (Plaud: Source and Tool, starts as Source; a server with no view and
   any API: Tool only). Roles are given by dragging a card into a column or with its Roles button
@@ -114,7 +116,8 @@ does not show it for now, owner decision 2026-11-17).
   Tools section lists them by server, and test runs call them, results as data. A tool or server agents use cannot
   be unticked or removed. `mvn spring-boot:test-run` runs three fake MCP servers (OAuth, token `mcp-fake-token`,
   public).
-- Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021; adding one is on
+- Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021; its APIs show
+  among the tools of Settings › Connections, ADR 0032, and Integrations has no menu item; adding one is on
   hold since ADR 0030, so the app offers no Add): Settings › Integrations, in the `connectors` module (table `integrations`, V28). Any API: an https address and a sign-in (none,
   an API key in a header or the query, a bearer token, or Basic), checked with one GET before it is saved and sealed
   per workspace (only its last 4 characters show; OAuth later). Its tools come from an OpenAPI 3 or Swagger 2
@@ -131,7 +134,7 @@ does not show it for now, owner decision 2026-11-17).
   place. Agents' and skills' instructions use one as `{{name}}`; a run puts the value in its place, and a name the
   workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
-- Plaud's view (ADR 0030, ADR 0031): `#/home/sources/{id}` (the old `#/sources/mcp/{id}` too) opens beside Home's
+- Plaud's view (ADR 0030, ADR 0032): `#/home/sources/{id}` (the old `#/sources/mcp/{id}` too) opens beside Home's
   lanes, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
   kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
@@ -150,7 +153,8 @@ does not show it for now, owner decision 2026-11-17).
   draft picks among the workspace's published skills (`AgentBriefs.skillChoices`) and may name up to 3 missing skills,
   which Tuga drafts too when ticked. Skill drafts suggest no tools yet. Settings › Tuga › Assisted creation (V30
   `tuga_drafting`, revision, 409 `drafting.changed`): on or off, Tuga's model or one of its own, may draft agents and
-  skills, the workspace's writing rules (2,000), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
+  skills, the workspace's writing rules (2,000; they start on ConXist's suggestions like the Guardrails rules, ADR
+  0031), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
   after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order and the
   workspace's skills are data; the Guardrails come next. Improve from a run and drafting from the chat come later.
 - No sign-in yet: any workspace on the machine can be named, and the API listens on 127.0.0.1 only.

@@ -24,7 +24,7 @@ public interface McpServerRepository {
      */
     boolean update(McpServer server);
 
-    /** Saves only the roles it plays (ADR 0031), so no other write undoes them. False when it is gone. */
+    /** Saves only the roles it plays (ADR 0032), so no other write undoes them. False when it is gone. */
     boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles);
 
     /** Saves the logo a person chose for the server, or null to show the one ConXist found. False when it is gone. */

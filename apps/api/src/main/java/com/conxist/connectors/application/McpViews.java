@@ -29,7 +29,7 @@ public final class McpViews {
      * @param icon the logo to show: the one a person chose, else the one ConXist found
      * @param logo where the chosen logo came from, or null when it is the found one
      * @param view     the view Home opens for it (a supported server's id, ADR 0030), or null when it has none
-     * @param roles    the roles it plays (ADR 0031), in the order SOURCE, STORAGE, TOOL
+     * @param roles    the roles it plays (ADR 0032), in the order SOURCE, STORAGE, TOOL
      * @param playable the roles it can play; a person gives it only these
      */
     public record ServerView(UUID id, String name, URI address, McpAuth auth, String icon, LogoView logo,

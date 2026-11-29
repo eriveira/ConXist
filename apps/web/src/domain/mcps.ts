@@ -1,7 +1,7 @@
 /** MCP servers a workspace adds so its agents can use their tools (ADR 0017). */
 
 export type McpAuth = 'OAUTH' | 'TOKEN' | 'NONE';
-/** What a connection does for its workspace (ADR 0031). One service may play several; it plays at least one. */
+/** What a connection does for its workspace (ADR 0032). One service may play several; it plays at least one. */
 export type ConnectionRole = 'SOURCE' | 'STORAGE' | 'TOOL';
 export const CONNECTION_ROLES: readonly ConnectionRole[] = ['SOURCE', 'STORAGE', 'TOOL'];
 export type McpStatus = 'WORKS' | 'SIGN_IN_NEEDED' | 'UNREACHABLE';
@@ -40,7 +40,7 @@ export interface McpServer {
   checkedAt: string;
   /** The view Home opens for it, such as 'plaud' (ADR 0030); null when ConXist has none, so it only serves agents. */
   view: string | null;
-  /** The roles it plays (ADR 0031), in the order SOURCE, STORAGE, TOOL. */
+  /** The roles it plays (ADR 0032), in the order SOURCE, STORAGE, TOOL. */
   roles: ConnectionRole[];
   /** The roles it can play; a person gives it only these. */
   playable: ConnectionRole[];

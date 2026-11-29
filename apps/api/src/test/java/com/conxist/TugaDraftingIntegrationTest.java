@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.file.Path;
+import com.conxist.runs.domain.SuggestedRules;
 import com.conxist.testing.FakeClaudeServer;
 import com.conxist.testing.FakePlaudConfiguration;
 import com.jayway.jsonpath.JsonPath;
@@ -92,7 +93,10 @@ class TugaDraftingIntegrationTest {
                 .andExpect(jsonPath("$.agentsReady").value(true))
                 .andExpect(jsonPath("$.modelPicked").value(false))
                 .andExpect(jsonPath("$.guideEdited").value(false))
-                .andExpect(jsonPath("$.guide").value(org.hamcrest.Matchers.startsWith("Agents")));
+                .andExpect(jsonPath("$.guide").value(org.hamcrest.Matchers.startsWith("Agents")))
+                .andExpect(jsonPath("$.writingRules").value(SuggestedRules.writing()))
+                .andExpect(jsonPath("$.writingRulesEdited").value(false))
+                .andExpect(jsonPath("$.moreWritingRules.length()").value(SuggestedRules.MORE_WRITING.size()));
 
         mvc.perform(put("/api/tuga/drafting").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -104,7 +108,9 @@ class TugaDraftingIntegrationTest {
                 .andExpect(jsonPath("$.model.model").value("claude-opus-5-5"))
                 .andExpect(jsonPath("$.skillsReady").value(false))
                 .andExpect(jsonPath("$.guideEdited").value(true))
-                .andExpect(jsonPath("$.guideChangedAt").isNotEmpty());
+                .andExpect(jsonPath("$.guideChangedAt").isNotEmpty())
+                .andExpect(jsonPath("$.writingRules").value("Be brief."))
+                .andExpect(jsonPath("$.writingRulesEdited").value(true));
         mvc.perform(put("/api/tuga/drafting").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"revision\":0,\"enabled\":false,\"draftAgents\":true,\"draftSkills\":true}"))
                 .andExpect(status().isConflict())
@@ -120,7 +126,8 @@ class TugaDraftingIntegrationTest {
                 .andExpect(jsonPath("$.modelPicked").value(false))
                 .andExpect(jsonPath("$.guideEdited").value(false))
                 .andExpect(jsonPath("$.guideChangedAt").doesNotExist())
-                .andExpect(jsonPath("$.writingRules").value(""));
+                .andExpect(jsonPath("$.writingRules").value(SuggestedRules.writing()))
+                .andExpect(jsonPath("$.writingRulesEdited").value(false));
     }
 
     private String publishedSkill(String workspace, String name) throws Exception {

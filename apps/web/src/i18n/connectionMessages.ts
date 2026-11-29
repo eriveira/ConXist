@@ -1,4 +1,4 @@
-/** The words of Home's lanes, a source's view beside them, the Connections board and its roles (ADR 0031). */
+/** The words of Home's lanes, a source's view beside them, the Connections board and its roles (ADR 0032). */
 export const connectionEn = {
   'home.title': 'Home',
   'home.lead': 'Your workspace at a glance: what ConXist reads, the agents that work here, and where files are kept.',

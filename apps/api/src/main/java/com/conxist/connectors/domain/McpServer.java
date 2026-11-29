@@ -19,7 +19,7 @@ import java.util.UUID;
  * @param icon   the logo ConXist found (the server's, else its site's) as a {@code data:image/...} address, or null
  * @param logo   the logo a person chose instead, or null to show the one ConXist found
  * @param status how the server answered when last asked
- * @param roles  what it does for the workspace (ADR 0031), at least one; null for a server added before roles, which
+ * @param roles  what it does for the workspace (ADR 0032), at least one; null for a server added before roles, which
  *               plays what it did: a source when ConXist has a view for it, and a tool for the tools agents may use
  */
 public record McpServer(UUID id, UUID workspaceId, String name, URI address, McpAuth auth, String icon, Logo logo,

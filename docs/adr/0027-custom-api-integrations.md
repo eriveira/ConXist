@@ -3,7 +3,7 @@
 - Status: Proposed
 - Date: 2026-11-28
 - Deciders: owner, Claude
-- Changed by: ADR 0031 (2026-11-29): APIs show among the tools of Settings › Connections; Integrations leaves the menu.
+- Changed by: ADR 0032 (2026-11-29): APIs show among the tools of Settings › Connections; Integrations leaves the menu.
 - Supersedes: ADR 0019 (GitHub), ADR 0020 (Bitbucket), ADR 0021 (Gmail)
 - Mock: `App/mocks/custom-api-v1` (v3, approved by the owner on 2026-11-28)
 

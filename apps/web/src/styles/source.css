@@ -140,7 +140,7 @@ mark { background: var(--cx-warn-bg); color: var(--cx-fg); border-radius: var(--
   .editbar { padding-left: 16px; padding-right: 16px; }
 }
 
-/* Home's lanes, and a source's view beside them (ADR 0031). */
+/* Home's lanes, and a source's view beside them (ADR 0032). */
 .more-row { display: flex; justify-content: center; margin: 12px 0; }
 .home-layout { display: grid; gap: 20px; align-items: start; margin-top: 8px; }
 .lanes { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; min-width: 0; }

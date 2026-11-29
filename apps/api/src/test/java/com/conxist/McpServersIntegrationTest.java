@@ -285,7 +285,7 @@ class McpServersIntegrationTest {
         mvc.perform(delete("/api/mcps/{id}", server).header(HEADER, workspace))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("mcp.in-use"));
-        // A server ConXist has no view for is only a tool (ADR 0031), and it keeps that role.
+        // A server ConXist has no view for is only a tool (ADR 0032), and it keeps that role.
         mvc.perform(get("/api/mcps/{id}", server).header(HEADER, workspace))
                 .andExpect(jsonPath("$.roles[0]").value("TOOL"))
                 .andExpect(jsonPath("$.playable.length()").value(1));

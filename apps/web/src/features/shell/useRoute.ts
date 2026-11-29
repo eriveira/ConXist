@@ -3,13 +3,13 @@ import { useEffect, useState } from 'react';
 export const PAGES = ['home', 'agents', 'skills'] as const;
 export type Page = (typeof PAGES)[number];
 /**
- * The pages in the address: the menu's, a kept source's page (#/sources/{id}, under Home since ADR 0031), and Settings
+ * The pages in the address: the menu's, a kept source's page (#/sources/{id}, under Home since ADR 0032), and Settings
  * (opened from the workspace menu).
  */
 export const ROUTES = [...PAGES, 'sources', 'settings'] as const;
 export type RoutePage = (typeof ROUTES)[number];
 
-/** The app opens on Agents (owner, 2026-11-27); Home holds the sources, agents and storage since ADR 0031. */
+/** The app opens on Agents (owner, 2026-11-27); Home holds the sources, agents and storage since ADR 0032. */
 export const START_PAGE: Page = 'agents';
 
 export function pageOf(hash: string): RoutePage {

@@ -41,7 +41,7 @@ public final class McpCatalogue {
         return ownServers;
     }
 
-    /** The roles a server at this address can play (ADR 0031): a server ConXist has no view for only serves agents. */
+    /** The roles a server at this address can play (ADR 0032): a server ConXist has no view for only serves agents. */
     public Set<ConnectionRole> playable(URI address) {
         return at(address).map(SupportedServer::playable).orElse(Set.of(ConnectionRole.TOOL));
     }

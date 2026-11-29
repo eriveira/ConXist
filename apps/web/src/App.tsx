@@ -90,7 +90,7 @@ function Workspaces(settings: SettingsProps) {
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
       {/* A new key on switching remounts the page, so nothing from the previous workspace stays on screen. */}
       <main className="stage" key={state.current.id}>
-        {/* Home holds the sources since ADR 0031; a kept source's page still opens at #/sources/{id}. */}
+        {/* Home holds the sources since ADR 0032; a kept source's page still opens at #/sources/{id}. */}
         {(page === 'home' || page === 'sources') && (sourceRoute.page === 'source'
           ? <SourcePage key={sourceRoute.sourceId} sourceId={sourceRoute.sourceId} />
           : <HomePage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null} />)}

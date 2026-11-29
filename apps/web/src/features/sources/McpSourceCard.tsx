@@ -7,7 +7,7 @@ import { exploreHref } from '../../navigation';
 import { McpLogo, McpStatusPill } from '../mcps/McpParts';
 
 /**
- * A source read live through its MCP server, on Home (ADR 0030, ADR 0031): what it gives, who uses it, and the way
+ * A source read live through its MCP server, on Home (ADR 0030, ADR 0032): what it gives, who uses it, and the way
  * into its view, which opens beside the lanes. A line that doesn't fit opens whole on hover, focus or tap.
  */
 export function McpSourceCard({ server, open = false }: { server: McpServer; open?: boolean }) {
