@@ -1,6 +1,6 @@
 /** The words of the supported servers list, Sources' MCP group, and Plaud's view (ADR 0030). */
 export const browseEn = {
-  'mcp.pick.help': 'Services ConXist supports, by what ConXist does with them. A source opens its own view on Home.',
+  'mcp.pick.help': 'Services ConXist supports, by what ConXist does with them. A source opens its own view in Sources.',
   'mcp.pick.group.SOURCES': 'Read from it',
   'mcp.pick.groupAny': 'Servers',
   'mcp.pick.aboutAny': 'An MCP server ConXist supports.',
@@ -12,8 +12,9 @@ export const browseEn = {
   'mcp.pick.loading': 'Loading the servers ConXist supports…',
   'sources.kept.title': 'Kept in ConXist',
   'sources.kept.lead': 'Imported, with an encrypted copy kept here.',
-  'sources.live.title': 'From MCPs',
-  'sources.live.lead': 'Read live while you look. Nothing is kept.',
+  'sources.live.title': 'Read live',
+  'sources.live.lead': 'Connections that play Source, read while you look. Nothing is kept.',
+  'sources.page.lead': 'What ConXist keeps a copy of, and the connections it reads live.',
   'sources.live.empty': 'Connect Plaud to read your meetings here, live.',
   'sources.live.add': 'Add a connection',
   'sources.live.noView': 'Agents can use it. ConXist has no view for it.',
@@ -21,7 +22,6 @@ export const browseEn = {
   'sources.live.openLabel': 'Open {name}',
   'sources.live.what.plaud': 'Meetings, summaries and transcripts',
   'plaud.lead': 'Read live from Plaud. Nothing is kept in ConXist.',
-  'plaud.back': 'Home',
   'plaud.refresh': 'Refresh',
   'plaud.filter': 'Filter meetings',
   'plaud.loading': 'Asking Plaud for your meetings…',
@@ -58,7 +58,7 @@ export const browseEn = {
 } as const;
 
 export const browseEs: Record<keyof typeof browseEn, string> = {
-  'mcp.pick.help': 'Servicios que ConXist admite, según lo que ConXist hace con ellos. Una fuente abre su propia vista en Inicio.',
+  'mcp.pick.help': 'Servicios que ConXist admite, según lo que ConXist hace con ellos. Una fuente abre su propia vista en Fuentes.',
   'mcp.pick.group.SOURCES': 'Para leer',
   'mcp.pick.groupAny': 'Servidores',
   'mcp.pick.aboutAny': 'Un servidor MCP que ConXist admite.',
@@ -70,8 +70,9 @@ export const browseEs: Record<keyof typeof browseEn, string> = {
   'mcp.pick.loading': 'Cargando los servidores que ConXist admite…',
   'sources.kept.title': 'Guardadas en ConXist',
   'sources.kept.lead': 'Importadas, con una copia cifrada guardada aquí.',
-  'sources.live.title': 'Desde MCPs',
-  'sources.live.lead': 'Se leen en vivo mientras miras. No se guarda nada.',
+  'sources.live.title': 'Leídas en vivo',
+  'sources.live.lead': 'Conexiones que hacen de Fuente, leídas mientras miras. No se guarda nada.',
+  'sources.page.lead': 'Lo que ConXist guarda en copia, y las conexiones que lee en vivo.',
   'sources.live.empty': 'Conecta Plaud para leer aquí tus reuniones, en vivo.',
   'sources.live.add': 'Añadir una conexión',
   'sources.live.noView': 'Los agentes pueden usarlo. ConXist no tiene una vista para él.',
@@ -79,7 +80,6 @@ export const browseEs: Record<keyof typeof browseEn, string> = {
   'sources.live.openLabel': 'Abrir {name}',
   'sources.live.what.plaud': 'Reuniones, resúmenes y transcripciones',
   'plaud.lead': 'Se lee en vivo desde Plaud. No se guarda nada en ConXist.',
-  'plaud.back': 'Inicio',
   'plaud.refresh': 'Actualizar',
   'plaud.filter': 'Filtrar reuniones',
   'plaud.loading': 'Pidiendo tus reuniones a Plaud…',

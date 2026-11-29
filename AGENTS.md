@@ -50,8 +50,8 @@ does not show it for now, owner decision 2026-11-17).
   (shared folder `App/mocks/`) before app code.
 - Capture has file upload and personal Plaud accounts (preview: "Sign in with Plaud" through Plaud's MCP
   OAuth sign-in, waiting on Plaud to confirm outside apps may use it; see
-  `docs/adr/0005-plaud-sign-in.md`) on Home (ADR 0032; Sources left the menu): what ConXist keeps a copy of, and the
-  connections that play Source, read live, each with its own view beside the lanes when ConXist has one. The upload
+  `docs/adr/0005-plaud-sign-in.md`) in Sources (ADR 0035, back in the menu): what ConXist keeps a copy of, and the
+  connections that play Source, read live, each with its own view beside the list when ConXist has one. The upload
   dialog says where files are kept: in the workspace's Cloudflare R2 bucket when it connected one (ADR 0033), else in
   ConXist, encrypted, on its server; the text read from them stays in ConXist, encrypted. Connecting Plaud offers the Plaud accounts the workspace already connected in Settings ›
   Connections, with no second sign-in (ADR 0034; an account already kept opens its source), or a new sign-in; it lists the
@@ -62,8 +62,8 @@ does not show it for now, owner decision 2026-11-17).
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
-  Home, Agents, Skills; the app opens on Agents. Home (ADR 0032) has three lanes: Sources, Agents (not archived) and
-  Storage (ConXist itself until a storage connection exists); wiring them into workflows comes later. Flow, Knowledge and Memories
+  Home, Sources, Agents, Skills; the app opens on Agents. Home is empty, only its title, until Flows (ADR 0035, owner
+  2026-11-29); wiring sources, storage and agents into workflows comes there later. Flow, Knowledge and Memories
   come back when they work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
   deletes its rows through the platform port `WorkspaceData`, in one transaction).
@@ -102,14 +102,14 @@ does not show it for now, owner decision 2026-11-17).
   call may send, 200 to 4,000).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`
   lists the ones a new workspace allows. A model an agent runs on, or new agents start on, stays allowed.
-- Connections (ADR 0017, owner 2026-11-27; ADR 0030 and ADR 0032, owner 2026-11-29): a `connectors` module and
-  Settings › Connections (`#/settings/mcps`), a board with one column per role. Each connection plays one or more roles
-  (`ConnectionRole`, V32 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (on Home, its view opens), STORAGE
+- Connections (ADR 0017, owner 2026-11-27; ADR 0030, ADR 0032 and ADR 0035, owner 2026-11-29): a `connectors` module and
+  Settings › Connections (`#/settings/mcps`), one table with a group of rows per role. Each connection plays one or more roles
+  (`ConnectionRole`, V32 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (in Sources, its view opens), STORAGE
   (Cloudflare R2, below) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
   can play comes from `SupportedServer.playable` (Plaud: Source and Tool, starts as Source; a server with no view and
-  any API: Tool only). Roles are given by dragging a card into a column or with its Roles button
+  any API: Tool only). Dragging a row up or down into another group moves it to that role; the Roles button gives or takes off one
   (`PUT /api/mcps/{id}/roles`): at least one, only playable ones, and Tool stays while agents use its tools. Add
-  opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view on Home; adding any
+  opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view in Sources; adding any
   server or API by its address is on hold (`conxist.connectors.own-servers`, off; the code stays, servers added before
   keep working). ConXist finds the sign-in (the server's OAuth sign-in, else a pasted token, else public), shows its logo
   (else the icon its site links, else a public favicon service by host name; or one the person sets by its image address, fetched once and kept,
@@ -143,8 +143,8 @@ does not show it for now, owner decision 2026-11-17).
   connectors API `WorkspaceStorage`; key `r2:{connection}:{workspace}/{source}/{file}`); switching asks first and
   earlier files stay where they are; disconnecting sends new uploads back to ConXist. `mvn spring-boot:test-run` runs
   a fake R2 that checks signatures and logs its account, bucket and key.
-- Plaud's view (ADR 0030, ADR 0032): `#/home/sources/{id}` (the old `#/sources/mcp/{id}` too) opens beside Home's
-  lanes, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
+- Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
+  Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
   kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
 - Tuga (ADR 0028, owner 2026-11-28): ConXist's own assistant, a button in the corner of every page that opens a plain

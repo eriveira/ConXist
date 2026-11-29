@@ -25,10 +25,10 @@ export interface Connection {
 const roleName = (role: ConnectionRole, t: Translate) => t(`conn.role.${role}` as MessageKey);
 
 /**
- * Settings › Connections (ADR 0032): one column per role, Sources, Storage and Tools, each listing the connections
- * that play it; a connection with two roles shows in both. Dragging a card into another column gives it that role too,
- * and a column it can't play is dimmed and takes no drop. The card's Roles button does the same with a keyboard or a
- * screen reader, and takes a role off. A connection keeps at least one role.
+ * Settings › Connections (ADR 0035): one table, a group of rows per role, Sources, Storage and Tools, top to bottom; a
+ * connection with two roles has a row in both. Dragging a row up or down into another group moves it from that role to
+ * the other, and a group it can't play is dimmed and takes no drop. The row's Roles button does the same with a
+ * keyboard or a screen reader: it gives or takes off one role, or moves the row to another role as a drag does. A connection keeps at least one role.
  */
 export function ConnectionsBoard({ connections, storage, onChanged }: {
   connections: readonly Connection[];
@@ -37,7 +37,9 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
   onChanged: (server: McpServer) => void;
 }) {
   const t = useT();
-  const [dragging, setDragging] = useState<McpServer | null>(null);
+  /** The connection being dragged, and the role of the row it left. */
+  const [drag, setDrag] = useState<{ server: McpServer; from: ConnectionRole } | null>(null);
+  const dragging = drag?.server ?? null;
   const [over, setOver] = useState<ConnectionRole | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
   const [said, setSaid] = useState<{ text: string; ok: boolean } | null>(null);
@@ -46,7 +48,7 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
   const [confirm, setConfirm] = useState<{ server: McpServer; roles: ConnectionRole[]; changers: string[] } | null>(null);
   const refocus = useRef<string | null>(null);
 
-  // Taking a role off removes the card from that column; focus goes to its Roles button in a column it still shows in.
+  // Taking a role off removes the row from that group; focus goes to its Roles button in a group it still shows in.
   useEffect(() => {
     const id = refocus.current;
     if (!id || saving) return;
@@ -90,14 +92,15 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
   function onDrop(event: DragEvent, role: ConnectionRole) {
     event.preventDefault();
     setOver(null);
-    const server = dragging;
-    setDragging(null);
-    if (!server) return;
+    const moved = drag;
+    setDrag(null);
+    if (!moved) return;
+    const { server, from } = moved;
     if (!server.playable.includes(role)) {
       setSaid({ text: t('conn.drop.no', { name: server.name }), ok: false });
       return;
     }
-    if (!server.roles.includes(role)) ask(server, withRole(server.roles, role, true));
+    if (!server.roles.includes(role)) ask(server, withRole(withRole(server.roles, from, false), role, true));
   }
 
   return (
@@ -134,9 +137,11 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
               onDragOver={(event) => { if (canTake(role)) { event.preventDefault(); setOver(role); } }}
               onDragLeave={() => setOver((current) => (current === role ? null : current))}
               onDrop={(event) => onDrop(event, role)}>
-              <h3 id={`conn-col-${role}`}><span className={`role-dot ${role}`} aria-hidden="true" />{t(`conn.col.${role}` as MessageKey)}</h3>
-              <p className="conn-col-lead">{t(`conn.col.${role}.lead` as MessageKey)}</p>
-              {dim && <p className="conn-col-no" aria-hidden="true">{t(`conn.role.${role}.cant` as MessageKey)}</p>}
+              <div className="conn-col-h">
+                <h3 id={`conn-col-${role}`}><span className={`role-dot ${role}`} aria-hidden="true" />{t(`conn.col.${role}` as MessageKey)}</h3>
+                <p className="conn-col-lead">{t(`conn.col.${role}.lead` as MessageKey)}</p>
+                {dim && <p className="conn-col-no" aria-hidden="true">{t(`conn.role.${role}.cant` as MessageKey)}</p>}
+              </div>
               {here.length === 0 && !(role === 'STORAGE' && storage) ? (
                 <p className="conn-col-empty">{t(`conn.col.${role}.empty` as MessageKey)}</p>
               ) : (
@@ -145,7 +150,7 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
                   {here.map((connection) => (
                     <ConnectionCard key={connection.server.id} connection={connection} role={role}
                       saving={saving === connection.server.id} busy={!!saving || !!confirm}
-                      onDragStart={() => setDragging(connection.server)} onDragEnd={() => { setDragging(null); setOver(null); }}
+                      onDragStart={() => setDrag({ server: connection.server, from: role })} onDragEnd={() => { setDrag(null); setOver(null); }}
                       onRoles={(roles) => ask(connection.server, roles)} />
                   ))}
                 </ul>
@@ -169,6 +174,8 @@ function ConnectionCard({ connection, role, saving, busy, onDragStart, onDragEnd
   const { server, api: isApi } = connection;
   const menu = usePopover<HTMLDivElement>();
   const menuId = `conn-roles-${server.id}-${role}`;
+  /** The roles this row can move to, as a drag into that group would. */
+  const moveTo = CONNECTION_ROLES.filter((each) => each !== role && server.playable.includes(each) && !server.roles.includes(each));
   // The menu holds boxes, not buttons: focus goes to the first one the person can change.
   useEffect(() => {
     if (menu.open) menu.root.current?.querySelector<HTMLInputElement>('[data-popover] input:not([disabled])')?.focus();
@@ -176,7 +183,7 @@ function ConnectionCard({ connection, role, saving, busy, onDragStart, onDragEnd
 
   function start(event: DragEvent) {
     event.dataTransfer.setData('text/plain', server.id);
-    event.dataTransfer.effectAllowed = 'copy';
+    event.dataTransfer.effectAllowed = 'move';
     onDragStart();
   }
 
@@ -184,6 +191,7 @@ function ConnectionCard({ connection, role, saving, busy, onDragStart, onDragEnd
     <li className={`conn${saving ? ' busy' : ''}`} draggable={!isApi} onDragStart={isApi ? undefined : start} onDragEnd={onDragEnd}
       title={isApi ? undefined : t('conn.drag', { name: server.name })}>
       <div className="conn-top">
+        {!isApi && <span className="conn-grip" aria-hidden="true"><Icon name="grip" size={18} /></span>}
         <McpLogo name={server.name} icon={server.icon} />
         <span className="grow conn-text">
           <span className="vendor-name">{server.name} <McpStatusPill status={server.status} /></span>
@@ -216,6 +224,16 @@ function ConnectionCard({ connection, role, saving, busy, onDragStart, onDragEnd
                       </label>
                     );
                   })}
+                  {moveTo.length > 0 && (
+                    <div className="roles-move">
+                      {moveTo.map((each) => (
+                          <button key={each} type="button" className="btn sm" disabled={busy}
+                            onClick={() => onRoles(withRole(withRole(server.roles, role, false), each, true))}>
+                            {t('conn.move', { role: roleName(each, t) })}
+                          </button>
+                        ))}
+                    </div>
+                  )}
                 </fieldset>
               )}
             </div>

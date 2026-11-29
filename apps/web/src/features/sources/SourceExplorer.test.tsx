@@ -4,7 +4,7 @@ import { accessibilityViolations } from '../../a11y';
 import type { McpServer } from '../../domain/mcps';
 import { byDay, minutes, timestamp } from '../../domain/plaud';
 import { stubApi } from '../../testing';
-import { HomePage } from '../home/HomePage';
+import { SourcesPage } from './SourcesPage';
 import { SourceExplorer } from './SourceExplorer';
 
 const ID = '77777777-7777-7777-7777-777777777777';
@@ -23,7 +23,7 @@ const MEETINGS = [
 ];
 const path = `/api/mcps/${ID}/plaud/meetings`;
 
-describe('A source’s view beside Home', () => {
+describe('A source’s view beside Sources', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('lists Plaud meetings by day, and opens one with its summary and transcript as plain text', async () => {
@@ -45,7 +45,7 @@ describe('A source’s view beside Home', () => {
     const { container } = render(<SourceExplorer serverId={ID} />);
 
     expect(await screen.findByRole('heading', { name: 'Plaud', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('href', '#/home');
+    expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('href', '#/sources');
     expect(await screen.findByRole('heading', { name: 'Today', level: 3 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Northwind discovery call/ })).toHaveTextContent('31 min');
     expect(await accessibilityViolations(container)).toEqual([]);
@@ -102,7 +102,7 @@ describe('A source’s view beside Home', () => {
     expect(await within(panel).findByRole('alert')).toHaveTextContent('Allow it in Settings › Connections.');
   });
 
-  it('puts only sources on Home, and a source without a view has no way in', async () => {
+  it('reads live only the connections that play Source, and a source without a view has no way in', async () => {
     stubApi({
       'GET /api/providers': () => ({ body: [] }),
       'GET /api/sources': () => ({ body: [] }),
@@ -112,10 +112,10 @@ describe('A source’s view beside Home', () => {
         { ...PLAUD, id: OTHER, name: 'Internal docs', view: null },
         { ...PLAUD, id: '99999999-9999-9999-9999-999999999999', name: 'Only a tool', view: null, roles: ['TOOL'], playable: ['TOOL'] }] }),
     });
-    render(<HomePage explore={null} />);
+    render(<SourcesPage explore={null} />);
 
     const plaud = (await screen.findByRole('heading', { name: 'Plaud', level: 3 })).closest('article')!;
-    expect(within(plaud).getByRole('link', { name: 'Open Plaud' })).toHaveAttribute('href', `#/home/sources/${ID}`);
+    expect(within(plaud).getByRole('link', { name: 'Open Plaud' })).toHaveAttribute('href', `#/sources/mcp/${ID}`);
     const other = screen.getByRole('heading', { name: 'Internal docs', level: 3 }).closest('article')!;
     expect(other).toHaveTextContent('Agents can use it. ConXist has no view for it.');
     expect(within(other).queryByRole('link')).not.toBeInTheDocument();

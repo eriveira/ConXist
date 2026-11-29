@@ -9,6 +9,7 @@ import type { Workspace } from './domain/workspaces';
 import { AppHeader } from './features/shell/AppHeader';
 import { THEMES, type Theme } from './features/shell/AccountMenu';
 import { HomePage } from './features/home/HomePage';
+import { SourcesPage } from './features/sources/SourcesPage';
 import { useRoute } from './features/shell/useRoute';
 import { SourcePage } from './features/source/SourcePage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -18,7 +19,7 @@ import { NewWorkspaceDialog } from './features/workspaces/NewWorkspaceDialog';
 import { useWorkspaces } from './features/workspaces/useWorkspaces';
 import { I18nProvider, translator } from './i18n/i18n';
 import { LANGUAGES, type Language } from './i18n/messages';
-import { type AgentsRoute, useAgentsRoute, useRoute as useSourceRoute } from './navigation';
+import { type AgentsRoute, exploreHref, useAgentsRoute, useRoute as useSourceRoute } from './navigation';
 import { readPreference, savePreference } from './preferences';
 
 export function App() {
@@ -56,6 +57,9 @@ function Workspaces(settings: SettingsProps) {
   const [page, go] = useRoute();
   const sourceRoute = useSourceRoute();
   const agentsRoute = useAgentsRoute();
+  // A source's view had its address under Home (ADR 0032); it opens in Sources now, with Sources marked in the menu.
+  const oldView = page === 'home' && sourceRoute.page === 'explore' ? sourceRoute.serverId : null;
+  useEffect(() => { if (oldView) window.location.replace(exploreHref(oldView)); }, [oldView]);
   const [newOpen, setNewOpen] = useState(false);
   const [notice, setNotice] = useNotice();
 
@@ -90,10 +94,11 @@ function Workspaces(settings: SettingsProps) {
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
       {/* A new key on switching remounts the page, so nothing from the previous workspace stays on screen. */}
       <main className="stage" key={state.current.id}>
-        {/* Home holds the sources since ADR 0032; a kept source's page still opens at #/sources/{id}. */}
-        {(page === 'home' || page === 'sources') && (sourceRoute.page === 'source'
+        {/* Home stays empty until Flows (ADR 0035). */}
+        {page === 'home' && !oldView && <HomePage />}
+        {page === 'sources' && (sourceRoute.page === 'source'
           ? <SourcePage key={sourceRoute.sourceId} sourceId={sourceRoute.sourceId} />
-          : <HomePage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null} />)}
+          : <SourcesPage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null} />)}
         {(page === 'agents' || page === 'skills') && <AgentsArea route={agentsRoute} />}
         {page === 'settings' && (
           <SettingsPage workspace={state.current} onSaved={updated} canDelete={state.workspaces.length > 1}

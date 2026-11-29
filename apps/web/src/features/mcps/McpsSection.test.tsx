@@ -38,7 +38,7 @@ describe('Settings › Connections', () => {
     window.location.hash = '';
   });
 
-  it('shows each connection in the columns of its roles, and an API among the tools', async () => {
+  it('shows each connection in the groups of its roles, and an API among the tools', async () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
     stubApi({
@@ -128,7 +128,7 @@ describe('Settings › Connections', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Agents use this connection’s tools.');
   });
 
-  it('gives a role by dragging a card into a column it can play, and a column it can’t takes no drop', async () => {
+  it('moves a row into another role by dragging it up or down, and a role it can’t play takes no drop', async () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
     const calls = stubApi({
@@ -149,8 +149,24 @@ describe('Settings › Connections', () => {
     fireEvent.dragStart(card, { dataTransfer: data });
     fireEvent.dragOver(column('Tools'), { dataTransfer: data });
     fireEvent.drop(column('Tools'), { dataTransfer: data });
-    expect(await screen.findByText('Plaud plays Source, Tool now.')).toBeInTheDocument();
-    expect(bodyOf(calls, `PUT /api/mcps/${plaud.id}/roles`)).toEqual({ roles: ['SOURCE', 'TOOL'] });
+    expect(await screen.findByText('Plaud plays Tool now.')).toBeInTheDocument();
+    expect(bodyOf(calls, `PUT /api/mcps/${plaud.id}/roles`)).toEqual({ roles: ['TOOL'] });
+  });
+
+  it('moves a row to another role from the keyboard, as a drag does', async () => {
+    const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
+      roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
+    const calls = stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [plaud] }),
+      [`PUT /api/mcps/${plaud.id}/roles`]: (init) => ({ body: { ...plaud, ...(JSON.parse(String(init?.body)) as object) } }),
+    });
+    open('#/settings/mcps');
+    await userEvent.click(await screen.findByRole('button', { name: 'Roles of Plaud' }));
+    expect(screen.queryByRole('button', { name: 'Move to Storage' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Move to Tool' }));
+
+    expect(await screen.findByText('Plaud plays Tool now.')).toBeInTheDocument();
+    expect(bodyOf(calls, `PUT /api/mcps/${plaud.id}/roles`)).toEqual({ roles: ['TOOL'] });
   });
 
   it('adds a public server with its read tools ticked, and asks first before a tool that changes things', async () => {

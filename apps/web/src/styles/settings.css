@@ -295,30 +295,38 @@
 .mcp-pick-row:focus-visible { outline: 3px solid var(--cx-action); outline-offset: 2px; }
 .mcp-pick-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 
-/* Settings › Connections: one column per role (ADR 0032). */
-.conn-board { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); align-items: start; margin-top: 4px; }
-.conn-col { border: 1px dashed var(--cx-input-border); border-radius: var(--cx-radius-md); padding: 12px; min-width: 0; background: var(--cx-surface); display: grid; gap: 8px; align-content: start; transition: opacity .15s, border-color .15s; }
+/* Settings › Connections: one table, a group of rows per role, stacked top to bottom (ADR 0035). */
+.conn-board { border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); overflow: visible; margin-top: 4px; background: var(--cx-surface-raised); }
+.conn-col { min-width: 0; border-top: 1px solid var(--cx-border); transition: opacity .15s, background-color .15s; }
+.conn-col:first-child { border-top: 0; border-radius: var(--cx-radius-md) var(--cx-radius-md) 0 0; }
+.conn-col:last-child { border-radius: 0 0 var(--cx-radius-md) var(--cx-radius-md); }
 @media (prefers-reduced-motion: reduce) { .conn-col { transition: none; } }
 .conn-confirm p { margin: 0 0 6px; color: inherit; }
 .conn-confirm-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.conn-col h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.conn-col-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 14px; background: var(--cx-surface); border-bottom: 1px solid var(--cx-border); }
+.conn-col:first-child .conn-col-h { border-radius: var(--cx-radius-md) var(--cx-radius-md) 0 0; }
+.conn-col h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
 .conn-col-lead, .conn-col-empty, .conn-col-no { margin: 0; font-size: 13px; color: var(--cx-fg-muted); }
-.conn-col-empty { padding: 10px 0; }
+.conn-col-empty { padding: 12px 14px; }
 .conn-col-no { font-weight: 700; }
-.conn-board.dragging .conn-col:not(.no) { border-color: var(--cx-accent); }
-.conn-col.no { opacity: .55; }
-.conn-col.over { border-style: solid; background: var(--cx-accent-soft); }
+.conn-board.dragging .conn-col:not(.no) .conn-col-h { border-left: 3px solid var(--cx-accent); }
+.conn-col.no { opacity: .5; }
+.conn-col.over, .conn-col.over .conn-col-h { background: var(--cx-accent-soft); }
 .role-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--cx-accent); }
 .role-dot.STORAGE { background: var(--cx-success); }
 .role-dot.TOOL { background: var(--cx-warning); }
-.conn-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.conn { background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); padding: 10px; display: grid; gap: 8px; min-width: 0; }
+.conn-cards { list-style: none; margin: 0; padding: 0; display: grid; }
+.conn { padding: 10px 14px; display: grid; gap: 8px; min-width: 0; border-top: 1px solid var(--cx-border); }
+.conn:first-child { border-top: 0; }
+@media (min-width: 760px) { .conn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; } .conn > .alert { grid-column: 1 / -1; } }
 .conn[draggable="true"] { cursor: grab; }
+.conn[draggable="true"]:hover { background: var(--cx-surface); }
 .conn.busy { opacity: .7; }
-.conn-top { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.conn-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.conn-grip { color: var(--cx-fg-muted); display: inline-flex; flex: none; margin-left: -4px; }
 .conn-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .csub { font-size: 12.5px; color: var(--cx-fg-muted); }
-.conn-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.conn-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .conn-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .role-chip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: var(--cx-radius-pill); background: var(--cx-soon-bg); color: var(--cx-fg-muted); }
 .role-chip.SOURCE { background: var(--cx-accent-soft); color: var(--cx-accent-text); }
@@ -331,6 +339,7 @@
 .roles-menu label:hover { background: var(--cx-surface); }
 .roles-menu label.off { cursor: not-allowed; color: var(--cx-fg-muted); }
 .roles-menu input { margin-top: 3px; }
+.roles-move { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-top: 1px solid var(--cx-border); margin-top: 2px; }
 .roles-menu small { display: block; font-weight: 400; font-size: 12.5px; color: var(--cx-fg-muted); }
 /* A workspace's rules start with ConXist's suggestions; more add a line with one press (ADR 0031). */
 .rule-suggestions { margin-top: 16px; }

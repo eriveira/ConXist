@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { useNotice } from './components/useNotice';
 
 /**
- * What Home shows (ADR 0032): its lanes, one kept source's page at #/sources/{id}, or a source's view beside the lanes
- * at #/home/sources/{id}. Sources has no menu item since ADR 0032; #/sources and its old view addresses open Home.
+ * What Sources shows (ADR 0035): its list, one kept source's page at #/sources/{id}, or a source's view beside the list
+ * at #/sources/mcp/{id}. The view's address under Home (#/home/sources/{id}, ADR 0032) still opens it.
  */
-export type Route = { page: 'home' } | { page: 'source'; sourceId: string } | { page: 'explore'; serverId: string };
+export type Route = { page: 'list' } | { page: 'source'; sourceId: string } | { page: 'explore'; serverId: string };
 
 const SOURCE = /^#\/sources\/([0-9a-fA-F-]{36})$/;
 const EXPLORE = /^#\/(?:home\/sources|sources\/mcp)\/([0-9a-fA-F-]{36})$/;
@@ -14,19 +14,19 @@ export function routeOf(hash: string): Route {
   const explore = EXPLORE.exec(hash);
   if (explore) return { page: 'explore', serverId: explore[1] };
   const source = SOURCE.exec(hash);
-  return source ? { page: 'source', sourceId: source[1] } : { page: 'home' };
+  return source ? { page: 'source', sourceId: source[1] } : { page: 'list' };
 }
 
 export function sourceHref(sourceId: string): string {
   return `#/sources/${sourceId}`;
 }
 
-/** A source's view, open beside Home's lanes. */
+/** A source's view, open beside the Sources list. */
 export function exploreHref(serverId: string): string {
-  return `#/home/sources/${serverId}`;
+  return `#/sources/mcp/${serverId}`;
 }
 
-export const HOME_HREF = '#/home';
+export const SOURCES_HREF = '#/sources';
 export const AGENTS_HREF = '#/agents';
 
 export const SKILLS_HREF = '#/skills';

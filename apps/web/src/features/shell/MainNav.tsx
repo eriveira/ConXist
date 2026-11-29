@@ -5,10 +5,10 @@ import type { MessageKey } from '../../i18n/messages';
 import { hrefOf, PAGES, type Page, type RoutePage } from './useRoute';
 
 const ICONS: Record<Page, IconName> = {
-  home: 'home', agents: 'agents', skills: 'skill',
+  home: 'home', sources: 'sources', agents: 'agents', skills: 'skill',
 };
 
-/** Home, Agents, Skills. The current page is underlined; a kept source's page is under Home. */
+/** Home, Sources, Agents, Skills. The current page is underlined; a source's page and view are under Sources. */
 export function MainNav({ page }: { page: RoutePage }) {
   const t = useT();
   const navRef = useRef<HTMLElement>(null);
@@ -19,7 +19,7 @@ export function MainNav({ page }: { page: RoutePage }) {
   return (
     <nav ref={navRef} className="main-nav" aria-label={t('nav.label')}>
       {PAGES.map((id) => (
-        <a key={id} href={hrefOf(id)} aria-current={id === page || (id === 'home' && page === 'sources') ? 'page' : undefined}>
+        <a key={id} href={hrefOf(id)} aria-current={id === page ? 'page' : undefined}>
           <Icon name={ICONS[id]} size={18} />
           <span>{t(`nav.${id}` as MessageKey)}</span>
         </a>

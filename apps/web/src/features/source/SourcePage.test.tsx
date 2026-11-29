@@ -285,13 +285,13 @@ describe('SourcePage', () => {
     workspace();
     render(<SourcePage sourceId="gone" />);
     expect(await screen.findByRole('heading', { name: 'This source is gone' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '#/home');
+    expect(screen.getByRole('link', { name: 'Back to Sources' })).toHaveAttribute('href', '#/sources');
   });
 
   it('reads the page from the address', () => {
     expect(routeOf('#/sources/0b8f1c2e-1111-4222-8333-944455556666')).toEqual({ page: 'source', sourceId: '0b8f1c2e-1111-4222-8333-944455556666' });
-    expect(routeOf('#/sources/not-an-id')).toEqual({ page: 'home' });
-    expect(routeOf('')).toEqual({ page: 'home' });
+    expect(routeOf('#/sources/not-an-id')).toEqual({ page: 'list' });
+    expect(routeOf('')).toEqual({ page: 'list' });
     expect(routeOf('#/home/sources/0b8f1c2e-1111-4222-8333-944455556666')).toEqual({ page: 'explore', serverId: '0b8f1c2e-1111-4222-8333-944455556666' });
     expect(routeOf('#/sources/mcp/0b8f1c2e-1111-4222-8333-944455556666')).toEqual({ page: 'explore', serverId: '0b8f1c2e-1111-4222-8333-944455556666' });
   });
