@@ -23,6 +23,16 @@ public interface AgentBriefs {
     List<McpToolUse> mcpToolUses();
 
     /**
+     * The skills an agent of the current workspace can follow: those published and not archived, each at its newest
+     * version, by name. Tuga picks from them when it drafts an agent (ADR 0029).
+     */
+    List<SkillChoice> skillChoices();
+
+    /** A published skill at its newest version: what an agent pins when it adds it. */
+    record SkillChoice(UUID id, String name, String description, int version) {
+    }
+
+    /**
      * @param where    DRAFT, LIVE or BOTH
      * @param archived whether the agent is archived
      */

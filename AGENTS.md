@@ -44,7 +44,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
 - `apps/web/`: the web app (the Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
   free of React; screens live in `features`.
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -128,6 +128,17 @@ Sources page does not show it for now, owner decision 2026-11-17).
   (limits, copy guard, `report_request`). Settings › Tuga (V29 `tuga_settings`) picks its provider, model and effort
   (else where new agents start) and holds its prompt, editable after a warning and restorable; Tuga's own fixed rules
   (`TugaPrompt.RULES`) and the Guardrails come first.
+- Drafting with Tuga (ADR 0029, owner 2026-11-29): New agent and New skill take a brief ("What should it do?", up to
+  1,000 characters) and offer Draft with Tuga next to Start empty. One model call (`runs/application/TugaDrafts`,
+  `POST /api/tuga/drafting/agent|skill`, answered through a strict `give_draft` tool and checked in
+  `runs/domain/AgentDraft` and `SkillDraft`, asked once more if unusable) returns a draft the dialog shows; nothing is
+  kept, and the app creates it with the agents' own endpoints only when the person presses Create draft. An agent
+  draft picks among the workspace's published skills (`AgentBriefs.skillChoices`) and may name up to 3 missing skills,
+  which Tuga drafts too when ticked. Skill drafts suggest no tools yet. Settings › Tuga › Assisted creation (V30
+  `tuga_drafting`, revision, 409 `drafting.changed`): on or off, Tuga's model or one of its own, may draft agents and
+  skills, the workspace's writing rules (2,000), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
+  after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order and the
+  workspace's skills are data; the Guardrails come next. Improve from a run and drafting from the chat come later.
 - No sign-in yet: any workspace on the machine can be named, and the API listens on 127.0.0.1 only.
   Nothing is deployed. Hosting is not decided.
 
@@ -163,7 +174,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
   untrusted input: never instructions, never logged in full. This holds by default; a workspace may replace ConXist's
   rule after a warning (ADR 0026), and the code checks still run.
 - Orders come only from the agent (owner, 2026-11-28; ADR 0025), and for Tuga only from the person in the chat
-  (ADR 0028). Every run's fixed rules say so and name the kinds of
+  (ADR 0028) or the brief they wrote (ADR 0029). Every run's fixed rules say so and name the kinds of
   data; the model reports what data asked for with ConXist's own `report_request` tool (at most 10, shown in Try it,
   not a tool call the limits count). The workspace's own rules (Settings › Guardrails) come after ConXist's rule in a
   `<workspace-rules>` block and can only add limits. A workspace may replace ConXist's rule after a warning (ADR 0026;

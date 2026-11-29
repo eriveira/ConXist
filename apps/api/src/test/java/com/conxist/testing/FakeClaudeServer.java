@@ -132,6 +132,15 @@ public final class FakeClaudeServer implements AutoCloseable {
             send(exchange, 200, message(model, List.of(), "end_turn"));
             return;
         }
+        for (JsonNode tool : request.path("tools")) {
+            if ("give_draft".equals(tool.path("name").asString())) {
+                // Tuga drafting (ADR 0029): the fake model answers with a fixed draft through the draft tool.
+                send(exchange, 200, message(model, List.of(Map.of("type", "tool_use", "id", "toolu_fake_draft",
+                        "name", "give_draft", "input", FakeDrafts.input(tool.path("description").asString(),
+                                request.path("system").toString()))), "tool_use"));
+                return;
+            }
+        }
         boolean offersSources = false;
         String searchTool = null;
         Map<String, Object> searchInput = Map.of("query", "checkout");

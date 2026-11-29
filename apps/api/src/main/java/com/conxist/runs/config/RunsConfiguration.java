@@ -21,7 +21,9 @@ import com.conxist.runs.application.ProviderModelLists;
 import com.conxist.runs.application.RunTools;
 import com.conxist.runs.application.RunLimitsRepository;
 import com.conxist.runs.application.StartTestRun;
+import com.conxist.runs.application.DraftingSettingsRepository;
 import com.conxist.runs.application.Tuga;
+import com.conxist.runs.application.TugaDrafts;
 import com.conxist.runs.application.TugaSettingsRepository;
 import com.conxist.runs.application.WorkspaceRunLimits;
 import com.conxist.runs.application.GuardrailsRepository;
@@ -31,7 +33,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
-/** Wires test runs, Tuga and LLM providers: the read tools, Claude and OpenAI as the models, keys, model lists, and the use cases. */
+/** Wires test runs, Tuga and its drafting, and LLM providers: the read tools, Claude and OpenAI as the models, keys, model lists, and the use cases. */
 @Configuration(proxyBeanMethods = false)
 class RunsConfiguration {
 
@@ -96,6 +98,13 @@ class RunsConfiguration {
     Tuga tuga(TugaSettingsRepository settings, RunTools tools, LlmProviders providers, WorkspaceRunLimits limits,
             WorkspaceGuardrails guardrails, CurrentWorkspace workspace, WorkspaceVariables variables, Clock clock) {
         return new Tuga(settings, tools, providers, limits, guardrails, workspace, variables, clock);
+    }
+
+    @Bean
+    TugaDrafts tugaDrafts(DraftingSettingsRepository settings, Tuga tuga, LlmProviders providers, AgentBriefs agents,
+            WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
+            WorkspaceVariables variables, Clock clock) {
+        return new TugaDrafts(settings, tuga, providers, agents, limits, guardrails, workspace, variables, clock);
     }
 
     @Bean

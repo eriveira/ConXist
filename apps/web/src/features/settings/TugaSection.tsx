@@ -1,24 +1,28 @@
 import { type FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { api, ApiError } from '../../api/client';
+import { api } from '../../api/client';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import type { AgentModel } from '../../domain/agents';
+import type { DraftingSettings } from '../../domain/drafting';
 import type { LlmProviders } from '../../domain/settings';
-import { type TugaChange, type TugaSettings, unchangedTuga } from '../../domain/tuga';
+import { type TugaSettings, unchangedTuga } from '../../domain/tuga';
 import type { Workspace } from '../../domain/workspaces';
 import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useLanguage, useT } from '../../i18n/i18n';
-import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
 import { AgentModelPicker } from '../agents/AgentModelPicker';
 import { Counter } from '../agents/FormParts';
 import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
+import { DraftingCard, WritingGuideCard } from './DraftingCards';
+import { SaveProblem, useCardSave } from './useCardSave';
 
-type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; saved: TugaSettings; providers: LlmProviders };
+type State = { status: 'loading' } | { status: 'error' }
+  | { status: 'ready'; saved: TugaSettings; drafting: DraftingSettings; providers: LlmProviders };
 
 /**
  * Settings › Tuga (ADR 0028), as the approved mock v3 shows: the model Tuga answers on, and its prompt, which a
  * workspace may replace after a warning and restore. ConXist's rule and the workspace's Guardrails always come first.
+ * Then how Tuga drafts agents and skills (ADR 0029): Assisted creation and the writing guide.
  */
 export function TugaSection({ workspace }: { workspace: Workspace }) {
   const t = useT();
@@ -29,8 +33,10 @@ export function TugaSection({ workspace }: { workspace: Workspace }) {
   const load = useCallback(() => {
     const count = ++loads.current;
     setState({ status: 'loading' });
-    Promise.all([api.tuga(), api.llmProviders()])
-      .then(([saved, providers]) => { if (count === loads.current) setState({ status: 'ready', saved, providers }); })
+    Promise.all([api.tuga(), api.drafting(), api.llmProviders()])
+      .then(([saved, drafting, providers]) => {
+        if (count === loads.current) setState({ status: 'ready', saved, drafting, providers });
+      })
       .catch(() => { if (count === loads.current) setState({ status: 'error' }); });
   }, []);
   useEffect(load, [load, workspace.id]);
@@ -47,6 +53,9 @@ export function TugaSection({ workspace }: { workspace: Workspace }) {
       <p className="lead tuga-settings-lead">{t('settings.tuga.lead', { name: workspace.name })}</p>
       <ModelCard {...card} providers={state.providers} />
       <PromptCard {...card} />
+      <DraftingCard saved={state.drafting} providers={state.providers} onReload={load}
+        onSaved={(drafting) => setState({ ...state, drafting })} />
+      <WritingGuideCard saved={state.drafting} onReload={load} onSaved={(drafting) => setState({ ...state, drafting })} />
     </div>
   );
 }
@@ -57,23 +66,11 @@ interface CardProps {
   onReload: () => void;
 }
 
-/** Why a save failed; when another tab changed the settings, a way to load them again. */
-function SaveProblem({ save, onReload }: { save: ReturnType<typeof useSave>; onReload: () => void }) {
-  const t = useT();
-  if (!save.problem) return null;
-  return (
-    <p className="alert error" role="alert">
-      <Icon name="alert" /> {save.problem}
-      {save.stale && <button type="button" className="btn sm" onClick={onReload}>{t('settings.tuga.reload')}</button>}
-    </p>
-  );
-}
-
 /** The provider, model and effort Tuga answers on, among the models the workspace allows. */
 function ModelCard({ saved, providers, onSaved, onReload }: CardProps & { providers: LlmProviders }) {
   const t = useT();
   const [model, setModel] = useState<AgentModel>(saved.model);
-  const save = useSave(onSaved);
+  const save = useCardSave(api.saveTuga, onSaved);
   const dirty = !saved.modelPicked || model.provider !== saved.model.provider || model.model !== saved.model.model
     || model.effort !== saved.model.effort;
   const changed = model.provider !== saved.model.provider || model.model !== saved.model.model
@@ -109,7 +106,7 @@ function PromptCard({ saved, onSaved, onReload }: CardProps) {
   const language = useLanguage();
   const [mode, setMode] = useState<Mode>('view');
   const [text, setText] = useState(saved.prompt);
-  const save = useSave(onSaved);
+  const save = useCardSave(api.saveTuga, onSaved);
   const editButton = useRef<HTMLButtonElement>(null);
   const ids = { field: useId(), hint: useId(), count: useId() };
   const edited = saved.promptEdited;
@@ -233,35 +230,4 @@ function PromptCard({ saved, onSaved, onReload }: CardProps) {
       )}
     </SettingsCard>
   );
-}
-
-/** Saving one card: busy, a problem to show, and "Saved" once it went through. */
-function useSave(onSaved: (next: TugaSettings) => void) {
-  const t = useT();
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [stale, setStale] = useState(false);
-  return {
-    busy, saved, problem, stale,
-    reset: () => { setSaved(false); setProblem(null); setStale(false); },
-    /** Saves the change; true when it went through. */
-    run: async (change: TugaChange): Promise<boolean> => {
-      if (busy) return false;
-      setBusy(true);
-      setProblem(null);
-      setStale(false);
-      try {
-        onSaved(await api.saveTuga(change));
-        setSaved(true);
-        return true;
-      } catch (error) {
-        setProblem(problemMessage(error, t));
-        setStale(error instanceof ApiError && error.status === 409);
-        return false;
-      } finally {
-        setBusy(false);
-      }
-    },
-  };
 }

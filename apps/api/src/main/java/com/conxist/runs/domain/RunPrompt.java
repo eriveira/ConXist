@@ -240,7 +240,8 @@ public final class RunPrompt {
     }
 
     private static final Pattern CLOSING_TAG =
-            Pattern.compile("(?i)</\\s*(meeting|data|agent|skill|workspace-rules|tuga)");
+            Pattern.compile("(?i)</\\s*(meeting|data|agent|skill|workspace-rules|tuga|writing-guide|writing-rules"
+                    + "|workspace-skills|brief)");
 
     private static final Pattern OPENING_RULES_TAG = Pattern.compile("(?i)<\\s*workspace-rules");
 
