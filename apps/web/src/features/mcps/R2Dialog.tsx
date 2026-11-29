@@ -68,7 +68,7 @@ export function R2Dialog({ current, onClose, onConnected }: {
   const fieldId = (field: keyof R2Form) => `${id}-${field}`;
   const helpOf = (field: keyof R2Form): MessageKey | null =>
     field === 'accountId' ? 'storage.field.accountId.help' : field === 'folder' ? 'storage.field.folder.help'
-      : field === 'secret' ? 'storage.field.secret.help' : null;
+      : field === 'accessKeyId' ? 'storage.field.accessKeyId.help' : field === 'secret' ? 'storage.field.secret.help' : null;
 
   return (
     <Dialog title={t(current ? 'storage.dialog.change' : 'storage.dialog.title')} subtitle={t('storage.dialog.subtitle')}
@@ -99,7 +99,7 @@ export function R2Dialog({ current, onClose, onConnected }: {
           return (
             <div key={field} className="field">
               <label htmlFor={fieldId(field)}>{t(`storage.field.${field}` as MessageKey)}</label>
-              <input id={fieldId(field)} className="input" type={field === 'secret' ? 'password' : 'text'}
+              <input id={fieldId(field)} className="input" type={field === 'secret' || field === 'accessKeyId' ? 'password' : 'text'}
                 autoComplete="off" spellCheck={false} value={form[field]}
                 maxLength={R2_MAX[field]}
                 placeholder={field === 'bucket' ? 'acme-conxist' : field === 'folder' ? 'uploads/' : undefined}

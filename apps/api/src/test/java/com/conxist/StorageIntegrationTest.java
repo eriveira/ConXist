@@ -84,6 +84,8 @@ class StorageIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.place").value("acme-conxist/uploads/"))
                 .andExpect(jsonPath("$.keyEnding").value("c204"))
+                .andExpect(jsonPath("$.accessKeyEnding").isString())
+                .andExpect(jsonPath("$.accessKeyId").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         assertThat(saved).doesNotContain(FakeR2Server.SECRET);
         assertThat(r2.objects().keySet()).noneMatch(key -> key.contains(".conxist-check-"));

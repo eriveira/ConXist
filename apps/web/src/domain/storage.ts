@@ -9,7 +9,8 @@ export interface StorageConnection {
   folder: string;
   /** The bucket and folder as people read it: acme-conxist/uploads/. */
   place: string;
-  accessKeyId: string;
+  /** The access key ID's last 4 characters; the ID itself never comes back. */
+  accessKeyEnding: string;
   /** The secret's last 4 characters; the secret itself never comes back. */
   keyEnding: string;
   addedAt: string;

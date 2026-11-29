@@ -52,14 +52,21 @@ public final class ManageStorage implements WorkspaceStorage {
         }
     }
 
-    /** The workspace's storage as the app shows it; never the secret, only its last 4 characters. */
+    /**
+     * The workspace's storage as the app shows it: never the secret or the access key ID, only the last 4 characters
+     * of each (owner, 2026-11-29).
+     */
     public record StorageView(UUID id, String kind, String name, String accountId, String bucket, String folder,
-            String place, String accessKeyId, String keyEnding, Instant addedAt, Instant checkedAt) {
+            String place, String accessKeyEnding, String keyEnding, Instant addedAt, Instant checkedAt) {
 
         static StorageView of(StorageConnection connection) {
             return new StorageView(connection.id(), "R2", "Cloudflare R2", connection.accountId(), connection.bucket(),
-                    connection.folder(), connection.place(), connection.accessKeyId(), connection.secretEnding(),
+                    connection.folder(), connection.place(), ending(connection.accessKeyId()), connection.secretEnding(),
                     connection.addedAt(), connection.checkedAt());
+        }
+
+        private static String ending(String value) {
+            return value.length() <= 4 ? value : value.substring(value.length() - 4);
         }
     }
 

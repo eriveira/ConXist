@@ -8,7 +8,7 @@ import { StorageAgentsPage } from './StorageAgentsPage';
 const SOURCE = '33333333-3333-3333-3333-333333333333';
 const STORAGE = {
   id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-files', folder: 'conxist/',
-  place: 'acme-files/conxist/', accessKeyId: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z',
+  place: 'acme-files/conxist/', accessKeyEnding: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z',
 };
 const SETTINGS: AgentStorageSettings = {
   tools: [

@@ -23,7 +23,7 @@ describe('Settings › Connections › Storage', () => {
 
   it('connects Cloudflare R2 from the list after a test, and the field R2 refused says why', async () => {
     const R2 = { id: 'st-1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-conxist',
-      folder: 'uploads/', place: 'acme-conxist/uploads/', accessKeyId: 'fakeR2AccessKeyId0001', keyEnding: 'c204',
+      folder: 'uploads/', place: 'acme-conxist/uploads/', accessKeyEnding: '0001', keyEnding: 'c204',
       addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z' };
     let denied = true;
     const calls = stubApi({
@@ -43,6 +43,7 @@ describe('Settings › Connections › Storage', () => {
     await userEvent.type(within(dialog).getByLabelText('Folder (optional)'), 'uploads');
     await userEvent.type(within(dialog).getByLabelText('Access key ID'), 'fakeR2AccessKeyId0001');
     await userEvent.type(within(dialog).getByLabelText('Secret access key'), 'wrong-secret-0123456789');
+    expect(within(dialog).getByLabelText('Access key ID')).toHaveAttribute('type', 'password');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Test connection' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('R2 refused the key.');
     expect(within(dialog).getByLabelText('Secret access key')).toHaveAttribute('aria-invalid', 'true');
@@ -63,7 +64,7 @@ describe('Settings › Connections › Storage', () => {
 
   it('switches storage only after saying earlier files stay, and disconnects after asking', async () => {
     const R2 = { id: 'st-1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-conxist',
-      folder: 'uploads/', place: 'acme-conxist/uploads/', accessKeyId: 'fakeR2AccessKeyId0001', keyEnding: 'c204',
+      folder: 'uploads/', place: 'acme-conxist/uploads/', accessKeyEnding: '0001', keyEnding: 'c204',
       addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z' };
     const calls = stubApi({
       'GET /api/storage': () => ({ body: R2 }), 'GET /api/mcps': () => ({ body: [] }),
