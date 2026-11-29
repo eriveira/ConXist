@@ -150,15 +150,15 @@ function StorageFolders({ folders, sources, busy, onSet, onRemove }: {
                   </small>
                 </span>
                 <span className="storage-folder-modes">
-                  <Pill tone="live">{t('storage.agents.read')}</Pill>
-                  {folder.source ? <Pill tone="info">{t('storage.agents.readOnly')}</Pill> : (
+                  {folder.source ? <Pill tone="info">{t('storage.agents.readOnly')}</Pill> : (<>
+                    <Pill tone="live">{t('storage.agents.read')}</Pill>
                     <label className="check-inline">
                       <input type="checkbox" checked={folder.writable} aria-disabled={Boolean(busy) || undefined}
                         aria-label={t('storage.agents.writeLabel', { name })}
                         onChange={() => { if (!busy) void onSet(folder.path, !folder.writable); }} />
                       {t('storage.agents.write')}
                     </label>
-                  )}
+                  </>)}
                 </span>
                 <button type="button" className="btn sm ghost" aria-disabled={Boolean(busy) || undefined}
                   aria-label={t('storage.agents.removeLabel', { name })}

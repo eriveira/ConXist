@@ -64,10 +64,10 @@ public final class StorageForAgents implements AgentFiles {
                 settings.sourceFolders(workspaceId, allowed));
         try {
             return switch (tool.get()) {
-                case LIST_FILES -> list(can, text(input, "folder"), text(input, "cursor"));
+                case LIST_FILES -> list(can, text(input, "folder"), blankless(text(input, "cursor")));
                 case READ_FILE -> read(can, text(input, "path"));
                 case WRITE_FILE -> write(workspaceId, can, text(input, "path"), text(input, "text"), writes);
-                case DELETE_FILE -> delete(workspaceId, can, text(input, "path"));
+                case DELETE_FILE -> delete(workspaceId, can, text(input, "path"), writes);
             };
         } catch (RuleViolation problem) {
             return failed(problem.getMessage());
@@ -134,7 +134,8 @@ public final class StorageForAgents implements AgentFiles {
                 null, null);
     }
 
-    private Result delete(UUID workspaceId, StorageReach can, String rawPath) {
+    /** A delete changes the bucket as a write does, so it counts against the run's writes too. */
+    private Result delete(UUID workspaceId, StorageReach can, String rawPath, Writes writes) {
         String path = StoragePath.file(required(rawPath, "path"));
         if (settings.isSourceFolder(workspaceId, path)) {
             return refused(Result.SOURCE_FOLDER, "Agents can't delete in a source's folder. Nothing was deleted.");
@@ -142,8 +143,11 @@ public final class StorageForAgents implements AgentFiles {
         if (!can.canWrite(path)) {
             return refused(Result.OUTSIDE_FOLDERS, "Agents delete only inside their write folders. Nothing was deleted.");
         }
+        if (writes.left() <= 0) {
+            return refused(Result.WRITES_USED, "This run may change no more files. Nothing was deleted.");
+        }
         storage.remove(path);
-        return answer("Deleted " + path + ".");
+        return new Result("Deleted " + path + ".", false, true, null, null);
     }
 
     private static Tool tool(StorageTool tool) {
@@ -151,9 +155,11 @@ public final class StorageForAgents implements AgentFiles {
         List<String> required = new ArrayList<>();
         String description = switch (tool) {
             case LIST_FILES -> {
-                properties.put("folder", string("A folder this agent may read, ending in /. Leave it out to see which"
-                        + " folders it may read."));
-                properties.put("cursor", string("To see more files of a folder: the cursor the last answer gave."));
+                properties.put("folder", string("A folder this agent may read, ending in /. Empty to see which folders"
+                        + " it may read."));
+                properties.put("cursor", string("To see more files of a folder: the cursor the last answer gave. Empty"
+                        + " for the first page."));
+                required.addAll(List.of("folder", "cursor"));
                 yield "Lists the files and folders in one folder of the workspace's own storage, up to 100 at a time.";
             }
             case READ_FILE -> {
@@ -178,6 +184,7 @@ public final class StorageForAgents implements AgentFiles {
         schema.put("type", "object");
         schema.put("properties", properties);
         schema.put("required", required);
+        schema.put("additionalProperties", false);
         return new Tool(tool.id(), PREFIX + tool.id(), description, schema, tool.changesThings());
     }
 
@@ -188,6 +195,10 @@ public final class StorageForAgents implements AgentFiles {
     private static String text(Map<String, Object> input, String name) {
         Object value = input.get(name);
         return value instanceof String string ? string : null;
+    }
+
+    private static String blankless(String value) {
+        return value == null || value.isBlank() ? null : value;
     }
 
     private static String required(String value, String name) {

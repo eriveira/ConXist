@@ -32,7 +32,7 @@ too, but only where a person allows it, and with a write limit the workspace set
    nothing and comes back to the model as an error it can act on.
 4. **Write limits are run limits.** Settings › General › Run limits gets "Files agents write to storage": the largest
    file (1 to 25 MB, the upload limit; 1 to start) and files per run (0 to 100; 20 to start; 0 stops all writes),
-   columns of `workspace_run_limits` (V35). Each run counts its own writes.
+   columns of `workspace_run_limits` (V35). Each run counts its own writes; a delete counts as one too.
 5. **Not an outside call.** The storage is the workspace's own, so the copy guard and the outside input limit
    (ADR 0025) do not check what an agent writes there; the folder and size limits do. What a storage tool reads is data
    the copy guard then knows, like any other read.
@@ -52,5 +52,7 @@ too, but only where a person allows it, and with a write limit the workspace set
   show who wrote a file. A later step can add it with an `x-amz-meta-` header.
 - The storage card keeps its single Storage role on the Connections board; its Agents button opens this page instead
   of a Tool row.
+- A bucket the workspace made public would let anyone read what an agent writes there. ConXist cannot see a bucket's
+  access settings through the S3 API, so keep the bucket private; a later step can say so on the storage card.
 - Files agents write stay in the bucket when their workspace is deleted, like other files ConXist did not put there
   for a document (ADR 0036).

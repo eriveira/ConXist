@@ -29,7 +29,7 @@ public record StorageAccess(List<String> tools, List<String> read, List<String> 
     }
 
     /** True when the agent picked no storage tool: it reaches nothing there. */
-    public boolean isEmpty() {
+    public boolean picksNoTool() {
         return tools.isEmpty();
     }
 

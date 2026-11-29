@@ -1,6 +1,7 @@
 package com.conxist;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -14,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 import com.conxist.connectors.AgentFiles;
+import com.conxist.connectors.application.BrowseStorage;
+import com.conxist.platform.RuleViolation;
 import com.conxist.testing.FakePlaudConfiguration;
 import com.conxist.testing.FakeR2Server;
 import com.jayway.jsonpath.JsonPath;
@@ -50,6 +53,9 @@ class AgentStorageIntegrationTest {
 
     @Autowired
     AgentFiles files;
+
+    @Autowired
+    BrowseStorage browse;
 
     @AfterEach
     void clean() {
@@ -170,8 +176,13 @@ class AgentStorageIntegrationTest {
         assertThat(r2.objects()).doesNotContainKeys(stored(workspace, "agents/digests/big.md"),
                 stored(workspace, "agents/digests/b.md"));
 
-        assertThat(in(workspace, () -> files.call("delete_file", Map.of("path", "agents/digests/2026-11-29.md"), reach, writes)).error())
-                .isFalse();
+        assertThat(in(workspace, () -> files.call("delete_file", Map.of("path", "agents/digests/2026-11-29.md"), reach,
+                new AgentFiles.Writes(MB, 0))).refused()).as("0 files per run stops deletes too")
+                .isEqualTo(AgentFiles.Result.WRITES_USED);
+        AgentFiles.Result deleted = in(workspace, () -> files.call("delete_file", Map.of("path", "agents/digests/2026-11-29.md"),
+                reach, writes));
+        assertThat(deleted.error()).isFalse();
+        assertThat(deleted.wrote()).as("a delete counts against the run's writes").isTrue();
         assertThat(r2.objects()).doesNotContainKey(stored(workspace, "agents/digests/2026-11-29.md"));
 
         tools(workspace, "[\"list_files\"]").andExpect(status().isOk());
@@ -179,6 +190,57 @@ class AgentStorageIntegrationTest {
                 .isEqualTo(AgentFiles.Result.NOT_ALLOWED);
         assertThat(in(workspace, () -> files.offer(List.of("list_files", "read_file", "write_file"))))
                 .extracting(AgentFiles.Tool::modelName).containsExactly("storage_list_files");
+    }
+
+    @Test
+    void an_agent_never_reaches_another_workspaces_files_in_the_same_bucket() throws Exception {
+        String a = workspaceWithStorage("Theirs");
+        String b = workspaceWithStorage("Mine");
+        r2.put("uploads/" + a + "/agents/secret.txt", "their plans".getBytes(StandardCharsets.UTF_8));
+        for (String workspace : List.of(a, b)) {
+            folder(workspace, "agents/", true).andExpect(status().isOk());
+            tools(workspace, "[\"list_files\",\"read_file\",\"write_file\",\"delete_file\"]").andExpect(status().isOk());
+        }
+        AgentFiles.Reach reach = new AgentFiles.Reach(List.of("agents/"), List.of("agents/"));
+        AgentFiles.Writes writes = new AgentFiles.Writes(MB, 20);
+
+        // The same names in workspace B are B's own folder: A's file isn't there.
+        assertThat(in(b, () -> files.call("list_files", Map.of("folder", "agents/"), reach, writes)).text())
+                .doesNotContain("secret");
+        AgentFiles.Result read = in(b, () -> files.call("read_file", Map.of("path", "agents/secret.txt"), reach, writes));
+        assertThat(read.error()).isTrue();
+        assertThat(read.text()).doesNotContain("their plans");
+        // A's id as a folder is only a folder inside B's, outside this agent's.
+        assertThat(in(b, () -> files.call("read_file", Map.of("path", a + "/agents/secret.txt"), reach, writes)).refused())
+                .isEqualTo(AgentFiles.Result.OUTSIDE_FOLDERS);
+        assertThat(in(b, () -> files.call("read_file", Map.of("path", "../" + a + "/agents/secret.txt"), reach, writes)).error())
+                .isTrue();
+        assertThat(in(b, () -> files.call("delete_file", Map.of("path", "agents/secret.txt"), reach, writes)).error()).isTrue();
+        assertThat(new String(r2.objects().get(stored(a, "agents/secret.txt")), StandardCharsets.UTF_8)).isEqualTo("their plans");
+        assertThat(r2.objects().keySet()).noneMatch(key -> key.contains(b + "/" + a));
+    }
+
+    @Test
+    void a_file_a_source_holds_is_never_replaced_or_deleted_for_an_agent() throws Exception {
+        String workspace = workspaceWithStorage("Held");
+        String sourceId = addSource(workspace, "Q3 planning");
+        mvc.perform(multipart("/api/sources/{id}/files", sourceId).header(HEADER, workspace)
+                .file(new MockMultipartFile("file", "notes.md", "text/markdown",
+                        "Ship the explorer first".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(status().isCreated());
+        String prefix = stored(workspace, sourceId + "/");
+        String key = r2.objects().keySet().stream().filter(k -> k.startsWith(prefix)).findFirst().orElseThrow();
+        String path = key.substring(stored(workspace, "").length());
+        byte[] before = r2.objects().get(key);
+
+        // Even if an agent's folders reached it, the storage itself refuses.
+        assertThatThrownBy(() -> in(workspace, () -> browse.write(path, "x".getBytes(StandardCharsets.UTF_8))))
+                .isInstanceOfSatisfying(RuleViolation.class, e -> assertThat(e.code()).isEqualTo("storage.source-file"));
+        assertThatThrownBy(() -> in(workspace, () -> {
+            browse.remove(path);
+            return null;
+        })).isInstanceOfSatisfying(RuleViolation.class, e -> assertThat(e.code()).isEqualTo("storage.source-file"));
+        assertThat(r2.objects().get(key)).isEqualTo(before);
     }
 
     /** An object's key as the fake R2 keeps it: its bucket, then the key. */

@@ -96,8 +96,9 @@ public final class RunTools {
                 .map(tool -> new ModelPort.ToolSpec(tool.name(), tool.description(), tool.schema())).toList());
         scope.mcpTools().forEach(tool -> specs.add(new ModelPort.ToolSpec(tool.modelName(), tool.description(),
                 tool.inputSchema(), false)));
+        // ConXist's own schemas, written for strict mode.
         scope.storageTools().forEach(tool -> specs.add(new ModelPort.ToolSpec(tool.modelName(), tool.description(),
-                tool.inputSchema(), false)));
+                tool.inputSchema(), true)));
         return List.copyOf(specs);
     }
 

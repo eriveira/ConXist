@@ -42,6 +42,9 @@ public interface AgentBriefs {
      * @param where    DRAFT, LIVE or BOTH
      * @param archived whether the agent is archived
      */
+    record McpToolUse(UUID serverId, String tool, UUID agentId, String agentName, String where, boolean archived) {
+    }
+
     /**
      * @param where    DRAFT or LIVE
      * @param archived whether the agent is archived
@@ -56,6 +59,4 @@ public interface AgentBriefs {
         }
     }
 
-    record McpToolUse(UUID serverId, String tool, UUID agentId, String agentName, String where, boolean archived) {
-    }
 }

@@ -139,7 +139,7 @@ public final class AgentBook {
      * agent that picked a tool needs a folder to use it on.
      */
     private boolean storageAllowed(StorageAccess access) {
-        if (access.isEmpty()) {
+        if (access.picksNoTool()) {
             return access.readable().isEmpty();
         }
         return !access.readable().isEmpty() && access.tools().stream().allMatch(storage::allowsTool)
