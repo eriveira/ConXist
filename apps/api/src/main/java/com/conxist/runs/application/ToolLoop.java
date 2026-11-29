@@ -204,10 +204,11 @@ final class ToolLoop {
         // Ids, sizes and counts only: never the meeting, the instructions or the answer (AGENTS.md, Tool calling).
         log.log(System.Logger.Level.INFO,
                 "Run of {0} in workspace {1} on {2}: {3}, model {4}, prompt {5}, {6} turns, {7} tool calls ({8} "
-                        + "refused), {9} requests found, {10} characters of workspace rules, {11,number,#} input and "
+                        + "refused), {9} requests found, workspace rules {10}, {11,number,#} input and "
                         + "{12,number,#} output tokens, {13,number,#} ms",
                 setup.who(), setup.workspaceId(), setup.on(), outcome, setup.call().choice().id(),
-                setup.promptVersion(), turns, toolCalls, refused, found.list().size(), setup.rules().rules().length(),
+                setup.promptVersion(), turns, toolCalls, refused, found.list().size(),
+                setup.rules().rulesEdited() ? setup.rules().rules().length() + " characters" : "ConXist's suggested",
                 inputTokens, outputTokens, millis);
         return new Ended(outcome, answer, List.copyOf(steps), found.list(), toolCalls, inputTokens, outputTokens,
                 millis);

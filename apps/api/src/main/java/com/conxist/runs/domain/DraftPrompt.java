@@ -13,7 +13,7 @@ import java.util.UUID;
  */
 public final class DraftPrompt {
 
-    public static final String VERSION = "2026-11-29.1";
+    public static final String VERSION = "2026-11-29.2";
 
     /** The tool the model must answer with; its input is the draft, checked in code. */
     public static final String DRAFT_TOOL = "give_draft";

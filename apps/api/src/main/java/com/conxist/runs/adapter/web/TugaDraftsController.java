@@ -1,6 +1,7 @@
 package com.conxist.runs.adapter.web;
 
 import java.time.Instant;
+import java.util.List;
 import com.conxist.runs.application.DraftingSettingsRepository;
 import com.conxist.runs.application.ModelStart;
 import com.conxist.runs.application.TugaDrafts;
@@ -9,6 +10,7 @@ import com.conxist.runs.domain.DraftKind;
 import com.conxist.runs.domain.DraftPrompt;
 import com.conxist.runs.domain.DraftingSettings;
 import com.conxist.runs.domain.SkillDraft;
+import com.conxist.runs.domain.SuggestedRules;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -41,7 +43,8 @@ class TugaDraftsController {
 
     /**
      * Saves everything at once, if nothing changed since {@code revision} was read (409 otherwise); a {@code guide}
-     * that is missing or empty restores ConXist's writing guide, and no {@code provider} drafts on Tuga's own model.
+     * that is missing or empty restores ConXist's writing guide, missing {@code writingRules} put back ConXist's
+     * suggested rules, and no {@code provider} drafts on Tuga's own model.
      */
     @PutMapping
     DraftingView change(@Valid @RequestBody DraftingRequest request) {
@@ -66,14 +69,15 @@ class TugaDraftsController {
         return new DraftingView(saved.revision(), settings.enabled(), drafts.ready(settings, DraftKind.AGENT),
                 drafts.ready(settings, DraftKind.SKILL), new TugaController.Model(model.provider(), model.model(),
                         model.effort().name()), settings.modelPicked(), settings.draftAgents(), settings.draftSkills(),
-                settings.writingRules(), settings.guideEdited() ? settings.guide() : DraftPrompt.DEFAULT_GUIDE,
+                settings.writingRules(), settings.writingRulesEdited(), SuggestedRules.writing(),
+                SuggestedRules.MORE_WRITING, settings.guideEdited() ? settings.guide() : DraftPrompt.DEFAULT_GUIDE,
                 DraftPrompt.DEFAULT_GUIDE, settings.guideEdited(), settings.guideChangedAt(),
                 DraftingSettings.MAX_WRITING_RULES, DraftingSettings.MAX_GUIDE, TugaDrafts.MAX_BRIEF);
     }
 
     /**
      * @param provider     the provider to draft on, or null to draft on Tuga's own model
-     * @param writingRules the workspace's own writing rules, or null or empty for none
+     * @param writingRules the workspace's writing rules, empty for none, or null for ConXist's suggested rules
      * @param guide        the workspace's version of the writing guide, or null or empty for ConXist's
      */
     record DraftingRequest(@NotNull Long revision, @NotNull Boolean enabled, String provider, String model,
@@ -98,13 +102,18 @@ class TugaDraftsController {
      * @param agentsReady  whether New agent can offer "Draft with Tuga" now
      * @param skillsReady  whether New skill can
      * @param model        what Tuga drafts on: the model picked for drafting, else Tuga's own
+     * @param writingRules        the rules every draft follows: the workspace's, or ConXist's suggested ones
+     * @param writingRulesEdited  whether the workspace saved its own writing rules
+     * @param suggestedWritingRules ConXist's suggested writing rules, which Reset puts back
+     * @param moreWritingRules    more writing rules a person may add, one press each
      * @param guide        the part a person can edit: the workspace's version, or ConXist's when it has none
      * @param conxistGuide ConXist's current writing guide, which Restore puts back
      * @param revision     what a change must send back, so a stale tab cannot undo a newer change
      */
     record DraftingView(long revision, boolean enabled, boolean agentsReady, boolean skillsReady,
             TugaController.Model model, boolean modelPicked, boolean draftAgents, boolean draftSkills,
-            String writingRules, String guide, String conxistGuide, boolean guideEdited, Instant guideChangedAt,
+            String writingRules, boolean writingRulesEdited, String suggestedWritingRules,
+            List<String> moreWritingRules, String guide, String conxistGuide, boolean guideEdited, Instant guideChangedAt,
             int maxWritingRules, int maxGuide, int maxBrief) {
     }
 }

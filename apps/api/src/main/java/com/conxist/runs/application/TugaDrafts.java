@@ -100,7 +100,8 @@ public final class TugaDrafts {
         log.log(System.Logger.Level.INFO, "Workspace {0} changed drafting: {1}, model {2}, agents {3}, skills {4}, "
                 + "rules {5} characters, guide {6}", workspace.id(), saved.enabled() ? "on" : "off",
                 saved.modelPicked() ? saved.provider() + "/" + saved.model() + " " + saved.effort() : "Tuga's",
-                saved.draftAgents(), saved.draftSkills(), saved.writingRules().length(),
+                saved.draftAgents(), saved.draftSkills(),
+                saved.writingRulesEdited() ? saved.writingRules().length() : "ConXist's suggested",
                 saved.guideEdited() ? "edited (" + saved.guide().length() + " characters)" : "as ConXist wrote it");
         return new DraftingSettingsRepository.Saved(saved, revision + 1);
     }

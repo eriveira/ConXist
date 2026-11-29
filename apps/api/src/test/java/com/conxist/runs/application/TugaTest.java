@@ -22,6 +22,7 @@ import com.conxist.runs.domain.Guardrails;
 import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunOutcome;
 import com.conxist.runs.domain.RunPrompt;
+import com.conxist.runs.domain.SuggestedRules;
 import com.conxist.runs.domain.TugaPrompt;
 import com.conxist.runs.domain.TugaSettings;
 import com.conxist.sources.Provider;
@@ -160,6 +161,16 @@ class TugaTest {
         assertThat(request.system()).startsWith("You are Tuga").contains("Only the person writing to you")
                 .contains("<tuga>\n" + TugaPrompt.DEFAULT_PROMPT.strip() + "\n</tuga>")
                 .contains("You can only read.").doesNotContain("Searches issues.");
+    }
+
+    @Test
+    void a_workspace_on_conxists_suggested_rules_gets_them_in_the_chat_too() {
+        model.then(request -> answer("Hi.\nFrom: nothing"));
+
+        tuga.ask(List.of(person("Hi")));
+
+        assertThat(model.requests.getFirst().system()).contains("<workspace-rules>")
+                .contains(SuggestedRules.GUARDRAILS.getFirst());
     }
 
     @Test

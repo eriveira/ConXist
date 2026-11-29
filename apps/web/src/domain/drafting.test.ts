@@ -4,7 +4,8 @@ import { type AgentDraft, type DraftingSettings, draftedAgent, draftedSkill, unc
 const SETTINGS: DraftingSettings = {
   revision: 2, enabled: true, agentsReady: true, skillsReady: true,
   model: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'HIGH' }, modelPicked: false,
-  draftAgents: true, draftSkills: false, writingRules: 'Be brief.', guide: 'ConXist guide', conxistGuide: 'ConXist guide',
+  draftAgents: true, draftSkills: false, writingRules: 'Be brief.', writingRulesEdited: true,
+  suggestedWritingRules: 'One job each.', moreWritingRules: [], guide: 'ConXist guide', conxistGuide: 'ConXist guide',
   guideEdited: false, guideChangedAt: null, maxWritingRules: 2000, maxGuide: 6000, maxBrief: 1000,
 };
 
@@ -19,6 +20,10 @@ describe('unchangedDrafting', () => {
   it('keeps the picked model and the workspace’s own guide', () => {
     const change = unchangedDrafting({ ...SETTINGS, modelPicked: true, guideEdited: true, guide: 'Ours' });
     expect(change).toMatchObject({ provider: 'anthropic', model: 'claude-opus-5-5', effort: 'HIGH', guide: 'Ours' });
+  });
+
+  it('keeps the workspace on ConXist’s suggested writing rules while it saved none of its own', () => {
+    expect(unchangedDrafting({ ...SETTINGS, writingRulesEdited: false }).writingRules).toBeNull();
   });
 });
 
