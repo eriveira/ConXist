@@ -1,20 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
+import { asToolServer, type Integration } from '../../domain/integrations';
 import { allowedTools, hostOf, type McpServer, serverUsers } from '../../domain/mcps';
 import { type Translate, useT } from '../../i18n/i18n';
-import { AGENTS_HREF, mcpHref, settingsHref, useMcpServerId } from '../../navigation';
+import { AGENTS_HREF, integrationHref, mcpHref, settingsHref, useMcpServerId } from '../../navigation';
+import { summary as apiSummary } from '../integrations/IntegrationsSection';
 import { ErrorState, LoadingState, SettingsCard } from '../settings/SettingsParts';
 import { AddMcpDialog } from './AddMcpDialog';
-import { McpLogo, McpStatusPill } from './McpParts';
+import { type Connection, ConnectionsBoard } from './ConnectionsBoard';
 import { McpServerPage } from './McpServerPage';
 
-type ListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; servers: McpServer[] };
+type ListState =
+  | { status: 'loading' } | { status: 'error' }
+  | { status: 'ready'; servers: McpServer[]; apis: Integration[] };
 type Notice = { kind: 'added' | 'removed'; name: string } | null;
 
 const byName = (a: McpServer, b: McpServer) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
-/** Settings › MCPs: the servers this workspace added, and one server's page at #/settings/mcps/{id}. */
+/**
+ * Settings › Connections (ADR 0032): what this workspace is connected to, on a board by role, and one connection's page
+ * at #/settings/mcps/{id}. APIs added before ADR 0030 show among the tools and open at #/settings/integrations/{id}.
+ */
 export function McpsSection() {
   const t = useT();
   const serverId = useMcpServerId();
@@ -25,7 +32,9 @@ export function McpsSection() {
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     try {
-      setState({ status: 'ready', servers: (await api.mcps()).sort(byName) });
+      // APIs show only when there are any; the board still works when they can't be read.
+      const [servers, apis] = await Promise.all([api.mcps(), api.integrations().catch(() => [] as Integration[])]);
+      setState({ status: 'ready', servers: servers.sort(byName), apis });
     } catch {
       setState({ status: 'error' });
     }
@@ -34,6 +43,7 @@ export function McpsSection() {
   useEffect(() => { void load(); }, [load, serverId]);
 
   const servers = state.status === 'ready' ? state.servers : [];
+  const apis = state.status === 'ready' ? state.apis : [];
 
   if (serverId) {
     return (
@@ -44,9 +54,19 @@ export function McpsSection() {
 
   function added(server: McpServer) {
     setAdding(false);
-    setState({ status: 'ready', servers: [...servers.filter((other) => other.id !== server.id), server].sort(byName) });
+    setState({ status: 'ready', apis, servers: [...servers.filter((other) => other.id !== server.id), server].sort(byName) });
     setNotice({ kind: 'added', name: server.name });
   }
+
+  const changed = (server: McpServer) => {
+    setNotice(null);
+    setState({ status: 'ready', apis, servers: servers.map((other) => (other.id === server.id ? server : other)) });
+  };
+  const connections: Connection[] = [
+    ...servers.map((server) => ({ server, api: false, summary: summary(server, t), href: mcpHref(server.id) })),
+    ...apis.map((integration) => ({ server: asToolServer(integration), api: true, summary: apiSummary(integration, t),
+      href: integrationHref(integration.id) })),
+  ].sort((a, b) => byName(a.server, b.server));
 
   const add = (
     <button type="button" className="btn primary sm" onClick={() => { setNotice(null); setAdding(true); }}>
@@ -56,7 +76,7 @@ export function McpsSection() {
 
   return (
     <SettingsCard id="settings-mcps" title={t('settings.mcps')} lead={t('mcp.lead')}
-      action={state.status === 'ready' && servers.length > 0 && add}>
+      action={state.status === 'ready' && connections.length > 0 && add}>
       <p className="save-status" role="status">
         {notice && (
           <>
@@ -67,33 +87,14 @@ export function McpsSection() {
       </p>
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorState onRetry={() => void load()} />}
-      {state.status === 'ready' && servers.length === 0 && (
+      {state.status === 'ready' && connections.length === 0 && (
         <div className="topics-empty">
           <h3>{t('mcp.empty.title')}</h3>
           <p>{t('mcp.empty.body')}</p>
           <p className="mcp-empty-add">{add}</p>
         </div>
       )}
-      {servers.length > 0 && (
-        <ul className="vendors mcp-list">
-          {servers.map((server) => (
-            <li key={server.id} className="vendor-item">
-              <div className="vendor">
-                <McpLogo name={server.name} icon={server.icon} />
-                <span className="grow">
-                  <span className="vendor-name">{server.name} <McpStatusPill status={server.status} /></span>
-                  <span className="vendor-desc">{summary(server, t)}</span>
-                </span>
-                <span className="vendor-actions">
-                  <a className="btn sm" href={mcpHref(server.id)} aria-label={t('mcp.manage.label', { name: server.name })}>
-                    {t('mcp.manage')}
-                  </a>
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      {connections.length > 0 && <ConnectionsBoard connections={connections} onChanged={changed} />}
       {adding && <AddMcpDialog onClose={() => setAdding(false)} onAdded={added} />}
     </SettingsCard>
   );

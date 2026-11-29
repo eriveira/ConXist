@@ -206,6 +206,7 @@ a.btn.ghost { color: var(--cx-accent-text); }
 .alert { border-radius: var(--cx-radius-md); padding: 12px; font-size: 13.5px; margin: 0 0 12px; display: flex; gap: 10px; align-items: flex-start; }
 .alert.error { background: var(--cx-err-bg); color: var(--cx-err-fg); }
 .alert.ok { background: var(--cx-ok-bg); color: var(--cx-ok-fg); align-items: center; }
+.alert.warn { background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
 .alert.info { background: var(--cx-accent-soft); color: var(--cx-accent-text); align-items: center; }
 .alert.warn { background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
 .spin { flex: none; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
@@ -336,3 +337,21 @@ a.btn.ghost { color: var(--cx-accent-text); }
   .modal.wide { width: 100%; max-height: 100dvh; height: 100dvh; border-radius: 0; }
 }
 .pick-hint { color: var(--cx-fg-muted); font-size: 13px; text-align: right; }
+
+/* A line that ends in "…" when it doesn't fit; only then it opens whole on hover, focus or tap (ADR 0032). */
+.cut-wrap { position: relative; display: block; min-width: 0; }
+.cut { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cut.is-cut { cursor: help; border-radius: var(--cx-radius-sm); }
+.cut.is-cut:focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
+.cut-tip {
+  position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: max-content; max-width: min(320px, 80vw);
+  padding: 8px 10px; border-radius: var(--cx-radius-sm); background: var(--cx-surface-raised); color: var(--cx-fg);
+  border: 1px solid var(--cx-border); box-shadow: var(--cx-shadow-pop); font-size: 13px; line-height: 1.4;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.nsub.cut-wrap { white-space: normal; overflow: visible; }
+
+/* Where an upload is kept (ADR 0032). */
+.kept-note { margin-top: 14px; padding: 12px 14px; border-radius: var(--cx-radius-md); background: var(--cx-surface); border: 1px solid var(--cx-border); font-size: 13.5px; }
+.kept-note h4 { margin: 0 0 6px; font-size: 13.5px; }
+.kept-note ul { margin: 0; padding-left: 18px; color: var(--cx-fg-muted); display: grid; gap: 2px; }

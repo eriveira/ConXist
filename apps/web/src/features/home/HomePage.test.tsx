@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import { PROVIDERS, stubApi } from '../../testing';
-import { SourcesPage } from './SourcesPage';
+import { HomePage } from './HomePage';
 
 const UPLOAD = { id: 's1', category: 'CAPTURE', provider: 'UPLOAD', name: 'Product specs', accountLabel: '', addedAt: '2026-11-17T10:00:00Z' };
 const PLAUD = { id: 'p1', category: 'CAPTURE', provider: 'PLAUD', name: 'Team meetings', accountLabel: 'Acme Engineering', addedAt: '2026-11-18T10:00:00Z' };
@@ -19,21 +19,23 @@ function workspace(routes: Parameters<typeof stubApi>[0] = {}, connection: objec
     'GET /api/sources/s1/documents': () => ({ body: [{}, {}, {}] }),
     'GET /api/sources/p1/documents': () => ({ body: [{}, {}] }),
     'GET /api/mcps': () => ({ body: [] }),
+    'GET /api/agents': () => ({ body: [] }),
     ...routes,
   });
 }
 
 const card = (name: string) => screen.getByRole('heading', { name }).closest('article')!;
 
-describe('SourcesPage', () => {
+describe('HomePage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('shows each source as a card, oldest first, with its count and last check', async () => {
     workspace();
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
 
     await screen.findByRole('heading', { name: 'Team meetings' });
-    const titles = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
+    const lane = screen.getByRole('heading', { level: 2, name: 'Sources' }).closest('section')!;
+    const titles = within(lane).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     expect(titles).toEqual(['Product specs', 'Team meetings']);
     expect(card('Product specs')).toHaveTextContent('3 documents');
     const plaud = card('Team meetings');
@@ -47,7 +49,7 @@ describe('SourcesPage', () => {
   it('shows a paused Plaud Team and lets the person retry', async () => {
     workspace({ 'POST /api/sources/p1/sync': () => ({ body: { imported: 1, alreadyImported: 0, waitingForTranscript: 0 } }) },
       { ...CONNECTION, status: 'PAUSED' });
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
     await screen.findByRole('heading', { name: 'Team meetings' });
     const plaud = card('Team meetings');
 
@@ -60,7 +62,7 @@ describe('SourcesPage', () => {
 
   it('shows a recorder whose Plaud connection never finished as not connected, without Sync', async () => {
     workspace({ 'GET /api/recorders/plaud/connections': () => ({ body: [] }) });
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
     await screen.findByRole('heading', { name: 'Team meetings' });
     const plaud = card('Team meetings');
 
@@ -71,7 +73,7 @@ describe('SourcesPage', () => {
 
   it('tells the person when a sync fails', async () => {
     workspace({ 'POST /api/sources/p1/sync': () => ({ status: 503, body: { code: 'plaud.unavailable' } }) });
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
     await screen.findByRole('heading', { name: 'Team meetings' });
 
     await userEvent.click(within(card('Team meetings')).getByRole('button', { name: 'Sync' }));
@@ -82,17 +84,18 @@ describe('SourcesPage', () => {
 
   it('invites the first connection when nothing is connected', async () => {
     workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }) });
-    const { container } = render(<SourcesPage />);
+    const { container } = render(<HomePage explore={null} />);
 
     expect(await screen.findByText('Connect your first source')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Sources' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Sources' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add source' })).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
   it('opens the Add source menu from the first-source card', async () => {
     workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }) });
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
 
     await userEvent.click(await screen.findByRole('button', { name: /Connect your first source/ }));
 
@@ -102,18 +105,37 @@ describe('SourcesPage', () => {
 
   it('has no accessibility violations with sources', async () => {
     workspace();
-    const { container } = render(<SourcesPage />);
+    const { container } = render(<HomePage explore={null} />);
     await screen.findByRole('heading', { name: 'Team meetings' });
 
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
+  it('shows the agents and where files are kept beside the sources', async () => {
+    workspace({ 'GET /api/agents': () => ({ body: [
+      { id: 'a1', name: 'Requirements drafter', purpose: 'Turns meetings into requirements.', status: 'ACTIVE',
+        publishedVersion: 0, draftPublished: false, model: null, skills: [], updatedAt: '2026-11-29T10:00:00Z' },
+      { id: 'a2', name: 'Old helper', purpose: '', status: 'ARCHIVED', publishedVersion: 1, draftPublished: true,
+        model: null, skills: [], updatedAt: '2026-11-20T10:00:00Z' },
+    ] }) });
+    const { container } = render(<HomePage explore={null} />);
+
+    const agents = (await screen.findByRole('heading', { level: 2, name: 'Agents' })).closest('section')!;
+    expect(await within(agents).findByRole('link', { name: /Requirements drafter/ })).toHaveAttribute('href', '#/agents/a1');
+    expect(within(agents).queryByText('Old helper')).not.toBeInTheDocument();
+    const storage = screen.getByRole('heading', { level: 2, name: 'Storage' }).closest('section')!;
+    expect(storage).toHaveTextContent('Uploaded files and the text read from them, encrypted on the server ConXist runs on.');
+    await screen.findByRole('heading', { name: 'Team meetings' });
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
   it('explains when the API cannot be reached and offers a retry', async () => {
     stubApi({});
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('We could not reach ConXist.');
-    workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }) });
+    workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }),
+      'GET /api/mcps': () => ({ body: [] }), 'GET /api/agents': () => ({ body: [] }) });
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Connect your first source')).toBeInTheDocument();
   });
@@ -127,7 +149,7 @@ describe('SourcesPage', () => {
     }, { ...CONNECTION, kind: 'ACCOUNT', label: 'alex@acme.test', status: 'PAUSED' });
     const popup = { opener: {}, location: { href: '' }, close: vi.fn() };
     vi.stubGlobal('open', vi.fn(() => popup));
-    render(<SourcesPage />);
+    render(<HomePage explore={null} />);
 
     await screen.findByRole('heading', { name: 'Team meetings' });
     expect(card('Team meetings')).toHaveTextContent('Plaud signed ConXist out of this account.');

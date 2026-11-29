@@ -55,7 +55,7 @@ export function IntegrationsSection() {
       <IntegrationPage key={integrationId} integrationId={integrationId} newTool={newToolFor === integrationId}
         onRemoved={(integration) => {
           setNotice({ kind: 'removed', name: integration.name });
-          window.location.hash = settingsHref('integrations');
+          window.location.hash = settingsHref('mcps');
         }} />
     );
   }

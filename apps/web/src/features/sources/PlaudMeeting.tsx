@@ -87,7 +87,7 @@ export function PlaudMeeting({ server, meeting }: { server: McpServer; meeting: 
 
   return (
     <article className="plaud-meeting" aria-labelledby={`${ids}-title`}>
-      <h2 id={`${ids}-title`}>{title}</h2>
+      <h3 id={`${ids}-title`}>{title}</h3>
       {facts.length > 0 && <p className="muted small">{facts.join(' · ')}</p>}
       <div className="tabs" role="tablist" aria-label={title}>
         {TABS.map((id) => (
@@ -106,7 +106,7 @@ export function PlaudMeeting({ server, meeting }: { server: McpServer; meeting: 
             {notes.state === 'ready' && (notes.notes.length === 0 ? <p className="muted">{t('plaud.noNotes')}</p>
               : notes.notes.map((note, index) => (
                 <div key={index}>
-                  {notes.notes.length > 1 && note.title && <h3 className="pnote-title">{note.title}</h3>}
+                  {notes.notes.length > 1 && note.title && <h4 className="pnote-title">{note.title}</h4>}
                   <div className="psummary plain">{note.text}</div>
                 </div>
               )))}

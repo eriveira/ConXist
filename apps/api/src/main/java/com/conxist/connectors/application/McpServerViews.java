@@ -2,9 +2,11 @@ package com.conxist.connectors.application;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import com.conxist.agents.AgentBriefs;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.connectors.domain.McpTool;
 
@@ -46,7 +48,12 @@ public final class McpServerViews {
                 server.logo() == null ? null : new McpViews.LogoView(server.logo().address(), server.logo().fetchedAt()),
                 server.status(), server.tools().stream().map(tool -> tool(tool, uses.getOrDefault(tool.name(),
                         List.of()))).toList(), server.addedAt(), server.checkedAt(),
-                catalogue.at(server.address()).map(supported -> supported.id()).orElse(null));
+                catalogue.at(server.address()).map(supported -> supported.id()).orElse(null),
+                ordered(catalogue.roles(server)), ordered(catalogue.playable(server.address())));
+    }
+
+    private static List<ConnectionRole> ordered(Set<ConnectionRole> roles) {
+        return roles.stream().sorted().toList();
     }
 
     McpViews.ConnectionView connection(McpConnections.Connection connection) {

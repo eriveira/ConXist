@@ -66,12 +66,15 @@ class CallApiToolsTest {
         public boolean insertIfNameFree(McpServer server, McpCredential credential) { return false; }
         public boolean update(McpServer server) { return false; }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
+        public boolean saveRoles(UUID workspaceId, UUID serverId, java.util.Set<com.conxist.connectors.domain.ConnectionRole> roles) {
+            return false;
+        }
         public Optional<McpCredential> credential(UUID workspaceId, UUID serverId) { return Optional.empty(); }
         public void saveCredential(UUID workspaceId, UUID serverId, McpCredential credential) { }
         public boolean delete(UUID workspaceId, UUID serverId) { return false; }
     };
     private final CallMcpTools toolbox = new CallMcpTools(noServers, new McpCredentials(noServers, null, CLOCK), null,
-            integrations, api, () -> WORKSPACE, CLOCK);
+            integrations, api, new McpCatalogue(List.of(), false), () -> WORKSPACE, CLOCK);
 
     @Test
     void only_ticked_tools_are_offered_and_a_change_is_marked_as_one() {

@@ -209,6 +209,8 @@ export function asToolServer(integration: Integration): McpServer & { kind: 'api
     addedAt: integration.addedAt,
     checkedAt: integration.checkedAt,
     view: null,
+    roles: ['TOOL'],
+    playable: ['TOOL'],
     kind: 'api',
   };
 }

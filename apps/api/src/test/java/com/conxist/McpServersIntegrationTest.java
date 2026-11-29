@@ -285,6 +285,14 @@ class McpServersIntegrationTest {
         mvc.perform(delete("/api/mcps/{id}", server).header(HEADER, workspace))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("mcp.in-use"));
+        // A server ConXist has no view for is only a tool (ADR 0032), and it keeps that role.
+        mvc.perform(get("/api/mcps/{id}", server).header(HEADER, workspace))
+                .andExpect(jsonPath("$.roles[0]").value("TOOL"))
+                .andExpect(jsonPath("$.playable.length()").value(1));
+        mvc.perform(put("/api/mcps/{id}/roles", server).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"SOURCE\"]}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("mcp.role-not-playable"));
 
         mvc.perform(put("/api/mcps/{id}", server).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Acme Docs\",\"allowedTools\":[\"search_docs\"]}"))

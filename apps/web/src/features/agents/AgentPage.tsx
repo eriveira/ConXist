@@ -53,7 +53,8 @@ export function AgentPage({ agentId }: { agentId: string }) {
       // Agents pick an integration's tools as they pick an MCP server's (ADR 0019), so both list as tool servers.
       // Both or neither: a pick is judged allowed only against the full list, never half of it.
       Promise.all([api.integrations(), api.mcps()])
-        .then(([integrations, mcps]) => [...integrations.map(asToolServer), ...mcps])
+        // Only a connection that plays Tool serves agents (ADR 0032).
+        .then(([integrations, mcps]) => [...integrations.map(asToolServer), ...mcps.filter((server) => server.roles.includes('TOOL'))])
         .catch(() => null),
       api.variables().catch(() => null)])
       .then(([sources, tools, skills, providers, mcps, variables]) =>

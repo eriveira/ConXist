@@ -7,13 +7,16 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import com.conxist.connectors.application.McpCredential;
 import com.conxist.connectors.application.McpGateway;
 import com.conxist.connectors.application.McpServerRepository;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpAuth;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.connectors.domain.McpTool;
@@ -28,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 class JdbcMcpServerRepository implements McpServerRepository {
 
-    private static final String COLUMNS = "id, workspace_id, name, address, auth, icon, logo, logo_address, logo_at, tools, status, added_at, checked_at";
+    private static final String COLUMNS = "id, workspace_id, name, address, auth, icon, logo, logo_address, logo_at, tools, status, added_at, checked_at, plays_source, plays_storage, plays_tool";
 
     private final JdbcClient jdbc;
     private final SecretBox box;
@@ -61,9 +64,9 @@ class JdbcMcpServerRepository implements McpServerRepository {
         try {
             return jdbc.sql("""
                     insert into mcp_servers (id, workspace_id, name, address, auth, icon, tools, status,
-                        credential_sealed, added_at, checked_at)
+                        credential_sealed, added_at, checked_at, plays_source, plays_storage, plays_tool)
                     select :id, :workspaceId, :name, :address, :auth, :icon, cast(:tools as jsonb), :status, :sealed,
-                        :addedAt, :checkedAt
+                        :addedAt, :checkedAt, :source, :storage, :tool
                     where not exists (select 1 from mcp_servers
                         where workspace_id = :workspaceId and lower(name) = lower(:name))
                     """)
@@ -78,6 +81,9 @@ class JdbcMcpServerRepository implements McpServerRepository {
                     .param("sealed", seal(server.workspaceId(), server.id(), credential))
                     .param("addedAt", Timestamp.from(server.addedAt()))
                     .param("checkedAt", Timestamp.from(server.checkedAt()))
+                    .param("source", plays(server, ConnectionRole.SOURCE), Types.BOOLEAN)
+                    .param("storage", plays(server, ConnectionRole.STORAGE), Types.BOOLEAN)
+                    .param("tool", plays(server, ConnectionRole.TOOL), Types.BOOLEAN)
                     .update() > 0;
         } catch (DuplicateKeyException taken) {
             return false;
@@ -104,6 +110,20 @@ class JdbcMcpServerRepository implements McpServerRepository {
         } catch (DuplicateKeyException taken) {
             return false;
         }
+    }
+
+    @Override
+    public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) {
+        return jdbc.sql("""
+                update mcp_servers set plays_source = :source, plays_storage = :storage, plays_tool = :tool
+                where workspace_id = :workspaceId and id = :id
+                """)
+                .param("workspaceId", workspaceId)
+                .param("id", serverId)
+                .param("source", roles.contains(ConnectionRole.SOURCE))
+                .param("storage", roles.contains(ConnectionRole.STORAGE))
+                .param("tool", roles.contains(ConnectionRole.TOOL))
+                .update() > 0;
     }
 
     @Override
@@ -154,7 +174,30 @@ class JdbcMcpServerRepository implements McpServerRepository {
                 row.getString("name"), URI.create(row.getString("address")), McpAuth.valueOf(row.getString("auth")),
                 row.getString("icon"), logo(row), tools.stream().map(StoredTool::tool).toList(),
                 McpServer.Status.valueOf(row.getString("status")), row.getTimestamp("added_at").toInstant(),
-                row.getTimestamp("checked_at").toInstant());
+                row.getTimestamp("checked_at").toInstant(), roles(row));
+    }
+
+    /** Whether it plays the role, as the column keeps it; null for a server added before roles. */
+    private static Boolean plays(McpServer server, ConnectionRole role) {
+        return server.roles() == null ? null : server.roles().contains(role);
+    }
+
+    /** The roles the columns hold; null for a server added before roles. */
+    private static Set<ConnectionRole> roles(ResultSet row) throws SQLException {
+        if (row.getObject("plays_source") == null) {
+            return null;
+        }
+        Set<ConnectionRole> roles = EnumSet.noneOf(ConnectionRole.class);
+        if (row.getBoolean("plays_source")) {
+            roles.add(ConnectionRole.SOURCE);
+        }
+        if (row.getBoolean("plays_storage")) {
+            roles.add(ConnectionRole.STORAGE);
+        }
+        if (row.getBoolean("plays_tool")) {
+            roles.add(ConnectionRole.TOOL);
+        }
+        return roles;
     }
 
     private static McpServer.Logo logo(ResultSet row) throws SQLException {

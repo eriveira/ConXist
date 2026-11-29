@@ -7,7 +7,7 @@ import type { Workspace } from '../domain/workspaces';
 import type {
   ApiConnection, ApiImport, ApiToolDraft, ApiTry, Integration, IntegrationCheck,
 } from '../domain/integrations';
-import type { McpCatalogue, McpCheck, McpConnection, McpServer } from '../domain/mcps';
+import type { ConnectionRole, McpCatalogue, McpCheck, McpConnection, McpServer } from '../domain/mcps';
 import type { PlaudMeetingsPage, PlaudNote, PlaudTranscript } from '../domain/plaud';
 import type { ConnectionCheck, LlmProvider, LlmProviders, OfferedModels } from '../domain/settings';
 import type { RunLimits } from '../domain/runLimits';
@@ -171,6 +171,8 @@ export const api = {
     postJson<McpServer>('/api/mcps', { connectionId, name, allowedTools }),
   updateMcp: (serverId: string, name: string, allowedTools: string[]) =>
     putJson<McpServer>(mcpPath(serverId), { name, allowedTools }),
+  /** Gives the connection exactly these roles (ADR 0032). */
+  setMcpRoles: (serverId: string, roles: ConnectionRole[]) => putJson<McpServer>(`${mcpPath(serverId)}/roles`, { roles }),
   checkMcp: (serverId: string) => postJson<McpCheck>(`${mcpPath(serverId)}/check`, {}),
   /** Fetches the image at this address once and shows it as the server's logo. */
   useMcpLogo: (serverId: string, address: string) => putJson<McpServer>(`${mcpPath(serverId)}/logo`, { address }),

@@ -4,7 +4,6 @@ export const shellEn = {
   'nav.home': 'Home',
   'nav.agents': 'Agents',
   'nav.skills': 'Skills',
-  'nav.sources': 'Sources',
 
   'workspace.switch': 'Workspace: {name}. Switch workspace',
   'workspace.menu': 'Your workspaces',
@@ -45,7 +44,6 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   'nav.home': 'Inicio',
   'nav.agents': 'Agentes',
   'nav.skills': 'Habilidades',
-  'nav.sources': 'Fuentes',
 
   'workspace.switch': 'Espacio de trabajo: {name}. Cambiar de espacio',
   'workspace.menu': 'Tus espacios de trabajo',

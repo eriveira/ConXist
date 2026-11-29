@@ -36,7 +36,7 @@
 @keyframes cx-shimmer { to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
 .source-page .state { margin-top: 16px; background: var(--cx-surface-raised); border: 1px dashed var(--cx-input-border); border-radius: var(--cx-radius-md); padding: 32px 20px; text-align: center; display: grid; gap: 10px; justify-items: center; }
-.source-page .state h2 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.source-page .state h2, .source-page .state h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
 .source-page .state p { margin: 0; color: var(--cx-fg-muted); max-width: 52ch; }
 .tablewrap { overflow-x: auto; background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); margin-bottom: 10px; }
 table.history { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -140,18 +140,37 @@ mark { background: var(--cx-warn-bg); color: var(--cx-fg); border-radius: var(--
   .editbar { padding-left: 16px; padding-right: 16px; }
 }
 
-/* Sources' two groups, and MCP servers' views (ADR 0030). */
+/* Home's lanes, and a source's view beside them (ADR 0032). */
 .more-row { display: flex; justify-content: center; margin: 12px 0; }
-.src-group { margin-top: 22px; }
-.src-group-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
-.src-group-h h2 { margin: 0; font-size: 20px; }
-.src-group-h p { margin: 0; color: var(--cx-fg-muted); font-size: 14.5px; }
-.src-live-empty { color: var(--cx-fg-muted); margin: 0; }
+.home-layout { display: grid; gap: 20px; align-items: start; margin-top: 8px; }
+.lanes { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; min-width: 0; }
+.lane { background: var(--cx-surface); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-lg); padding: 14px; min-width: 0; display: grid; gap: 12px; align-content: start; }
+.lane-h h2 { margin: 0; font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--cx-fg-muted); }
+.lane-h p { margin: 2px 0 0; color: var(--cx-fg-muted); font-size: 13.5px; }
+.lane-nodes { display: grid; gap: 12px; min-width: 0; }
+.lane-list { list-style: none; margin: 0; padding: 0; }
+.lane-note { margin: 0; color: var(--cx-fg-muted); font-size: 13.5px; }
+.lane .empty { width: 100%; }
+.node.on { border-color: var(--cx-accent); box-shadow: var(--cx-shadow-pop); }
+.home-node { display: flex; align-items: flex-start; gap: 10px; padding: 12px; text-decoration: none; }
+.home-node:hover { border-color: var(--cx-accent); }
+.home-node-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.home-node-top .pill { white-space: normal; }
+.nsub.two-lines { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; margin-top: 2px; }
+@media (min-width: 1100px) {
+  .home-layout.exploring { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
+  .home-layout.exploring .lanes { grid-template-columns: 1fr; }
+}
+.explorer { background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-lg); box-shadow: var(--cx-shadow-card); padding: 16px; min-width: 0; }
+.explorer-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.explorer-h h2 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
+.explorer-h h2:focus { outline: none; }
+.explorer-h p { margin: 2px 0 0; }
 /* Plaud's view (ADR 0030): the list beside the open meeting; below it on narrow screens. */
 .plaud-split { display: grid; gap: 20px; align-items: start; margin-top: 12px; }
 @media (min-width: 900px) { .plaud-split { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); } }
 .plaud-list .list { margin: 0; }
 .plaud-meeting { background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); padding: 20px; min-width: 0; }
-.plaud-meeting h2 { margin: 0 0 4px; font-size: 20px; overflow-wrap: anywhere; }
+.plaud-meeting h3 { margin: 0 0 4px; font-size: 20px; overflow-wrap: anywhere; }
 .plaud-meeting .tabs { margin-top: 12px; }
 .plaud-tab { padding-top: 16px; }

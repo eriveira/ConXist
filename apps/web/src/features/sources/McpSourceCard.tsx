@@ -1,25 +1,26 @@
+import { CutText } from '../../components/CutText';
 import { Icon } from '../../components/Icon';
 import { type McpServer, serverUsers } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
 import { knownText } from '../../i18n/problems';
-import { mcpSourceHref } from '../../navigation';
+import { exploreHref } from '../../navigation';
 import { McpLogo, McpStatusPill } from '../mcps/McpParts';
 
 /**
- * An MCP server on the Sources page (ADR 0030): what it gives, who uses it, and the way into its view. A server ConXist
- * has no view for only serves agents, and the card says so instead of offering a way in.
+ * A source read live through its MCP server, on Home (ADR 0030, ADR 0032): what it gives, who uses it, and the way
+ * into its view, which opens beside the lanes. A line that doesn't fit opens whole on hover, focus or tap.
  */
-export function McpSourceCard({ server }: { server: McpServer }) {
+export function McpSourceCard({ server, open = false }: { server: McpServer; open?: boolean }) {
   const t = useT();
   const users = serverUsers(server);
   return (
-    <article className="node" aria-label={server.name}>
+    <article className={`node${open ? ' on' : ''}`} aria-label={server.name}>
       <div className="nhead">
         <McpLogo name={server.name} icon={server.icon} />
         <div className="ntext">
           <div className="ncat">MCP</div>
           <h3 className="ntitle">{server.name}</h3>
-          <div className="nsub">{server.view ? knownText(`sources.live.what.${server.view}`, 'sources.live.noView', t) : t('sources.live.noView')}</div>
+          <CutText className="nsub" text={server.view ? knownText(`sources.live.what.${server.view}`, 'sources.live.noView', t) : t('sources.live.noView')} />
         </div>
       </div>
       <div className="nbody">
@@ -30,7 +31,8 @@ export function McpSourceCard({ server }: { server: McpServer }) {
         {server.view && (
           <div className="nrow">
             <span />
-            <a className="btn sm ghost" href={mcpSourceHref(server.id)} aria-label={t('sources.live.openLabel', { name: server.name })}>
+            <a className="btn sm ghost" href={exploreHref(server.id)} aria-label={t('sources.live.openLabel', { name: server.name })}
+              aria-current={open ? 'true' : undefined}>
               {t('sources.live.open')} <Icon name="chevron" size={16} />
             </a>
           </div>

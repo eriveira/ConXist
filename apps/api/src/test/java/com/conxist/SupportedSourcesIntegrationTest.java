@@ -160,6 +160,60 @@ class SupportedSourcesIntegrationTest {
                 .andExpect(jsonPath("$.code").value("plaud.tool-not-allowed"));
     }
 
+    @Test
+    void a_connection_plays_the_roles_a_person_gives_it() throws Exception {
+        String workspace = workspace("Plaud roles");
+        String server = addPlaud(workspace, "\"list_files\",\"get_note\",\"get_transcript\"");
+        mvc.perform(get("/api/mcps/{id}", server).header(HEADER, workspace))
+                .andExpect(jsonPath("$.roles").value(Matchers.contains("SOURCE")))
+                .andExpect(jsonPath("$.playable").value(Matchers.contains("SOURCE", "TOOL")));
+
+        // A source only: agents can't pick its tools.
+        String agent = JsonPath.read(mvc.perform(post("/api/agents").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Note taker\"}"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content(draft(1, server)))
+                .andExpect(jsonPath("$.problems[0]").value("mcp-tool-unavailable"));
+
+        roles(workspace, server, "").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("mcp.role-required"));
+        roles(workspace, server, "\"STORAGE\"").andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("mcp.role-not-playable"));
+        roles(workspace, server, "\"TOOL\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles").value(Matchers.contains("TOOL")));
+        mvc.perform(get("/api/mcps/{id}/plaud/meetings", server).header(HEADER, workspace))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("plaud.not-a-source"));
+
+        roles(workspace, server, "\"TOOL\",\"SOURCE\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles").value(Matchers.contains("SOURCE", "TOOL")));
+        mvc.perform(get("/api/mcps/{id}/plaud/meetings", server).header(HEADER, workspace))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content(draft(2, server)))
+                .andExpect(jsonPath("$.problems").isEmpty());
+
+        // While an agent uses its tools, it stays a tool.
+        roles(workspace, server, "\"SOURCE\"").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("mcp.tool-role-in-use"))
+                .andExpect(jsonPath("$.detail").value(Matchers.containsString("Note taker")));
+        roles(workspace("Someone else's"), server, "\"SOURCE\"").andExpect(status().isNotFound());
+    }
+
+    private ResultActions roles(String workspace, String server, String roles) throws Exception {
+        return mvc.perform(put("/api/mcps/{id}/roles", server).header(HEADER, workspace)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[" + roles + "]}"));
+    }
+
+    private static String draft(int revision, String server) {
+        return """
+                {"revision":%d,"draft":{"name":"Note taker","purpose":"","instructions":"List the meetings.",
+                "skills":[],"tools":[],"mcpTools":[{"serverId":"%s","tool":"list_files"}],
+                "model":{"provider":"anthropic","model":"claude-sonnet-5-5","effort":"MEDIUM"}}}
+                """.formatted(revision, server);
+    }
+
     private String addPlaud(String workspace, String allowed) throws Exception {
         String started = connect(workspace, plaud.mcpUrl().toString())
                 .andExpect(jsonPath("$.status").value("SIGNING_IN"))

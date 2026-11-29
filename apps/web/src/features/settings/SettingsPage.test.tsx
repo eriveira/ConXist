@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { AgentSummary } from '../../domain/agents';
@@ -269,39 +269,11 @@ describe('SettingsPage', () => {
   });
 
   it('lists only the sections that work, and opens General for an address it does not know', async () => {
-    const calls = stubApi({
-      'GET /api/integrations': () => ({ body: [] }),
-      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: false } }),
-    });
     open('#/settings/connectors');
 
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    await waitFor(() => expect(calls.map((call) => call.key)).toContain('GET /api/mcps/supported'));
-    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['General', 'LLM providers', 'Tuga', 'MCPs', 'Variables', 'Guardrails']);
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['General', 'LLM providers', 'Tuga', 'Connections', 'Variables', 'Guardrails']);
     expect(within(nav).getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('keeps Integrations when its list can’t load, so the section says so instead of going away', async () => {
-    stubApi({
-      'GET /api/integrations': () => ({ status: 500, body: {} }),
-      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: false } }),
-    });
-    open('#/settings/integrations');
-
-    expect(await screen.findByRole('button', { name: /Retry|Try again/ })).toBeInTheDocument();
-    expect(window.location.hash).toBe('#/settings/integrations');
-    expect(screen.getByRole('link', { name: 'Integrations' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('shows Integrations to a workspace that added an API before adding was put on hold', async () => {
-    stubApi({
-      'GET /api/integrations': () => ({ body: [{ id: 'i1' }] }),
-      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: false } }),
-    });
-    open('#/settings/general');
-
-    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    expect(await within(nav).findByRole('link', { name: 'Integrations' })).toHaveAttribute('href', '#/settings/integrations');
   });
 
   it('keeps run limits for the whole workspace in General, in range, and says when one is refused', async () => {

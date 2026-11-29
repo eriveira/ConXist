@@ -32,4 +32,10 @@ class SupportedServerTest {
     void no_address_is_not_it() {
         assertThat(plaud.isAt(null)).isFalse();
     }
+
+    @Test
+    void a_source_can_also_be_a_tool_but_starts_as_a_source_only() {
+        assertThat(plaud.playable()).containsExactlyInAnyOrder(ConnectionRole.SOURCE, ConnectionRole.TOOL);
+        assertThat(plaud.startRoles()).containsExactly(ConnectionRole.SOURCE);
+    }
 }

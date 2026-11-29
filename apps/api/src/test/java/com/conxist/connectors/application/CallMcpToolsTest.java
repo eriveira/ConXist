@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import com.conxist.connectors.McpToolbox;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpAuth;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.connectors.domain.McpTool;
@@ -50,6 +51,12 @@ class CallMcpToolsTest {
         public boolean insertIfNameFree(McpServer server, McpCredential credential) { stored.put(server.id(), server); return true; }
         public boolean update(McpServer server) { stored.put(server.id(), server); return true; }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
+        public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) {
+            McpServer found = stored.get(serverId);
+            if (found == null) return false;
+            stored.put(serverId, found.withRoles(roles));
+            return true;
+        }
         public Optional<McpCredential> credential(UUID workspaceId, UUID serverId) { return Optional.of(McpCredential.none()); }
         public void saveCredential(UUID workspaceId, UUID serverId, McpCredential credential) { }
         public boolean delete(UUID workspaceId, UUID serverId) { return stored.remove(serverId) != null; }
@@ -65,7 +72,7 @@ class CallMcpToolsTest {
         public boolean delete(UUID workspaceId, UUID id) { return false; }
     };
     private final CallMcpTools toolbox = new CallMcpTools(servers, new McpCredentials(servers, gateway, CLOCK), gateway,
-            noIntegrations, null, () -> WORKSPACE, CLOCK);
+            noIntegrations, null, new McpCatalogue(List.of(), false), () -> WORKSPACE, CLOCK);
 
     @Test
     void a_tool_unticked_after_it_was_offered_is_not_called() {
@@ -77,6 +84,29 @@ class CallMcpToolsTest {
 
         assertThat(toolbox.call(ref, Map.of("query", "checkout")).error()).isTrue();
         assertThat(sent).isEmpty();
+    }
+
+    @Test
+    void a_server_that_is_not_a_tool_offers_agents_nothing() {
+        McpServer server = added();
+        stored.put(server.id(), server.withRoles(Set.of(ConnectionRole.SOURCE)));
+
+        assertThat(toolbox.offer(List.of(new McpToolbox.ToolRef(server.id(), "search_docs")))).isEmpty();
+    }
+
+    @Test
+    void a_run_never_calls_a_server_that_is_not_a_tool_and_a_view_never_calls_one_that_is_not_a_source() {
+        McpServer server = added();
+        McpToolbox.ToolRef ref = new McpToolbox.ToolRef(server.id(), "search_docs");
+        assertThat(toolbox.callForView(ref, Map.of()).text()).contains("no longer allowed");
+
+        stored.put(server.id(), server.withRoles(Set.of(ConnectionRole.SOURCE)));
+        McpToolbox.Result refused = toolbox.call(ref, Map.of("query", "x"));
+
+        assertThat(refused.error()).isTrue();
+        assertThat(refused.text()).contains("no longer allowed");
+        assertThat(sent).isEmpty();
+        assertThat(toolbox.callForView(ref, Map.of("query", "x")).error()).isFalse();
     }
 
     @Test

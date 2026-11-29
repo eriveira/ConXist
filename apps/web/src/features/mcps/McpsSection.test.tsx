@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { McpConnection, McpServer, McpTool } from '../../domain/mcps';
@@ -21,6 +21,7 @@ const SERVER: McpServer = {
   id: SERVER_ID, name: 'Acme Docs', address: 'https://mcp.acme.test/mcp', auth: 'OAUTH', icon: ICON, logo: null, status: 'WORKS',
   tools: [tool('search_docs', true, true, ['Researcher']), tool('get_doc', true, true), tool('create_doc', false)],
   addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z', view: null,
+  roles: ['TOOL'], playable: ['TOOL'],
 };
 
 function open(hash: string) {
@@ -31,10 +32,125 @@ function open(hash: string) {
 const bodyOf = (calls: ReturnType<typeof stubApi>, key: string) =>
   JSON.parse(String(calls.filter((call) => call.key === key).at(-1)?.init?.body)) as Record<string, unknown>;
 
-describe('Settings › MCPs', () => {
+describe('Settings › Connections', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     window.location.hash = '';
+  });
+
+  it('shows each connection in the columns of its roles, and an API among the tools', async () => {
+    const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
+      roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
+    stubApi({
+      'GET /api/mcps': () => ({ body: [SERVER, plaud] }),
+      'GET /api/integrations': () => ({ body: [{ id: 'i1', name: 'Northwind CRM', address: 'https://api.northwind.test/v1',
+        auth: { kind: 'NONE' }, icon: null, logo: null, status: 'WORKS', tools: [], addedAt: '', checkedAt: '' }] }),
+    });
+    const { container } = open('#/settings/mcps');
+
+    const column = async (name: string) => (await screen.findByRole('heading', { level: 3, name })).closest('section')!;
+    const sources = await column('Sources');
+    expect(within(sources).getByRole('link', { name: 'Manage Plaud' })).toBeInTheDocument();
+    expect(within(sources).queryByRole('link', { name: 'Manage Acme Docs' })).not.toBeInTheDocument();
+    const tools = await column('Tools');
+    expect(within(tools).getByRole('link', { name: 'Manage Plaud' })).toBeInTheDocument();
+    expect(within(tools).getByRole('link', { name: 'Manage Acme Docs' })).toBeInTheDocument();
+    expect(within(tools).getByRole('link', { name: 'Manage Northwind CRM' })).toHaveAttribute('href', '#/settings/integrations/i1');
+    expect(within(tools).queryByRole('button', { name: 'Roles of Northwind CRM' })).not.toBeInTheDocument();
+    expect(await column('Storage')).toHaveTextContent('No storage connected. Uploaded files are kept in ConXist, encrypted.');
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
+  it('gives and takes roles with the Roles button, and keeps at least one', async () => {
+    const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
+      tools: [tool('list_files', true, true)], roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
+    const calls = stubApi({
+      'GET /api/mcps': () => ({ body: [plaud] }),
+      [`PUT /api/mcps/${plaud.id}/roles`]: (init) => ({ body: { ...plaud, ...(JSON.parse(String(init?.body)) as object) } }),
+    });
+    const { container } = open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Roles of Plaud' }));
+    const menu = screen.getByRole('group', { name: 'Roles of Plaud' });
+    expect(within(menu).getByRole('checkbox', { name: /Source/ })).toBeChecked();
+    expect(within(menu).getByRole('checkbox', { name: /Storage/ })).toBeDisabled();
+    expect(menu).toHaveTextContent('Can’t store files');
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    await userEvent.click(within(menu).getByRole('checkbox', { name: /Tool/ }));
+    expect(await screen.findByText('Plaud plays Source, Tool now.')).toBeInTheDocument();
+    expect(bodyOf(calls, `PUT /api/mcps/${plaud.id}/roles`)).toEqual({ roles: ['SOURCE', 'TOOL'] });
+    const tools = screen.getByRole('heading', { level: 3, name: 'Tools' }).closest('section')!;
+    expect(within(tools).getByRole('link', { name: 'Manage Plaud' })).toBeInTheDocument();
+  });
+
+  it('asks first before a source becomes a tool while tools that change things are ticked', async () => {
+    const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
+      tools: [tool('list_files', true, true), tool('delete_file', false, true)], roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
+    const calls = stubApi({
+      'GET /api/mcps': () => ({ body: [plaud] }),
+      [`PUT /api/mcps/${plaud.id}/roles`]: (init) => ({ body: { ...plaud, ...(JSON.parse(String(init?.body)) as object) } }),
+    });
+    const { container } = open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Roles of Plaud' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Roles of Plaud' })).getByRole('checkbox', { name: /Tool/ }));
+    const ask = screen.getByRole('alertdialog', { name: 'Let agents use Plaud’s tools that change things?' });
+    expect(ask).toHaveTextContent('delete_file');
+    expect(calls.some((call) => call.key === `PUT /api/mcps/${plaud.id}/roles`)).toBe(false);
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    await userEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Roles of Plaud' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Roles of Plaud' })).getByRole('checkbox', { name: /Tool/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Make it a tool' }));
+    expect(await screen.findByText('Plaud plays Source, Tool now.')).toBeInTheDocument();
+    expect(bodyOf(calls, `PUT /api/mcps/${plaud.id}/roles`)).toEqual({ roles: ['SOURCE', 'TOOL'] });
+  });
+
+  it('refuses to take a role off the last one, and says so when agents use its tools', async () => {
+    const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
+      roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
+    stubApi({
+      'GET /api/mcps': () => ({ body: [{ ...SERVER, name: 'Acme Docs' }, plaud] }),
+      [`PUT /api/mcps/${plaud.id}/roles`]: () => ({ status: 409, body: { code: 'mcp.tool-role-in-use' } }),
+    });
+    open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Roles of Acme Docs' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Roles of Acme Docs' })).getByRole('checkbox', { name: /Tool/ }));
+    expect(screen.getByText('A connection keeps at least one role. Remove it instead.')).toBeInTheDocument();
+
+    const tools = screen.getByRole('heading', { level: 3, name: 'Tools' }).closest('section')!;
+    await userEvent.click(within(tools).getByRole('button', { name: 'Roles of Plaud' }));
+    await userEvent.click(within(screen.getByRole('group', { name: 'Roles of Plaud' })).getByRole('checkbox', { name: /Tool/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Agents use this connection’s tools.');
+  });
+
+  it('gives a role by dragging a card into a column it can play, and a column it can’t takes no drop', async () => {
+    const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
+      roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
+    const calls = stubApi({
+      'GET /api/mcps': () => ({ body: [plaud] }),
+      [`PUT /api/mcps/${plaud.id}/roles`]: (init) => ({ body: { ...plaud, ...(JSON.parse(String(init?.body)) as object) } }),
+    });
+    open('#/settings/mcps');
+    const card = (await screen.findByRole('link', { name: 'Manage Plaud' })).closest('li')!;
+    const column = (name: string) => screen.getByRole('heading', { level: 3, name }).closest('section')!;
+    const data = { setData: vi.fn(), effectAllowed: '' };
+
+    fireEvent.dragStart(card, { dataTransfer: data });
+    expect(column('Storage')).toHaveClass('no');
+    expect(column('Storage')).toHaveTextContent('Can’t store files');
+    fireEvent.drop(column('Storage'), { dataTransfer: data });
+    expect(calls.some((call) => call.key.startsWith('PUT'))).toBe(false);
+
+    fireEvent.dragStart(card, { dataTransfer: data });
+    fireEvent.dragOver(column('Tools'), { dataTransfer: data });
+    fireEvent.drop(column('Tools'), { dataTransfer: data });
+    expect(await screen.findByText('Plaud plays Source, Tool now.')).toBeInTheDocument();
+    expect(bodyOf(calls, `PUT /api/mcps/${plaud.id}/roles`)).toEqual({ roles: ['SOURCE', 'TOOL'] });
   });
 
   it('adds a public server with its read tools ticked, and asks first before a tool that changes things', async () => {
@@ -48,7 +164,7 @@ describe('Settings › MCPs', () => {
     });
     const { container } = open('#/settings/mcps');
 
-    expect(await screen.findByRole('heading', { name: 'No MCPs yet' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No connections yet' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
     const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
     await userEvent.click(await within(dialog).findByRole('button', { name: /Your own server/ }));
@@ -185,7 +301,7 @@ describe('Settings › MCPs', () => {
     const { container } = open(`#/settings/mcps/${SERVER_ID}`);
 
     expect(await screen.findByRole('heading', { name: /Acme Docs/, level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All MCPs' })).toHaveAttribute('href', '#/settings/mcps');
+    expect(screen.getByRole('link', { name: 'All connections' })).toHaveAttribute('href', '#/settings/mcps');
     expect(screen.getByRole('checkbox', { name: 'Allow search_docs' })).toBeDisabled();
     expect(screen.getByText('Used by Researcher. Turn it off in those agents first.')).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
@@ -268,13 +384,13 @@ describe('Settings › MCPs', () => {
       'GET /api/mcps': () => ({ body: [] }),
       'GET /api/mcps/supported': () => ({ body: { servers: [{ ...supported, serverId: null }], ownServers: false } }),
       'POST /api/mcps/connections': () => ({ body: ready({ suggestedName: 'Plaud', tools: [tool('list_files', true)] }) }),
-      'POST /api/mcps': () => ({ status: 201, body: { ...SERVER, name: 'Plaud', address: PLAUD_ADDRESS, view: 'plaud' } }),
+      'POST /api/mcps': () => ({ status: 201, body: { ...SERVER, name: 'Plaud', address: PLAUD_ADDRESS, view: 'plaud', roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] } }),
     });
     const { container } = open('#/settings/mcps');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
-    const sources = await within(dialog).findByRole('region', { name: 'Sources' });
+    const sources = await within(dialog).findByRole('region', { name: 'Read from it' });
     expect(within(dialog).queryByLabelText('Server address')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: /Your own server/ })).not.toBeInTheDocument();
     expect(await accessibilityViolations(container.ownerDocument.body)).toEqual([]);

@@ -12,6 +12,7 @@ import { integrationEn, integrationEs } from './integrationMessages';
 import { guardrailsEn, guardrailsEs } from './guardrailsMessages';
 import { tugaEn, tugaEs } from './tugaMessages';
 import { browseEn, browseEs } from './browseMessages';
+import { connectionEn, connectionEs } from './connectionMessages';
 import { draftingEn, draftingEs } from './draftingMessages';
 
 const en = {
@@ -20,7 +21,7 @@ const en = {
   ...editEn,
   ...shellEn,
   ...agentEn,
-  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...browseEn, ...draftingEn,
+  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...browseEn, ...connectionEn, ...draftingEn,
   'app.theme': 'Theme',
   'app.theme.system': 'System',
   'app.theme.light': 'Light', 'app.theme.dark': 'Dark',
@@ -96,7 +97,7 @@ const en = {
   'upload.step.files': 'Files',
   'upload.step.review': 'Review',
   'upload.name.heading': 'Name this source',
-  'upload.name.lead': 'It appears on your Sources page with this name.',
+  'upload.name.lead': 'It appears on Home with this name.',
   'upload.name.label': 'Source name',
   'upload.name.default': 'Uploaded files',
   'upload.name.required': 'Give the source a name.',
@@ -111,7 +112,7 @@ const en = {
   'upload.files.problem.too-large': 'Larger than 25 MB.',
   'upload.files.problem.unsupported-type': 'Not a PDF, DOCX, MD or TXT file.',
   'upload.review.heading': 'Ready to add',
-  'upload.review.lead': 'This source appears on your Sources page.',
+  'upload.review.lead': 'This source appears on Home.',
   'upload.review.files': '{count} files',
   'upload.review.files_one': '1 file',
   'upload.review.skipped': 'Skipped (cannot be added)',
@@ -213,7 +214,7 @@ const es: Messages = {
   ...editEs,
   ...shellEs,
   ...agentEs,
-  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...browseEs, ...draftingEs,
+  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...browseEs, ...connectionEs, ...draftingEs,
   'app.theme': 'Tema',
   'app.theme.system': 'Sistema',
   'app.theme.light': 'Claro', 'app.theme.dark': 'Oscuro',
@@ -289,7 +290,7 @@ const es: Messages = {
   'upload.step.files': 'Archivos',
   'upload.step.review': 'Revisión',
   'upload.name.heading': 'Nombra esta fuente',
-  'upload.name.lead': 'Aparece en tu página de Fuentes con este nombre.',
+  'upload.name.lead': 'Aparece en Inicio con este nombre.',
   'upload.name.label': 'Nombre de la fuente',
   'upload.name.default': 'Archivos subidos',
   'upload.name.required': 'Ponle un nombre a la fuente.',
@@ -304,7 +305,7 @@ const es: Messages = {
   'upload.files.problem.too-large': 'Pesa más de 25 MB.',
   'upload.files.problem.unsupported-type': 'No es un archivo PDF, DOCX, MD o TXT.',
   'upload.review.heading': 'Listo para agregar',
-  'upload.review.lead': 'Esta fuente aparece en tu página de Fuentes.',
+  'upload.review.lead': 'Esta fuente aparece en Inicio.',
   'upload.review.files': '{count} archivos',
   'upload.review.files_one': '1 archivo',
   'upload.review.skipped': 'Omitidos (no se pueden agregar)',

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { ApiTool, Integration } from '../../domain/integrations';
@@ -120,16 +120,17 @@ describe('Settings › Integrations', () => {
       .toBeInTheDocument();
   });
 
-  it('is hidden, and opens General, while the workspace has no API and adding one is on hold', async () => {
+  it('has no menu item of its own: its APIs are among the connections, and its address keeps Connections current', async () => {
     stubApi({
       'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: false } }),
       'GET /api/integrations': () => ({ body: [] }),
     });
     open('#/settings/integrations');
 
-    await waitFor(() => expect(window.location.hash).toBe('#/settings'));
-    expect(screen.queryByRole('link', { name: 'Integrations' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'No APIs yet' })).not.toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+    expect(within(nav).queryByRole('link', { name: 'Integrations' })).not.toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Connections' })).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('heading', { name: 'No APIs yet' })).toBeInTheDocument();
   });
 
   it('offers no Add while adding an API by its address is on hold', async () => {

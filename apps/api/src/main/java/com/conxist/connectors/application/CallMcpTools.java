@@ -12,6 +12,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.domain.ApiTool;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.Integration;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.connectors.domain.McpTool;
@@ -22,7 +23,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The current workspace's MCP tools, and its APIs' tools (ADR 0027), as a run offers and calls them (ADR 0017). A tool
- * is offered and called only while the workspace allows it, checked again on every call. What a tool answers is
+ * is offered and called only while the workspace allows it and its connection plays Tool (ADR 0032), checked again on
+ * every call; a source's view calls the allowed tools of a connection that plays Source ({@link #callForView}). What a tool answers is
  * untrusted data, cut to {@link #MAX_ANSWER_CHARACTERS}; a run wraps it as data before the model reads it.
  */
 public final class CallMcpTools implements McpToolbox {
@@ -41,11 +43,14 @@ public final class CallMcpTools implements McpToolbox {
     private final McpGateway gateway;
     private final IntegrationRepository integrations;
     private final ApiGateway api;
+    private final McpCatalogue catalogue;
     private final CurrentWorkspace workspace;
     private final Clock clock;
 
     public CallMcpTools(McpServerRepository servers, McpCredentials credentials, McpGateway gateway,
-            IntegrationRepository integrations, ApiGateway api, CurrentWorkspace workspace, Clock clock) {
+            IntegrationRepository integrations, ApiGateway api, McpCatalogue catalogue, CurrentWorkspace workspace,
+            Clock clock) {
+        this.catalogue = catalogue;
         this.servers = servers;
         this.credentials = credentials;
         this.gateway = gateway;
@@ -78,7 +83,8 @@ public final class CallMcpTools implements McpToolbox {
                 continue;
             }
             McpServer server = byId.get(pick.serverId());
-            if (server == null || !server.allows(pick.tool())) {
+            // Only a connection that plays Tool serves agents (ADR 0032).
+            if (server == null || !catalogue.plays(server, ConnectionRole.TOOL) || !server.allows(pick.tool())) {
                 continue;
             }
             McpTool tool = server.tool(pick.tool()).orElseThrow();
@@ -107,8 +113,20 @@ public final class CallMcpTools implements McpToolbox {
         if (integration.isPresent()) {
             return callApi(integration.get(), ref.tool(), arguments == null ? Map.of() : arguments);
         }
+        return callServer(ref, arguments, ConnectionRole.TOOL);
+    }
+
+    /**
+     * Calls an allowed tool of a connection that plays Source, for its view while a person looks (ADR 0030, ADR 0032).
+     * Never an agent's path: a run calls only through {@link #call}, which needs Tool.
+     */
+    public Result callForView(ToolRef ref, Map<String, Object> arguments) {
+        return callServer(ref, arguments, ConnectionRole.SOURCE);
+    }
+
+    private Result callServer(ToolRef ref, Map<String, Object> arguments, ConnectionRole role) {
         Optional<McpServer> found = servers.find(workspace.id(), ref.serverId());
-        if (found.isEmpty() || !found.get().allows(ref.tool())) {
+        if (found.isEmpty() || !catalogue.plays(found.get(), role) || !found.get().allows(ref.tool())) {
             return new Result("This tool is no longer allowed in this workspace.", true);
         }
         McpServer server = found.get();

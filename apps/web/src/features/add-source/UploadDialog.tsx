@@ -13,7 +13,7 @@ import { useUploads, type PickedFile } from './useUploads';
 type Step = 'name' | 'files' | 'review' | 'result';
 
 interface UploadDialogProps {
-  /** Set when adding files to a source already on the Sources page; the name step is then skipped. */
+  /** Set when adding files to a source already on Home; the name step is then skipped. */
   existing?: Source;
   onClose: () => void;
   onCaptured: () => void;
@@ -143,7 +143,23 @@ function FilesStep({ files, onAdd, onRemove }: FilesStepProps) {
           </li>
         ))}
       </ul>
+      <KeptNote />
     </>
+  );
+}
+
+/** Where an upload ends up (ADR 0032): the person asked, and it is theirs to know before sending anything. */
+function KeptNote() {
+  const t = useT();
+  return (
+    <section className="kept-note" aria-labelledby="kept-note-title">
+      <h4 id="kept-note-title">{t('upload.kept.title')}</h4>
+      <ul>
+        <li>{t('upload.kept.file')}</li>
+        <li>{t('upload.kept.text')}</li>
+        <li>{t('upload.kept.delete')}</li>
+      </ul>
+    </section>
   );
 }
 

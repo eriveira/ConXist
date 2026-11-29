@@ -3,6 +3,9 @@ package com.conxist.connectors.application;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import com.conxist.connectors.domain.ConnectionRole;
+import com.conxist.connectors.domain.McpServer;
 import com.conxist.connectors.domain.SupportedServer;
 
 /**
@@ -36,5 +39,32 @@ public final class McpCatalogue {
     /** Whether a person may add their own server or API, outside the list. */
     public boolean ownServers() {
         return ownServers;
+    }
+
+    /** The roles a server at this address can play (ADR 0032): a server ConXist has no view for only serves agents. */
+    public Set<ConnectionRole> playable(URI address) {
+        return at(address).map(SupportedServer::playable).orElse(Set.of(ConnectionRole.TOOL));
+    }
+
+    /** The roles a server starts in when a person adds it. */
+    public Set<ConnectionRole> startRoles(URI address) {
+        return at(address).map(SupportedServer::startRoles).orElse(Set.of(ConnectionRole.TOOL));
+    }
+
+    /**
+     * The roles the server plays: the one place that answers it. A server added before roles plays what it did: a tool,
+     * and a source too when ConXist has a view for it.
+     */
+    public Set<ConnectionRole> roles(McpServer server) {
+        if (server.roles() != null) {
+            return server.roles();
+        }
+        return at(server.address()).isPresent() ? Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL)
+                : Set.of(ConnectionRole.TOOL);
+    }
+
+    /** Whether the server plays this role. */
+    public boolean plays(McpServer server, ConnectionRole role) {
+        return roles(server).contains(role);
     }
 }
