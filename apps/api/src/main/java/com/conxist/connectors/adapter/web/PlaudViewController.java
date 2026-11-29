@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Plaud's view in Sources (ADR 0029): reads a person's meetings live from a Plaud MCP server the workspace added. The
+ * Plaud's view in Sources (ADR 0030): reads a person's meetings live from a Plaud MCP server the workspace added. The
  * answers are customer data: never cached by the browser, never kept.
  */
 @RestController

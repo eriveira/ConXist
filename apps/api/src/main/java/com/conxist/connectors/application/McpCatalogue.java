@@ -6,7 +6,7 @@ import java.util.Optional;
 import com.conxist.connectors.domain.SupportedServer;
 
 /**
- * The MCP servers ConXist supports (ADR 0029). A workspace adds only these, unless {@code ownServers} lets a person
+ * The MCP servers ConXist supports (ADR 0030). A workspace adds only these, unless {@code ownServers} lets a person
  * add any server by its address, and any API (ADR 0017, ADR 0027: on hold, the code stays).
  */
 public final class McpCatalogue {

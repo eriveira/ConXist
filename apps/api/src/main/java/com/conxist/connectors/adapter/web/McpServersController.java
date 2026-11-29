@@ -46,7 +46,7 @@ class McpServersController {
         return servers.list();
     }
 
-    /** The servers ConXist supports, for the Add list (ADR 0029). */
+    /** The servers ConXist supports, for the Add list (ADR 0030). */
     @GetMapping("/supported")
     McpViews.CatalogueView supported() {
         return servers.catalogue();

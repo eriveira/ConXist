@@ -87,3 +87,39 @@
 }
 .tuga-prompt-label { margin: 0 0 6px; font-size: 13px; font-weight: 700; }
 .tuga-default { margin: 0; font-size: 13px; color: var(--cx-fg-muted); }
+
+/* Drafting with Tuga (ADR 0029): New agent and New skill, and Settings › Tuga › Assisted creation */
+.draft-wait { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--cx-radius-sm);
+  background: var(--cx-accent-soft); color: var(--cx-fg); font-size: 14px; line-height: 1.5; }
+.draft-wait .spin { margin-top: 3px; color: var(--cx-accent-text); }
+.draft-preview h3 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.draft-by { margin: 0; display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 700;
+  color: var(--cx-accent-text); }
+.draft-label { margin: 14px 0 6px; padding: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--cx-fg-muted); }
+.draft-text { margin: 0; overflow-wrap: anywhere; }
+.draft-box { padding: 12px; max-height: 220px; overflow: auto; border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-sm); background: var(--cx-surface); white-space: pre-wrap; overflow-wrap: anywhere;
+  font-size: 14px; line-height: 1.5; }
+.draft-box.mono { font-family: var(--cx-font-mono); font-size: 13px; }
+.draft-picks { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 4px; }
+.draft-pick { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; min-height: 44px;
+  border-radius: var(--cx-radius-sm); cursor: pointer; overflow-wrap: anywhere; }
+.draft-pick:hover { background: var(--cx-surface); }
+.draft-pick input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--cx-action); }
+.draft-preview > .hint:last-child { margin: 14px 0 0; }
+.drafting-form { display: grid; gap: 14px; }
+.drafting-switch { display: flex; gap: 12px; align-items: flex-start; padding: 12px; cursor: pointer;
+  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-sm); }
+.drafting-switch input, .drafting-choices input { flex: none; width: 18px; height: 18px; accent-color: var(--cx-action); }
+.drafting-switch input { margin-top: 2px; }
+.drafting-part { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 8px; }
+.drafting-part legend { padding: 0; margin-bottom: 4px; font-weight: 700; font-size: 15px; }
+.drafting-part > .hint { margin: 0; }
+.drafting-choices { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.drafting-choices label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
+.drafting-form .tuga-before { margin: 0; }
+.draft-missing { display: grid; gap: 4px; }
+.draft-missing-brief { margin: 0 0 8px 38px; }
+@media (max-width: 560px) { .draft-missing-brief { margin-left: 0; } }
+.field .hint.draft-hint { display: block; }

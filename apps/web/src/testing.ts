@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import type { Provider } from './domain/model';
 import type { LlmProviders } from './domain/settings';
+import type { DraftingSettings } from './domain/drafting';
 
 export const PROVIDERS: Provider[] = [
   { provider: 'UPLOAD', category: 'CAPTURE', availability: 'LIVE', displayName: 'File upload', signInRequired: false },
@@ -41,4 +42,12 @@ export const LLM_PROVIDERS: LlmProviders = {
     defaultModel: { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'MEDIUM' },
   }],
   defaultForNewAgents: { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'MEDIUM' },
+};
+
+/** Drafting on, for both agents and skills, on Tuga's model and ConXist's guide (ADR 0029). */
+export const DRAFTING_ON: DraftingSettings = {
+  revision: 0, enabled: true, agentsReady: true, skillsReady: true,
+  model: { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'MEDIUM' }, modelPicked: false,
+  draftAgents: true, draftSkills: true, writingRules: '', guide: 'Agents', conxistGuide: 'Agents', guideEdited: false,
+  guideChangedAt: null, maxWritingRules: 2000, maxGuide: 6000, maxBrief: 1000,
 };

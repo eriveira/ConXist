@@ -35,11 +35,11 @@ export interface McpServer {
   tools: McpTool[];
   addedAt: string;
   checkedAt: string;
-  /** The view Sources shows for it, such as 'plaud' (ADR 0029); null when ConXist has none, so it only serves agents. */
+  /** The view Sources shows for it, such as 'plaud' (ADR 0030); null when ConXist has none, so it only serves agents. */
   view: string | null;
 }
 
-/** A server in the Add list: one ConXist supports, with its own view in Sources (ADR 0029). */
+/** A server in the Add list: one ConXist supports, with its own view in Sources (ADR 0030). */
 export interface SupportedServer {
   id: string;
   name: string;
@@ -51,7 +51,7 @@ export interface SupportedServer {
 
 export interface McpCatalogue {
   servers: SupportedServer[];
-  /** Whether a person may also add any server by its address (on hold since ADR 0029). */
+  /** Whether a person may also add any server by its address (on hold since ADR 0030). */
   ownServers: boolean;
 }
 

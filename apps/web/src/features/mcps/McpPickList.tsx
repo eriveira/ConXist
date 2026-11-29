@@ -9,7 +9,7 @@ import { knownText } from '../../i18n/problems';
 import { McpLogo } from './McpParts';
 
 /**
- * The servers ConXist supports, by group (ADR 0029). One the workspace has is a link to it; "Your own server" shows
+ * The servers ConXist supports, by group (ADR 0030). One the workspace has is a link to it; "Your own server" shows
  * only while the API allows adding any server by its address.
  */
 export function McpPickList({ alert, onPick, onOwn, onClose }: {

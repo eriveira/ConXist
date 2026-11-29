@@ -1,4 +1,4 @@
-/** The words of the supported servers list, Sources' MCP group, and Plaud's view (ADR 0029). */
+/** The words of the supported servers list, Sources' MCP group, and Plaud's view (ADR 0030). */
 export const browseEn = {
   'mcp.pick.help': 'Servers ConXist supports. Each one comes with its own view in Sources.',
   'mcp.pick.group.SOURCES': 'Sources',

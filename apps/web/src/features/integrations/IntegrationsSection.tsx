@@ -15,7 +15,7 @@ type Notice = { kind: 'added' | 'removed'; name: string } | null;
 
 /**
  * Settings › Integrations (ADR 0027): the APIs this workspace added, and one API's page at
- * #/settings/integrations/{id}. Adding any API by its address is on hold (ADR 0029); APIs added before keep working.
+ * #/settings/integrations/{id}. Adding any API by its address is on hold (ADR 0030); APIs added before keep working.
  */
 export function IntegrationsSection() {
   const t = useT();
@@ -24,7 +24,7 @@ export function IntegrationsSection() {
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [newToolFor, setNewToolFor] = useState<string | null>(null);
-  // Adding an API by its address is on hold (ADR 0029): Add shows only when the API allows it.
+  // Adding an API by its address is on hold (ADR 0030): Add shows only when the API allows it.
   const [ownApis, setOwnApis] = useState(false);
   useEffect(() => { api.supportedMcps().then((catalogue) => setOwnApis(catalogue.ownServers), () => setOwnApis(false)); }, []);
   const card = useRef<HTMLDivElement>(null);

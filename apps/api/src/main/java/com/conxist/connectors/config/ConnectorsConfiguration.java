@@ -77,7 +77,7 @@ class ConnectorsConfiguration {
                 properties.ownServers());
     }
 
-    /** The servers a person adds from the list, each with its own view in Sources (ADR 0029). */
+    /** The servers a person adds from the list, each with its own view in Sources (ADR 0030). */
     @Bean
     McpCatalogue mcpCatalogue(ConnectorsProperties properties) {
         return new McpCatalogue(List.of(new SupportedServer(BrowsePlaud.VIEW, "Plaud",

@@ -25,7 +25,7 @@ const CLOCK_TICK_MS = 30_000;
 
 /**
  * The Sources page: what the workspace reads. Sources ConXist keeps a copy of, oldest first with the Add source menu,
- * then the MCP servers it reads live, each with its own view when ConXist has one (ADR 0029).
+ * then the MCP servers it reads live, each with its own view when ConXist has one (ADR 0030).
  */
 export function SourcesPage() {
   const t = useT();

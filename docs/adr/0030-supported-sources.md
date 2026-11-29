@@ -1,4 +1,4 @@
-# 0029. Supported sources: a list of MCP servers, each with its own view in Sources
+# 0030. Supported sources: a list of MCP servers, each with its own view in Sources
 
 - Status: Proposed (owner's go on mock v2, 2026-11-29; accepted with the pull request)
 - Date: 2026-11-29

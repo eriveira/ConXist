@@ -59,9 +59,9 @@ conxist:
     # Outside MCP servers a workspace adds for its agents (ADR 0017). Where a server's sign-in page sends the person
     # back: this API's callback, on this machine.
     redirect-uri: ${CONXIST_MCP_REDIRECT_URI:http://127.0.0.1:${server.port}/api/mcps/callback}
-    # The MCP servers a person adds from the list, each with its own view in Sources (ADR 0029). Plaud first.
+    # The MCP servers a person adds from the list, each with its own view in Sources (ADR 0030). Plaud first.
     plaud-address: ${CONXIST_PLAUD_MCP_URL:https://mcp.plaud.ai/mcp}
-    # Adding any MCP server or API by its address is on hold (ADR 0029); the code stays.
+    # Adding any MCP server or API by its address is on hold (ADR 0030); the code stays.
     own-servers: ${CONXIST_OWN_SERVERS:false}
     # Only https servers on the internet. Tests and the local fake turn on plain http on this computer.
     allow-loopback: false

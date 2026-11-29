@@ -15,7 +15,7 @@ type Load =
   | { state: 'ready'; meetings: PlaudMeeting[]; page: number; more: boolean; older: 'idle' | 'loading' | string };
 
 /**
- * Plaud's view (ADR 0029): the person's meetings, newest first and grouped by day, read live from Plaud, with the open
+ * Plaud's view (ADR 0030): the person's meetings, newest first and grouped by day, read live from Plaud, with the open
  * one beside them (below on a phone); the newest opens first. Nothing is kept; titles and text are shown as plain text.
  */
 export function PlaudView({ server }: { server: McpServer }) {

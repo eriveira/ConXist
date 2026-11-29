@@ -15,7 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Plaud's view in Sources (ADR 0029): a person looks through their meetings on a Plaud MCP server the workspace added.
+ * Plaud's view in Sources (ADR 0030): a person looks through their meetings on a Plaud MCP server the workspace added.
  * Each look calls Plaud's read tools, the ones the workspace allowed, through the same toolbox runs use; nothing is
  * kept, and nothing Plaud answers is ever followed as an instruction.
  */

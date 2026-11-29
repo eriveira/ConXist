@@ -44,7 +44,7 @@ public final class ManageIntegrations {
     private final Clock clock;
     private final boolean ownApis;
 
-    /** @param ownApis whether a person may add an API by its address (ADR 0027; on hold since ADR 0029) */
+    /** @param ownApis whether a person may add an API by its address (ADR 0027; on hold since ADR 0030) */
     public ManageIntegrations(IntegrationRepository integrations, ApiGateway gateway, ApiDescriptions descriptions,
             IntegrationViews views, CurrentWorkspace workspace, Clock clock, boolean ownApis) {
         this.integrations = integrations;
@@ -103,7 +103,7 @@ public final class ManageIntegrations {
     public IntegrationViews.IntegrationView edit(UUID integrationId, Connection connection) {
         Integration integration = load(integrationId);
         if (!ownApis && !integration.address().toString().equals(String.valueOf(connection.address()).strip())) {
-            // While adding an API is on hold (ADR 0029), one added before keeps its address: a new one would add an
+            // While adding an API is on hold (ADR 0030), one added before keeps its address: a new one would add an
             // API through the back door.
             throw new InvalidIntegration("not-supported", "ConXist connects only to the APIs in its list for now.");
         }

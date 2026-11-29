@@ -27,7 +27,7 @@ type Step =
   | { kind: 'tools'; connection: McpConnection };
 
 /**
- * Adds an MCP server from the list ConXist supports (ADR 0029), or signs an added one in again ({@code server}).
+ * Adds an MCP server from the list ConXist supports (ADR 0030), or signs an added one in again ({@code server}).
  * ConXist knows each listed server's address and finds how to sign in: the server's own sign-in page in a new window,
  * a token, or nothing. Then the person ticks the read tools agents may use; they come ticked. Adding any server by its
  * address is on hold: the list offers it only when the API allows it.

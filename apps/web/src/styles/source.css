@@ -140,14 +140,14 @@ mark { background: var(--cx-warn-bg); color: var(--cx-fg); border-radius: var(--
   .editbar { padding-left: 16px; padding-right: 16px; }
 }
 
-/* Sources' two groups, and MCP servers' views (ADR 0029). */
+/* Sources' two groups, and MCP servers' views (ADR 0030). */
 .more-row { display: flex; justify-content: center; margin: 12px 0; }
 .src-group { margin-top: 22px; }
 .src-group-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
 .src-group-h h2 { margin: 0; font-size: 20px; }
 .src-group-h p { margin: 0; color: var(--cx-fg-muted); font-size: 14.5px; }
 .src-live-empty { color: var(--cx-fg-muted); margin: 0; }
-/* Plaud's view (ADR 0029): the list beside the open meeting; below it on narrow screens. */
+/* Plaud's view (ADR 0030): the list beside the open meeting; below it on narrow screens. */
 .plaud-split { display: grid; gap: 20px; align-items: start; margin-top: 12px; }
 @media (min-width: 900px) { .plaud-split { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); } }
 .plaud-list .list { margin: 0; }

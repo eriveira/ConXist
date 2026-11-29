@@ -10,7 +10,7 @@ import { PlaudView } from './PlaudView';
 type Load = { state: 'loading' } | { state: 'gone' } | { state: 'failed' } | { state: 'ready'; server: McpServer };
 
 /**
- * An MCP server's view in Sources (ADR 0029), at #/sources/mcp/{id}: the view ConXist built for that server. A server
+ * An MCP server's view in Sources (ADR 0030), at #/sources/mcp/{id}: the view ConXist built for that server. A server
  * ConXist has no view for only serves agents, and the page says so.
  */
 export function McpSourcePage({ serverId }: { serverId: string }) {

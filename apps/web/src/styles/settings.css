@@ -286,7 +286,7 @@
 }
 .api-left-out .mono, .api-path .mono, .api-try-field .mono { font-family: var(--cx-font-mono); overflow-wrap: anywhere; }
 
-/* The Add list of supported MCP servers (ADR 0029). */
+/* The Add list of supported MCP servers (ADR 0030). */
 .mcp-pick-group { margin-top: 6px; }
 .mcp-pick-label { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--cx-fg-muted); }
 .mcp-pick { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }

@@ -3,7 +3,7 @@ import { useNotice } from './components/useNotice';
 
 /**
  * The page the address shows: the Sources page, one stored source's page at #/sources/{id}, or an MCP server's view at
- * #/sources/mcp/{id} (ADR 0029).
+ * #/sources/mcp/{id} (ADR 0030).
  */
 export type Route = { page: 'sources' } | { page: 'source'; sourceId: string } | { page: 'mcp'; serverId: string };
 

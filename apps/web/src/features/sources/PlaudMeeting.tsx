@@ -17,7 +17,7 @@ type Tab = 'summary' | 'transcript';
 const TABS: Tab[] = ['summary', 'transcript'];
 
 /**
- * One Plaud meeting beside the list (ADR 0029): its summary and its transcript in tabs, each asked of Plaud when the
+ * One Plaud meeting beside the list (ADR 0030): its summary and its transcript in tabs, each asked of Plaud when the
  * meeting opens. Plaud's text is customer data: shown as plain text, never as markup, and never kept.
  */
 export function PlaudMeeting({ server, meeting }: { server: McpServer; meeting: Meeting }) {

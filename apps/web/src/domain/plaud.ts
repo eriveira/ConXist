@@ -1,4 +1,4 @@
-/** Plaud's view in Sources (ADR 0029): a person's meetings, read live from a Plaud MCP server. */
+/** Plaud's view in Sources (ADR 0030): a person's meetings, read live from a Plaud MCP server. */
 
 export interface PlaudMeeting {
   id: string;

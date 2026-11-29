@@ -4,7 +4,7 @@ export const PAGES = ['home', 'agents', 'skills', 'sources'] as const;
 export type Page = (typeof PAGES)[number];
 /**
  * The pages in the address: the menu's, and Settings (opened from the workspace menu). Sources is back in the menu
- * since it shows every source the workspace reads, MCP servers too (ADR 0029).
+ * since it shows every source the workspace reads, MCP servers too (ADR 0030).
  */
 export const ROUTES = [...PAGES, 'settings'] as const;
 export type RoutePage = (typeof ROUTES)[number];

@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { type AgentModel, EFFORTS } from '../../domain/agents';
 import { type LlmProviders, modelAvailable, modelLabel } from '../../domain/settings';
 import { providerLabel, useT } from '../../i18n/i18n';
@@ -14,6 +15,9 @@ export function AgentModelPicker({ value, providers, onChange }: {
   onChange: (model: AgentModel) => void;
 }) {
   const t = useT();
+  // Unique per picker, so two on one page (Settings › Tuga) keep their labels apart.
+  const base = useId();
+  const id = (part: string) => `${base}-${part}`;
   const connected = providers.providers.filter((provider) => provider.connected);
   const provider = connected.find((each) => each.id === value?.provider);
   const gone = value !== null && !modelAvailable(providers, value);
@@ -30,8 +34,8 @@ export function AgentModelPicker({ value, providers, onChange }: {
     <>
       <div className="model-pick">
         <div className="field">
-          <label htmlFor="agent-provider">{t('agent.provider')}</label>
-          <select id="agent-provider" value={provider?.id ?? ''} onChange={(event) => pickProvider(event.target.value)}>
+          <label htmlFor={id('provider')}>{t('agent.provider')}</label>
+          <select id={id('provider')} value={provider?.id ?? ''} onChange={(event) => pickProvider(event.target.value)}>
             {!provider && (
               <option value="" disabled>
                 {value ? t('agent.provider.gone', { provider: providerLabel(t, value.provider) }) : t('agent.provider.pick')}
@@ -41,9 +45,9 @@ export function AgentModelPicker({ value, providers, onChange }: {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="agent-model">{t('agent.model')}</label>
-          <select id="agent-model" value={gone || !value ? '' : value.model} aria-invalid={gone || undefined}
-            aria-describedby={gone ? 'agent-model-error' : undefined}
+          <label htmlFor={id('model')}>{t('agent.model')}</label>
+          <select id={id('model')} value={gone || !value ? '' : value.model} aria-invalid={gone || undefined}
+            aria-describedby={gone ? id('model-error') : undefined}
             onChange={(event) => provider && onChange({ provider: provider.id, model: event.target.value, effort })}>
             {(gone || !value) && (
               <option value="" disabled>
@@ -52,23 +56,23 @@ export function AgentModelPicker({ value, providers, onChange }: {
             )}
             {provider?.models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
           </select>
-          {gone && <FieldError id="agent-model-error">{t('agent.problem.model-unavailable')}</FieldError>}
+          {gone && <FieldError id={id('model-error')}>{t('agent.problem.model-unavailable')}</FieldError>}
         </div>
       </div>
       {connected.length === 0 && <p className="note"><a href={settingsHref('llm')}>{t('agent.model.settings')}</a></p>}
       <div className="effort">
         <div className="effort-top">
-          <label htmlFor="agent-effort">{t('agent.effort')}</label>
-          <output htmlFor="agent-effort" aria-hidden="true">{value ? t(`agent.effort.${value.effort}`) : '—'}</output>
+          <label htmlFor={id('effort')}>{t('agent.effort')}</label>
+          <output htmlFor={id('effort')} aria-hidden="true">{value ? t(`agent.effort.${value.effort}`) : '—'}</output>
         </div>
-        <input id="agent-effort" type="range" min={0} max={EFFORTS.length - 1} step={1} disabled={!value}
-          value={EFFORTS.indexOf(value?.effort ?? effort)} aria-describedby={value ? 'agent-effort-hint' : undefined}
+        <input id={id('effort')} type="range" min={0} max={EFFORTS.length - 1} step={1} disabled={!value}
+          value={EFFORTS.indexOf(value?.effort ?? effort)} aria-describedby={value ? id('effort-hint') : undefined}
           aria-valuetext={t(`agent.effort.${value?.effort ?? effort}`)}
           onChange={(event) => value && onChange({ ...value, effort: EFFORTS[Number(event.target.value)] })} />
         <div className="effort-ticks" aria-hidden="true">
           {EFFORTS.map((level) => <span key={level}>{t(`agent.effort.${level}`)}</span>)}
         </div>
-        {value && <p id="agent-effort-hint" className="hint">{t(`agent.effort.${value.effort}.desc`)}</p>}
+        {value && <p id={id('effort-hint')} className="hint">{t(`agent.effort.${value.effort}.desc`)}</p>}
       </div>
     </>
   );

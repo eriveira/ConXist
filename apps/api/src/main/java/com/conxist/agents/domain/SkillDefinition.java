@@ -24,8 +24,8 @@ public record SkillDefinition(String name, String description, String instructio
      * The zero-width joiner stays, because emoji are built with it.
      */
     private static final Pattern HIDDEN =
-            Pattern.compile("[\\u200B\\u200C\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF"
-                    + "\\x{E0000}-\\x{E007F}]");
+            Pattern.compile("[\\u00AD\\u061C\\u180E\\u200B\\u200C\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFE00-\\uFE0F\\uFEFF"
+                    + "\\x{E0000}-\\x{E007F}\\x{E0100}-\\x{E01EF}]");
 
     /** Checks the lengths every draft must keep, and trims and de-duplicates what the person typed. */
     public SkillDefinition {

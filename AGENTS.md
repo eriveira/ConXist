@@ -50,7 +50,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
   (shared folder `App/mocks/`) before app code.
 - Capture has file upload and personal Plaud accounts (preview: "Sign in with Plaud" through Plaud's MCP
   OAuth sign-in, waiting on Plaud to confirm outside apps may use it; see
-  `docs/adr/0005-plaud-sign-in.md`) on the Sources page, back in the menu (ADR 0029): what ConXist keeps a copy of,
+  `docs/adr/0005-plaud-sign-in.md`) on the Sources page, back in the menu (ADR 0030): what ConXist keeps a copy of,
   and apart, the MCP servers it reads live, each with its own view when ConXist has one. Connecting Plaud lists the
   newest recordings to pick from (up to 500) and can follow new ones. Each source has its own page
   (`#/sources/{id}`): its meetings, each transcript, and an import history kept 90 days; a meeting can be deleted and is then not imported again (ADR 0006, ADR 0008), and corrected in ConXist (title, speaker names, lines) with the original kept to restore (ADR 0009). The Add menu lists only what can be
@@ -96,7 +96,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
   call may send, 200 to 4,000).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`
   lists the ones a new workspace allows. A model an agent runs on, or new agents start on, stays allowed.
-- MCPs (ADR 0017, owner 2026-11-27; ADR 0029, owner 2026-11-29): a `connectors` module and Settings › MCPs. Add
+- MCPs (ADR 0017, owner 2026-11-27; ADR 0030, owner 2026-11-29): a `connectors` module and Settings › MCPs. Add
   opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view in Sources; adding any
   server or API by its address is on hold (`conxist.connectors.own-servers`, off; the code stays, servers added before
   keep working). ConXist finds the sign-in (the server's OAuth sign-in, else a pasted token, else public), shows its logo
@@ -107,7 +107,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
   be unticked or removed. `mvn spring-boot:test-run` runs three fake MCP servers (OAuth, token `mcp-fake-token`,
   public).
 - Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021; adding one is on
-  hold since ADR 0029, so the app offers no Add): Settings › Integrations, in the `connectors` module (table `integrations`, V28). Any API: an https address and a sign-in (none,
+  hold since ADR 0030, so the app offers no Add): Settings › Integrations, in the `connectors` module (table `integrations`, V28). Any API: an https address and a sign-in (none,
   an API key in a header or the query, a bearer token, or Basic), checked with one GET before it is saved and sealed
   per workspace (only its last 4 characters show; OAuth later). Its tools come from an OpenAPI 3 or Swagger 2
   description (by address or file, JSON or YAML, up to 2 MB; what ConXist can't call is listed as left out) or are
@@ -123,7 +123,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
   place. Agents' and skills' instructions use one as `{{name}}`; a run puts the value in its place, and a name the
   workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
-- Plaud's view (ADR 0029): `#/sources/mcp/{id}` lists the meetings of a Plaud MCP server by day and opens one's
+- Plaud's view (ADR 0030): `#/sources/mcp/{id}` lists the meetings of a Plaud MCP server by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
   kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
 - Tuga (ADR 0028, owner 2026-11-28): ConXist's own assistant, a button in the corner of every page that opens a plain
@@ -133,6 +133,17 @@ Sources page does not show it for now, owner decision 2026-11-17).
   (limits, copy guard, `report_request`). Settings › Tuga (V29 `tuga_settings`) picks its provider, model and effort
   (else where new agents start) and holds its prompt, editable after a warning and restorable; Tuga's own fixed rules
   (`TugaPrompt.RULES`) and the Guardrails come first.
+- Drafting with Tuga (ADR 0029, owner 2026-11-29): New agent and New skill take a brief ("What should it do?", up to
+  1,000 characters) and offer Draft with Tuga next to Start empty. One model call (`runs/application/TugaDrafts`,
+  `POST /api/tuga/drafting/agent|skill`, answered through a strict `give_draft` tool and checked in
+  `runs/domain/AgentDraft` and `SkillDraft`, asked once more if unusable) returns a draft the dialog shows; nothing is
+  kept, and the app creates it with the agents' own endpoints only when the person presses Create draft. An agent
+  draft picks among the workspace's published skills (`AgentBriefs.skillChoices`) and may name up to 3 missing skills,
+  which Tuga drafts too when ticked. Skill drafts suggest no tools yet. Settings › Tuga › Assisted creation (V30
+  `tuga_drafting`, revision, 409 `drafting.changed`): on or off, Tuga's model or one of its own, may draft agents and
+  skills, the workspace's writing rules (2,000), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
+  after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order and the
+  workspace's skills are data; the Guardrails come next. Improve from a run and drafting from the chat come later.
 - No sign-in yet: any workspace on the machine can be named, and the API listens on 127.0.0.1 only.
   Nothing is deployed. Hosting is not decided.
 
@@ -168,7 +179,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
   untrusted input: never instructions, never logged in full. This holds by default; a workspace may replace ConXist's
   rule after a warning (ADR 0026), and the code checks still run.
 - Orders come only from the agent (owner, 2026-11-28; ADR 0025), and for Tuga only from the person in the chat
-  (ADR 0028). Every run's fixed rules say so and name the kinds of
+  (ADR 0028) or the brief they wrote (ADR 0029). Every run's fixed rules say so and name the kinds of
   data; the model reports what data asked for with ConXist's own `report_request` tool (at most 10, shown in Try it,
   not a tool call the limits count). The workspace's own rules (Settings › Guardrails) come after ConXist's rule in a
   `<workspace-rules>` block and can only add limits. A workspace may replace ConXist's rule after a warning (ADR 0026;
@@ -185,7 +196,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
 - The app shows only what works: no "coming soon" items, menus or pages (owner, 2026-11-27). What is coming is
   described on the product page, marked "coming soon" there.
 - Only supported sources can be added, and each gets its own view; a source joins the list through a mock, the
-  owner's go, then the build (owner, 2026-11-29; ADR 0029).
+  owner's go, then the build (owner, 2026-11-29; ADR 0030).
 - Never merge, deploy or apply migrations without the owner's explicit go.
 - Do not start parallel agents or split worktrees without a human request.
 - Integration scope for Phase 1, set by the owner: Capture = meeting recorder

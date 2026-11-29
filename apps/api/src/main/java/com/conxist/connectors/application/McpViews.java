@@ -27,14 +27,14 @@ public final class McpViews {
     /**
      * @param icon the logo to show: the one a person chose, else the one ConXist found
      * @param logo where the chosen logo came from, or null when it is the found one
-     * @param view the view Sources shows for it (a supported server's id, ADR 0029), or null when it has none
+     * @param view the view Sources shows for it (a supported server's id, ADR 0030), or null when it has none
      */
     public record ServerView(UUID id, String name, URI address, McpAuth auth, String icon, LogoView logo,
             McpServer.Status status, List<ToolView> tools, Instant addedAt, Instant checkedAt, String view) {
     }
 
     /**
-     * A server in the Add list (ADR 0029).
+     * A server in the Add list (ADR 0030).
      *
      * @param serverId the workspace's server at this address, when it was added already
      */

@@ -6,7 +6,7 @@ import { mcpSourceHref } from '../../navigation';
 import { McpLogo, McpStatusPill } from '../mcps/McpParts';
 
 /**
- * An MCP server on the Sources page (ADR 0029): what it gives, who uses it, and the way into its view. A server ConXist
+ * An MCP server on the Sources page (ADR 0030): what it gives, who uses it, and the way into its view. A server ConXist
  * has no view for only serves agents, and the card says so instead of offering a way in.
  */
 export function McpSourceCard({ server }: { server: McpServer }) {

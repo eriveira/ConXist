@@ -4,7 +4,7 @@ import java.net.URI;
 import java.util.Objects;
 
 /**
- * An MCP server ConXist supports (ADR 0029): a person adds it from the list, and it has its own view in Sources.
+ * An MCP server ConXist supports (ADR 0030): a person adds it from the list, and it has its own view in Sources.
  *
  * @param id      the view the app shows for it, such as {@code plaud}
  * @param name    what the list calls it

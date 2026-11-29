@@ -13,6 +13,7 @@ import type { ConnectionCheck, LlmProvider, LlmProviders, OfferedModels } from '
 import type { RunLimits } from '../domain/runLimits';
 import type { Guardrails, GuardrailsChange } from '../domain/guardrails';
 import type { ChatLine, TugaAnswer, TugaChange, TugaSettings } from '../domain/tuga';
+import type { AgentDraft, DraftingChange, DraftingSettings, SkillDraft } from '../domain/drafting';
 import type { Variable } from '../domain/variables';
 import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentVersion } from '../domain/agents';
 import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../domain/skills';
@@ -136,13 +137,23 @@ export const api = {
   askTuga: (messages: ChatLine[], signal?: AbortSignal) => request<TugaAnswer>('/api/tuga/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }), signal,
   }),
+  drafting: () => request<DraftingSettings>('/api/tuga/drafting'),
+  saveDrafting: (change: DraftingChange) => putJson<DraftingSettings>('/api/tuga/drafting', change),
+  /** Tuga drafts an agent from a name and a brief; nothing is created. */
+  draftAgent: (name: string, brief: string, signal?: AbortSignal) => request<AgentDraft>('/api/tuga/drafting/agent', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, brief }), signal,
+  }),
+  /** Tuga drafts a skill from a name and a brief; nothing is created. */
+  draftSkill: (name: string, brief: string, signal?: AbortSignal) => request<SkillDraft>('/api/tuga/drafting/skill', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, brief }), signal,
+  }),
   variables: () => request<Variable[]>('/api/variables'),
   addVariable: (variable: Omit<Variable, 'id'>) => postJson<Variable>('/api/variables', variable),
   changeVariable: (id: string, variable: Omit<Variable, 'id'>) =>
     putJson<Variable>(`/api/variables/${encodeURIComponent(id)}`, variable),
   removeVariable: (id: string) => request<void>(`/api/variables/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   mcps: () => request<McpServer[]>('/api/mcps'),
-  /** The servers ConXist supports, for the Add list (ADR 0029). */
+  /** The servers ConXist supports, for the Add list (ADR 0030). */
   supportedMcps: () => request<McpCatalogue>('/api/mcps/supported'),
   plaudMeetings: (serverId: string, page: number) =>
     request<PlaudMeetingsPage>(`${mcpPath(serverId)}/plaud/meetings?page=${page}`),

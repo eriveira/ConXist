@@ -39,7 +39,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Supported sources end to end (ADR 0029): only the servers in ConXist's list can be added, and Plaud's view reads a
+ * Supported sources end to end (ADR 0030): only the servers in ConXist's list can be added, and Plaud's view reads a
  * person's meetings live from the fake Plaud MCP server, through the tools the workspace allowed.
  */
 @SpringBootTest

@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Reads what Plaud's MCP tools answer (ADR 0029). Plaud wraps recording data in a block that marks it as untrusted;
+ * Reads what Plaud's MCP tools answer (ADR 0030). Plaud wraps recording data in a block that marks it as untrusted;
  * what is inside stays data, shown to a person as plain text and never followed.
  */
 public interface PlaudAnswers {
