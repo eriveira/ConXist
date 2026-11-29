@@ -47,6 +47,21 @@ class DraftingSettingsTest {
                 .satisfies(s -> assertThat(s.writingRules()).isEqualTo("Be brief."));
     }
 
+    @Test
+    void a_workspace_starts_on_conxists_suggested_writing_rules_until_it_saves_its_own() {
+        assertThat(DraftingSettings.DEFAULT.writingRulesEdited()).isFalse();
+        assertThat(DraftingSettings.DEFAULT.writingRules()).isEqualTo(SuggestedRules.writing());
+
+        DraftingSettings same = new DraftingSettings(true, null, null, null, true, true,
+                SuggestedRules.writing().replace("\n", "\r\n "), "", null);
+        assertThat(same.ownWritingRules()).isNull();
+
+        DraftingSettings cleared = new DraftingSettings(true, null, null, null, true, true, " ", "", null);
+        assertThat(cleared.writingRulesEdited()).isTrue();
+        assertThat(cleared.writingRules()).isEmpty();
+        assertThat(cleared.savedOver(DraftingSettings.DEFAULT, NOW).ownWritingRules()).isEmpty();
+    }
+
     private static DraftingSettings edited(String guide, Instant at) {
         return new DraftingSettings(true, null, null, null, true, true, "", guide, at);
     }

@@ -15,7 +15,14 @@ export interface DraftingSettings {
   modelPicked: boolean;
   draftAgents: boolean;
   draftSkills: boolean;
+  /** The rules every draft follows: the workspace's own, or ConXist's suggested ones. */
   writingRules: string;
+  /** Whether the workspace saved its own writing rules; if not, `writingRules` are ConXist's suggestions. */
+  writingRulesEdited: boolean;
+  /** ConXist's suggested writing rules, which Reset puts back. */
+  suggestedWritingRules: string;
+  /** More writing rules a person may add, one press each. */
+  moreWritingRules: string[];
   /** What a person edits: the workspace's version of the writing guide, or ConXist's when it has none. */
   guide: string;
   /** ConXist's current writing guide, which Restore puts back. */
@@ -29,7 +36,10 @@ export interface DraftingSettings {
   maxBrief: number;
 }
 
-/** Everything a save sends: a null provider drafts on Tuga's model, and a null guide restores ConXist's. */
+/**
+ * Everything a save sends: a null provider drafts on Tuga's model, a null guide restores ConXist's, and null writing
+ * rules put back ConXist's suggested ones.
+ */
 export interface DraftingChange {
   revision: number;
   enabled: boolean;
@@ -38,7 +48,7 @@ export interface DraftingChange {
   effort: string | null;
   draftAgents: boolean;
   draftSkills: boolean;
-  writingRules: string;
+  writingRules: string | null;
   guide: string | null;
 }
 
@@ -53,7 +63,7 @@ export function unchangedDrafting(saved: DraftingSettings): DraftingChange {
     effort: model?.effort ?? null,
     draftAgents: saved.draftAgents,
     draftSkills: saved.draftSkills,
-    writingRules: saved.writingRules,
+    writingRules: saved.writingRulesEdited ? saved.writingRules : null,
     guide: saved.guideEdited ? saved.guide : null,
   };
 }

@@ -62,7 +62,7 @@ class JdbcDraftingSettingsRepository implements DraftingSettingsRepository {
                 .param("effort", settings.effort(), Types.VARCHAR)
                 .param("draftAgents", settings.draftAgents())
                 .param("draftSkills", settings.draftSkills())
-                .param("writingRules", settings.writingRules())
+                .param("writingRules", settings.ownWritingRules(), Types.VARCHAR)
                 .param("guide", settings.guide())
                 .param("guideChangedAt", changedAt == null ? null : Timestamp.from(changedAt), Types.TIMESTAMP)
                 .param("at", Timestamp.from(at))

@@ -294,3 +294,14 @@
 .mcp-pick-row:hover { border-color: var(--cx-action); }
 .mcp-pick-row:focus-visible { outline: 3px solid var(--cx-action); outline-offset: 2px; }
 .mcp-pick-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+/* A workspace's rules start with ConXist's suggestions; more add a line with one press (ADR 0031). */
+.rule-suggestions { margin-top: 16px; }
+.rule-suggestions h3 { margin: 0 0 2px; font-size: 15px; }
+.rule-suggestions .hint { margin: 0 0 10px; font-size: 13.5px; color: var(--cx-fg-muted); }
+.rule-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.rule-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; max-width: 100%; padding: 6px 14px; border: 1px dashed var(--cx-input-border); border-radius: var(--cx-radius-pill); background: none; color: var(--cx-fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.rule-chip svg { flex: none; color: var(--cx-accent-text); }
+.rule-chip:hover:not(:disabled) { border-color: var(--cx-action); }
+.rule-chip.added { border-style: solid; border-color: var(--cx-border); color: var(--cx-fg-muted); cursor: default; }
+.rule-chip.added svg { color: var(--cx-ok-fg); }

@@ -91,7 +91,9 @@ Sources page does not show it for now, owner decision 2026-11-17).
   and which provider new agents start on, grouped by provider in lists that fold away (ADR 0022, V23)),
   Tuga (ADR 0028, below), MCPs (ADR 0017, below), Integrations (ADR 0027, below), Variables (ADR 0018, below), and Guardrails
   (ADR 0025, V26; ADR 0026, V27: ConXist's rule, which a workspace may replace with its own version after a warning and
-  restore (owner, 2026-11-28); the workspace's own rules up to 2,000 characters that every agent follows after it; and
+  restore (owner, 2026-11-28); the workspace's own rules up to 2,000 characters that every agent follows after it,
+  starting on ConXist's suggested ones (`SuggestedRules`, ADR 0031, V31: null = suggestions, more to add with one
+  press, Reset to suggestions); and
   the copy guard, which it can only make stricter: 6 to 11 words in a row instead of 12, and the most text one outside
   call may send, 200 to 4,000).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`
@@ -106,7 +108,8 @@ Sources page does not show it for now, owner decision 2026-11-17).
   Tools section lists them by server, and test runs call them, results as data. A tool or server agents use cannot
   be unticked or removed. `mvn spring-boot:test-run` runs three fake MCP servers (OAuth, token `mcp-fake-token`,
   public).
-- Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021; adding one is on
+- Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021; Settings lists
+  it only for a workspace that has an API or when adding one is allowed, ADR 0031; adding one is on
   hold since ADR 0030, so the app offers no Add): Settings › Integrations, in the `connectors` module (table `integrations`, V28). Any API: an https address and a sign-in (none,
   an API key in a header or the query, a bearer token, or Basic), checked with one GET before it is saved and sealed
   per workspace (only its last 4 characters show; OAuth later). Its tools come from an OpenAPI 3 or Swagger 2
@@ -141,7 +144,8 @@ Sources page does not show it for now, owner decision 2026-11-17).
   draft picks among the workspace's published skills (`AgentBriefs.skillChoices`) and may name up to 3 missing skills,
   which Tuga drafts too when ticked. Skill drafts suggest no tools yet. Settings › Tuga › Assisted creation (V30
   `tuga_drafting`, revision, 409 `drafting.changed`): on or off, Tuga's model or one of its own, may draft agents and
-  skills, the workspace's writing rules (2,000), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
+  skills, the workspace's writing rules (2,000; they start on ConXist's suggestions like the Guardrails rules, ADR
+  0031), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
   after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order and the
   workspace's skills are data; the Guardrails come next. Improve from a run and drafting from the chat come later.
 - No sign-in yet: any workspace on the machine can be named, and the API listens on 127.0.0.1 only.

@@ -13,7 +13,7 @@ import { settingsHref } from '../../navigation';
 import { AgentModelPicker } from '../agents/AgentModelPicker';
 import { Counter } from '../agents/FormParts';
 import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
-import { DraftingCard, WritingGuideCard } from './DraftingCards';
+import { DraftingCard, WritingGuideCard, WritingRulesCard } from './DraftingCards';
 import { SaveProblem, useCardSave } from './useCardSave';
 
 type State = { status: 'loading' } | { status: 'error' }
@@ -60,6 +60,10 @@ export function TugaSection({ workspace }: { workspace: Workspace }) {
       <PromptCard {...card} />
       <DraftingCard saved={state.drafting} providers={state.providers} onReload={load}
         onSaved={(drafting) => setState({ ...state, drafting })} />
+      {state.drafting.enabled && (
+        <WritingRulesCard saved={state.drafting} onReload={load}
+          onSaved={(drafting) => setState({ ...state, drafting })} />
+      )}
       <WritingGuideCard saved={state.drafting} onReload={load} onSaved={(drafting) => setState({ ...state, drafting })} />
     </div>
   );

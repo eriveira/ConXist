@@ -17,10 +17,12 @@ const TUGA: TugaSettings = {
 let revision = 0;
 let draftingRevision = 0;
 const GUIDE = 'Agents\n- Purpose: one sentence.';
+const SUGGESTED = 'Give each agent one job.';
 const DRAFTING: DraftingSettings = {
   revision: 0, enabled: true, agentsReady: true, skillsReady: true,
   model: { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'MEDIUM' }, modelPicked: false,
-  draftAgents: true, draftSkills: true, writingRules: '', guide: GUIDE, conxistGuide: GUIDE, guideEdited: false,
+  draftAgents: true, draftSkills: true, writingRules: SUGGESTED, writingRulesEdited: false, suggestedWritingRules: SUGGESTED,
+  moreWritingRules: ['Keep instructions short.'], guide: GUIDE, conxistGuide: GUIDE, guideEdited: false,
   guideChangedAt: null, maxWritingRules: 2000, maxGuide: 6000, maxBrief: 1000,
 };
 
@@ -29,9 +31,10 @@ function savedDrafting(change: DraftingChange): DraftingSettings {
   draftingRevision += 1;
   const edited = change.guide !== null && change.guide.trim() !== '' && change.guide !== GUIDE;
   const picked = change.provider !== null;
+  const rules = change.writingRules === null ? SUGGESTED : change.writingRules.trim();
   return {
     ...DRAFTING, revision: draftingRevision, enabled: change.enabled, draftAgents: change.draftAgents,
-    draftSkills: change.draftSkills, writingRules: change.writingRules.trim(), modelPicked: picked,
+    draftSkills: change.draftSkills, writingRules: rules, writingRulesEdited: rules !== SUGGESTED, modelPicked: picked,
     model: picked ? { provider: change.provider!, model: change.model!, effort: change.effort as 'LOW' } : DRAFTING.model,
     guideEdited: edited, guide: edited ? change.guide! : GUIDE, guideChangedAt: edited ? '2026-11-29T09:00:00Z' : null,
   };
@@ -125,7 +128,7 @@ describe('Settings › Tuga', () => {
     expect(puts().at(-1)).toEqual({ revision: 1, provider: null, model: null, effort: null, prompt: null });
   });
 
-  it('saves how Tuga drafts: its own model, only agents, and the workspace’s writing rules', async () => {
+  it('saves how Tuga drafts: its own model and only agents', async () => {
     const { container, draftingPuts } = open();
     const drafting = within(await screen.findByRole('heading', { name: 'Assisted creation' })
       .then((h) => h.closest('section')!));
@@ -135,15 +138,37 @@ describe('Settings › Tuga', () => {
     await userEvent.click(drafting.getByRole('radio', { name: 'A model of its own' }));
     await userEvent.selectOptions(drafting.getByLabelText('Model'), 'claude-opus-5-5');
     await userEvent.click(drafting.getByRole('checkbox', { name: 'Skills' }));
-    await userEvent.type(drafting.getByLabelText('Your writing rules'), 'Write in English.');
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(drafting.getByRole('button', { name: 'Save' }));
 
     expect(await drafting.findByText('Saved')).toBeVisible();
     expect(draftingPuts()).toEqual([{
       revision: 0, enabled: true, provider: 'anthropic', model: 'claude-opus-5-5', effort: 'MEDIUM', draftAgents: true,
-      draftSkills: false, writingRules: 'Write in English.', guide: null,
+      draftSkills: false, writingRules: null, guide: null,
     }]);
+  });
+
+  it('starts the writing rules on ConXist’s suggestions, adds one, and resets them', async () => {
+    const { container, draftingPuts } = open();
+    const rules = within(await screen.findByRole('heading', { name: /Your writing rules/ })
+      .then((h) => h.closest('section')!));
+    expect(screen.getByRole('heading', { name: /Your writing rules/ })).toHaveTextContent('ConXist’s suggestions');
+    const field = rules.getByRole('textbox', { name: 'Rules, one per line' });
+    expect(field).toHaveValue(SUGGESTED);
+
+    await userEvent.click(rules.getByRole('button', { name: 'Add: Keep instructions short.' }));
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(rules.getByRole('button', { name: 'Save' }));
+    expect(await rules.findByText('Saved')).toBeVisible();
+    expect(draftingPuts()[0]).toMatchObject({ revision: 0, writingRules: `${SUGGESTED}\nKeep instructions short.` });
+    expect(screen.getByRole('heading', { name: /Your writing rules/ })).toHaveTextContent('Edited');
+
+    await userEvent.click(rules.getByRole('button', { name: 'Reset to suggestions' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Reset to ConXist’s suggestions?' }))
+      .getByRole('button', { name: 'Reset' }));
+    expect(await screen.findByRole('heading', { name: /Your writing rules/ })).toHaveTextContent('ConXist’s suggestions');
+    expect(field).toHaveValue(SUGGESTED);
+    expect(draftingPuts()[1]).toMatchObject({ revision: 1, writingRules: null });
   });
 
   it('turns drafting off, and offers Reload when another tab saved first', async () => {
