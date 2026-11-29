@@ -1,4 +1,4 @@
-import { type DragEvent, useEffect, useRef, useState } from 'react';
+import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { CutText } from '../../components/CutText';
 import { Icon } from '../../components/Icon';
@@ -30,8 +30,10 @@ const roleName = (role: ConnectionRole, t: Translate) => t(`conn.role.${role}` a
  * and a column it can't play is dimmed and takes no drop. The card's Roles button does the same with a keyboard or a
  * screen reader, and takes a role off. A connection keeps at least one role.
  */
-export function ConnectionsBoard({ connections, onChanged }: {
+export function ConnectionsBoard({ connections, storage, onChanged }: {
   connections: readonly Connection[];
+  /** The workspace's storage card (ADR 0033), shown first under Storage. */
+  storage?: ReactNode;
   onChanged: (server: McpServer) => void;
 }) {
   const t = useT();
@@ -135,8 +137,11 @@ export function ConnectionsBoard({ connections, onChanged }: {
               <h3 id={`conn-col-${role}`}><span className={`role-dot ${role}`} aria-hidden="true" />{t(`conn.col.${role}` as MessageKey)}</h3>
               <p className="conn-col-lead">{t(`conn.col.${role}.lead` as MessageKey)}</p>
               {dim && <p className="conn-col-no" aria-hidden="true">{t(`conn.role.${role}.cant` as MessageKey)}</p>}
-              {here.length === 0 ? <p className="conn-col-empty">{t(`conn.col.${role}.empty` as MessageKey)}</p> : (
+              {here.length === 0 && !(role === 'STORAGE' && storage) ? (
+                <p className="conn-col-empty">{t(`conn.col.${role}.empty` as MessageKey)}</p>
+              ) : (
                 <ul className="conn-cards">
+                  {role === 'STORAGE' && storage}
                   {here.map((connection) => (
                     <ConnectionCard key={connection.server.id} connection={connection} role={role}
                       saving={saving === connection.server.id} busy={!!saving || !!confirm}

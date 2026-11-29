@@ -16,7 +16,8 @@ describe('UploadDialog', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('adds the source, sends each file and reports what was added', async () => {
-    const calls = stubApi({
+    const all = stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }),
       'POST /api/sources': () => ({ status: 201, body: SOURCE }),
       'POST /api/sources/src-1/files': () => ({ status: 201, body: { id: 'doc-1' } }),
     });
@@ -31,6 +32,7 @@ describe('UploadDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('1 of 1 file is waiting for review');
+    const calls = all.filter((call) => call.key !== 'GET /api/storage');
     expect(JSON.parse(String(calls[0].init?.body))).toEqual({ provider: 'UPLOAD', name: 'Specs' });
     expect(calls.map((call) => call.key)).toEqual(['POST /api/sources', 'POST /api/sources/src-1/files']);
     expect(onCaptured).toHaveBeenCalled();
@@ -45,12 +47,31 @@ describe('UploadDialog', () => {
   });
 
   it('says where the files and their text are kept before anything is sent', async () => {
+    stubApi({ 'GET /api/storage': () => ({ status: 204, body: null }) });
     const { container } = render(<UploadDialog existing={SOURCE as never} onClose={vi.fn()} onCaptured={vi.fn()} />);
 
     const note = screen.getByRole('region', { name: 'Where your files are kept' });
-    expect(note).toHaveTextContent('The file: in ConXist, encrypted, on the server it runs on.');
+    expect(note).toHaveTextContent('checking where this workspace keeps files');
+    expect(await screen.findByText('The file: in ConXist, encrypted, on the server it runs on.')).toBeInTheDocument();
     expect(note).toHaveTextContent('Delete it from its page and ConXist removes both.');
     expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
+  it('names the workspace’s own bucket when it keeps files in Cloudflare R2', async () => {
+    stubApi({ 'GET /api/storage': () => ({ body: { place: 'acme-conxist/uploads/', name: 'Cloudflare R2' } }) });
+    render(<UploadDialog existing={SOURCE as never} onClose={vi.fn()} onCaptured={vi.fn()} />);
+
+    expect(await screen.findByText('The file: in your Cloudflare R2 bucket, acme-conxist/uploads/.')).toBeInTheDocument();
+    expect(screen.getByText(/while this bucket is still connected/)).toBeInTheDocument();
+  });
+
+  it('never claims where files go when it can’t check, and offers to check again', async () => {
+    stubApi({ 'GET /api/storage': () => ({ status: 500, body: {} }) });
+    render(<UploadDialog existing={SOURCE as never} onClose={vi.fn()} onCaptured={vi.fn()} />);
+
+    expect(await screen.findByText(/couldn’t check where this workspace keeps files/)).toBeInTheDocument();
+    expect(screen.queryByText(/in ConXist, encrypted, on the server/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
 
   it('marks a file it cannot take and leaves it out', async () => {

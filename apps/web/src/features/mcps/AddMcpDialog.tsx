@@ -32,8 +32,10 @@ type Step =
  * a token, or nothing. Then the person ticks the read tools agents may use; they come ticked. Adding any server by its
  * address is on hold: the list offers it only when the API allows it.
  */
-export function AddMcpDialog({ server, onClose, onAdded }: {
+export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   server?: McpServer; onClose: () => void; onAdded: (server: McpServer) => void;
+  /** Opens Cloudflare R2's own dialog, picked from the same list (ADR 0033). */
+  onStorage?: () => void;
 }) {
   const t = useT();
   const [address, setAddress] = useState(server?.address ?? '');
@@ -198,7 +200,7 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
 
   if (step.kind === 'pick') {
     body = (
-      <McpPickList alert={alert} onPick={pick} onClose={onClose}
+      <McpPickList alert={alert} onPick={pick} onClose={onClose} onStorage={onStorage}
         onOwn={() => { setError(null); setListed(null); setStep({ kind: 'address' }); }} />
     );
     footer = (

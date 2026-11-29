@@ -14,7 +14,7 @@ function api(workspaces: object[], routes: Parameters<typeof stubApi>[0] = {}) {
     'GET /api/sources': () => ({ body: [] }),
     'GET /api/agents': () => ({ body: [] }),
     'GET /api/recorders/plaud/connections': () => ({ body: [] }),
-    'GET /api/mcps': () => ({ body: [] }),
+    'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
     ...routes,
   });
 }

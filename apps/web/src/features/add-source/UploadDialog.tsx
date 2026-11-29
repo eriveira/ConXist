@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
@@ -151,13 +151,27 @@ function FilesStep({ files, onAdd, onRemove }: FilesStepProps) {
 /** Where an upload ends up (ADR 0032): the person asked, and it is theirs to know before sending anything. */
 function KeptNote() {
   const t = useT();
+  // Where new uploads go: the workspace's own bucket when it connected one (ADR 0033), else ConXist.
+  const [place, setPlace] = useState<string | null | 'loading' | 'error'>('loading');
+  const load = () => {
+    let current = true;
+    setPlace('loading');
+    api.storage().then((found) => { if (current) setPlace(found?.place ?? null); },
+      () => { if (current) setPlace('error'); });
+    return () => { current = false; };
+  };
+  useEffect(load, []);
   return (
     <section className="kept-note" aria-labelledby="kept-note-title">
       <h4 id="kept-note-title">{t('upload.kept.title')}</h4>
       <ul>
-        <li>{t('upload.kept.file')}</li>
+        <li>
+          {place === 'loading' ? t('upload.kept.checking') : place === 'error' ? (
+            <>{t('upload.kept.unknown')} <button type="button" className="link" onClick={() => { load(); }}>{t('sources.retry')}</button></>
+          ) : place ? t('upload.kept.fileR2', { place }) : t('upload.kept.file')}
+        </li>
         <li>{t('upload.kept.text')}</li>
-        <li>{t('upload.kept.delete')}</li>
+        <li>{typeof place === 'string' && place !== 'loading' && place !== 'error' ? t('upload.kept.deleteR2') : t('upload.kept.delete')}</li>
       </ul>
     </section>
   );

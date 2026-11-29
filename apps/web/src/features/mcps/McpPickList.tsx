@@ -12,8 +12,10 @@ import { McpLogo } from './McpParts';
  * The servers ConXist supports, by group (ADR 0030). One the workspace has is a link to it; "Your own server" shows
  * only while the API allows adding any server by its address.
  */
-export function McpPickList({ alert, onPick, onOwn, onClose }: {
+export function McpPickList({ alert, onPick, onOwn, onClose, onStorage }: {
   alert: ReactNode; onPick: (server: SupportedServer) => void; onOwn: () => void; onClose: () => void;
+  /** Cloudflare R2, under "Keep files" (ADR 0033); left out when not given. */
+  onStorage?: () => void;
 }) {
   const t = useT();
   const labels = useId();
@@ -65,6 +67,21 @@ export function McpPickList({ alert, onPick, onOwn, onClose }: {
           </ul>
         </section>
       ))}
+      {typeof catalogue === 'object' && onStorage && (
+        <section className="mcp-pick-group" aria-labelledby={`${labels}-storage`}>
+          <h4 id={`${labels}-storage`} className="mcp-pick-label">{t('storage.pick.group')}</h4>
+          <ul className="mcp-pick">
+            <li>
+              <button type="button" className="mcp-pick-row" onClick={onStorage}>
+                <McpLogo name="R2" icon={null} />
+                <span className="grow"><span className="vendor-name">{t('storage.r2')}</span>
+                  <span className="vendor-desc">{t('storage.r2.about')}</span></span>
+                <Icon name="chevron" size={16} />
+              </button>
+            </li>
+          </ul>
+        </section>
+      )}
       {typeof catalogue === 'object' && catalogue.ownServers && (
         <ul className="mcp-pick">
           <li>

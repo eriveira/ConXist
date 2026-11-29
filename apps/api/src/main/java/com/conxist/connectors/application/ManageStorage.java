@@ -1,0 +1,233 @@
+package com.conxist.connectors.application;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import com.conxist.connectors.WorkspaceStorage;
+import com.conxist.connectors.domain.InvalidStorage;
+import com.conxist.connectors.domain.StorageConnection;
+import com.conxist.platform.Conflict;
+import com.conxist.platform.CurrentWorkspace;
+import com.conxist.platform.NotFound;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * A workspace's storage (ADR 0033): connect a Cloudflare R2 bucket after a test that writes, reads and removes a file
+ * in its folder, switch to another one (earlier files stay where they are), disconnect. Then new uploads go there,
+ * through {@link WorkspaceStorage}.
+ */
+public final class ManageStorage implements WorkspaceStorage {
+
+    private static final Logger log = LoggerFactory.getLogger(ManageStorage.class);
+    private static final String R2 = "r2";
+    private static final byte[] CHECK = "ConXist checks it can write, read and remove a file here.".getBytes(StandardCharsets.UTF_8);
+
+    private final StorageRepository connections;
+    private final ObjectStore objects;
+    private final CurrentWorkspace workspace;
+    private final Clock clock;
+
+    public ManageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace, Clock clock) {
+        this.connections = connections;
+        this.objects = objects;
+        this.workspace = workspace;
+        this.clock = clock;
+    }
+
+    /** What a person typed to connect R2. */
+    public record R2Form(String accountId, String bucket, String folder, String accessKeyId, String secret) {
+
+        @Override
+        public String toString() {
+            return "R2Form[" + accountId + "/" + bucket + "/" + folder + "]";
+        }
+    }
+
+    /** The workspace's storage as the app shows it; never the secret, only its last 4 characters. */
+    public record StorageView(UUID id, String kind, String name, String accountId, String bucket, String folder,
+            String place, String accessKeyId, String keyEnding, Instant addedAt, Instant checkedAt) {
+
+        static StorageView of(StorageConnection connection) {
+            return new StorageView(connection.id(), "R2", "Cloudflare R2", connection.accountId(), connection.bucket(),
+                    connection.folder(), connection.place(), connection.accessKeyId(), connection.secretEnding(),
+                    connection.addedAt(), connection.checkedAt());
+        }
+    }
+
+    public Optional<StorageView> current() {
+        return connections.find(workspace.id()).map(StorageView::of);
+    }
+
+    /** Checks the bucket without saving anything: writes, reads and removes a test file in its folder. */
+    public void check(R2Form form) {
+        StorageConnection candidate = candidate(form);
+        test(candidate, form.secret());
+    }
+
+    /**
+     * Connects R2 after the same check. A workspace that has storage switches only when the person says so
+     * ({@code replace}); new uploads go to the new one, and earlier files stay where they are.
+     */
+    public StorageView connect(R2Form form, boolean replace) {
+        UUID workspaceId = workspace.id();
+        Optional<StorageConnection> before = connections.find(workspaceId);
+        if (before.isPresent() && !replace) {
+            throw new Conflict("storage.exists", "This workspace keeps files in " + before.get().place()
+                    + " already. Switch to the new storage to use it for new uploads.");
+        }
+        StorageConnection connection = candidate(form);
+        test(connection, form.secret());
+        if (!connections.save(connection, form.secret().strip(), replace)) {
+            throw new Conflict("storage.exists", "This workspace has storage connected already. Switch to the new storage to use it for new uploads.");
+        }
+        log.info("Workspace {} keeps files in R2 now: connection {}, bucket {}, replaced {}", workspaceId,
+                connection.id(), connection.bucket(), before.map(StorageConnection::id).orElse(null));
+        return StorageView.of(connection);
+    }
+
+    /** Checks the connected storage again with its saved key. */
+    public StorageView test() {
+        UUID workspaceId = workspace.id();
+        StorageConnection connection = connections.find(workspaceId).orElseThrow(StorageGone::new);
+        String secret = connections.secret(workspaceId, connection.id()).orElseThrow(StorageGone::new);
+        test(connection, secret);
+        StorageConnection checked = connection.checked(clock.instant());
+        // Only this connection's check time: a switch made while the check ran stays as it is.
+        if (!connections.markChecked(workspaceId, connection.id(), checked.checkedAt())) {
+            throw new StorageGone();
+        }
+        return StorageView.of(checked);
+    }
+
+    /** New uploads are kept in ConXist again; files in the bucket stay there. */
+    public void disconnect() {
+        UUID workspaceId = workspace.id();
+        if (!connections.delete(workspaceId)) {
+            throw new StorageGone();
+        }
+        log.info("Workspace {} disconnected its storage", workspaceId);
+    }
+
+    @Override
+    public Optional<String> put(UUID workspaceId, String path, byte[] content) {
+        if (!path.startsWith(workspaceId + "/")) {
+            throw new IllegalArgumentException("A stored file's path starts with its workspace");
+        }
+        Optional<StorageConnection> found = connections.find(workspaceId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        StorageConnection connection = found.get();
+        try {
+            objects.put(bucket(connection), connection.objectKey(path), content);
+        } catch (ObjectStore.Failure failure) {
+            log.warn("Could not store a file of workspace {} in its storage {}: {}", workspaceId, connection.id(),
+                    failure.reason());
+            throw new InvalidStorage("put-failed", "ConXist couldn't save the file in your R2 bucket. Check Cloudflare R2"
+                    + " in Settings › Connections, then try again.");
+        }
+        return Optional.of(REFERENCE_PREFIX + connection.id() + ":" + path);
+    }
+
+    @Override
+    public void delete(String reference) {
+        Target target = target(reference).orElseThrow(() -> new IllegalStateException(
+                "The file is in storage this workspace no longer has connected; it stays there"));
+        objects.delete(target.bucket(), target.key());
+    }
+
+    @Override
+    public Runnable removal(UUID workspaceId, List<String> references) {
+        List<Target> targets = references.stream().filter(WorkspaceStorage::holds)
+                .filter(reference -> WorkspaceStorage.path(reference).startsWith(workspaceId + "/"))
+                .map(this::target).flatMap(Optional::stream).toList();
+        return () -> {
+            java.util.Map<String, Integer> failed = new java.util.TreeMap<>();
+            for (Target target : targets) {
+                try {
+                    objects.delete(target.bucket(), target.key());
+                } catch (ObjectStore.Failure failure) {
+                    failed.merge(failure.reason().name(), 1, Integer::sum);
+                } catch (RuntimeException failure) {
+                    failed.merge(failure.getClass().getSimpleName(), 1, Integer::sum);
+                }
+            }
+            if (!failed.isEmpty()) {
+                log.warn("Could not remove some of the {} files of deleted workspace {} from its storage: {}",
+                        targets.size(), workspaceId, failed);
+            }
+        };
+    }
+
+    private record Target(ObjectStore.Bucket bucket, String key) {
+    }
+
+    /** Where a reference's file is, when it names this workspace's current connection. */
+    private Optional<Target> target(String reference) {
+        if (!WorkspaceStorage.holds(reference)) {
+            return Optional.empty();
+        }
+        String rest = reference.substring(REFERENCE_PREFIX.length());
+        int at = rest.indexOf(':');
+        String path = WorkspaceStorage.path(reference);
+        int slash = path.indexOf('/');
+        if (at < 0 || slash < 0) {
+            return Optional.empty();
+        }
+        UUID connectionId;
+        UUID workspaceId;
+        try {
+            connectionId = UUID.fromString(rest.substring(0, at));
+            workspaceId = UUID.fromString(path.substring(0, slash));
+        } catch (IllegalArgumentException notOurs) {
+            return Optional.empty();
+        }
+        return connections.find(workspaceId).filter(connection -> connection.id().equals(connectionId))
+                .flatMap(connection -> connections.secret(workspaceId, connection.id())
+                        .map(secret -> new Target(bucket(connection, secret), connection.objectKey(path))));
+    }
+
+    private ObjectStore.Bucket bucket(StorageConnection connection) {
+        String secret = connections.secret(connection.workspaceId(), connection.id()).orElseThrow(StorageGone::new);
+        return bucket(connection, secret);
+    }
+
+    private static ObjectStore.Bucket bucket(StorageConnection connection, String secret) {
+        return new ObjectStore.Bucket(connection.accountId(), connection.bucket(), connection.accessKeyId(), secret);
+    }
+
+    private StorageConnection candidate(R2Form form) {
+        return StorageConnection.r2(UUID.randomUUID(), workspace.id(), form.accountId(), form.bucket(), form.folder(),
+                form.accessKeyId(), form.secret(), clock.instant());
+    }
+
+    /** Writes, reads and removes one file in the folder; says in plain words what went wrong. */
+    private void test(StorageConnection connection, String secret) {
+        ObjectStore.Bucket bucket = bucket(connection, secret.strip());
+        String key = connection.objectKey(".conxist-check-" + UUID.randomUUID());
+        try {
+            objects.put(bucket, key, CHECK);
+            if (!Arrays.equals(objects.get(bucket, key), CHECK)) {
+                throw new InvalidStorage("read", "R2 gave back a different file than ConXist wrote. Check the bucket.");
+            }
+            objects.delete(bucket, key);
+        } catch (ObjectStore.Failure failure) {
+            log.info("Storage check for workspace {} failed: {}", connection.workspaceId(), failure.reason());
+            throw new InvalidStorage(R2 + "-" + failure.reason().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'),
+                    failure.getMessage());
+        }
+    }
+
+    /** The workspace has no storage connected (any more). */
+    static final class StorageGone extends NotFound {
+
+        StorageGone() {
+            super("storage.not-found", "This workspace has no storage connected.");
+        }
+    }
+}

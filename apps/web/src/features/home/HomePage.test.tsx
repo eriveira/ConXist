@@ -18,7 +18,7 @@ function workspace(routes: Parameters<typeof stubApi>[0] = {}, connection: objec
     'GET /api/recorders/plaud/connections': () => ({ body: [connection] }),
     'GET /api/sources/s1/documents': () => ({ body: [{}, {}, {}] }),
     'GET /api/sources/p1/documents': () => ({ body: [{}, {}] }),
-    'GET /api/mcps': () => ({ body: [] }),
+    'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
     'GET /api/agents': () => ({ body: [] }),
     ...routes,
   });
@@ -129,13 +129,22 @@ describe('HomePage', () => {
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
+  it('shows the workspace’s own bucket as its storage once it connects Cloudflare R2', async () => {
+    workspace({ 'GET /api/storage': () => ({ body: { name: 'Cloudflare R2', place: 'acme-conxist/uploads/' } }) });
+    render(<HomePage explore={null} />);
+
+    const storage = (await screen.findByRole('heading', { level: 2, name: 'Storage' })).closest('section')!;
+    expect(await within(storage).findByRole('heading', { name: 'Cloudflare R2' })).toBeInTheDocument();
+    expect(storage).toHaveTextContent('Uploaded files go to acme-conxist/uploads/.');
+  });
+
   it('explains when the API cannot be reached and offers a retry', async () => {
     stubApi({});
     render(<HomePage explore={null} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('We could not reach ConXist.');
     workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }),
-      'GET /api/mcps': () => ({ body: [] }), 'GET /api/agents': () => ({ body: [] }) });
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }), 'GET /api/agents': () => ({ body: [] }) });
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('Connect your first source')).toBeInTheDocument();
   });
