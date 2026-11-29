@@ -192,6 +192,25 @@ class JdbcCapturedDocumentRepository implements CapturedDocumentRepository {
     }
 
     @Override
+    public Map<String, Stored> uploadsByReference(UUID workspaceId, Collection<String> references) {
+        if (references.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Stored> stored = new HashMap<>();
+        jdbc.sql("""
+                select origin_reference, id, source_id, title from captured_documents
+                where workspace_id = :workspaceId and origin = 'UPLOAD' and origin_reference in (:references)
+                """)
+                .param("workspaceId", workspaceId)
+                .param("references", List.copyOf(references))
+                .query((row, n) -> Map.entry(row.getString(1), new Stored(row.getObject(2, UUID.class),
+                        row.getObject(3, UUID.class), row.getString(4))))
+                .list()
+                .forEach(entry -> stored.put(entry.getKey(), entry.getValue()));
+        return stored;
+    }
+
+    @Override
     public List<CapturedDocument> findBySource(UUID workspaceId, UUID sourceId) {
         return jdbc.sql("""
                 select id, workspace_id, source_id, title, media_type, size_bytes, text_content, text_sealed,

@@ -10,15 +10,24 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.io.ByteArrayInputStream;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import javax.xml.XMLConstants;
+import javax.xml.parsers.DocumentBuilderFactory;
+import org.w3c.dom.Document;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 import com.conxist.connectors.application.ObjectStore;
 import com.conxist.connectors.application.ObjectStore.Failure.Reason;
 
 /**
  * Cloudflare R2 over its S3-compatible API (ADR 0033), path-style ({@code /{bucket}/{key}}) and signed with
  * {@link SigV4} for region {@code auto}. Never follows a redirect; refuses an answer that says it is over 25 MB, the
- * size of an upload, before reading it (ConXist reads back only its own small check file).
+ * size of an upload, before reading it. Lists a folder with ListObjectsV2 (ADR 0036), its XML read with no DTD.
  * The endpoint is {@code https://{account}.r2.cloudflarestorage.com}; tests point it at a fake on this computer.
  */
 public final class R2ObjectStore implements ObjectStore {
@@ -71,19 +80,89 @@ public final class R2ObjectStore implements ObjectStore {
         }
     }
 
+    @Override
+    public boolean exists(Bucket bucket, String key) {
+        HttpResponse<byte[]> response = send("HEAD", bucket, "/" + bucket.name() + "/" + key, "", new byte[0]);
+        if (response.statusCode() == 404) {
+            return false;
+        }
+        if (response.statusCode() / 100 != 2) {
+            throw failure(response);
+        }
+        return true;
+    }
+
+    @Override
+    public Listing list(Bucket bucket, String prefix, String cursor, int max) {
+        Map<String, String> query = new LinkedHashMap<>();
+        query.put("list-type", "2");
+        query.put("prefix", prefix);
+        query.put("delimiter", "/");
+        query.put("max-keys", Integer.toString(max));
+        query.put("continuation-token", cursor == null || cursor.isBlank() ? null : cursor);
+        HttpResponse<byte[]> response = send("GET", bucket, "/" + bucket.name(), SigV4.canonicalQuery(query), new byte[0]);
+        if (response.statusCode() != 200) {
+            throw failure(response);
+        }
+        return listing(response.body());
+    }
+
+    /** ListObjectsV2's answer: CommonPrefixes are folders, Contents are files. */
+    static Listing listing(byte[] xml) {
+        Document document;
+        try {
+            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
+            factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+            factory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
+            factory.setXIncludeAware(false);
+            factory.setExpandEntityReferences(false);
+            factory.setNamespaceAware(false);
+            document = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+        } catch (Exception unreadable) {
+            throw new Failure(Reason.REFUSED, "R2 answered with a list ConXist couldn't read. Try again in a moment.");
+        }
+        List<String> folders = new ArrayList<>();
+        NodeList prefixes = document.getElementsByTagName("CommonPrefixes");
+        for (int i = 0; i < prefixes.getLength(); i++) {
+            folders.add(text((Element) prefixes.item(i), "Prefix"));
+        }
+        List<Entry> files = new ArrayList<>();
+        NodeList contents = document.getElementsByTagName("Contents");
+        for (int i = 0; i < contents.getLength(); i++) {
+            Element content = (Element) contents.item(i);
+            String modified = text(content, "LastModified");
+            String size = text(content, "Size");
+            files.add(new Entry(text(content, "Key"), size.isEmpty() ? 0 : Long.parseLong(size),
+                    modified.isEmpty() ? null : Instant.parse(modified)));
+        }
+        String truncated = text(document.getDocumentElement(), "IsTruncated");
+        String next = text(document.getDocumentElement(), "NextContinuationToken");
+        return new Listing(folders, files, "true".equals(truncated) && !next.isEmpty() ? next : null);
+    }
+
+    private static String text(Element parent, String tag) {
+        NodeList found = parent.getElementsByTagName(tag);
+        return found.getLength() == 0 ? "" : found.item(0).getTextContent().strip();
+    }
+
     private HttpResponse<byte[]> send(String method, Bucket bucket, String key, byte[] content) {
+        return send(method, bucket, "/" + bucket.name() + "/" + key, "", content);
+    }
+
+    private HttpResponse<byte[]> send(String method, Bucket bucket, String objectPath, String query, byte[] content) {
         URI base = URI.create(endpoint.replace("{account}", bucket.accountId()));
-        String path = (base.getRawPath() == null ? "" : stripSlash(base.getRawPath())) + "/" + bucket.name() + "/" + key;
+        String path = (base.getRawPath() == null ? "" : stripSlash(base.getRawPath())) + objectPath;
         String encoded = SigV4.encodePath(path);
-        URI address = URI.create(base.getScheme() + "://" + base.getRawAuthority() + encoded);
+        URI address = URI.create(base.getScheme() + "://" + base.getRawAuthority() + encoded
+                + (query.isEmpty() ? "" : "?" + query));
         String date = AMZ_DATE.format(clock.instant());
         String hash = SigV4.sha256Hex(content);
         Map<String, String> signed = new LinkedHashMap<>();
         signed.put("host", base.getRawAuthority());
         signed.put("x-amz-content-sha256", hash);
         signed.put("x-amz-date", date);
-        String authorization = SigV4.authorization(method, path, signed, hash, date, REGION, bucket.accessKeyId(),
-                bucket.secret());
+        String authorization = SigV4.authorization(method, path, query, signed, hash, date, REGION,
+                bucket.accessKeyId(), bucket.secret());
         HttpRequest request = HttpRequest.newBuilder(address).timeout(readTimeout)
                 .header("x-amz-content-sha256", hash).header("x-amz-date", date).header("Authorization", authorization)
                 .method(method, content.length == 0 && !method.equals("PUT") ? HttpRequest.BodyPublishers.noBody()
@@ -110,6 +189,9 @@ public final class R2ObjectStore implements ObjectStore {
         }
         if (status == 404 && body.contains("NoSuchBucket")) {
             return new Failure(Reason.NO_BUCKET, "R2 has no bucket by that name in this account.");
+        }
+        if (status == 404) {
+            return new Failure(Reason.NO_FILE, "That file isn't in the bucket.");
         }
         return new Failure(Reason.REFUSED, "R2 refused the request (" + status + "). Try again in a moment.");
     }

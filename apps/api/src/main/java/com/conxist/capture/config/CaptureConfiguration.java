@@ -6,10 +6,12 @@ import com.conxist.capture.adapter.extraction.TikaTextExtractor;
 import com.conxist.capture.adapter.files.LocalFileStore;
 import com.conxist.capture.adapter.files.RoutingFileStore;
 import com.conxist.connectors.PlaudAccess;
+import com.conxist.connectors.StoredFileLabels;
 import com.conxist.connectors.WorkspaceStorage;
 import com.conxist.capture.application.CaptureContext;
 import com.conxist.capture.application.CaptureUpload;
 import com.conxist.capture.application.CapturedDocumentRepository;
+import com.conxist.capture.application.LabelStoredFiles;
 import com.conxist.capture.application.FileStore;
 import com.conxist.capture.application.DeleteDocument;
 import com.conxist.capture.application.EditMeeting;
@@ -161,6 +163,12 @@ class CaptureConfiguration {
     @Bean
     ListDocuments listDocuments(CapturedDocumentRepository documents, CurrentWorkspace workspace) {
         return new ListDocuments(documents, workspace);
+    }
+
+    /** Names a source's folder and an upload's file in the workspace's storage, for the storage explorer (ADR 0036). */
+    @Bean
+    StoredFileLabels storedFileLabels(SourceCatalog catalog, CapturedDocumentRepository documents) {
+        return new LabelStoredFiles(catalog, documents);
     }
 
     @Bean

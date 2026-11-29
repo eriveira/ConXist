@@ -294,5 +294,6 @@ describe('SourcePage', () => {
     expect(routeOf('')).toEqual({ page: 'list' });
     expect(routeOf('#/home/sources/0b8f1c2e-1111-4222-8333-944455556666')).toEqual({ page: 'explore', serverId: '0b8f1c2e-1111-4222-8333-944455556666' });
     expect(routeOf('#/sources/mcp/0b8f1c2e-1111-4222-8333-944455556666')).toEqual({ page: 'explore', serverId: '0b8f1c2e-1111-4222-8333-944455556666' });
+    expect(routeOf('#/sources/storage')).toEqual({ page: 'storage' });
   });
 });

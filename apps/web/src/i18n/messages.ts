@@ -12,6 +12,7 @@ import { integrationEn, integrationEs } from './integrationMessages';
 import { guardrailsEn, guardrailsEs } from './guardrailsMessages';
 import { tugaEn, tugaEs } from './tugaMessages';
 import { browseEn, browseEs } from './browseMessages';
+import { storageEn, storageEs } from './storageMessages';
 import { connectionEn, connectionEs } from './connectionMessages';
 import { draftingEn, draftingEs } from './draftingMessages';
 
@@ -21,7 +22,7 @@ const en = {
   ...editEn,
   ...shellEn,
   ...agentEn,
-  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...browseEn, ...connectionEn, ...draftingEn,
+  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...browseEn, ...storageEn, ...connectionEn, ...draftingEn,
   'app.theme': 'Theme',
   'app.theme.system': 'System',
   'app.theme.light': 'Light', 'app.theme.dark': 'Dark',
@@ -214,7 +215,7 @@ const es: Messages = {
   ...editEs,
   ...shellEs,
   ...agentEs,
-  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...browseEs, ...connectionEs, ...draftingEs,
+  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...browseEs, ...storageEs, ...connectionEs, ...draftingEs,
   'app.theme': 'Tema',
   'app.theme.system': 'Sistema',
   'app.theme.light': 'Claro', 'app.theme.dark': 'Oscuro',

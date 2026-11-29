@@ -46,6 +46,29 @@ describe('SourcesPage', () => {
     expect(within(plaud).getByRole('link', { name: 'Open Team meetings' })).toHaveAttribute('href', '#/sources/p1');
   });
 
+  it('shows the workspace’s storage in its own group once connected, and opens its view beside the lanes', async () => {
+    const r2 = { id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-files', folder: 'conxist/',
+      place: 'acme-files/conxist/', accessKeyId: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z' };
+    workspace({
+      'GET /api/storage': () => ({ body: r2 }),
+      'GET /api/storage/files?path=': () => ({ body: { path: '', place: r2.place, source: null, writable: true, next: null, folders: [], files: [] } }),
+    });
+    const { container } = render(<SourcesPage explore={null} storage />);
+
+    const lane = (await screen.findByRole('heading', { level: 2, name: 'In your storage' })).closest('section')!;
+    expect(within(lane).getByText('acme-files/conxist/')).toBeInTheDocument();
+    expect(within(lane).getByRole('link', { name: 'Open Cloudflare R2' })).toHaveAttribute('href', '#/sources/storage');
+    expect(await screen.findByText('This folder is empty.')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
+  it('leaves the storage group out while the workspace keeps files in ConXist', async () => {
+    workspace();
+    render(<SourcesPage explore={null} storage />);
+    await screen.findByRole('heading', { name: 'Team meetings' });
+    expect(screen.queryByRole('heading', { name: 'In your storage' })).not.toBeInTheDocument();
+  });
+
   it('shows a paused Plaud Team and lets the person retry', async () => {
     workspace({ 'POST /api/sources/p1/sync': () => ({ body: { imported: 1, alreadyImported: 0, waitingForTranscript: 0 } }) },
       { ...CONNECTION, status: 'PAUSED' });

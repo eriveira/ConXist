@@ -1,5 +1,8 @@
 package com.conxist.connectors.application;
 
+import java.time.Instant;
+import java.util.List;
+
 /**
  * An S3-compatible bucket ConXist writes files to, such as Cloudflare R2 (ADR 0033). Each call names the bucket and
  * the key it signs with; nothing is kept between calls.
@@ -22,10 +25,31 @@ public interface ObjectStore {
     /** Removes an object; one already gone is not an error. */
     void delete(Bucket bucket, String key);
 
+    /** True when the bucket holds an object at this key. */
+    boolean exists(Bucket bucket, String key);
+
+    /**
+     * One page of what sits right under {@code prefix}: its folders (common prefixes ending in {@code /}) and files,
+     * by full key, in the bucket's order; {@code next} continues it, or is null on the last page.
+     */
+    Listing list(Bucket bucket, String prefix, String cursor, int max);
+
+    /** One object in a listing. */
+    record Entry(String key, long size, Instant changedAt) {
+    }
+
+    record Listing(List<String> folders, List<Entry> files, String next) {
+
+        public Listing {
+            folders = List.copyOf(folders);
+            files = List.copyOf(files);
+        }
+    }
+
     /** Why a call failed, in words a person can act on; never the storage's own answer. */
     final class Failure extends RuntimeException {
 
-        public enum Reason { DENIED, NO_BUCKET, UNREACHABLE, REFUSED }
+        public enum Reason { DENIED, NO_BUCKET, NO_FILE, UNREACHABLE, REFUSED }
 
         private final Reason reason;
 

@@ -188,6 +188,15 @@ final class CaptureFakes {
         }
 
         @Override
+        public Map<String, Stored> uploadsByReference(UUID workspaceId, java.util.Collection<String> references) {
+            Map<String, Stored> found = new HashMap<>();
+            saved.stream().filter(d -> d.workspaceId().equals(workspaceId) && d.origin() == com.conxist.capture.DocumentOrigin.UPLOAD
+                    && references.contains(d.originReference()))
+                    .forEach(d -> found.put(d.originReference(), new Stored(d.id(), d.sourceId(), d.title().value())));
+            return found;
+        }
+
+        @Override
         public Optional<CapturedDocument> find(UUID workspaceId, UUID sourceId, UUID documentId) {
             return findBySource(workspaceId, sourceId).stream().filter(d -> d.id().equals(documentId)).findFirst();
         }
