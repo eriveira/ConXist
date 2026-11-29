@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from './a11y';
 import { App } from './App';
@@ -49,7 +49,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Agents', level: 1 });
 
     const menu = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Agents', 'Skills']);
+    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Sources', 'Agents', 'Skills']);
     expect(within(menu).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 
     await userEvent.click(within(menu).getByRole('link', { name: 'Home' }));
@@ -66,7 +66,7 @@ describe('App', () => {
     expect(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('opens Home from the menu with its sources, agents and storage, and an old Sources address there too', async () => {
+  it('opens an empty Home and Sources from the menu, and a source’s view under Home’s old address in Sources', async () => {
     api([ACME]);
     render(<App />);
     await screen.findByRole('heading', { name: 'Agents', level: 1 });
@@ -75,14 +75,17 @@ describe('App', () => {
     await userEvent.click(within(menu).getByRole('link', { name: 'Home' }));
     expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeInTheDocument();
     expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('heading', { name: 'Sources', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Agents', level: 2 })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Storage', level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
 
-    window.location.hash = '#/sources';
+    await userEvent.click(within(menu).getByRole('link', { name: 'Sources' }));
+    expect(await screen.findByRole('heading', { name: 'Sources', level: 1 })).toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: 'Sources' })).toHaveAttribute('aria-current', 'page');
+
+    window.location.hash = '#/home/sources/11111111-1111-1111-1111-111111111111';
     window.dispatchEvent(new HashChangeEvent('hashchange'));
-    expect(await screen.findByRole('heading', { name: 'Home', level: 1 })).toBeInTheDocument();
-    expect(within(menu).getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    await waitFor(() => expect(window.location.hash).toBe('#/sources/mcp/11111111-1111-1111-1111-111111111111'));
+    expect(await screen.findByRole('heading', { name: 'Sources', level: 1 })).toBeInTheDocument();
+    expect(within(menu).getByRole('link', { name: 'Sources' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('opens Skills from the menu, and keeps Skills marked on its page', async () => {

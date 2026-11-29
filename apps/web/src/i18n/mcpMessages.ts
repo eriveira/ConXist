@@ -1,7 +1,7 @@
 /** The words of Settings › Connections (ADR 0017, ADR 0032) and of MCP tools on an agent's page. */
 export const mcpEn = {
   'settings.mcps': 'Connections',
-  'mcp.lead': 'Services this workspace is connected to, each in the roles it plays. Drag a card into another column to give it that role too, or use its Roles button. Agents only get the tools you allow, from connections that play Tool.',
+  'mcp.lead': 'Services this workspace is connected to, each in the roles it plays. Drag a row up or down into another role to move it there, or use its Roles button. Agents only get the tools you allow, from connections that play Tool.',
   'mcp.add': 'Add',
   'mcp.empty.title': 'No connections yet',
   'mcp.empty.body': 'Add a server from the list ConXist supports, then choose which of its tools your agents may use. ConXist’s own tools are always there.',
@@ -154,7 +154,7 @@ export const mcpEn = {
 
 export const mcpEs: Record<keyof typeof mcpEn, string> = {
   'settings.mcps': 'Conexiones',
-  'mcp.lead': 'Servicios a los que está conectado este espacio de trabajo, cada uno con los roles que cumple. Arrastra una tarjeta a otra columna para darle también ese rol, o usa su botón Roles. Los agentes solo reciben las herramientas que permites, de conexiones que son Herramienta.',
+  'mcp.lead': 'Servicios a los que está conectado este espacio de trabajo, cada uno con los roles que cumple. Arrastra una fila arriba o abajo a otro rol para moverla allí, o usa su botón Roles. Los agentes solo reciben las herramientas que permites, de conexiones que son Herramienta.',
   'mcp.add': 'Añadir',
   'mcp.empty.title': 'Aún no hay conexiones',
   'mcp.empty.body': 'Añade un servidor de la lista que ConXist admite y elige qué herramientas pueden usar tus agentes. Las herramientas de ConXist siempre están.',

@@ -2,6 +2,7 @@
 export const shellEn = {
   'nav.label': 'Main',
   'nav.home': 'Home',
+  'nav.sources': 'Sources',
   'nav.agents': 'Agents',
   'nav.skills': 'Skills',
 
@@ -42,6 +43,7 @@ export const shellEn = {
 export const shellEs: Record<keyof typeof shellEn, string> = {
   'nav.label': 'Principal',
   'nav.home': 'Inicio',
+  'nav.sources': 'Fuentes',
   'nav.agents': 'Agentes',
   'nav.skills': 'Habilidades',
 
