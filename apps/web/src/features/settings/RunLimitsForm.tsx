@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import {
-  limitInRange, limitsValid, RUN_LIMIT_KEYS, RUN_LIMIT_RANGES, type RunLimits,
+  limitInRange, limitsValid, RUN_LIMIT_KEYS, RUN_LIMIT_RANGES, RUN_STOP_KEYS, RUN_WRITE_KEYS, type RunLimits,
 } from '../../domain/runLimits';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
@@ -12,7 +12,8 @@ type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; sa
 
 /**
  * Where every agent run of the workspace stops (ADR 0023): steps, seconds and tool calls, whichever comes first. They
- * used to be set on each agent; one set for the workspace keeps a run that loops from spending.
+ * used to be set on each agent; one set for the workspace keeps a run that loops from spending. Below them, how much its
+ * agents may write to the workspace's storage in one run (ADR 0037).
  */
 export function RunLimitsForm({ workspaceId }: { workspaceId: string }) {
   const t = useT();
@@ -73,11 +74,21 @@ export function RunLimitsForm({ workspaceId }: { workspaceId: string }) {
       {state.status === 'ready' && limits && (
         <form noValidate onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <div className="limits-row">
-            {RUN_LIMIT_KEYS.map((key) => (
+            {RUN_STOP_KEYS.map((key) => (
               <LimitField key={key} name={key} value={limits[key]} busy={busy}
                 onChange={(value) => { setSaved(false); setLimits({ ...limits, [key]: value }); }} />
             ))}
           </div>
+          <fieldset className="limits-writes" aria-describedby={`${heading}-writes`}>
+            <legend>{t('settings.limits.writes')}</legend>
+            <p className="hint" id={`${heading}-writes`}>{t('settings.limits.writes.lead')}</p>
+            <div className="limits-row">
+              {RUN_WRITE_KEYS.map((key) => (
+                <LimitField key={key} name={key} value={limits[key]} busy={busy}
+                  onChange={(value) => { setSaved(false); setLimits({ ...limits, [key]: value }); }} />
+              ))}
+            </div>
+          </fieldset>
           {problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>}
           <div className="settings-actions">
             <SavedStatus saved={saved && !dirty} />
@@ -108,7 +119,8 @@ function LimitField({ name, value, busy, onChange }: {
         value={Number.isNaN(value) ? '' : value} aria-invalid={!valid || undefined} aria-describedby={hintId}
         onChange={(event) => onChange(event.target.value === '' ? Number.NaN : Number(event.target.value))} />
       <span id={hintId} className={valid ? 'hint' : 'hint error-text'}>
-        {t('settings.limits.range', { min: range.min, max: range.max })}
+        {t(name === 'maxWrites' ? 'settings.limits.range.writes' : name === 'maxWriteMegabytes'
+          ? 'settings.limits.range.size' : 'settings.limits.range', { min: range.min, max: range.max })}
       </span>
     </div>
   );

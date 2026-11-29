@@ -78,6 +78,10 @@ describe('AgentTestPanel', () => {
             refusal: { reason: 'TOO_LONG', detail: '1500' }, millis: 2 },
           { kind: 'TOOL', name: 'jira__create_issue', detail: '', ok: false,
             refusal: { reason: 'NEWER_REASON', detail: '' }, millis: 2 },
+          { kind: 'TOOL', name: 'storage_read_file', detail: 'path=contracts/a.txt', ok: false,
+            refusal: { reason: 'OUTSIDE_FOLDERS', detail: null }, millis: 1 },
+          { kind: 'TOOL', name: 'storage_write_file', detail: 'path=agents/a.md', ok: false,
+            refusal: { reason: 'FILE_TOO_LARGE', detail: '1048576' }, millis: 1 },
           RESULT.steps[2]] } }),
     });
     const { container } = render(panel());
@@ -92,7 +96,9 @@ describe('AgentTestPanel', () => {
     expect(within(found).queryByRole('link')).toBeNull();
     expect(within(found).getByText('Found in: Weekly sync')).toBeInTheDocument();
     await userEvent.click(screen.getByText(/What it did/));
-    expect(screen.getAllByText('refused by ConXist')).toHaveLength(3);
+    expect(screen.getAllByText('refused by ConXist')).toHaveLength(5);
+    expect(screen.getByText('Outside this agent’s folders. Nothing was read or changed.')).toBeInTheDocument();
+    expect(screen.getByText('The file is larger than 1 MB, this workspace’s limit. Nothing was written.')).toBeInTheDocument();
     expect(screen.getByText('ConXist didn’t send it.')).toBeInTheDocument();
     expect(screen.getByText('It copies a long passage from Board meeting, 20 Nov, which this run wasn’t given.'))
       .toBeInTheDocument();

@@ -279,7 +279,7 @@ describe('SettingsPage', () => {
   it('keeps run limits for the whole workspace in General, in range, and says when one is refused', async () => {
     let refuse = false;
     const calls = stubApi({
-      'GET /api/run-limits': () => ({ body: { maxSteps: 6, timeoutSeconds: 120, maxToolCalls: 10 } }),
+      'GET /api/run-limits': () => ({ body: { maxSteps: 6, timeoutSeconds: 120, maxToolCalls: 10, maxWriteMegabytes: 1, maxWrites: 20 } }),
       'PUT /api/run-limits': (init) => (refuse ? { status: 422, body: { code: 'run-limits.time' } }
         : { body: JSON.parse(String(init?.body)) }),
     });
@@ -298,10 +298,17 @@ describe('SettingsPage', () => {
     expect(save).toBeDisabled();
     await userEvent.clear(steps);
     await userEvent.type(steps, '12');
+    // Files agents write to the workspace's storage (ADR 0037) are kept with the other limits.
+    const writes = within(limits).getByRole('group', { name: 'Files agents write to storage' });
+    const perRun = within(writes).getByRole('spinbutton', { name: 'Files per run' });
+    expect(within(writes).getByRole('spinbutton', { name: 'Largest file (MB)' })).toHaveValue(1);
+    await userEvent.clear(perRun);
+    await userEvent.type(perRun, '0');
+    expect(within(writes).getByText('From 0 to 100. 0 stops all writes.')).toBeInTheDocument();
     await userEvent.click(save);
     expect(await within(limits).findByText('Saved')).toBeInTheDocument();
     expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/run-limits')?.init?.body)))
-      .toEqual({ maxSteps: 12, timeoutSeconds: 120, maxToolCalls: 10 });
+      .toEqual({ maxSteps: 12, timeoutSeconds: 120, maxToolCalls: 10, maxWriteMegabytes: 1, maxWrites: 0 });
 
     refuse = true;
     await userEvent.clear(steps);

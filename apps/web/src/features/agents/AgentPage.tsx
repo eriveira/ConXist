@@ -8,8 +8,11 @@ import type { Source } from '../../domain/model';
 import { type LlmProviders, modelAvailable } from '../../domain/settings';
 import { asToolServer } from '../../domain/integrations';
 import { changingPicks, type McpServer, pickAllowed } from '../../domain/mcps';
+import {
+  type AgentStorageSettings, NO_STORAGE, storagePicksAllowed, type StorageConnection,
+} from '../../domain/storage';
 import type { Variable } from '../../domain/variables';
-import { useT } from '../../i18n/i18n';
+import { type Translate, useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { AGENTS_HREF, goWithNotice } from '../../navigation';
 import { AgentSections } from './AgentSections';
@@ -25,7 +28,10 @@ export type Choices =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; sources: Source[]; tools: AgentToolInfo[]; skills: SkillSummary[]; providers: LlmProviders; mcps: McpServer[] | null;
-      variables: Variable[] | null };
+      variables: Variable[] | null; storage: StorageChoice };
+
+/** The workspace's storage and what agents may do there (ADR 0037): none connected, or it could not load. */
+export type StorageChoice = { connection: StorageConnection; settings: AgentStorageSettings } | 'none' | 'error';
 
 type Busy = 'publish' | 'archive' | null;
 
@@ -56,9 +62,13 @@ export function AgentPage({ agentId }: { agentId: string }) {
         // Only a connection that plays Tool serves agents (ADR 0032).
         .then(([integrations, mcps]) => [...integrations.map(asToolServer), ...mcps.filter((server) => server.roles.includes('TOOL'))])
         .catch(() => null),
-      api.variables().catch(() => null)])
-      .then(([sources, tools, skills, providers, mcps, variables]) =>
-        setChoices({ status: 'ready', sources, tools, skills, providers, mcps, variables }))
+      api.variables().catch(() => null),
+      api.storage()
+        .then(async (connection): Promise<StorageChoice> => (connection
+          ? { connection, settings: await api.agentStorage() } : 'none'))
+        .catch((): StorageChoice => 'error')])
+      .then(([sources, tools, skills, providers, mcps, variables, storage]) =>
+        setChoices({ status: 'ready', sources, tools, skills, providers, mcps, variables, storage }))
       .catch(() => setChoices({ status: 'error' }));
   }, []);
 
@@ -171,7 +181,8 @@ export function AgentPage({ agentId }: { agentId: string }) {
         <aside className="agent-side">
           <AgentTestPanel agentId={agent.id} sources={choices.status === 'ready' ? choices.sources : null} block={runBlock}
             provider={draft.model?.provider ?? null}
-            changes={choices.status === 'ready' && choices.mcps ? changingPicks(choices.mcps, draft.mcpTools) : []} />
+            changes={choices.status === 'ready' ? [...(choices.mcps ? changingPicks(choices.mcps, draft.mcpTools) : []),
+              ...storageChanges(draft, t)] : []} />
         </aside>
       </div>
       {historyOpen && (
@@ -195,6 +206,22 @@ export function AgentPage({ agentId }: { agentId: string }) {
 
 const MODEL_PROBLEMS = ['model-required', 'model-unavailable'];
 const MCP_PROBLEM = 'mcp-tool-unavailable';
+const STORAGE_PROBLEM = 'storage-unavailable';
+
+/** The storage tools the agent picked that change files, by the names Try it warns about. */
+function storageChanges(draft: AgentDefinition, t: Translate): string[] {
+  return (draft.storage?.tools ?? []).filter((tool) => tool === 'write_file' || tool === 'delete_file')
+    .map((tool) => t(`storage.tool.${tool}`));
+}
+
+/** Whether the workspace still allows the agent's storage picks, worked out on screen once its storage has loaded. */
+function storageProblem(saved: string[], draft: AgentDefinition, storage: StorageChoice): string[] {
+  if (storage === 'error') return saved.includes(STORAGE_PROBLEM) ? [STORAGE_PROBLEM] : [];
+  const access = draft.storage ?? NO_STORAGE;
+  const fine = storage === 'none' ? access.tools.length === 0 && access.read.length + access.write.length === 0
+    : storagePicksAllowed(storage.settings, access);
+  return fine ? [] : [STORAGE_PROBLEM];
+}
 
 /**
  * The server's problems describe the saved draft. Once the choices are in, the skill, model and MCP tool problems are
@@ -204,9 +231,12 @@ function currentProblems(saved: string[], draft: AgentDefinition, pinned: Pinned
   if (choices.status !== 'ready') return saved;
   const modelProblem = draft.model && !modelAvailable(choices.providers, draft.model) ? ['model-unavailable'] : [];
   const mcps = choices.mcps;
-  if (mcps === null) return [...saved.filter((code) => !SKILL_PROBLEMS.includes(code) && !MODEL_PROBLEMS.includes(code)),
-    ...modelProblem, ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills), draft.tools)];
+  const storage = storageProblem(saved, draft, choices.storage);
+  if (mcps === null) return [...saved.filter((code) => !SKILL_PROBLEMS.includes(code) && !MODEL_PROBLEMS.includes(code)
+    && code !== STORAGE_PROBLEM), ...modelProblem, ...storage,
+    ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills), draft.tools)];
   const mcpProblem = draft.mcpTools.some((pick) => !pickAllowed(mcps, pick)) ? [MCP_PROBLEM] : [];
-  return [...saved.filter((code) => !SKILL_PROBLEMS.includes(code) && !MODEL_PROBLEMS.includes(code) && code !== MCP_PROBLEM),
-    ...modelProblem, ...mcpProblem, ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills), draft.tools)];
+  return [...saved.filter((code) => !SKILL_PROBLEMS.includes(code) && !MODEL_PROBLEMS.includes(code) && code !== MCP_PROBLEM
+    && code !== STORAGE_PROBLEM), ...modelProblem, ...mcpProblem, ...storage,
+    ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills), draft.tools)];
 }

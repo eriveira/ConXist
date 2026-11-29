@@ -11,7 +11,10 @@ describe('run limits', () => {
   });
 
   it('can save the limits only when every one is in range', () => {
-    expect(limitsValid({ maxSteps: 6, timeoutSeconds: 120, maxToolCalls: 10 })).toBe(true);
-    expect(limitsValid({ maxSteps: 6, timeoutSeconds: 601, maxToolCalls: 10 })).toBe(false);
+    const limits = { maxSteps: 6, timeoutSeconds: 120, maxToolCalls: 10, maxWriteMegabytes: 1, maxWrites: 20 };
+    expect(limitsValid(limits)).toBe(true);
+    expect(limitsValid({ ...limits, timeoutSeconds: 601 })).toBe(false);
+    expect(limitsValid({ ...limits, maxWriteMegabytes: 26 })).toBe(false);
+    expect(limitsValid({ ...limits, maxWrites: 0 })).toBe(true);
   });
 });

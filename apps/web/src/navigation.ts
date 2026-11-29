@@ -86,12 +86,26 @@ export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 export const SETTINGS_MENU: readonly SettingsSection[] = SETTINGS_SECTIONS.filter((section) => section !== 'integrations');
 
 export function settingsSectionOf(hash: string): SettingsSection {
-  const name = /^#\/settings\/([a-z]+)(\/[0-9a-fA-F-]{36})?$/.exec(hash)?.[1];
+  const name = /^#\/settings\/([a-z]+)(\/[0-9a-fA-F-]{36}|\/storage)?$/.exec(hash)?.[1];
   return SETTINGS_SECTIONS.find((section) => section === name) ?? 'general';
 }
 
 export function settingsHref(section: SettingsSection = 'general'): string {
   return section === 'general' ? '#/settings' : `#/settings/${section}`;
+}
+
+/** The storage's page in Settings › Connections: what agents may do there (ADR 0037). */
+export const STORAGE_SETTINGS_HREF = '#/settings/mcps/storage';
+
+/** Whether the address shows the storage's page in Settings, following the back button and links. */
+export function useStorageSettings(): boolean {
+  const [open, setOpen] = useState(() => window.location.hash === STORAGE_SETTINGS_HREF);
+  useEffect(() => {
+    const onChange = () => setOpen(window.location.hash === STORAGE_SETTINGS_HREF);
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  return open;
 }
 
 /** One MCP server's page in Settings, at #/settings/mcps/{id}. */

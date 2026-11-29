@@ -5,13 +5,14 @@ import { asToolServer, type Integration } from '../../domain/integrations';
 import { allowedTools, hostOf, type McpServer, serverUsers } from '../../domain/mcps';
 import type { StorageConnection } from '../../domain/storage';
 import { type Translate, useT } from '../../i18n/i18n';
-import { AGENTS_HREF, integrationHref, mcpHref, settingsHref, useMcpServerId } from '../../navigation';
+import { AGENTS_HREF, integrationHref, mcpHref, settingsHref, useMcpServerId, useStorageSettings } from '../../navigation';
 import { summary as apiSummary } from '../integrations/IntegrationsSection';
 import { ErrorState, LoadingState, SettingsCard } from '../settings/SettingsParts';
 import { AddMcpDialog } from './AddMcpDialog';
 import { type Connection, ConnectionsBoard } from './ConnectionsBoard';
 import { McpServerPage } from './McpServerPage';
 import { R2Dialog } from './R2Dialog';
+import { StorageAgentsPage } from './StorageAgentsPage';
 import { StorageCard } from './StorageCard';
 
 type ListState =
@@ -28,6 +29,7 @@ const byName = (a: McpServer, b: McpServer) => a.name.localeCompare(b.name, unde
 export function McpsSection() {
   const t = useT();
   const serverId = useMcpServerId();
+  const storagePage = useStorageSettings();
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [adding, setAdding] = useState(false);
   const [storing, setStoring] = useState<'add' | 'card' | null>(null);
@@ -47,13 +49,14 @@ export function McpsSection() {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load, serverId]);
+  useEffect(() => { void load(); }, [load, serverId, storagePage]);
 
   const servers = state.status === 'ready' ? state.servers : [];
   const apis = state.status === 'ready' ? state.apis : [];
   const loaded = state.status === 'ready' ? state.storage : null;
   const storage = loaded === 'error' ? null : loaded;
 
+  if (storagePage) return <StorageAgentsPage />;
   if (serverId) {
     return (
       <McpServerPage serverId={serverId}
