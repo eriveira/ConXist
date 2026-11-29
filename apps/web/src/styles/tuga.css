@@ -119,3 +119,7 @@
 .drafting-choices { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .drafting-choices label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
 .drafting-form .tuga-before { margin: 0; }
+.draft-missing { display: grid; gap: 4px; }
+.draft-missing-brief { margin: 0 0 8px 38px; }
+@media (max-width: 560px) { .draft-missing-brief { margin-left: 0; } }
+.field .hint.draft-hint { display: block; }

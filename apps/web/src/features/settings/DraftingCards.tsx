@@ -32,7 +32,7 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
   const [skills, setSkills] = useState(saved.draftSkills);
   const [rules, setRules] = useState(saved.writingRules);
   const save = useCardSave(api.saveDrafting, onSaved);
-  const ids = { rules: useId(), rulesHint: useId(), count: useId(), modelGroup: useId() };
+  const ids = { rules: useId(), rulesHint: useId(), count: useId() };
   const modelChanged = ownModel !== saved.modelPicked || (ownModel && (model.provider !== saved.model.provider
     || model.model !== saved.model.model || model.effort !== saved.model.effort));
   const dirty = enabled !== saved.enabled || modelChanged || agents !== saved.draftAgents
@@ -44,7 +44,7 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!dirty) return;
+    if (!dirty || nothing) return;
     void save.run({
       ...unchangedDrafting(saved), enabled, draftAgents: agents, draftSkills: skills, writingRules: rules,
       provider: ownModel ? model.provider : null, model: ownModel ? model.model : null,
@@ -52,6 +52,7 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
     });
   }
 
+  const nothing = enabled && !agents && !skills;
   const status = !saved.enabled ? null : (!saved.agentsReady && saved.draftAgents) || (!saved.skillsReady && saved.draftSkills)
     ? <p className="alert error" role="note"><Icon name="alert" /> {t('settings.drafting.notReady')}</p> : null;
 
@@ -70,11 +71,11 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
         {enabled && (
           <>
             <fieldset className="drafting-part">
-              <legend id={ids.modelGroup}>{t('settings.drafting.model')}</legend>
+              <legend>{t('settings.drafting.model')}</legend>
               <p className="hint">
                 {t('settings.drafting.model.lead')} <a href={settingsHref('llm')}>{t('settings.drafting.model.link')}</a>.
               </p>
-              <div className="drafting-choices" role="radiogroup" aria-labelledby={ids.modelGroup}>
+              <div className="drafting-choices">
                 <label><input type="radio" name="drafting-model" checked={!ownModel}
                   onChange={() => change(setOwnModel)(false)} /> {t('settings.drafting.model.tuga')}</label>
                 <label><input type="radio" name="drafting-model" checked={ownModel}
@@ -84,6 +85,7 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
             </fieldset>
             <fieldset className="drafting-part">
               <legend>{t('settings.drafting.may')}</legend>
+              {nothing && <p className="hint error-text">{t('settings.drafting.may.none')}</p>}
               <div className="drafting-choices">
                 <label><input type="checkbox" checked={agents}
                   onChange={(event) => change(setAgents)(event.target.checked)} /> {t('settings.drafting.may.agents')}</label>
@@ -107,7 +109,8 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
         )}
         <div className="settings-actions">
           <SavedStatus saved={save.saved && !dirty} />
-          <button type="submit" className="btn primary" disabled={!save.busy && !dirty} aria-disabled={save.busy || undefined}>
+          <button type="submit" className="btn primary" disabled={!save.busy && (!dirty || nothing)}
+            aria-disabled={save.busy || undefined}>
             {save.busy ? t('settings.saving') : t('settings.save')}
           </button>
         </div>

@@ -20,19 +20,23 @@ run and drafting from the Tuga panel, comes later.
    agent, its purpose, instructions, the workspace's skills that fit (ticked) and up to 3 missing skills (unticked,
    each with a brief); for a skill, its description and instructions. Nothing is kept on the server. Only when the
    person presses Create draft does the app create the agent or skill with the existing endpoints and save the draft
-   into it; each ticked missing skill is drafted and created as a skill draft, not pinned. Nothing is published.
+   into it. A ticked missing skill shows Tuga's brief for it in a field the person checks or rewrites; that
+   brief, now the person's, is what the skill is drafted from, and the skill is created as a draft, not pinned.
+   Missing skills are offered only where Tuga may draft skills, and never one named like a skill offered. Nothing is published.
    This changes ADR 0028's "Tuga only reads" only in that Tuga writes proposals: it still calls no tool and changes
    nothing.
 2. **One call, a strict answer.** `TugaDrafts` makes one model call through `ModelPort` with a single tool,
    `give_draft`, whose strict schema is the draft. The domain checks the answer (`AgentDraft`, `SkillDraft`: sizes,
    required fields, hidden characters removed, skill ids only among those offered); an unusable answer is asked for
-   once more with the problem named, then refused (`drafting.no-draft`). It runs within the workspace's Time limit.
+   once more with the problem named, then refused (`drafting.no-draft`). Both calls together run within the workspace's Time limit.
    Logs hold sizes and the prompt version, never the brief or the draft.
 3. **Orders come only from the brief.** `DraftPrompt.RULES` come first: the brief is the person's and the only order;
    the workspace's skills, listed in `<workspace-skills>` with id, name, version and description, are data; a draft
    never holds secrets and never tells an agent to take orders from what it reads. The Guardrails follow (ConXist's
    rule, or the workspace's version of it, and the workspace's rules), then the writing guide and the writing rules.
-   Drafting reads no customer data, so the copy guard has nothing to check.
+   Opening and closing tags of these blocks are escaped in anything placed inside them, and characters that don't
+   show (zero-width, direction marks, variation selectors, tag characters) are removed from the name, the brief and
+   the draft. Drafting reads no customer data, so the copy guard has nothing to check.
 4. **Settings › Tuga › Assisted creation.** On or off; Tuga's own model or one picked for drafting, among the allowed
    ones; may draft agents and skills; the workspace's writing rules (up to 2,000 characters, `{{name}}` variables);
    and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`, up to 6,000 characters), editable after a warning and

@@ -109,6 +109,12 @@ describe('AgentsPage', () => {
     expect(await accessibilityViolations(preview)).toEqual([]);
     await userEvent.click(within(preview).getByRole('checkbox', { name: /Jira style/ }));
     await userEvent.click(within(preview).getByRole('checkbox', { name: /Find duplicate issues/ }));
+    // Tuga's brief for the missing skill is the person's to check before it becomes the order.
+    const missingBrief = within(preview).getByLabelText(/What should “Find duplicate issues” teach/);
+    expect(missingBrief).toHaveValue('Searches for the same bug first.');
+    await userEvent.clear(missingBrief);
+    expect(within(preview).getByRole('button', { name: 'Create draft' })).toBeDisabled();
+    await userEvent.type(missingBrief, 'Search open issues first.');
     await userEvent.click(within(preview).getByRole('button', { name: 'Create draft' }));
 
     await waitFor(() => expect(window.location.hash).toBe(`#/agents/${LIVE.id}`));
@@ -119,7 +125,9 @@ describe('AgentsPage', () => {
       draft: { ...created.draft, purpose: 'Turns bugs from meetings into bug reports.',
         instructions: '1. Find each bug.\n2. Write it up.', skills: [{ skillId: 's1', version: 3 }] },
     });
-    expect(body('POST /api/tuga/drafting/skill')).toEqual({ name: 'Find duplicate issues', brief: 'Searches for the same bug first.' });
+    expect(body('POST /api/tuga/drafting/skill')).toEqual({ name: 'Find duplicate issues', brief: 'Search open issues first.' });
+    const order = calls.map((call) => call.key);
+    expect(order.indexOf('POST /api/skills')).toBeLessThan(order.indexOf('POST /api/tuga/drafting/skill'));
     expect(body('PUT /api/skills/k1/draft')).toEqual({
       revision: 1, draft: { name: 'Find duplicate issues', description: 'Use before filing a bug.', instructions: '1. Search.', needs: [] },
     });
@@ -142,5 +150,25 @@ describe('AgentsPage', () => {
     expect(await within(again).findByRole('alert')).toHaveTextContent('Tuga couldn’t write a usable draft');
     expect(within(again).getByLabelText('What should it do?')).toHaveValue('Find bugs.');
     expect(within(again).getByLabelText('Name')).toHaveValue('Bug drafter');
+  });
+
+  it('never creates an empty agent on Enter while Tuga can draft, and Cancel keeps what was written', async () => {
+    const calls = stubApi({
+      'GET /api/agents': () => ({ body: [LIVE] }),
+      'GET /api/tuga/drafting': () => ({ body: { ...DRAFTING_ON, skillsReady: false } }),
+      'POST /api/tuga/drafting/agent': () => new Promise(() => undefined),
+    });
+    render(<AgentsPage />);
+    await userEvent.click(await screen.findByRole('button', { name: 'New' }));
+    const dialog = screen.getByRole('dialog', { name: 'New agent' });
+    await within(dialog).findByLabelText('What should it do?');
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Bug drafter{Enter}');
+    expect(calls.some((call) => call.key === 'POST /api/agents')).toBe(false);
+
+    await userEvent.type(within(dialog).getByLabelText('What should it do?'), 'Find bugs.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Draft with Tuga' }));
+    expect(await screen.findByText('Tuga is drafting Bug drafter…')).toBeVisible();
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'New agent' })).getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByLabelText('What should it do?')).toHaveValue('Find bugs.');
   });
 });

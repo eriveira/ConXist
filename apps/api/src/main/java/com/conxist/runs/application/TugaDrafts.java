@@ -110,7 +110,9 @@ public final class TugaDrafts {
         List<DraftPrompt.SkillOption> skills = agents.skillChoices().stream()
                 .map(skill -> new DraftPrompt.SkillOption(skill.id(), skill.name(), skill.description(), skill.version()))
                 .toList();
-        return draft(DraftKind.AGENT, name, brief, skills, input -> AgentDraft.read(input, skills));
+        AgentDraft draft = draft(DraftKind.AGENT, name, brief, skills, input -> AgentDraft.read(input, skills));
+        // Missing skills are offered only where Tuga may draft them too.
+        return saved().settings().allows(DraftKind.SKILL) ? draft : draft.withoutMissingSkills();
     }
 
     /** Tuga drafts a skill: when to use it, and its instructions. */
@@ -120,8 +122,9 @@ public final class TugaDrafts {
 
     private <T> T draft(DraftKind kind, String name, String brief, List<DraftPrompt.SkillOption> skills,
             Reader<T> reader) {
-        String trimmedName = name == null ? "" : name.strip();
-        String trimmedBrief = brief == null ? "" : brief.replace("\0", "").strip();
+        // Pasted text can carry characters that don't show but the model reads; the person must see all of it.
+        String trimmedName = DraftPrompt.plain(name);
+        String trimmedBrief = DraftPrompt.plain(brief);
         check(trimmedName, trimmedBrief);
         DraftingSettings current = saved().settings();
         if (!current.allows(kind)) {
@@ -139,10 +142,15 @@ public final class TugaDrafts {
         String system = DraftPrompt.system(kind, current, guardrails.current(), variables.of(workspace.id()), skills);
         String message = DraftPrompt.brief(kind, trimmedName, trimmedBrief);
         ModelPort.ToolSpec tool = kind == DraftKind.AGENT ? AGENT_TOOL : SKILL_TOOL;
-        Duration timeout = Duration.ofSeconds(limits.current().timeoutSeconds());
+        Duration limit = Duration.ofSeconds(limits.current().timeoutSeconds());
         Instant started = clock.instant();
         String problem = null;
         for (int calls = 1; calls <= MAX_CALLS; calls++) {
+            // Both calls together stay within the workspace's Time limit.
+            Duration timeout = limit.minus(Duration.between(started, clock.instant()));
+            if (timeout.isNegative() || timeout.isZero()) {
+                throw new RuleViolation("drafting.time-limit", "Tuga took too long to draft. Try again.");
+            }
             Optional<Map<String, Object>> input = ask(call, system,
                     problem == null ? message : message + "\n\n" + DraftPrompt.again(problem), tool, timeout, kind);
             if (input.isEmpty()) {
@@ -175,9 +183,9 @@ public final class TugaDrafts {
         } catch (ModelPort.Timeout late) {
             throw new RuleViolation("drafting.time-limit", "Tuga took too long to draft. Try again.");
         } catch (ModelPort.Failure failure) {
-            // The cause's class only: an SDK message can quote the model's answer, which is the workspace's words.
-            log.log(System.Logger.Level.WARNING, "Workspace {0}: drafting {1} failed, {2}: {3} ({4})", workspace.id(),
-                    kind.name().toLowerCase(), failure.reason(), failure.getMessage(),
+            // The reason and the cause's class only: an SDK message can quote the model's answer.
+            log.log(System.Logger.Level.WARNING, "Workspace {0}: drafting {1} failed, {2} ({3})", workspace.id(),
+                    kind.name().toLowerCase(), failure.reason(),
                     failure.getCause() == null ? "no cause" : failure.getCause().getClass().getName());
             throw new RuleViolation("run.model-" + failure.reason().name().toLowerCase().replace('_', '-'),
                     failure.getMessage());

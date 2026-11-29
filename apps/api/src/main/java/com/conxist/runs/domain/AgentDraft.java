@@ -1,6 +1,9 @@
 package com.conxist.runs.domain;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,14 +61,23 @@ public record AgentDraft(String purpose, String instructions, List<PickedSkill> 
             }
         }
         List<MissingSkill> missing = new ArrayList<>();
+        // A missing skill is new: one named like a skill offered, or like another missing one, is left out.
+        Set<String> names = new HashSet<>();
+        offered.forEach(skill -> names.add(skill.name().toLowerCase(Locale.ROOT)));
         for (Map<String, Object> gap : DraftText.objects(input, "missing_skills")) {
-            String name = DraftText.text(gap.get("name"));
+            String name = DraftText.cut(DraftText.text(gap.get("name")), MAX_SKILL_NAME);
             String brief = DraftText.text(gap.get("brief"));
-            if (!name.isEmpty() && !brief.isEmpty() && missing.size() < MAX_MISSING_SKILLS) {
+            if (!name.isEmpty() && !brief.isEmpty() && missing.size() < MAX_MISSING_SKILLS
+                    && names.add(name.toLowerCase(Locale.ROOT))) {
                 missing.add(new MissingSkill(DraftText.cut(name, MAX_SKILL_NAME),
                         DraftText.cut(brief, MAX_MISSING_BRIEF)));
             }
         }
         return new AgentDraft(purpose, instructions, skills, missing);
+    }
+
+    /** The same draft without missing skills, for a workspace where Tuga doesn't draft skills. */
+    public AgentDraft withoutMissingSkills() {
+        return new AgentDraft(purpose, instructions, skills, List.of());
     }
 }

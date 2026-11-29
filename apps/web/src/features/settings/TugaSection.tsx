@@ -45,7 +45,12 @@ export function TugaSection({ workspace }: { workspace: Workspace }) {
   if (state.status === 'error') return <ErrorState onRetry={load} />;
   const card = {
     saved: state.saved,
-    onSaved: (next: TugaSettings) => setState({ ...state, saved: next }),
+    onSaved: (next: TugaSettings) => {
+      setState({ ...state, saved: next });
+      // Drafting may run on Tuga's model, so whether it can draft now may have changed.
+      api.drafting().then((drafting) => setState((now) => (now.status === 'ready' ? { ...now, drafting } : now)))
+        .catch(() => undefined);
+    },
     onReload: load,
   };
   return (

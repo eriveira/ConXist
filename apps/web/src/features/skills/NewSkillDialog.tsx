@@ -72,9 +72,16 @@ export function NewSkillDialog({ onClose, onCreated }: NewSkillDialogProps) {
     }
   }
 
+  /** Stops Tuga and goes back to the name and brief, as they were. */
   function cancelDraft() {
     request.stop();
-    onClose();
+    setStep({ kind: 'brief' });
+  }
+
+  /** Enter in the form drafts when a brief is written, and never creates an empty skill unasked. */
+  function submit() {
+    if (!canDraft) void create(null);
+    else if (nameReady && brief.trim() !== '') void draft();
   }
 
   const alert = problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>;
@@ -138,10 +145,10 @@ export function NewSkillDialog({ onClose, onCreated }: NewSkillDialogProps) {
           <span className="grow" />
           {canDraft ? (
             <>
-              <button type="submit" form="new-skill" className="btn" disabled={busy || !nameReady}>
+              <button type="button" className="btn" onClick={() => void create(null)} disabled={busy || !nameReady}>
                 {busy ? <><span className="spin" aria-hidden="true" /> {t('agents.creating')}</> : t('drafting.empty')}
               </button>
-              <button type="button" className="btn primary" onClick={() => void draft()}
+              <button type="submit" form="new-skill" className="btn primary"
                 disabled={busy || !nameReady || brief.trim() === ''}>
                 <Icon name="spark" size={16} /> {t('drafting.draft')}
               </button>
@@ -153,7 +160,7 @@ export function NewSkillDialog({ onClose, onCreated }: NewSkillDialogProps) {
           )}
         </>
       )}>
-      <form id="new-skill" className="m-body" onSubmit={(event) => { event.preventDefault(); void create(null); }}>
+      <form id="new-skill" className="m-body" onSubmit={(event) => { event.preventDefault(); submit(); }}>
         {alert}
         <div className="field">
           <label htmlFor={nameId}>{t('skill.name')}</label>

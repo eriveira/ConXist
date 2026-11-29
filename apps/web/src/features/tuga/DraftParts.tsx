@@ -33,7 +33,7 @@ export function BriefField({ label, example, value, max, onChange }: {
       <textarea id={ids.field} rows={4} value={value} aria-describedby={`${ids.hint} ${ids.count}`}
         onChange={(event) => onChange(limitCharacters(event.target.value, max))} />
       <div className="field-foot">
-        <span id={ids.hint} className="hint">
+        <span id={ids.hint} className="hint draft-hint">
           {example && <>{example} </>}<a href={settingsHref('tuga')}>{t('drafting.how')}</a>
         </span>
         <Counter id={ids.count} count={characterCount(value)} max={max} />

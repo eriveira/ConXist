@@ -81,8 +81,12 @@ class TugaDraftsController {
             String guide) {
     }
 
-    /** The name and brief as the person typed them; the brief is their words, so only its size is logged. */
-    record BriefRequest(@NotNull @Size(max = 200) String name, @NotNull @Size(max = 4_000) String brief) {
+    /**
+     * The name and brief as the person typed them; the brief is their words, so only its size is logged. The sizes
+     * here only bound the request: the limits as people count characters are checked by {@link TugaDrafts}.
+     */
+    record BriefRequest(@NotNull @Size(max = TugaDrafts.MAX_NAME * 4) String name,
+            @NotNull @Size(max = TugaDrafts.MAX_BRIEF * 4) String brief) {
 
         @Override
         public String toString() {

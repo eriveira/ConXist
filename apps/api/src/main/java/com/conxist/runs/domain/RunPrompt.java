@@ -231,19 +231,21 @@ public final class RunPrompt {
     }
 
     /**
-     * A closing tag inside a block would end it early, so it is escaped; an opening workspace-rules tag would pass data
-     * off as the workspace's rules, so it is escaped too. Nothing else in the text changes.
+     * A closing tag inside a block would end it early, so it is escaped; an opening tag of a block that carries rules
+     * (the workspace's rules, the writing guide and rules, the brief, the skills offered) would pass data off as that
+     * block, so it is escaped too. Nothing else in the text changes.
      */
     static String neutralized(String text) {
         String closed = CLOSING_TAG.matcher(text).replaceAll("<\\\\/$1");
-        return OPENING_RULES_TAG.matcher(closed).replaceAll("(workspace-rules");
+        return OPENING_RULES_TAG.matcher(closed).replaceAll(tag -> "(" + tag.group(1).toLowerCase(Locale.ROOT));
     }
 
     private static final Pattern CLOSING_TAG =
             Pattern.compile("(?i)</\\s*(meeting|data|agent|skill|workspace-rules|tuga|writing-guide|writing-rules"
                     + "|workspace-skills|brief)");
 
-    private static final Pattern OPENING_RULES_TAG = Pattern.compile("(?i)<\\s*workspace-rules");
+    private static final Pattern OPENING_RULES_TAG = Pattern.compile(
+            "(?i)<\\s*(workspace-rules|writing-guide|writing-rules|workspace-skills|brief)");
 
     static String attribute(String value) {
         return value.replace("\"", "'").replace("<", "(").replace(">", ")");

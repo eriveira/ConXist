@@ -1,6 +1,7 @@
 package com.conxist.runs.domain;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -52,13 +53,16 @@ public final class DraftPrompt {
             - Never copy text from a meeting, document or email into a draft.""";
 
     /** How the agent's draft is asked for: what each field of the tool's input holds. */
-    static final String AGENT_ANSWER = "Give the purpose (one sentence, at most 200 characters), the instructions (at "
-            + "most 8,000 characters), the ids of the listed skills that fit (at most 10), each with one line on why, "
-            + "and up to 3 missing skills, each with a name (at most 64 characters) and a one-sentence brief.";
+    static final String AGENT_ANSWER = String.format(Locale.ROOT, "Give the purpose (one sentence, at most %,d "
+            + "characters), the instructions (at most %,d characters), the ids of the listed skills that fit (at most "
+            + "%d), each with one line on why, and up to %d missing skills, each with a name (at most %d characters) "
+            + "and a one-sentence brief.", AgentDraft.MAX_PURPOSE, AgentDraft.MAX_INSTRUCTIONS, AgentDraft.MAX_SKILLS,
+            AgentDraft.MAX_MISSING_SKILLS, AgentDraft.MAX_SKILL_NAME);
 
     /** How the skill's draft is asked for. */
-    static final String SKILL_ANSWER = "Give the description (when to use it, at most 1,024 characters) and the "
-            + "instructions (steps, rules and one example, at most 20,000 characters).";
+    static final String SKILL_ANSWER = String.format(Locale.ROOT, "Give the description (when to use it, at most "
+            + "%,d characters) and the instructions (steps, rules and one example, at most %,d characters).",
+            SkillDraft.MAX_DESCRIPTION, SkillDraft.MAX_INSTRUCTIONS);
 
     private DraftPrompt() {
     }
@@ -127,6 +131,17 @@ public final class DraftPrompt {
 
     private static String oneLine(String text) {
         String line = text == null ? "" : text.replaceAll("\\s+", " ").strip();
-        return DraftText.cut(line, 300);
+        return DraftText.cut(line, MAX_SKILL_LINE);
+    }
+
+    /** The most of a skill's description the skills offered show. */
+    private static final int MAX_SKILL_LINE = 300;
+
+    /**
+     * Text as the person typed it, without characters that don't show but a model reads, NULs, or the spaces around
+     * it; null is empty.
+     */
+    public static String plain(String text) {
+        return DraftText.text(text);
     }
 }
