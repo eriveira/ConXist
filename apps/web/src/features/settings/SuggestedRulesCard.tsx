@@ -46,7 +46,6 @@ export function SuggestedRulesCard({ id, title, lead, label, hint, rules, save, 
   const field = useRef<HTMLTextAreaElement>(null);
   const ids = { field: useId(), hint: useId(), count: useId(), more: useId() };
   const dirty = text.trim() !== rules.text;
-  const suggestedCount = rules.suggested.split('\n').filter((line) => line.trim() !== '').length;
 
   function change(next: string) {
     save.reset();
@@ -102,9 +101,9 @@ export function SuggestedRulesCard({ id, title, lead, label, hint, rules, save, 
                 const added = hasRule(text, rule);
                 return (
                   <button key={rule} type="button" className={added ? 'rule-chip added' : 'rule-chip'}
-                    disabled={added || save.busy}
+                    disabled={save.busy} aria-disabled={added || undefined}
                     aria-label={t(added ? 'settings.rules.more.added' : 'settings.rules.more.add', { rule })}
-                    onClick={() => add(rule)}>
+                    onClick={() => { if (!added) add(rule); }}>
                     <Icon name={added ? 'check' : 'plus'} size={14} /> {rule}
                   </button>
                 );
@@ -141,7 +140,7 @@ export function SuggestedRulesCard({ id, title, lead, label, hint, rules, save, 
           )}>
           <div className="m-body">
             <SaveProblem save={save} onReload={onReload} />
-            <p>{t('settings.rules.reset.body', { count: suggestedCount })}</p>
+            <p>{t('settings.rules.reset.body')}</p>
           </div>
         </Dialog>
       )}

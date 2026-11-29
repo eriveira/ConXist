@@ -74,7 +74,7 @@ describe('Settings › Guardrails', () => {
     await userEvent.click(rules.getByRole('button', { name: 'Add: Never share prices.' }));
     expect(field).toHaveValue(`${SUGGESTED}\nNever share prices.`);
     expect(field).toHaveFocus();
-    expect(rules.getByRole('button', { name: 'Added: Never share prices.' })).toBeDisabled();
+    expect(rules.getByRole('button', { name: 'Added: Never share prices.' })).toHaveAttribute('aria-disabled', 'true');
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(save);
     expect(await rules.findByText('Saved')).toBeInTheDocument();
@@ -95,7 +95,7 @@ describe('Settings › Guardrails', () => {
 
     await userEvent.click(rules.getByRole('button', { name: 'Reset to suggestions' }));
     const dialog = screen.getByRole('dialog', { name: 'Reset to ConXist’s suggestions?' });
-    expect(dialog).toHaveTextContent('go back to the 1 rules ConXist suggests');
+    expect(dialog).toHaveTextContent('go back to the ones ConXist suggests');
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reset' }));
 

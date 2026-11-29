@@ -6,6 +6,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { SETTINGS_SECTIONS, settingsHref, useSettingsSection } from '../../navigation';
 import { GeneralSection } from './GeneralSection';
 import { GuardrailsSection } from './GuardrailsSection';
+import { LoadingState } from './SettingsParts';
 import { LlmProvidersSection } from './LlmProvidersSection';
 import { TugaSection } from './TugaSection';
 import { VariablesSection } from './VariablesSection';
@@ -64,7 +65,7 @@ export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
           {section === 'llm' && <LlmProvidersSection />}
           {section === 'tuga' && <TugaSection workspace={workspace} />}
           {section === 'mcps' && <McpsSection />}
-          {section === 'integrations' && hasIntegrations && <IntegrationsSection />}
+          {section === 'integrations' && (hasIntegrations === null ? <LoadingState /> : hasIntegrations && <IntegrationsSection />)}
           {section === 'variables' && <VariablesSection />}
           {section === 'guardrails' && <GuardrailsSection workspaceId={workspace.id} />}
         </div>
@@ -83,9 +84,11 @@ function useIntegrationsShown(workspaceId: string): boolean | null {
   useEffect(() => {
     let current = true;
     setShown(null);
+    // Not knowing whether adding is allowed counts as on hold, its default; the workspace's own APIs still decide.
     Promise.all([api.integrations(), api.supportedMcps().then((catalogue) => catalogue.ownServers, () => false)])
       .then(([integrations, canAdd]) => { if (current) setShown(integrations.length > 0 || canAdd); })
-      .catch(() => { if (current) setShown(false); });
+      // Not knowing is not "none": the section stays, and shows its own error if the list can't load.
+      .catch(() => { if (current) setShown(true); });
     return () => { current = false; };
   }, [workspaceId]);
   return shown;

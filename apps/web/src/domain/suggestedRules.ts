@@ -21,7 +21,3 @@ export function withRule(text: string, rule: string): string {
   return kept === '' ? rule : `${kept}\n${rule}`;
 }
 
-/** Whether `text` is the suggested rules, so saving it keeps the workspace on ConXist's suggestions. */
-export function isSuggested(text: string, suggested: string): boolean {
-  return words(text) === words(suggested);
-}

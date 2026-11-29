@@ -92,8 +92,8 @@ Sources page does not show it for now, owner decision 2026-11-17).
   Tuga (ADR 0028, below), MCPs (ADR 0017, below), Integrations (ADR 0027, below), Variables (ADR 0018, below), and Guardrails
   (ADR 0025, V26; ADR 0026, V27: ConXist's rule, which a workspace may replace with its own version after a warning and
   restore (owner, 2026-11-28); the workspace's own rules up to 2,000 characters that every agent follows after it,
-  starting on ConXist's suggested ones (`SuggestedRules`, ADR 0031, V31: null = suggestions, more to add with one
-  press, Reset to suggestions); and
+  starting on ConXist's suggested ones (`SuggestedRules`, ADR 0031, V31: null = suggestions, also in the Tuga chat and
+  drafting; more to add with one press, Reset to suggestions; `SuggestedRulesTest` pins them to the prompt versions); and
   the copy guard, which it can only make stricter: 6 to 11 words in a row instead of 12, and the most text one outside
   call may send, 200 to 4,000).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`

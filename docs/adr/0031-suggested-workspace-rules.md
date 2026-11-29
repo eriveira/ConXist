@@ -30,9 +30,11 @@ workspace has one.
    Reset to suggestions, which asks once and puts back ConXist's current set (the API takes a missing `rules` or
    `writingRules` as that).
 4. **Still only limits and wording.** The suggested Guardrails rules sit in the same `<workspace-rules>` block after
-   ConXist's rule, and the writing rules in `<writing-rules>` after the guide; neither can change ConXist's fixed
-   rules or the code checks. Because every workspace without its own rules now gets them, the prompt versions move
-   (`RunPrompt` 2026-11-29.1, `DraftPrompt` 2026-11-29.2).
+   ConXist's rule, in agent runs, the Tuga chat and drafting alike, and the writing rules in `<writing-rules>` after
+   the guide; neither can change ConXist's fixed rules or the code checks. Because every workspace without its own
+   rules now gets them, the prompt versions move (`RunPrompt` and `TugaPrompt` 2026-11-29.1, `DraftPrompt`
+   2026-11-29.2), and `SuggestedRulesTest` pins the starter sets so a change to their words moves them again. Logs
+   say "ConXist's suggested" instead of a size for a workspace still on them.
 5. **Integrations shows only when it has something.** Settings lists Integrations when the workspace has an API, or
    when adding one by its address is allowed (`conxist.connectors.own-servers`). Otherwise the section is hidden and
    its address opens General. Removing the last API keeps the page open with its notice; the section goes the next

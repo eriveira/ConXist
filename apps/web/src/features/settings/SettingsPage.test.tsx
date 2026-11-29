@@ -281,6 +281,18 @@ describe('SettingsPage', () => {
     expect(within(nav).getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('keeps Integrations when its list can’t load, so the section says so instead of going away', async () => {
+    stubApi({
+      'GET /api/integrations': () => ({ status: 500, body: {} }),
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: false } }),
+    });
+    open('#/settings/integrations');
+
+    expect(await screen.findByRole('button', { name: /Retry|Try again/ })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/settings/integrations');
+    expect(screen.getByRole('link', { name: 'Integrations' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('shows Integrations to a workspace that added an API before adding was put on hold', async () => {
     stubApi({
       'GET /api/integrations': () => ({ body: [{ id: 'i1' }] }),

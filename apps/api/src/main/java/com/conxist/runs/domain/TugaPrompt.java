@@ -11,7 +11,7 @@ import java.util.Map;
  */
 public final class TugaPrompt {
 
-    public static final String VERSION = "2026-11-28.3";
+    public static final String VERSION = "2026-11-29.1";
 
     /** The most characters a workspace's version of Tuga's prompt may hold. */
     public static final int MAX_PROMPT = 4_000;

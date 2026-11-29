@@ -8,6 +8,10 @@ import java.util.List;
  * starter set, which keeps getting ConXist's updates until the workspace saves its own text; Reset puts it back. The
  * extra suggestions are lines a person may add with one press. They are the workspace's rules once there, so like any
  * workspace rule they can only add limits after ConXist's rule.
+ *
+ * <p>The starter sets are part of every agent run's prompt ({@link RunPrompt}), the Tuga chat's ({@link TugaPrompt})
+ * and Tuga's drafting prompt ({@link DraftPrompt}) for each workspace still on them: changing their words changes those
+ * prompts, so {@code SuggestedRulesTest} pins them and asks for those versions to move.
  */
 public final class SuggestedRules {
 
