@@ -54,4 +54,20 @@ class JsonAgentDefinitionsTest {
         assertThat(written).contains("\"v\":2").doesNotContain("style").doesNotContain("knowledgeSources")
                 .doesNotContain("givesBack").doesNotContain("limits").doesNotContain("accepts");
     }
+
+    @Test
+    void an_agent_keeps_its_storage_and_one_saved_before_storage_reads_as_none() {
+        var definition = new com.conxist.agents.domain.AgentDefinition("Digest", "", "Write it.", java.util.List.of(),
+                java.util.List.of(), null, java.util.List.of(), new com.conxist.agents.domain.StorageAccess(
+                        java.util.List.of("read_file", "write_file"), java.util.List.of("notes/"),
+                        java.util.List.of("agents/")));
+
+        assertThat(definitions.read(definitions.write(definition))).isEqualTo(definition);
+        String saved = """
+                {"v":2,"name":"Summary","purpose":"","instructions":"Sum it up.","skills":[],"tools":[],
+                "provider":null,"model":null,"effort":null,"mcpTools":[]}
+                """;
+        assertThat(definitions.read(saved).storage()).isEqualTo(com.conxist.agents.domain.StorageAccess.NONE);
+        assertThat(definitions.write(definitions.read(saved))).doesNotContain("storage\":{");
+    }
 }

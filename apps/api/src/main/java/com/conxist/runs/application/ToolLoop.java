@@ -165,6 +165,14 @@ final class ToolLoop {
         RunTools.Called called = tools.call(call, setup.scope());
         ModelPort.ToolResult result = called.result();
         toolCalls++;
+        if (called.refusal() != null) {
+            // A storage call ConXist stopped before it reached the storage (ADR 0037): a refused step, like the copy guard's.
+            refused++;
+            long millis = since(at);
+            steps.add(new TestRunResult.Step("TOOL", call.name(), ids(call.input()), false, called.refusal(), millis));
+            logCall(call, "storage-refused", millis);
+            return result;
+        }
         // Every turn sends all earlier tool answers again, so the text a run may read is capped as a whole.
         if (!result.error() && toolText + result.content().length() > MAX_TOOL_TEXT) {
             result = new ModelPort.ToolResult(call.id(), "Error read-limit: this run has read as much text as it "

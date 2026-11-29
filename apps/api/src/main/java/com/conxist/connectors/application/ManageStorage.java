@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import com.conxist.agents.AgentBriefs;
 import com.conxist.connectors.WorkspaceStorage;
 import com.conxist.connectors.domain.InvalidStorage;
 import com.conxist.connectors.domain.StorageConnection;
@@ -31,8 +32,11 @@ public final class ManageStorage implements WorkspaceStorage {
     private final ObjectStore objects;
     private final CurrentWorkspace workspace;
     private final Clock clock;
+    private final AgentBriefs agents;
 
-    public ManageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace, Clock clock) {
+    public ManageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace, Clock clock,
+            AgentBriefs agents) {
+        this.agents = agents;
         this.connections = connections;
         this.objects = objects;
         this.workspace = workspace;
@@ -104,9 +108,17 @@ public final class ManageStorage implements WorkspaceStorage {
         return StorageView.of(checked);
     }
 
-    /** New uploads are kept in ConXist again; files in the bucket stay there. */
+    /**
+     * New uploads are kept in ConXist again; files in the bucket stay there. Not while agents use the storage (ADR 0037):
+     * they first let go of it.
+     */
     public void disconnect() {
         UUID workspaceId = workspace.id();
+        List<String> users = agents.storageUses().stream().map(AgentBriefs.StorageUse::agentName).distinct().toList();
+        if (!users.isEmpty()) {
+            throw new Conflict("storage.in-use", "Agents use this storage: " + String.join(", ", users)
+                    + ". Take it off those agents first.");
+        }
         if (!connections.delete(workspaceId)) {
             throw new StorageGone();
         }

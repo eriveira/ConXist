@@ -7,9 +7,11 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import com.conxist.agents.AgentMcpTools;
+import com.conxist.agents.AgentStorage;
 import com.conxist.agents.AgentModels;
 import com.conxist.agents.domain.Agent;
 import com.conxist.agents.domain.AgentDefinition;
+import com.conxist.agents.domain.StorageAccess;
 import com.conxist.agents.domain.AgentVersion;
 import com.conxist.agents.domain.InvalidAgent;
 import com.conxist.platform.Conflict;
@@ -28,17 +30,25 @@ public final class AgentBook {
     static final String MODEL_UNAVAILABLE = "model-unavailable";
     /** Reported when an MCP tool the agent uses is gone from its server or no longer allowed (ADR 0017). */
     static final String MCP_TOOL_UNAVAILABLE = "mcp-tool-unavailable";
+    static final String STORAGE_UNAVAILABLE = "storage-unavailable";
 
     private final AgentRepository agents;
     private final CurrentWorkspace workspace;
     private final SkillBook skills;
     private final AgentModels models;
     private final AgentMcpTools mcpTools;
+    private final AgentStorage storage;
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
     public AgentBook(AgentRepository agents, CurrentWorkspace workspace, SkillBook skills, AgentModels models,
             AgentMcpTools mcpTools, UnitOfWork unitOfWork, Clock clock) {
+        this(agents, workspace, skills, models, mcpTools, AgentStorage.none(), unitOfWork, clock);
+    }
+
+    public AgentBook(AgentRepository agents, CurrentWorkspace workspace, SkillBook skills, AgentModels models,
+            AgentMcpTools mcpTools, AgentStorage storage, UnitOfWork unitOfWork, Clock clock) {
+        this.storage = storage;
         this.agents = agents;
         this.workspace = workspace;
         this.skills = skills;
@@ -112,6 +122,9 @@ public final class AgentBook {
         if (draft.mcpTools().stream().anyMatch(pick -> !mcpTools.allowed(pick.serverId(), pick.tool()))) {
             problems.add(MCP_TOOL_UNAVAILABLE);
         }
+        if (!storageAllowed(draft.storage())) {
+            problems.add(STORAGE_UNAVAILABLE);
+        }
         if (pinned.size() < draft.skills().size()) {
             problems.add(SKILL_MISSING);
         }
@@ -119,6 +132,19 @@ public final class AgentBook {
             problems.add(SKILL_NEEDS_TOOL);
         }
         return List.copyOf(problems);
+    }
+
+    /**
+     * Whether the workspace still allows every storage tool the agent picked and every folder it reaches (ADR 0037). An
+     * agent that picked a tool needs a folder to use it on.
+     */
+    private boolean storageAllowed(StorageAccess access) {
+        if (access.isEmpty()) {
+            return access.readable().isEmpty();
+        }
+        return !access.readable().isEmpty() && access.tools().stream().allMatch(storage::allowsTool)
+                && access.read().stream().allMatch(folder -> storage.reaches(folder, false))
+                && access.write().stream().allMatch(folder -> storage.reaches(folder, true));
     }
 
     /** The skills the draft follows that this workspace can use, at the version each is pinned to. */

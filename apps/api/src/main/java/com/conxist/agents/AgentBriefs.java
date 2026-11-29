@@ -23,6 +23,12 @@ public interface AgentBriefs {
     List<McpToolUse> mcpToolUses();
 
     /**
+     * Every agent of the current workspace that uses its storage (ADR 0037), once for its draft and once for its live
+     * version when that uses it too, archived agents too: a storage tool or folder in use can't be taken away.
+     */
+    List<StorageUse> storageUses();
+
+    /**
      * The skills an agent of the current workspace can follow: those published and not archived, each at its newest
      * version, by name. Tuga picks from them when it drafts an agent (ADR 0029).
      */
@@ -36,6 +42,20 @@ public interface AgentBriefs {
      * @param where    DRAFT, LIVE or BOTH
      * @param archived whether the agent is archived
      */
+    /**
+     * @param where    DRAFT or LIVE
+     * @param archived whether the agent is archived
+     */
+    record StorageUse(UUID agentId, String agentName, String where, boolean archived, List<String> tools,
+            List<String> read, List<String> write) {
+
+        public StorageUse {
+            tools = List.copyOf(tools);
+            read = List.copyOf(read);
+            write = List.copyOf(write);
+        }
+    }
+
     record McpToolUse(UUID serverId, String tool, UUID agentId, String agentName, String where, boolean archived) {
     }
 }

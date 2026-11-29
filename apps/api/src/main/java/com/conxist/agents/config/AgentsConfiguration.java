@@ -3,6 +3,7 @@ package com.conxist.agents.config;
 import java.time.Clock;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.agents.AgentMcpTools;
+import com.conxist.agents.AgentStorage;
 import com.conxist.agents.AgentModels;
 import com.conxist.agents.application.AddSkill;
 import com.conxist.agents.application.AgentBook;
@@ -42,8 +43,8 @@ class AgentsConfiguration {
 
     @Bean
     AgentBook agentBook(AgentRepository agents, CurrentWorkspace workspace, SkillBook skills, AgentModels models,
-            AgentMcpTools mcpTools, UnitOfWork unitOfWork, Clock clock) {
-        return new AgentBook(agents, workspace, skills, models, mcpTools, unitOfWork, clock);
+            AgentMcpTools mcpTools, AgentStorage storage, UnitOfWork unitOfWork, Clock clock) {
+        return new AgentBook(agents, workspace, skills, models, mcpTools, storage, unitOfWork, clock);
     }
 
     @Bean

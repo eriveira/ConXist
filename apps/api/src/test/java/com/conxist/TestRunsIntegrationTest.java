@@ -524,11 +524,22 @@ class TestRunsIntegrationTest {
         mvc.perform(get("/api/run-limits").header(HEADER, workspace))
                 .andExpect(jsonPath("$.maxSteps").value(6))
                 .andExpect(jsonPath("$.timeoutSeconds").value(120))
-                .andExpect(jsonPath("$.maxToolCalls").value(10));
+                .andExpect(jsonPath("$.maxToolCalls").value(10))
+                .andExpect(jsonPath("$.maxWriteMegabytes").value(1))
+                .andExpect(jsonPath("$.maxWrites").value(20));
         mvc.perform(put("/api/run-limits").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"maxSteps\":12,\"timeoutSeconds\":300,\"maxToolCalls\":0}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.maxSteps").value(12));
+                .andExpect(jsonPath("$.maxSteps").value(12))
+                .andExpect(jsonPath("$.maxWrites").value(20));
+        mvc.perform(put("/api/run-limits").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maxSteps\":12,\"timeoutSeconds\":300,\"maxToolCalls\":0,\"maxWriteMegabytes\":25,\"maxWrites\":0}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxWriteMegabytes").value(25))
+                .andExpect(jsonPath("$.maxWrites").value(0));
+        mvc.perform(put("/api/run-limits").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"maxSteps\":12,\"timeoutSeconds\":300,\"maxToolCalls\":0,\"maxWriteMegabytes\":26}"))
+                .andExpect(jsonPath("$.code").value("run-limits.write-size"));
         mvc.perform(get("/api/run-limits").header(HEADER, workspace))
                 .andExpect(jsonPath("$.timeoutSeconds").value(300))
                 .andExpect(jsonPath("$.maxToolCalls").value(0));

@@ -99,6 +99,11 @@ class TugaDraftsTest {
         public List<McpToolUse> mcpToolUses() {
             return List.of();
         }
+
+        @Override
+        public List<StorageUse> storageUses() {
+            return List.of();
+        }
     };
 
     private final TugaDrafts drafts = new TugaDrafts(settings, tuga, providers, agents, limits(), guardrails(),

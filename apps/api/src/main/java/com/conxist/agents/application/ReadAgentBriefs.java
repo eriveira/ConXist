@@ -16,6 +16,7 @@ import com.conxist.agents.domain.AgentDefinition;
 import com.conxist.agents.domain.AgentStatus;
 import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.McpToolPick;
+import com.conxist.agents.domain.StorageAccess;
 import com.conxist.agents.domain.Skill;
 
 /**
@@ -83,6 +84,27 @@ public final class ReadAgentBriefs implements AgentBriefs {
         return List.copyOf(uses);
     }
 
+    @Override
+    public List<StorageUse> storageUses() {
+        UUID workspaceId = book.workspaceId();
+        List<StorageUse> uses = new ArrayList<>();
+        for (Agent agent : book.agents().findAll(workspaceId)) {
+            StorageAccess live = agent.publishedVersion() > 0 ? book.agents()
+                    .version(workspaceId, agent.id(), agent.publishedVersion())
+                    .map(version -> version.definition().storage()).orElse(StorageAccess.NONE) : StorageAccess.NONE;
+            add(uses, agent, agent.draft().storage(), "DRAFT");
+            add(uses, agent, live, "LIVE");
+        }
+        return List.copyOf(uses);
+    }
+
+    private static void add(List<StorageUse> uses, Agent agent, StorageAccess access, String where) {
+        if (!access.equals(StorageAccess.NONE)) {
+            uses.add(new StorageUse(agent.id(), agent.draft().name(), where, agent.status() == AgentStatus.ARCHIVED,
+                    access.tools(), access.read(), access.write()));
+        }
+    }
+
     private AgentBrief brief(Agent agent) {
         AgentDefinition draft = agent.draft();
         Optional<AgentModel> model = Optional.ofNullable(draft.model());
@@ -97,6 +119,7 @@ public final class ReadAgentBriefs implements AgentBriefs {
                 model.map(AgentModel::provider).orElse(null), model.map(AgentModel::model).orElse(null),
                 model.map(m -> m.effort().name()).orElse(null), followed, book.problems(draft),
                 agent.status() == AgentStatus.ARCHIVED,
-                draft.mcpTools().stream().map(pick -> new AgentBrief.McpTool(pick.serverId(), pick.tool())).toList());
+                draft.mcpTools().stream().map(pick -> new AgentBrief.McpTool(pick.serverId(), pick.tool())).toList(),
+                new AgentBrief.Storage(draft.storage().tools(), draft.storage().read(), draft.storage().write()));
     }
 }
