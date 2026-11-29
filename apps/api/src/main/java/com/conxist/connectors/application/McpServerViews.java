@@ -12,9 +12,19 @@ import com.conxist.connectors.domain.McpTool;
 public final class McpServerViews {
 
     private final AgentBriefs agents;
+    private final McpCatalogue catalogue;
 
-    public McpServerViews(AgentBriefs agents) {
+    public McpServerViews(AgentBriefs agents, McpCatalogue catalogue) {
         this.agents = agents;
+        this.catalogue = catalogue;
+    }
+
+    /** The supported servers, each with the workspace's server at its address when it was added. */
+    McpViews.CatalogueView catalogue(List<McpServer> added) {
+        return new McpViews.CatalogueView(catalogue.all().stream().map(supported -> new McpViews.SupportedView(
+                supported.id(), supported.name(), supported.group().name(), supported.address(),
+                added.stream().filter(server -> supported.isAt(server.address())).map(McpServer::id).findFirst()
+                        .orElse(null))).toList(), catalogue.ownServers());
     }
 
     /** The current workspace's agents' uses of MCP tools, by server and tool. */
@@ -35,7 +45,8 @@ public final class McpServerViews {
         return new McpViews.ServerView(server.id(), server.name(), server.address(), server.auth(), server.shownIcon(),
                 server.logo() == null ? null : new McpViews.LogoView(server.logo().address(), server.logo().fetchedAt()),
                 server.status(), server.tools().stream().map(tool -> tool(tool, uses.getOrDefault(tool.name(),
-                        List.of()))).toList(), server.addedAt(), server.checkedAt());
+                        List.of()))).toList(), server.addedAt(), server.checkedAt(),
+                catalogue.at(server.address()).map(supported -> supported.id()).orElse(null));
     }
 
     McpViews.ConnectionView connection(McpConnections.Connection connection) {

@@ -14,8 +14,8 @@ type ListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'
 type Notice = { kind: 'added' | 'removed'; name: string } | null;
 
 /**
- * Settings › Integrations (ADR 0027): the APIs this workspace added, any API by its address and sign-in, and one API's
- * page at #/settings/integrations/{id}.
+ * Settings › Integrations (ADR 0027): the APIs this workspace added, and one API's page at
+ * #/settings/integrations/{id}. Adding any API by its address is on hold (ADR 0029); APIs added before keep working.
  */
 export function IntegrationsSection() {
   const t = useT();
@@ -24,6 +24,9 @@ export function IntegrationsSection() {
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [newToolFor, setNewToolFor] = useState<string | null>(null);
+  // Adding an API by its address is on hold (ADR 0029): Add shows only when the API allows it.
+  const [ownApis, setOwnApis] = useState(false);
+  useEffect(() => { api.supportedMcps().then((catalogue) => setOwnApis(catalogue.ownServers), () => setOwnApis(false)); }, []);
   const card = useRef<HTMLDivElement>(null);
 
   // After Add or Remove the button that opened the dialog is gone: focus goes to the new row, or to the heading.
@@ -70,7 +73,7 @@ export function IntegrationsSection() {
     setNotice({ kind: 'added', name: integration.name });
   }
 
-  const add = (
+  const add = ownApis && (
     <button type="button" className="btn primary sm" onClick={() => { setNotice(null); setAdding(true); }}>
       <Icon name="plus" size={16} /> {t('api.add')}
     </button>
@@ -93,8 +96,8 @@ export function IntegrationsSection() {
       {state.status === 'ready' && integrations.length === 0 && (
         <div className="topics-empty">
           <h3>{t('api.empty.title')}</h3>
-          <p>{t('api.empty.body')}</p>
-          <p className="mcp-empty-add">{add}</p>
+          <p>{t(ownApis ? 'api.empty.body' : 'api.empty.onHold')}</p>
+          {add && <p className="mcp-empty-add">{add}</p>}
         </div>
       )}
       {integrations.length > 0 && (

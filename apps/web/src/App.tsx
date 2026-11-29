@@ -11,6 +11,7 @@ import { THEMES, type Theme } from './features/shell/AccountMenu';
 import { HomePage } from './features/shell/HomePage';
 import { useRoute } from './features/shell/useRoute';
 import { SourcePage } from './features/source/SourcePage';
+import { McpSourcePage } from './features/sources/McpSourcePage';
 import { SourcesPage } from './features/sources/SourcesPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { TugaChat } from './features/tuga/TugaChat';
@@ -94,7 +95,8 @@ function Workspaces(settings: SettingsProps) {
         {page === 'home' && <HomePage />}
         {page === 'sources' && (sourceRoute.page === 'source'
           ? <SourcePage key={sourceRoute.sourceId} sourceId={sourceRoute.sourceId} />
-          : <SourcesPage />)}
+          : sourceRoute.page === 'mcp' ? <McpSourcePage key={sourceRoute.serverId} serverId={sourceRoute.serverId} />
+            : <SourcesPage />)}
         {(page === 'agents' || page === 'skills') && <AgentsArea route={agentsRoute} />}
         {page === 'settings' && (
           <SettingsPage workspace={state.current} onSaved={updated} canDelete={state.workspaces.length > 1}

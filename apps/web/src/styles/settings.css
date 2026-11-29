@@ -285,3 +285,12 @@
   .api-inputs td.allow[data-label]::before { display: inline; margin: 0; order: 2; }
 }
 .api-left-out .mono, .api-path .mono, .api-try-field .mono { font-family: var(--cx-font-mono); overflow-wrap: anywhere; }
+
+/* The Add list of supported MCP servers (ADR 0029). */
+.mcp-pick-group { margin-top: 6px; }
+.mcp-pick-label { margin: 0 0 8px; font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--cx-fg-muted); }
+.mcp-pick { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 10px; }
+.mcp-pick-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 12px 14px; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); background: var(--cx-surface); color: var(--cx-fg); text-align: left; text-decoration: none; font: inherit; cursor: pointer; }
+.mcp-pick-row:hover { border-color: var(--cx-action); }
+.mcp-pick-row:focus-visible { outline: 3px solid var(--cx-action); outline-offset: 2px; }
+.mcp-pick-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

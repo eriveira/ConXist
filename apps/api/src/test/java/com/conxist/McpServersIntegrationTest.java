@@ -37,7 +37,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** MCP servers end to end (ADR 0017): a real PostgreSQL, the real HTTP gateway, and fake MCP servers on localhost. */
-@SpringBootTest
+@SpringBootTest(properties = "conxist.connectors.own-servers=true")
 @AutoConfigureMockMvc
 @Import({PostgresContainerConfiguration.class, FakePlaudConfiguration.class})
 class McpServersIntegrationTest {

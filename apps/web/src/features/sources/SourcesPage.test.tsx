@@ -18,6 +18,7 @@ function workspace(routes: Parameters<typeof stubApi>[0] = {}, connection: objec
     'GET /api/recorders/plaud/connections': () => ({ body: [connection] }),
     'GET /api/sources/s1/documents': () => ({ body: [{}, {}, {}] }),
     'GET /api/sources/p1/documents': () => ({ body: [{}, {}] }),
+    'GET /api/mcps': () => ({ body: [] }),
     ...routes,
   });
 }
@@ -32,7 +33,7 @@ describe('SourcesPage', () => {
     render(<SourcesPage />);
 
     await screen.findByRole('heading', { name: 'Team meetings' });
-    const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent);
+    const titles = screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     expect(titles).toEqual(['Product specs', 'Team meetings']);
     expect(card('Product specs')).toHaveTextContent('3 documents');
     const plaud = card('Team meetings');

@@ -12,6 +12,8 @@ import org.springframework.validation.annotation.Validated;
  * @param redirectUri   where a server's sign-in page sends the person back: this API's callback, on this machine
  * @param allowLoopback lets plain http on this computer through; only tests and the local fake turn it on
  * @param faviconService asks a public favicon service, with the host name only, for a server whose site has no icon
+ * @param plaudAddress  Plaud's MCP server, the first server ConXist supports with its own view (ADR 0029)
+ * @param ownServers    lets a person add any MCP server or API by its address (ADR 0017, ADR 0027); off since ADR 0029
  */
 @Validated
 @ConfigurationProperties("conxist.connectors")
@@ -20,5 +22,7 @@ public record ConnectorsProperties(
         boolean allowLoopback,
         boolean faviconService,
         @NotNull Duration connectTimeout,
-        @NotNull Duration readTimeout) {
+        @NotNull Duration readTimeout,
+        @NotNull URI plaudAddress,
+        boolean ownServers) {
 }

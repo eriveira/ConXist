@@ -48,6 +48,7 @@ describe('Settings › Integrations', () => {
   it('adds any API by its address and key, imports its description, and adds the ticked tools', async () => {
     let refused = true;
     const calls = stubApi({
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
       'GET /api/integrations': () => ({ body: [] }),
       'POST /api/integrations': () => (refused
         ? { status: 422, body: { code: 'integration.sign-in-refused', detail: 'The API refused the sign-in (HTTP 401).' } }
@@ -64,7 +65,7 @@ describe('Settings › Integrations', () => {
     const { container } = open('#/settings/integrations');
 
     expect(await screen.findByRole('heading', { name: 'No APIs yet' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Add API' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add API' }));
     const dialog = screen.getByRole('dialog', { name: 'Add API' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Enter the API’s address.');
@@ -117,6 +118,19 @@ describe('Settings › Integrations', () => {
     });
     expect(screen.getByText(/api.northwind.test\/v1 · API key ending a9F2 · 3 of 4 tools allowed · No agents use it yet/))
       .toBeInTheDocument();
+  });
+
+  it('offers no Add while adding an API by its address is on hold', async () => {
+    stubApi({
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: false } }),
+      'GET /api/integrations': () => ({ body: [] }),
+    });
+    const { container } = open('#/settings/integrations');
+
+    expect(await screen.findByRole('heading', { name: 'No APIs yet' })).toBeInTheDocument();
+    expect(screen.getByText(/doesn’t connect to APIs by their address for now/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add API' })).not.toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
   });
 
   it('shows an API’s page, writes a tool by hand, tries it, and keeps a tool agents use', async () => {

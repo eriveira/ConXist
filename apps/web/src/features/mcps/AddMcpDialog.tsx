@@ -5,10 +5,12 @@ import { Icon } from '../../components/Icon';
 import { Stepper } from '../../components/Stepper';
 import {
   addressProblem, hostOf, MAX_MCP_NAME, type McpConnection, type McpServer, type McpTool, readTools,
+  type SupportedServer,
 } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
 import { problemMessage, problemText } from '../../i18n/problems';
 import { McpLogo, McpToolTable } from './McpParts';
+import { McpPickList } from './McpPickList';
 
 /** How often the dialog asks whether the person finished on the server's sign-in page. */
 export const MCP_SIGN_IN_POLL_MS = 1_500;
@@ -16,6 +18,7 @@ export const MCP_SIGN_IN_POLL_MS = 1_500;
 const MAX_POLL_FAILURES = 5;
 
 type Step =
+  | { kind: 'pick' }
   | { kind: 'address' }
   | { kind: 'checking' }
   | { kind: 'failed' }
@@ -24,9 +27,10 @@ type Step =
   | { kind: 'tools'; connection: McpConnection };
 
 /**
- * Adds an MCP server by its address, or signs an added one in again ({@code server}). ConXist checks the address and
- * finds how to sign in: the server's own sign-in page in a new window, a token, or nothing. Then the person ticks the
- * read tools agents may use; they come ticked.
+ * Adds an MCP server from the list ConXist supports (ADR 0029), or signs an added one in again ({@code server}).
+ * ConXist knows each listed server's address and finds how to sign in: the server's own sign-in page in a new window,
+ * a token, or nothing. Then the person ticks the read tools agents may use; they come ticked. Adding any server by its
+ * address is on hold: the list offers it only when the API allows it.
  */
 export function AddMcpDialog({ server, onClose, onAdded }: {
   server?: McpServer; onClose: () => void; onAdded: (server: McpServer) => void;
@@ -36,12 +40,14 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
   const [token, setToken] = useState('');
   const [name, setName] = useState('');
   const [allowed, setAllowed] = useState<Set<string>>(new Set());
-  const [step, setStep] = useState<Step>(server ? { kind: 'checking' } : { kind: 'address' });
+  const [step, setStep] = useState<Step>(server ? { kind: 'checking' } : { kind: 'pick' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   const ids = { address: useId(), token: useId(), name: useId(), help: useId(), error: useId() };
-  const host = hostOf(server?.address ?? address.trim());
+  const [listed, setListed] = useState<string | null>(null);
+  // A server from the list goes by its name; one added by its address, by its host.
+  const host = listed ?? server?.name ?? hostOf(server?.address ?? address.trim());
 
   async function ready(connection: McpConnection) {
     if (server) {
@@ -69,12 +75,12 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
     }
   }
 
-  async function connect(withToken: string | null, back: Step) {
+  async function connect(withToken: string | null, back: Step, to: string = address) {
     setBusy(true);
     setError(null);
     setStep({ kind: 'checking' });
     try {
-      const start = server ? { serverId: server.id } : { address: address.trim() };
+      const start = server ? { serverId: server.id } : { address: to.trim() };
       answered(await api.startMcpConnection(withToken ? { ...start, token: withToken } : start), back);
     } catch (problem) {
       setError(problemMessage(problem, t));
@@ -82,6 +88,12 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
     } finally {
       setBusy(false);
     }
+  }
+
+  function pick(supported: SupportedServer) {
+    setAddress(supported.address);
+    setListed(supported.name);
+    void connect(null, { kind: 'pick' }, supported.address);
   }
 
   // Signing an added server in again starts at once: its address is known.
@@ -117,7 +129,7 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
           stopped = true;
           window.clearInterval(timer);
           setError(problemMessage(problem, t));
-          setStep(server ? { kind: 'failed' } : { kind: 'address' });
+          setStep(server ? { kind: 'failed' } : { kind: 'pick' });
         }
       });
     }, MCP_SIGN_IN_POLL_MS);
@@ -174,7 +186,7 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
 
   const back = !server && (
     <button type="button" className="btn ghost" disabled={busy}
-      onClick={() => { setError(null); setStep({ kind: 'address' }); }}>
+      onClick={() => { setError(null); setStep({ kind: 'pick' }); }}>
       {t('dialog.backStep')}
     </button>
   );
@@ -184,7 +196,18 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
   let body;
   let footer;
 
-  if (step.kind === 'address') {
+  if (step.kind === 'pick') {
+    body = (
+      <McpPickList alert={alert} onPick={pick} onClose={onClose}
+        onOwn={() => { setError(null); setListed(null); setStep({ kind: 'address' }); }} />
+    );
+    footer = (
+      <>
+        <span className="grow" />
+        <button type="button" className="btn" onClick={onClose}>{t('dialog.cancel')}</button>
+      </>
+    );
+  } else if (step.kind === 'address') {
     body = (
       <form id={formId} className="m-body" onSubmit={(event) => void submitAddress(event)} noValidate>
         <h3>{t('mcp.dialog.title')}</h3>
@@ -340,7 +363,7 @@ export function AddMcpDialog({ server, onClose, onAdded }: {
         <button type="button" className="btn" onClick={onClose} disabled={busy}>{t('dialog.cancel')}</button>
         {connection.tools.length === 0 ? (
           <button type="button" className="btn primary" disabled={busy}
-            onClick={() => void connect(null, { kind: 'address' })}>{t('settings.retry')}</button>
+            onClick={() => void connect(null, { kind: 'pick' })}>{t('settings.retry')}</button>
         ) : (
           <button type="button" className="btn primary" disabled={busy || allowed.size === 0 || !nameOk}
             onClick={() => void finish(connection)}>

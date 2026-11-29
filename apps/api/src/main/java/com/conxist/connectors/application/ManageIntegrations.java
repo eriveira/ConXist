@@ -42,9 +42,11 @@ public final class ManageIntegrations {
     private final IntegrationViews views;
     private final CurrentWorkspace workspace;
     private final Clock clock;
+    private final boolean ownApis;
 
+    /** @param ownApis whether a person may add an API by its address (ADR 0027; on hold since ADR 0029) */
     public ManageIntegrations(IntegrationRepository integrations, ApiGateway gateway, ApiDescriptions descriptions,
-            IntegrationViews views, CurrentWorkspace workspace, Clock clock) {
+            IntegrationViews views, CurrentWorkspace workspace, Clock clock, boolean ownApis) {
         this.integrations = integrations;
         this.gateway = gateway;
         this.connections = new ApiConnections(gateway);
@@ -52,6 +54,7 @@ public final class ManageIntegrations {
         this.views = views;
         this.workspace = workspace;
         this.clock = clock;
+        this.ownApis = ownApis;
     }
 
     /**
@@ -76,6 +79,9 @@ public final class ManageIntegrations {
 
     /** Checks the sign-in with the API, then saves it with no tools yet. */
     public IntegrationViews.IntegrationView add(Connection connection) {
+        if (!ownApis) {
+            throw new InvalidIntegration("not-supported", "ConXist connects only to the APIs in its list for now.");
+        }
         UUID workspaceId = workspace.id();
         URI address = connections.guarded(connection.address(), "address");
         String secret = ApiConnections.secret(connection, null);
@@ -96,6 +102,11 @@ public final class ManageIntegrations {
     /** Checks a changed connection with the API, then saves it; its tools stay. */
     public IntegrationViews.IntegrationView edit(UUID integrationId, Connection connection) {
         Integration integration = load(integrationId);
+        if (!ownApis && !integration.address().toString().equals(String.valueOf(connection.address()).strip())) {
+            // While adding an API is on hold (ADR 0029), one added before keeps its address: a new one would add an
+            // API through the back door.
+            throw new InvalidIntegration("not-supported", "ConXist connects only to the APIs in its list for now.");
+        }
         URI address = connections.guarded(connection.address(), "address");
         // The stored secret goes only to the address it was given for: another one, or a new kind of sign-in, needs it
         // typed again.

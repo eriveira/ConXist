@@ -36,7 +36,7 @@ import org.springframework.test.web.servlet.ResultActions;
  * Custom API integrations (ADR 0027) end to end: a real PostgreSQL, the real HTTP adapter and OpenAPI reader, and a
  * fake API on this computer.
  */
-@SpringBootTest
+@SpringBootTest(properties = "conxist.connectors.own-servers=true")
 @AutoConfigureMockMvc
 @Import({PostgresContainerConfiguration.class, FakePlaudConfiguration.class})
 class IntegrationsIntegrationTest {

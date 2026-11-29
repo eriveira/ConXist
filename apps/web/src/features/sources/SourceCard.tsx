@@ -38,7 +38,7 @@ export function SourceCard(props: SourceCardProps) {
         <span className="nico"><Icon name={recorder ? 'mic' : 'upload'} /></span>
         <div className="ntext">
           <div className="ncat">{label}</div>
-          <h2 className="ntitle">{source.name}</h2>
+          <h3 className="ntitle">{source.name}</h3>
           {subtitle && <div className="nsub">{subtitle}</div>}
         </div>
       </div>

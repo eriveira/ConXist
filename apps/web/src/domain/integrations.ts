@@ -208,6 +208,7 @@ export function asToolServer(integration: Integration): McpServer & { kind: 'api
     tools: integration.tools.map(asMcpTool),
     addedAt: integration.addedAt,
     checkedAt: integration.checkedAt,
+    view: null,
     kind: 'api',
   };
 }

@@ -12,3 +12,8 @@ export function problemText(code: string, t: Translate): string {
   const key = `api.${code}` as MessageKey;
   return key in MESSAGES.en ? t(key) : t('error.generic');
 }
+
+/** The text for a key built from data the API sends, such as a server's view; {@code fallback} when the app has none. */
+export function knownText(key: string, fallback: MessageKey, t: Translate): string {
+  return key in MESSAGES.en ? t(key as MessageKey) : t(fallback);
+}

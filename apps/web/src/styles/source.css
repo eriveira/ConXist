@@ -79,6 +79,8 @@ table.history { width: 100%; border-collapse: collapse; font-size: 14px; }
 .plain { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; }
 .psummary { background: var(--cx-surface); border-radius: var(--cx-radius-sm); padding: 12px 14px; font-size: 14px; }
 .psummary + .psummary { margin-top: 8px; }
+.pnote-title { font-size: 13px; font-weight: 600; margin: 12px 0 6px; color: var(--cx-fg-muted); }
+.pnote-title:first-child { margin-top: 0; }
 .speakers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .spk { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-pill); padding: 3px 12px; font-size: 13px; font-weight: 600; }
 .thead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; margin-bottom: 8px; }
@@ -137,3 +139,19 @@ mark { background: var(--cx-warn-bg); color: var(--cx-fg); border-radius: var(--
   .tline textarea { grid-column: 1; }
   .editbar { padding-left: 16px; padding-right: 16px; }
 }
+
+/* Sources' two groups, and MCP servers' views (ADR 0029). */
+.more-row { display: flex; justify-content: center; margin: 12px 0; }
+.src-group { margin-top: 22px; }
+.src-group-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
+.src-group-h h2 { margin: 0; font-size: 20px; }
+.src-group-h p { margin: 0; color: var(--cx-fg-muted); font-size: 14.5px; }
+.src-live-empty { color: var(--cx-fg-muted); margin: 0; }
+/* Plaud's view (ADR 0029): the list beside the open meeting; below it on narrow screens. */
+.plaud-split { display: grid; gap: 20px; align-items: start; margin-top: 12px; }
+@media (min-width: 900px) { .plaud-split { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); } }
+.plaud-list .list { margin: 0; }
+.plaud-meeting { background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); padding: 20px; min-width: 0; }
+.plaud-meeting h2 { margin: 0 0 4px; font-size: 20px; overflow-wrap: anywhere; }
+.plaud-meeting .tabs { margin-top: 12px; }
+.plaud-tab { padding-top: 16px; }

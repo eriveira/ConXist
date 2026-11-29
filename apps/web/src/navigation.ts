@@ -1,18 +1,29 @@
 import { useEffect, useState } from 'react';
 import { useNotice } from './components/useNotice';
 
-/** The page the address shows: the Sources page, or one source's page at #/sources/{id}. */
-export type Route = { page: 'sources' } | { page: 'source'; sourceId: string };
+/**
+ * The page the address shows: the Sources page, one stored source's page at #/sources/{id}, or an MCP server's view at
+ * #/sources/mcp/{id} (ADR 0029).
+ */
+export type Route = { page: 'sources' } | { page: 'source'; sourceId: string } | { page: 'mcp'; serverId: string };
 
 const SOURCE = /^#\/sources\/([0-9a-fA-F-]{36})$/;
+const MCP_SOURCE = /^#\/sources\/mcp\/([0-9a-fA-F-]{36})$/;
 
 export function routeOf(hash: string): Route {
+  const mcp = MCP_SOURCE.exec(hash);
+  if (mcp) return { page: 'mcp', serverId: mcp[1] };
   const source = SOURCE.exec(hash);
   return source ? { page: 'source', sourceId: source[1] } : { page: 'sources' };
 }
 
 export function sourceHref(sourceId: string): string {
   return `#/sources/${sourceId}`;
+}
+
+/** An MCP server's view in Sources. */
+export function mcpSourceHref(serverId: string): string {
+  return `#/sources/mcp/${serverId}`;
 }
 
 export const SOURCES_HREF = '#/sources';

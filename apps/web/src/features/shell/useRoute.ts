@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
-export const PAGES = ['home', 'agents', 'skills'] as const;
+export const PAGES = ['home', 'agents', 'skills', 'sources'] as const;
 export type Page = (typeof PAGES)[number];
 /**
- * The pages in the address: the menu's, Settings (opened from the workspace menu), and Sources, which the menu leaves
- * out until it is ready to use (owner, 2026-11-27) but whose address still opens it.
+ * The pages in the address: the menu's, and Settings (opened from the workspace menu). Sources is back in the menu
+ * since it shows every source the workspace reads, MCP servers too (ADR 0029).
  */
-export const ROUTES = [...PAGES, 'settings', 'sources'] as const;
+export const ROUTES = [...PAGES, 'settings'] as const;
 export type RoutePage = (typeof ROUTES)[number];
 
 /** Home is empty for now, so the app opens on Agents until Home shows something. */

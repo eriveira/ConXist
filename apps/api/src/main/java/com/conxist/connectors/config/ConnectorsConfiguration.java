@@ -2,26 +2,31 @@ package com.conxist.connectors.config;
 
 import java.net.http.HttpClient;
 import java.time.Clock;
+import java.util.List;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.agents.AgentMcpTools;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.adapter.api.HttpApiGateway;
 import com.conxist.connectors.adapter.mcp.HttpMcpGateway;
 import com.conxist.connectors.adapter.openapi.OpenApiReader;
+import com.conxist.connectors.adapter.plaud.JacksonPlaudAnswers;
 import com.conxist.connectors.application.AllowedMcpTools;
 import com.conxist.connectors.application.ApiDescriptions;
 import com.conxist.connectors.application.ApiGateway;
+import com.conxist.connectors.application.BrowsePlaud;
 import com.conxist.connectors.application.CallMcpTools;
 import com.conxist.connectors.application.ConnectMcpServer;
 import com.conxist.connectors.application.IntegrationRepository;
 import com.conxist.connectors.application.IntegrationViews;
 import com.conxist.connectors.application.ManageIntegrations;
 import com.conxist.connectors.application.ManageMcpServers;
+import com.conxist.connectors.application.McpCatalogue;
 import com.conxist.connectors.application.McpConnections;
 import com.conxist.connectors.application.McpCredentials;
 import com.conxist.connectors.application.McpGateway;
 import com.conxist.connectors.application.McpServerRepository;
 import com.conxist.connectors.application.McpServerViews;
+import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.CurrentWorkspace;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -66,8 +71,24 @@ class ConnectorsConfiguration {
 
     @Bean
     ManageIntegrations manageIntegrations(IntegrationRepository integrations, ApiGateway gateway,
-            ApiDescriptions descriptions, IntegrationViews views, CurrentWorkspace workspace, Clock clock) {
-        return new ManageIntegrations(integrations, gateway, descriptions, views, workspace, clock);
+            ApiDescriptions descriptions, IntegrationViews views, CurrentWorkspace workspace, Clock clock,
+            ConnectorsProperties properties) {
+        return new ManageIntegrations(integrations, gateway, descriptions, views, workspace, clock,
+                properties.ownServers());
+    }
+
+    /** The servers a person adds from the list, each with its own view in Sources (ADR 0029). */
+    @Bean
+    McpCatalogue mcpCatalogue(ConnectorsProperties properties) {
+        return new McpCatalogue(List.of(new SupportedServer(BrowsePlaud.VIEW, "Plaud",
+                SupportedServer.Group.SOURCES,
+                properties.plaudAddress())), properties.ownServers());
+    }
+
+    @Bean
+    BrowsePlaud browsePlaud(McpServerRepository servers, McpCatalogue catalogue, McpToolbox toolbox,
+            CurrentWorkspace workspace) {
+        return new BrowsePlaud(servers, catalogue, toolbox, new JacksonPlaudAnswers(), workspace);
     }
 
     @Bean
@@ -81,14 +102,14 @@ class ConnectorsConfiguration {
     }
 
     @Bean
-    McpServerViews mcpServerViews(AgentBriefs agents) {
-        return new McpServerViews(agents);
+    McpServerViews mcpServerViews(AgentBriefs agents, McpCatalogue catalogue) {
+        return new McpServerViews(agents, catalogue);
     }
 
     @Bean
     ConnectMcpServer connectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, CurrentWorkspace workspace) {
-        return new ConnectMcpServer(gateway, connections, servers, views, workspace);
+            McpServerViews views, McpCatalogue catalogue, CurrentWorkspace workspace) {
+        return new ConnectMcpServer(gateway, connections, servers, views, catalogue, workspace);
     }
 
     @Bean

@@ -44,14 +44,14 @@ Sources page does not show it for now, owner decision 2026-11-17).
 - `apps/web/`: the web app (the Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
   free of React; screens live in `features`.
 
-## Current state (2026-11-28)
+## Current state (2026-11-29)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
 - Capture has file upload and personal Plaud accounts (preview: "Sign in with Plaud" through Plaud's MCP
   OAuth sign-in, waiting on Plaud to confirm outside apps may use it; see
-  `docs/adr/0005-plaud-sign-in.md`) on the Sources page, which is out of the menu for now (ADR 0022: it still answers
-  at `#/sources`, nothing links to it). Connecting Plaud lists the
+  `docs/adr/0005-plaud-sign-in.md`) on the Sources page, back in the menu (ADR 0029): what ConXist keeps a copy of,
+  and apart, the MCP servers it reads live, each with its own view when ConXist has one. Connecting Plaud lists the
   newest recordings to pick from (up to 500) and can follow new ones. Each source has its own page
   (`#/sources/{id}`): its meetings, each transcript, and an import history kept 90 days; a meeting can be deleted and is then not imported again (ADR 0006, ADR 0008), and corrected in ConXist (title, speaker names, lines) with the original kept to restore (ADR 0009). The Add menu lists only what can be
   added, so it goes straight to Capture. Plaud Team workspaces (ADR 0003) are on hold: the API code stays,
@@ -59,7 +59,7 @@ Sources page does not show it for now, owner decision 2026-11-17).
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
-  Home (empty for now), Agents, Skills; the app opens on Agents. Flow, Knowledge, Memories and Sources
+  Home (empty for now), Agents, Skills, Sources; the app opens on Agents. Flow, Knowledge and Memories
   come back when they work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
   deletes its rows through the platform port `WorkspaceData`, in one transaction).
@@ -96,16 +96,18 @@ Sources page does not show it for now, owner decision 2026-11-17).
   call may send, 200 to 4,000).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`
   lists the ones a new workspace allows. A model an agent runs on, or new agents start on, stays allowed.
-- MCPs (ADR 0017, owner 2026-11-27): a `connectors` module and Settings › MCPs. Add any MCP server by its https
-  address; ConXist finds the sign-in (the server's OAuth sign-in, else a pasted token, else public), shows its logo
+- MCPs (ADR 0017, owner 2026-11-27; ADR 0029, owner 2026-11-29): a `connectors` module and Settings › MCPs. Add
+  opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view in Sources; adding any
+  server or API by its address is on hold (`conxist.connectors.own-servers`, off; the code stays, servers added before
+  keep working). ConXist finds the sign-in (the server's OAuth sign-in, else a pasted token, else public), shows its logo
   (else the icon its site links, else a public favicon service by host name; or one the person sets by its image address, fetched once and kept,
   V24; ADR 0022) and tools, and the workspace ticks the tools agents may use. Read tools
   (`readOnlyHint`) come ticked; tools that change things start unticked and ask first (ADR 0022). An agent's
   Tools section lists them by server, and test runs call them, results as data. A tool or server agents use cannot
   be unticked or removed. `mvn spring-boot:test-run` runs three fake MCP servers (OAuth, token `mcp-fake-token`,
   public).
-- Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021): Settings ›
-  Integrations, in the `connectors` module (table `integrations`, V28). Any API: an https address and a sign-in (none,
+- Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021; adding one is on
+  hold since ADR 0029, so the app offers no Add): Settings › Integrations, in the `connectors` module (table `integrations`, V28). Any API: an https address and a sign-in (none,
   an API key in a header or the query, a bearer token, or Basic), checked with one GET before it is saved and sealed
   per workspace (only its last 4 characters show; OAuth later). Its tools come from an OpenAPI 3 or Swagger 2
   description (by address or file, JSON or YAML, up to 2 MB; what ConXist can't call is listed as left out) or are
@@ -121,6 +123,9 @@ Sources page does not show it for now, owner decision 2026-11-17).
   place. Agents' and skills' instructions use one as `{{name}}`; a run puts the value in its place, and a name the
   workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
+- Plaud's view (ADR 0029): `#/sources/mcp/{id}` lists the meetings of a Plaud MCP server by day and opens one's
+  summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
+  kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
 - Tuga (ADR 0028, owner 2026-11-28): ConXist's own assistant, a button in the corner of every page that opens a plain
   chat. It reads with ConXist's own read tools and the allowed GET tools of the workspace's APIs (no MCP server tools
   yet), never one that changes things, and answers in plain text ending with "From:". Nothing is kept: the app sends the chat so far
@@ -179,6 +184,8 @@ Sources page does not show it for now, owner decision 2026-11-17).
 
 - The app shows only what works: no "coming soon" items, menus or pages (owner, 2026-11-27). What is coming is
   described on the product page, marked "coming soon" there.
+- Only supported sources can be added, and each gets its own view; a source joins the list through a mock, the
+  owner's go, then the build (owner, 2026-11-29; ADR 0029).
 - Never merge, deploy or apply migrations without the owner's explicit go.
 - Do not start parallel agents or split worktrees without a human request.
 - Integration scope for Phase 1, set by the owner: Capture = meeting recorder

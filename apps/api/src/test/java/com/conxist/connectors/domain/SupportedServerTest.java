@@ -1,0 +1,35 @@
+package com.conxist.connectors.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.URI;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class SupportedServerTest {
+
+    private final SupportedServer plaud = new SupportedServer("plaud", "Plaud", SupportedServer.Group.SOURCES,
+            URI.create("https://mcp.plaud.ai/mcp"));
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://mcp.plaud.ai/mcp", "https://MCP.Plaud.AI/mcp", "https://mcp.plaud.ai/mcp/",
+            "https://mcp.plaud.ai:443/mcp", "HTTPS://mcp.plaud.ai/mcp"})
+    void the_same_server_written_another_way_is_still_it(String address) {
+        assertThat(plaud.isAt(URI.create(address))).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"https://mcp.plaud.ai.evil.test/mcp", "https://evil.test/mcp", "http://mcp.plaud.ai/mcp",
+            "https://mcp.plaud.ai:8443/mcp", "https://mcp.plaud.ai/other", "https://mcp.plaud.ai/mcp/extra",
+            "https://x@mcp.plaud.ai/mcp", "https://mcp.plaud.ai/mcp?a=b", "https://mcp.plaud.ai/mcp#top",
+            "https://mcp.plaud.ai./mcp"})
+    void any_other_address_is_not(String address) {
+        assertThat(plaud.isAt(URI.create(address))).isFalse();
+    }
+
+    @Test
+    void no_address_is_not_it() {
+        assertThat(plaud.isAt(null)).isFalse();
+    }
+}
