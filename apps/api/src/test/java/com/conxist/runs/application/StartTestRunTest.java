@@ -83,6 +83,11 @@ class StartTestRunTest {
         }
 
         @Override
+        public List<SkillChoice> skillChoices() {
+            return List.of();
+        }
+
+        @Override
         public List<McpToolUse> mcpToolUses() {
             return List.of();
         }

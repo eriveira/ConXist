@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { AgentSummary } from '../../domain/agents';
 import type { SkillSummary } from '../../domain/skills';
-import { stubApi } from '../../testing';
+import { DRAFTING_ON, stubApi } from '../../testing';
 import { SkillsPage } from './SkillsPage';
 
 const SUMMARY: SkillSummary = {
@@ -104,5 +104,30 @@ describe('SkillsPage', () => {
     await waitFor(() => expect(window.location.hash).toBe(`#/skills/${IMPORTED.id}`));
     expect(JSON.parse(String(calls.find((call) => call.key === 'POST /api/skills/import')?.init?.body)))
       .toEqual({ markdown: '---\nname: release-notes\n---\nGroup changes.' });
+  });
+
+  it('has Tuga draft a skill, shows it, and creates it as a draft', async () => {
+    const calls = api({
+      'GET /api/tuga/drafting': () => ({ body: DRAFTING_ON }),
+      'POST /api/tuga/drafting/skill': () => ({ body: { description: 'Use before filing a bug.', instructions: '1. Search open issues.' } }),
+      'POST /api/skills': () => ({ status: 201, body: { id: OURS.id, revision: 1, draft: { name: 'Find duplicates', description: '', instructions: '', needs: [] } } }),
+      [`PUT /api/skills/${OURS.id}/draft`]: () => ({ body: {} }),
+    });
+    render(<SkillsPage creating />);
+
+    const dialog = await screen.findByRole('dialog', { name: 'New skill' });
+    await userEvent.type(within(dialog).getByLabelText('Name'), 'Find duplicates');
+    await userEvent.type(await within(dialog).findByLabelText('What should it teach?'), 'Search for the same bug first.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Draft with Tuga' }));
+
+    const preview = await screen.findByRole('dialog', { name: 'New skill' });
+    expect(await within(preview).findByText('1. Search open issues.')).toBeVisible();
+    expect(await accessibilityViolations(preview)).toEqual([]);
+    await userEvent.click(within(preview).getByRole('button', { name: 'Create draft' }));
+
+    await waitFor(() => expect(window.location.hash).toBe(`#/skills/${OURS.id}`));
+    expect(JSON.parse(String(calls.find((call) => call.key === `PUT /api/skills/${OURS.id}/draft`)?.init?.body))).toEqual({
+      revision: 1, draft: { name: 'Find duplicates', description: 'Use before filing a bug.', instructions: '1. Search open issues.', needs: [] },
+    });
   });
 });
