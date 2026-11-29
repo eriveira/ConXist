@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { asToolServer, type Integration } from '../../domain/integrations';
 import { allowedTools, hostOf, type McpServer, serverUsers } from '../../domain/mcps';
+import type { StorageConnection } from '../../domain/storage';
 import { type Translate, useT } from '../../i18n/i18n';
 import { AGENTS_HREF, integrationHref, mcpHref, settingsHref, useMcpServerId } from '../../navigation';
 import { summary as apiSummary } from '../integrations/IntegrationsSection';
@@ -10,11 +11,13 @@ import { ErrorState, LoadingState, SettingsCard } from '../settings/SettingsPart
 import { AddMcpDialog } from './AddMcpDialog';
 import { type Connection, ConnectionsBoard } from './ConnectionsBoard';
 import { McpServerPage } from './McpServerPage';
+import { R2Dialog } from './R2Dialog';
+import { StorageCard } from './StorageCard';
 
 type ListState =
   | { status: 'loading' } | { status: 'error' }
-  | { status: 'ready'; servers: McpServer[]; apis: Integration[] };
-type Notice = { kind: 'added' | 'removed'; name: string } | null;
+  | { status: 'ready'; servers: McpServer[]; apis: Integration[]; storage: StorageConnection | null | 'error' };
+type Notice = { kind: 'added' | 'removed'; name: string } | { kind: 'stored'; place: string } | { kind: 'unstored' } | null;
 
 const byName = (a: McpServer, b: McpServer) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
@@ -27,14 +30,18 @@ export function McpsSection() {
   const serverId = useMcpServerId();
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [adding, setAdding] = useState(false);
+  const [storing, setStoring] = useState<'add' | 'card' | null>(null);
+  // The Add button, where focus goes back when a dialog opened from it closes.
+  const addButton = useRef<HTMLButtonElement>(null);
   const [notice, setNotice] = useState<Notice>(null);
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     try {
       // APIs show only when there are any; the board still works when they can't be read.
-      const [servers, apis] = await Promise.all([api.mcps(), api.integrations().catch(() => [] as Integration[])]);
-      setState({ status: 'ready', servers: servers.sort(byName), apis });
+      const [servers, apis, storage] = await Promise.all([api.mcps(), api.integrations().catch(() => [] as Integration[]),
+        api.storage().catch(() => 'error' as const)]);
+      setState({ status: 'ready', servers: servers.sort(byName), apis, storage: storage ?? null });
     } catch {
       setState({ status: 'error' });
     }
@@ -44,6 +51,8 @@ export function McpsSection() {
 
   const servers = state.status === 'ready' ? state.servers : [];
   const apis = state.status === 'ready' ? state.apis : [];
+  const loaded = state.status === 'ready' ? state.storage : null;
+  const storage = loaded === 'error' ? null : loaded;
 
   if (serverId) {
     return (
@@ -54,14 +63,21 @@ export function McpsSection() {
 
   function added(server: McpServer) {
     setAdding(false);
-    setState({ status: 'ready', apis, servers: [...servers.filter((other) => other.id !== server.id), server].sort(byName) });
+    setState({ status: 'ready', apis, storage, servers: [...servers.filter((other) => other.id !== server.id), server].sort(byName) });
     setNotice({ kind: 'added', name: server.name });
   }
 
   const changed = (server: McpServer) => {
     setNotice(null);
-    setState({ status: 'ready', apis, servers: servers.map((other) => (other.id === server.id ? server : other)) });
+    setState({ status: 'ready', apis, storage, servers: servers.map((other) => (other.id === server.id ? server : other)) });
   };
+  // Opened from the Add list, whose dialog is gone: focus goes back to Add. From the card, the dialog returns it there.
+  const closeStorage = () => {
+    const from = storing;
+    setStoring(null);
+    if (from === 'add') window.setTimeout(() => addButton.current?.focus(), 0);
+  };
+  const stored = (next: StorageConnection | null) => setState({ status: 'ready', apis, servers, storage: next });
   const connections: Connection[] = [
     ...servers.map((server) => ({ server, api: false, summary: summary(server, t), href: mcpHref(server.id) })),
     ...apis.map((integration) => ({ server: asToolServer(integration), api: true, summary: apiSummary(integration, t),
@@ -69,33 +85,52 @@ export function McpsSection() {
   ].sort((a, b) => byName(a.server, b.server));
 
   const add = (
-    <button type="button" className="btn primary sm" onClick={() => { setNotice(null); setAdding(true); }}>
+    <button ref={addButton} type="button" className="btn primary sm" onClick={() => { setNotice(null); setAdding(true); }}>
       <Icon name="plus" size={16} /> {t('mcp.add')}
     </button>
   );
 
   return (
     <SettingsCard id="settings-mcps" title={t('settings.mcps')} lead={t('mcp.lead')}
-      action={state.status === 'ready' && connections.length > 0 && add}>
+      action={state.status === 'ready' && (connections.length > 0 || storage || loaded === 'error') && add}>
       <p className="save-status" role="status">
         {notice && (
           <>
-            <Icon name="check" size={16} /> {t(notice.kind === 'added' ? 'mcp.added' : 'mcp.removed', { name: notice.name })}
+            <Icon name="check" size={16} />{' '}
+            {notice.kind === 'stored' ? t('storage.connected', { place: notice.place })
+              : notice.kind === 'unstored' ? t('storage.disconnected')
+                : t(notice.kind === 'added' ? 'mcp.added' : 'mcp.removed', { name: notice.name })}
             {notice.kind === 'added' && <> <a href={AGENTS_HREF}>{t('mcp.useInAgent')}</a></>}
           </>
         )}
       </p>
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorState onRetry={() => void load()} />}
-      {state.status === 'ready' && connections.length === 0 && (
+      {state.status === 'ready' && connections.length === 0 && !storage && loaded !== 'error' && (
         <div className="topics-empty">
           <h3>{t('mcp.empty.title')}</h3>
           <p>{t('mcp.empty.body')}</p>
           <p className="mcp-empty-add">{add}</p>
         </div>
       )}
-      {connections.length > 0 && <ConnectionsBoard connections={connections} onChanged={changed} />}
-      {adding && <AddMcpDialog onClose={() => setAdding(false)} onAdded={added} />}
+      {(connections.length > 0 || storage || loaded === 'error') && (
+        <ConnectionsBoard connections={connections} onChanged={changed}
+          storage={loaded === 'error' ? (
+            <li className="conn-col-empty" role="alert">{t('storage.col.error')}{' '}
+              <button type="button" className="link" onClick={() => void load()}>{t('settings.retry')}</button></li>
+          ) : storage && (
+            <StorageCard storage={storage} onSwitch={() => { setNotice(null); setStoring('card'); }} onChanged={stored}
+              onDisconnected={() => { stored(null); setNotice({ kind: 'unstored' }); addButton.current?.focus(); }} />
+          )} />
+      )}
+      {adding && (
+        <AddMcpDialog onClose={() => setAdding(false)} onAdded={added}
+          onStorage={() => { setAdding(false); setStoring('add'); }} />
+      )}
+      {storing && (
+        <R2Dialog current={storage} onClose={closeStorage}
+          onConnected={(next) => { closeStorage(); stored(next); setNotice({ kind: 'stored', place: next.place }); }} />
+      )}
     </SettingsCard>
   );
 }

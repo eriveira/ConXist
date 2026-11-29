@@ -1,3 +1,4 @@
+import type { R2Form, StorageConnection } from '../domain/storage';
 import type {
   CapturedDocument, DocumentView, PlaudSignIn, Provider, ProviderId, RecorderConnection, SignInStart, Source, SyncResult, SyncRun,
 } from '../domain/model';
@@ -173,6 +174,12 @@ export const api = {
     putJson<McpServer>(mcpPath(serverId), { name, allowedTools }),
   /** Gives the connection exactly these roles (ADR 0032). */
   setMcpRoles: (serverId: string, roles: ConnectionRole[]) => putJson<McpServer>(`${mcpPath(serverId)}/roles`, { roles }),
+  /** The workspace's storage, or undefined while it keeps files in ConXist (ADR 0033). */
+  storage: () => request<StorageConnection | undefined>('/api/storage'),
+  checkStorage: (form: R2Form) => postJson<void>('/api/storage/check', form),
+  connectStorage: (form: R2Form, replace: boolean) => putJson<StorageConnection>('/api/storage', { ...form, replace }),
+  testStorage: () => postJson<StorageConnection>('/api/storage/test', {}),
+  disconnectStorage: () => request<void>('/api/storage', { method: 'DELETE' }),
   checkMcp: (serverId: string) => postJson<McpCheck>(`${mcpPath(serverId)}/check`, {}),
   /** Fetches the image at this address once and shows it as the server's logo. */
   useMcpLogo: (serverId: string, address: string) => putJson<McpServer>(`${mcpPath(serverId)}/logo`, { address }),

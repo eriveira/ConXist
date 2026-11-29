@@ -10,6 +10,7 @@ import com.conxist.connectors.adapter.api.HttpApiGateway;
 import com.conxist.connectors.adapter.mcp.HttpMcpGateway;
 import com.conxist.connectors.adapter.openapi.OpenApiReader;
 import com.conxist.connectors.adapter.plaud.JacksonPlaudAnswers;
+import com.conxist.connectors.adapter.storage.R2ObjectStore;
 import com.conxist.connectors.application.AllowedMcpTools;
 import com.conxist.connectors.application.ApiDescriptions;
 import com.conxist.connectors.application.ApiGateway;
@@ -20,13 +21,16 @@ import com.conxist.connectors.application.IntegrationRepository;
 import com.conxist.connectors.application.IntegrationViews;
 import com.conxist.connectors.application.ManageIntegrations;
 import com.conxist.connectors.application.ManageMcpServers;
+import com.conxist.connectors.application.ManageStorage;
 import com.conxist.connectors.application.McpCatalogue;
 import com.conxist.connectors.application.McpConnections;
 import com.conxist.connectors.application.McpCredentials;
 import com.conxist.connectors.application.McpGateway;
 import com.conxist.connectors.application.McpServerRepository;
 import com.conxist.connectors.application.McpServerViews;
+import com.conxist.connectors.application.ObjectStore;
 import com.conxist.connectors.application.SetConnectionRoles;
+import com.conxist.connectors.application.StorageRepository;
 import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.CurrentWorkspace;
 import org.springframework.context.annotation.Bean;
@@ -139,5 +143,18 @@ class ConnectorsConfiguration {
             IntegrationRepository integrations, ApiGateway apis, McpCatalogue catalogue, CurrentWorkspace workspace,
             Clock clock) {
         return new CallMcpTools(servers, credentials, gateway, integrations, apis, catalogue, workspace, clock);
+    }
+
+    /** Cloudflare R2, where a workspace may keep its files (ADR 0033). */
+    @Bean
+    ObjectStore objectStore(ConnectorsProperties properties, Clock clock) {
+        return new R2ObjectStore(properties.r2Endpoint(), properties.connectTimeout(), properties.readTimeout(), clock);
+    }
+
+    /** Settings › Connections' storage, and where other modules keep files ({@code WorkspaceStorage}). */
+    @Bean
+    ManageStorage manageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace,
+            Clock clock) {
+        return new ManageStorage(connections, objects, workspace, clock);
     }
 }

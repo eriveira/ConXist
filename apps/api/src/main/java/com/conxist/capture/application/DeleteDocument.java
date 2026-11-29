@@ -46,7 +46,7 @@ public final class DeleteDocument {
     /** The document is already gone; a stored file left behind is logged, by ids, rather than failing the delete. */
     private void removeStoredFile(CapturedDocument document) {
         // An upload's key names its workspace and source; any other key is not this document's file to remove.
-        if (!document.originReference().startsWith(document.workspaceId() + "/" + document.sourceId() + "/")) {
+        if (!files.pathOf(document.originReference()).startsWith(document.workspaceId() + "/" + document.sourceId() + "/")) {
             log.log(System.Logger.Level.WARNING, "Deleted document {0} of source {1} had an unexpected file key",
                     document.id(), document.sourceId());
             return;

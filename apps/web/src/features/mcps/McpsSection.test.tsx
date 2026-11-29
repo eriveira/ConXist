@@ -42,7 +42,7 @@ describe('Settings › Connections', () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
     stubApi({
-      'GET /api/mcps': () => ({ body: [SERVER, plaud] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER, plaud] }),
       'GET /api/integrations': () => ({ body: [{ id: 'i1', name: 'Northwind CRM', address: 'https://api.northwind.test/v1',
         auth: { kind: 'NONE' }, icon: null, logo: null, status: 'WORKS', tools: [], addedAt: '', checkedAt: '' }] }),
     });
@@ -65,7 +65,7 @@ describe('Settings › Connections', () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       tools: [tool('list_files', true, true)], roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
     const calls = stubApi({
-      'GET /api/mcps': () => ({ body: [plaud] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [plaud] }),
       [`PUT /api/mcps/${plaud.id}/roles`]: (init) => ({ body: { ...plaud, ...(JSON.parse(String(init?.body)) as object) } }),
     });
     const { container } = open('#/settings/mcps');
@@ -88,7 +88,7 @@ describe('Settings › Connections', () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       tools: [tool('list_files', true, true), tool('delete_file', false, true)], roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
     const calls = stubApi({
-      'GET /api/mcps': () => ({ body: [plaud] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [plaud] }),
       [`PUT /api/mcps/${plaud.id}/roles`]: (init) => ({ body: { ...plaud, ...(JSON.parse(String(init?.body)) as object) } }),
     });
     const { container } = open('#/settings/mcps');
@@ -113,7 +113,7 @@ describe('Settings › Connections', () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
     stubApi({
-      'GET /api/mcps': () => ({ body: [{ ...SERVER, name: 'Acme Docs' }, plaud] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [{ ...SERVER, name: 'Acme Docs' }, plaud] }),
       [`PUT /api/mcps/${plaud.id}/roles`]: () => ({ status: 409, body: { code: 'mcp.tool-role-in-use' } }),
     });
     open('#/settings/mcps');
@@ -132,7 +132,7 @@ describe('Settings › Connections', () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] };
     const calls = stubApi({
-      'GET /api/mcps': () => ({ body: [plaud] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [plaud] }),
       [`PUT /api/mcps/${plaud.id}/roles`]: (init) => ({ body: { ...plaud, ...(JSON.parse(String(init?.body)) as object) } }),
     });
     open('#/settings/mcps');
@@ -156,7 +156,7 @@ describe('Settings › Connections', () => {
   it('adds a public server with its read tools ticked, and asks first before a tool that changes things', async () => {
     const calls = stubApi({
       'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
-      'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': () => ({ body: ready() }),
       'POST /api/mcps': (init) => ({ status: 201, body: {
         ...SERVER, auth: 'NONE', tools: TOOLS.map((each) => ({ ...each, allowed: (JSON.parse(String(init?.body)) as { allowedTools: string[] }).allowedTools.includes(each.name) })),
@@ -209,7 +209,7 @@ describe('Settings › Connections', () => {
   it('says what is wrong with an address, before and after asking the server', async () => {
     stubApi({
       'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
-      'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': () => ({ status: 422, body: { code: 'mcp.address-private', detail: 'private' } }),
     });
     open('#/settings/mcps');
@@ -232,7 +232,7 @@ describe('Settings › Connections', () => {
     let polls = 0;
     const calls = stubApi({
       'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
-      'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': (init) => {
         const body = JSON.parse(String(init?.body)) as { token?: string };
         return { body: body.token ? ready({ id: 'c2', auth: 'TOKEN' })
@@ -274,7 +274,7 @@ describe('Settings › Connections', () => {
   it('goes back to the address, and offers to try again when a server has no tools', async () => {
     stubApi({
       'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
-      'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
       'POST /api/mcps/connections': () => ({ body: ready({ tools: [] }) }),
     });
     open('#/settings/mcps');
@@ -293,7 +293,7 @@ describe('Settings › Connections', () => {
 
   it('a server’s page saves each tick, keeps a tool agents use, checks for new tools and refuses removal in use', async () => {
     const calls = stubApi({
-      'GET /api/mcps': () => ({ body: [SERVER] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER] }),
       [`GET /api/mcps/${SERVER_ID}`]: () => ({ body: SERVER }),
       [`PUT /api/mcps/${SERVER_ID}`]: () => ({ body: { ...SERVER, tools: [SERVER.tools[0], { ...SERVER.tools[1], allowed: false }, SERVER.tools[2]] } }),
       [`POST /api/mcps/${SERVER_ID}/check`]: () => ({ body: { works: true, error: null, newTools: ['list_spaces'], server: SERVER } }),
@@ -323,7 +323,7 @@ describe('Settings › Connections', () => {
     const BRAND = 'data:image/svg+xml;base64,PHN2Zy8+';
     const chosen = { ...SERVER, icon: BRAND, logo: { address: 'https://acme.test/logo.svg', fetchedAt: '2026-11-27T16:00:00Z' } };
     const calls = stubApi({
-      'GET /api/mcps': () => ({ body: [SERVER] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER] }),
       [`GET /api/mcps/${SERVER_ID}`]: () => ({ body: SERVER }),
       [`PUT /api/mcps/${SERVER_ID}/logo`]: (init) => (String(init?.body).includes('page')
         ? { status: 422, body: { code: 'mcp.logo-not-image', message: 'Not an image.' } }
@@ -357,7 +357,7 @@ describe('Settings › Connections', () => {
     const PNG = 'data:image/png;base64,iVBORw0KGgo=';
     const uploaded = { ...SERVER, icon: PNG, logo: { address: null, fetchedAt: '2026-11-28T16:00:00Z' } };
     const calls = stubApi({
-      'GET /api/mcps': () => ({ body: [SERVER] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER] }),
       [`GET /api/mcps/${SERVER_ID}`]: () => ({ body: SERVER }),
       [`PUT /api/mcps/${SERVER_ID}/logo`]: () => ({ body: uploaded }),
     });
@@ -381,7 +381,7 @@ describe('Settings › Connections', () => {
     const PLAUD_ADDRESS = 'https://mcp.plaud.ai/mcp';
     const supported = { id: 'plaud', name: 'Plaud', group: 'SOURCES', address: PLAUD_ADDRESS };
     const calls = stubApi({
-      'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
       'GET /api/mcps/supported': () => ({ body: { servers: [{ ...supported, serverId: null }], ownServers: false } }),
       'POST /api/mcps/connections': () => ({ body: ready({ suggestedName: 'Plaud', tools: [tool('list_files', true)] }) }),
       'POST /api/mcps': () => ({ status: 201, body: { ...SERVER, name: 'Plaud', address: PLAUD_ADDRESS, view: 'plaud', roles: ['SOURCE'], playable: ['SOURCE', 'TOOL'] } }),
@@ -404,7 +404,7 @@ describe('Settings › Connections', () => {
 
   it('links a supported server this workspace added already', async () => {
     stubApi({
-      'GET /api/mcps': () => ({ body: [SERVER] }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER] }),
       'GET /api/mcps/supported': () => ({ body: { servers: [{ id: 'plaud', name: 'Plaud', group: 'SOURCES',
         address: 'https://mcp.plaud.ai/mcp', serverId: SERVER_ID }], ownServers: false } }),
     });

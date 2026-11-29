@@ -15,7 +15,8 @@ import org.springframework.test.context.DynamicPropertyRegistrar;
  * {@code CONXIST_FAKE_COMPUTER_KEY=false}, to try Settings with no key at all. The fake OpenAI takes any key that
  * starts with {@code sk-fake-} and is never this computer's key. Three fake MCP servers ({@link FakeMcpServers}) log
  * their addresses at start, and a fake custom API ({@link FakeApiServer}) takes any {@code X-Api-Key} that starts
- * with {@code nw_fake} and logs its address and its OpenAPI description's.
+ * with {@code nw_fake} and logs its address and its OpenAPI description's. A fake Cloudflare R2 ({@link FakeR2Server})
+ * logs the account, bucket and key that work with it.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class FakePlaudConfiguration {
@@ -52,9 +53,15 @@ public class FakePlaudConfiguration {
         return new FakeApiServer();
     }
 
+    /** Cloudflare R2 for Settings › Connections' storage (ADR 0033): one bucket, one key, logged at start. */
+    @Bean(destroyMethod = "close")
+    FakeR2Server fakeR2() throws IOException {
+        return new FakeR2Server();
+    }
+
     @Bean
     DynamicPropertyRegistrar fakePlaudProperties(FakePlaudServer fake, FakePlaudMcpServer mcp,
-            FakeClaudeServer claude, FakeOpenAiServer openAi) {
+            FakeClaudeServer claude, FakeOpenAiServer openAi, FakeR2Server r2) {
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
         String secretsKey = Base64.getEncoder().encodeToString(key);
@@ -75,6 +82,7 @@ public class FakePlaudConfiguration {
             registry.add("conxist.connectors.favicon-service", () -> "false");
             // Plaud is the server ConXist supports first (ADR 0030): here, the fake one.
             registry.add("conxist.connectors.plaud-address", () -> mcp.mcpUrl().toString());
+            registry.add("conxist.connectors.r2-endpoint", r2::endpoint);
         };
     }
 }

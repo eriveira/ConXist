@@ -52,11 +52,12 @@ does not show it for now, owner decision 2026-11-17).
   OAuth sign-in, waiting on Plaud to confirm outside apps may use it; see
   `docs/adr/0005-plaud-sign-in.md`) on Home (ADR 0032; Sources left the menu): what ConXist keeps a copy of, and the
   connections that play Source, read live, each with its own view beside the lanes when ConXist has one. The upload
-  dialog says where files are kept (in ConXist, encrypted, on its server). Connecting Plaud lists the
+  dialog says where files are kept: in the workspace's Cloudflare R2 bucket when it connected one (ADR 0033), else in
+  ConXist, encrypted, on its server; the text read from them stays in ConXist, encrypted. Connecting Plaud lists the
   newest recordings to pick from (up to 500) and can follow new ones. Each source has its own page
   (`#/sources/{id}`): its meetings, each transcript, and an import history kept 90 days; a meeting can be deleted and is then not imported again (ADR 0006, ADR 0008), and corrected in ConXist (title, speaker names, lines) with the original kept to restore (ADR 0009). The Add menu lists only what can be
   added, so it goes straight to Capture. Plaud Team workspaces (ADR 0003) are on hold: the API code stays,
-  the app does not offer them (owner, 2026-11-19). Captured text, files and tokens are encrypted at rest (ADR 0004). The API needs `CONXIST_SECRETS_KEY` (32 bytes, Base64) to start;
+  the app does not offer them (owner, 2026-11-19). Captured text, files kept in ConXist and tokens are encrypted at rest (ADR 0004); files in a workspace's own R2 bucket are kept as uploaded (ADR 0033). The API needs `CONXIST_SECRETS_KEY` (32 bytes, Base64) to start;
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
@@ -103,7 +104,7 @@ does not show it for now, owner decision 2026-11-17).
 - Connections (ADR 0017, owner 2026-11-27; ADR 0030 and ADR 0032, owner 2026-11-29): a `connectors` module and
   Settings › Connections (`#/settings/mcps`), a board with one column per role. Each connection plays one or more roles
   (`ConnectionRole`, V32 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (on Home, its view opens), STORAGE
-  (none can yet; R2 next) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
+  (Cloudflare R2, below) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
   can play comes from `SupportedServer.playable` (Plaud: Source and Tool, starts as Source; a server with no view and
   any API: Tool only). Roles are given by dragging a card into a column or with its Roles button
   (`PUT /api/mcps/{id}/roles`): at least one, only playable ones, and Tool stays while agents use its tools. Add
@@ -134,6 +135,13 @@ does not show it for now, owner decision 2026-11-17).
   place. Agents' and skills' instructions use one as `{{name}}`; a run puts the value in its place, and a name the
   workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
+- Storage (ADR 0033, owner 2026-11-29): a workspace connects one Cloudflare R2 bucket (and folder) from Settings ›
+  Connections › Add › Keep files, with an R2 API token for that bucket; Test connection and Connect write, read and
+  remove a file first (`ManageStorage`, `R2ObjectStore` signed with `SigV4`, no SDK). V33 `storage_connections`, one
+  row per workspace, the secret sealed. New uploads go there as they were uploaded (`RoutingFileStore` through the
+  connectors API `WorkspaceStorage`; key `r2:{connection}:{workspace}/{source}/{file}`); switching asks first and
+  earlier files stay where they are; disconnecting sends new uploads back to ConXist. `mvn spring-boot:test-run` runs
+  a fake R2 that checks signatures and logs its account, bucket and key.
 - Plaud's view (ADR 0030, ADR 0032): `#/home/sources/{id}` (the old `#/sources/mcp/{id}` too) opens beside Home's
   lanes, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

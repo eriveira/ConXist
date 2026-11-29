@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { type AgentSummary, sortAgents } from '../../domain/agents';
 import type { McpServer } from '../../domain/mcps';
 import type { Provider, Source } from '../../domain/model';
+import type { StorageConnection } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { AGENTS_HREF, agentHref, exploreHref, settingsHref } from '../../navigation';
@@ -48,6 +49,12 @@ export function HomePage({ explore }: { explore: string | null }) {
     api.agents().then((found) => setAgents(sortAgents(found).filter((agent) => agent.status !== 'ARCHIVED')),
       () => setAgents('error'));
   };
+  const [storage, setStorage] = useState<StorageConnection | null | 'loading' | 'error'>('loading');
+  const loadStorage = () => {
+    setStorage('loading');
+    api.storage().then((found) => setStorage(found ?? null), () => setStorage('error'));
+  };
+  useEffect(loadStorage, []);
   useEffect(loadMcps, []);
   useEffect(loadAgents, []);
   const [dialog, setDialog] = useState<OpenDialog>(null);
@@ -83,7 +90,7 @@ export function HomePage({ explore }: { explore: string | null }) {
         <div className="panel">
           <h1>{t('sources.error.title')}</h1>
           <p>{t('sources.error.body')}</p>
-          <button type="button" className="btn primary" onClick={() => { retry(); loadMcps(); loadAgents(); }}>{t('sources.retry')}</button>
+          <button type="button" className="btn primary" onClick={() => { retry(); loadMcps(); loadAgents(); loadStorage(); }}>{t('sources.retry')}</button>
         </div>
       </div>
     );
@@ -191,18 +198,28 @@ export function HomePage({ explore }: { explore: string | null }) {
 
           <section className="lane" aria-labelledby="lane-storage">
             <div className="lane-h"><h2 id="lane-storage">{t('home.storage')}</h2><p>{t('home.storage.lead')}</p></div>
+            {storage === 'loading' && <p className="muted" role="status"><Icon name="sync" size={16} /> {t('sources.loading')}</p>}
+            {storage === 'error' && (
+              <p className="alert error" role="alert">
+                <Icon name="alert" size={18} /><span className="grow">{t('storage.col.error')}</span>
+                <button type="button" className="btn sm" onClick={loadStorage}>{t('sources.retry')}</button>
+              </p>
+            )}
+            {(storage === null || typeof storage === 'object') && (
             <div className="lane-nodes">
-              <article className="node" aria-labelledby="storage-conxist">
+              <article className="node" aria-labelledby="storage-node">
                 <div className="nhead">
                   <span className="nico"><Icon name="storage" /></span>
                   <div className="ntext">
-                    <div className="ncat">{t('home.storage.kind')}</div>
-                    <h3 id="storage-conxist" className="ntitle">{t('home.storage.conxist')}</h3>
-                    <CutText className="nsub" text={t('home.storage.conxistWhat')} />
+                    <div className="ncat">{t(storage ? 'home.storage.r2Kind' : 'home.storage.kind')}</div>
+                    <h3 id="storage-node" className="ntitle">{storage ? storage.name : t('home.storage.conxist')}</h3>
+                    <CutText className="nsub" text={storage ? t('home.storage.r2What', { place: storage.place })
+                      : t('home.storage.conxistWhat')} />
                   </div>
                 </div>
               </article>
             </div>
+            )}
           </section>
         </div>
         {explore && <SourceExplorer key={explore} serverId={explore} />}

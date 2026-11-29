@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.net.http.HttpClient;
 import com.conxist.capture.adapter.extraction.TikaTextExtractor;
 import com.conxist.capture.adapter.files.LocalFileStore;
+import com.conxist.capture.adapter.files.RoutingFileStore;
+import com.conxist.connectors.WorkspaceStorage;
 import com.conxist.capture.application.CaptureContext;
 import com.conxist.capture.application.CaptureUpload;
 import com.conxist.capture.application.CapturedDocumentRepository;
@@ -54,8 +56,8 @@ class CaptureConfiguration {
     }
 
     @Bean
-    FileStore fileStore(CaptureProperties properties, SecretBox box) {
-        return new LocalFileStore(properties.storageRoot(), box);
+    FileStore fileStore(CaptureProperties properties, SecretBox box, WorkspaceStorage storage) {
+        return new RoutingFileStore(new LocalFileStore(properties.storageRoot(), box), storage);
     }
 
     @Bean
