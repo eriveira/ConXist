@@ -319,8 +319,10 @@
 .conn { padding: 10px 14px; display: grid; gap: 8px; min-width: 0; border-top: 1px solid var(--cx-border); }
 .conn:first-child { border-top: 0; }
 @media (min-width: 760px) { .conn { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; } .conn > .alert { grid-column: 1 / -1; } }
-.conn[draggable="true"] { cursor: grab; }
-.conn[draggable="true"]:hover { background: var(--cx-surface); }
+.conn.movable { cursor: grab; user-select: none; -webkit-user-select: none; }
+.conn.movable:hover { background: var(--cx-surface); }
+.conn.lifted { position: relative; z-index: 30; pointer-events: none; cursor: grabbing; background: var(--cx-surface-raised); box-shadow: var(--cx-shadow-pop); border-radius: var(--cx-radius-md); }
+.conn-grip { touch-action: none; }
 .conn.busy { opacity: .7; }
 .conn-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .conn-grip { color: var(--cx-fg-muted); display: inline-flex; flex: none; margin-left: -4px; }

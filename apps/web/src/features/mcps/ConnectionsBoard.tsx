@@ -1,4 +1,4 @@
-import { type DragEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type PointerEvent as ReactPointerEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { CutText } from '../../components/CutText';
 import { Icon } from '../../components/Icon';
@@ -87,20 +87,59 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
     }
   }
 
-  const canTake = (role: ConnectionRole) => !!dragging && dragging.playable.includes(role) && !dragging.roles.includes(role);
+  const takes = (server: McpServer, from: ConnectionRole, role: ConnectionRole) => role !== from && server.playable.includes(role);
 
-  function onDrop(event: DragEvent, role: ConnectionRole) {
-    event.preventDefault();
-    setOver(null);
-    const moved = drag;
-    setDrag(null);
-    if (!moved) return;
-    const { server, from } = moved;
+  /** Moves the row of `from` into `role`: it takes that role and leaves `from`; a role it already plays only loses `from`. */
+  function drop(server: McpServer, from: ConnectionRole, role: ConnectionRole) {
+    if (role === from) return;
     if (!server.playable.includes(role)) {
       setSaid({ text: t('conn.drop.no', { name: server.name }), ok: false });
       return;
     }
-    if (!server.roles.includes(role)) ask(server, withRole(withRole(server.roles, from, false), role, true));
+    ask(server, withRole(withRole(server.roles, from, false), role, true));
+  }
+
+  /**
+   * Drags a row with the pointer (mouse, pen or touch), not the browser's own drag and drop, which some browsers drop
+   * part way. The row follows the pointer; the group under it is where it lands when the button is let go.
+   */
+  function startDrag(server: McpServer, from: ConnectionRole, event: ReactPointerEvent<HTMLLIElement>) {
+    if (event.button !== 0 || saving || confirm) return;
+    if ((event.target as Element).closest('button, a, input, label, fieldset, [data-popover]')) return;
+    const row = event.currentTarget;
+    const startY = event.clientY;
+    const startX = event.clientX;
+    let moving = false;
+    let target: ConnectionRole | null = null;
+    const roleAt = (x: number, y: number) => {
+      const role = document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-role]')?.dataset.role as ConnectionRole | undefined;
+      return role && takes(server, from, role) ? role : null;
+    };
+    const move = (each: PointerEvent) => {
+      if (!moving && Math.abs(each.clientY - startY) + Math.abs(each.clientX - startX) < 5) return;
+      if (!moving) {
+        moving = true;
+        row.classList.add('lifted');
+        setDrag({ server, from });
+      }
+      each.preventDefault();
+      row.style.transform = `translate(${each.clientX - startX}px, ${each.clientY - startY}px)`;
+      target = roleAt(each.clientX, each.clientY);
+      setOver(target);
+    };
+    const end = (each: PointerEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      row.classList.remove('lifted');
+      row.style.transform = '';
+      setDrag(null);
+      setOver(null);
+      if (moving && each.type === 'pointerup' && target) drop(server, from, target);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
 
   return (
@@ -132,11 +171,8 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
           const here = connections.filter((connection) => connection.server.roles.includes(role));
           const dim = !!dragging && !dragging.playable.includes(role);
           return (
-            <section key={role} aria-labelledby={`conn-col-${role}`}
-              className={`conn-col role-${role}${dim ? ' no' : ''}${over === role ? ' over' : ''}`}
-              onDragOver={(event) => { if (canTake(role)) { event.preventDefault(); setOver(role); } }}
-              onDragLeave={() => setOver((current) => (current === role ? null : current))}
-              onDrop={(event) => onDrop(event, role)}>
+            <section key={role} aria-labelledby={`conn-col-${role}`} data-role={role}
+              className={`conn-col role-${role}${dim ? ' no' : ''}${over === role ? ' over' : ''}`}>
               <div className="conn-col-h">
                 <h3 id={`conn-col-${role}`}><span className={`role-dot ${role}`} aria-hidden="true" />{t(`conn.col.${role}` as MessageKey)}</h3>
                 <p className="conn-col-lead">{t(`conn.col.${role}.lead` as MessageKey)}</p>
@@ -150,7 +186,7 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
                   {here.map((connection) => (
                     <ConnectionCard key={connection.server.id} connection={connection} role={role}
                       saving={saving === connection.server.id} busy={!!saving || !!confirm}
-                      onDragStart={() => setDrag({ server: connection.server, from: role })} onDragEnd={() => { setDrag(null); setOver(null); }}
+                      onPointerDown={(event) => startDrag(connection.server, role, event)}
                       onRoles={(roles) => ask(connection.server, roles)} />
                   ))}
                 </ul>
@@ -166,9 +202,9 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
   );
 }
 
-function ConnectionCard({ connection, role, saving, busy, onDragStart, onDragEnd, onRoles }: {
+function ConnectionCard({ connection, role, saving, busy, onPointerDown, onRoles }: {
   connection: Connection; role: ConnectionRole; saving: boolean; busy: boolean;
-  onDragStart: () => void; onDragEnd: () => void; onRoles: (roles: ConnectionRole[]) => void;
+  onPointerDown: (event: ReactPointerEvent<HTMLLIElement>) => void; onRoles: (roles: ConnectionRole[]) => void;
 }) {
   const t = useT();
   const { server, api: isApi } = connection;
@@ -181,14 +217,8 @@ function ConnectionCard({ connection, role, saving, busy, onDragStart, onDragEnd
     if (menu.open) menu.root.current?.querySelector<HTMLInputElement>('[data-popover] input:not([disabled])')?.focus();
   }, [menu.open, menu.root]);
 
-  function start(event: DragEvent) {
-    event.dataTransfer.setData('text/plain', server.id);
-    event.dataTransfer.effectAllowed = 'move';
-    onDragStart();
-  }
-
   return (
-    <li className={`conn${saving ? ' busy' : ''}`} draggable={!isApi} onDragStart={isApi ? undefined : start} onDragEnd={onDragEnd}
+    <li className={`conn${saving ? ' busy' : ''}${isApi ? '' : ' movable'}`} onPointerDown={isApi ? undefined : onPointerDown}
       title={isApi ? undefined : t('conn.drag', { name: server.name })}>
       <div className="conn-top">
         {!isApi && <span className="conn-grip" aria-hidden="true"><Icon name="grip" size={18} /></span>}
