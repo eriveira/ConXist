@@ -91,6 +91,17 @@ class JdbcMcpServerRepository implements McpServerRepository {
     }
 
     @Override
+    public boolean markStatus(UUID workspaceId, UUID serverId, McpServer.Status status, Instant at) {
+        return jdbc.sql("update mcp_servers set status = :status, checked_at = :at"
+                        + " where workspace_id = :workspaceId and id = :id")
+                .param("id", serverId)
+                .param("workspaceId", workspaceId)
+                .param("status", status.name())
+                .param("at", Timestamp.from(at))
+                .update() > 0;
+    }
+
+    @Override
     public boolean update(McpServer server) {
         try {
             return jdbc.sql("""

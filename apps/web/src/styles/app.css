@@ -200,7 +200,14 @@ a.btn.ghost { color: var(--cx-accent-text); }
   border-radius: var(--cx-radius-md); background: var(--cx-surface); font-size: 14px;
 }
 .account .av { width: 32px; height: 32px; border-radius: 50%; background: var(--cx-ok-bg); color: var(--cx-ok-fg); display: grid; place-items: center; flex: none; }
-.account .grow { flex: 1; min-width: 0; }
+.account .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.account .av.plain { background: var(--cx-soon-bg); color: var(--cx-fg-muted); }
+.account-choices { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.m-body .account-choices .account { margin: 0; }
+.account.pick { width: 100%; text-align: left; font: inherit; color: var(--cx-fg); text-decoration: none; cursor: pointer; }
+.account.pick:hover:not([aria-disabled="true"]) { border-color: var(--cx-accent); }
+.account.pick[aria-disabled="true"] { cursor: progress; }
+.account.off { flex-wrap: wrap; }
 .note { font-size: 12.5px; color: var(--cx-fg-muted); display: flex; gap: 8px; align-items: flex-start; margin: 14px 0 0; }
 .note svg { flex: none; margin-top: 2px; }
 .alert { border-radius: var(--cx-radius-md); padding: 12px; font-size: 13.5px; margin: 0 0 12px; display: flex; gap: 10px; align-items: flex-start; }

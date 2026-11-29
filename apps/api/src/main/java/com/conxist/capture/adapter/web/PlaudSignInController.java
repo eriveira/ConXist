@@ -68,6 +68,23 @@ class PlaudSignInController {
         return new SignInView(signIn.id(), signIn.status(), signIn.accountLabel());
     }
 
+    /** The workspace's Plaud connections, so a person who connected Plaud there need not sign in again (ADR 0034). */
+    @GetMapping("/recorders/plaud/connected-accounts")
+    ResponseEntity<List<SignInToPlaud.ConnectedAccountView>> connectedAccounts() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(signInToPlaud.connectedAccounts());
+    }
+
+    /** A sign-in already finished through one of those connections. */
+    @PostMapping("/recorders/plaud/sign-ins/from-connection")
+    @ResponseStatus(HttpStatus.CREATED)
+    SignInView fromConnection(@Valid @RequestBody FromConnectionRequest request) {
+        SignIn signIn = signInToPlaud.useConnection(request.connectionId());
+        return new SignInView(signIn.id(), signIn.status(), signIn.accountLabel());
+    }
+
+    record FromConnectionRequest(@NotNull UUID connectionId) {
+    }
+
     /** What the dialog needs; the account key stays on the server. */
     record SignInView(UUID id, SignInStatus status, String accountLabel) {
     }

@@ -65,6 +65,9 @@ class CallApiToolsTest {
         public Optional<McpServer> find(UUID workspaceId, UUID serverId) { return Optional.empty(); }
         public boolean insertIfNameFree(McpServer server, McpCredential credential) { return false; }
         public boolean update(McpServer server) { return false; }
+        public boolean markStatus(UUID workspaceId, UUID serverId, McpServer.Status status, java.time.Instant at) {
+            return false;
+        }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
         public boolean saveRoles(UUID workspaceId, UUID serverId, java.util.Set<com.conxist.connectors.domain.ConnectionRole> roles) {
             return false;

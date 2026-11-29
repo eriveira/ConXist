@@ -14,6 +14,7 @@ import com.conxist.connectors.adapter.storage.R2ObjectStore;
 import com.conxist.connectors.application.AllowedMcpTools;
 import com.conxist.connectors.application.ApiDescriptions;
 import com.conxist.connectors.application.ApiGateway;
+import com.conxist.connectors.PlaudAccess;
 import com.conxist.connectors.application.BrowsePlaud;
 import com.conxist.connectors.application.CallMcpTools;
 import com.conxist.connectors.application.ConnectMcpServer;
@@ -24,6 +25,7 @@ import com.conxist.connectors.application.ManageMcpServers;
 import com.conxist.connectors.application.ManageStorage;
 import com.conxist.connectors.application.McpCatalogue;
 import com.conxist.connectors.application.McpConnections;
+import com.conxist.connectors.application.KeepThroughPlaud;
 import com.conxist.connectors.application.McpCredentials;
 import com.conxist.connectors.application.McpGateway;
 import com.conxist.connectors.application.McpServerRepository;
@@ -143,6 +145,13 @@ class ConnectorsConfiguration {
             IntegrationRepository integrations, ApiGateway apis, McpCatalogue catalogue, CurrentWorkspace workspace,
             Clock clock) {
         return new CallMcpTools(servers, credentials, gateway, integrations, apis, catalogue, workspace, clock);
+    }
+
+    /** What a meeting recorder keeps Plaud meetings through, with the connection's own sign-in (ADR 0034). */
+    @Bean
+    PlaudAccess plaudAccess(McpServerRepository servers, McpCatalogue catalogue, McpCredentials credentials,
+            McpGateway gateway, Clock clock) {
+        return new KeepThroughPlaud(servers, catalogue, credentials, gateway, clock);
     }
 
     /** Cloudflare R2, where a workspace may keep its files (ADR 0033). */

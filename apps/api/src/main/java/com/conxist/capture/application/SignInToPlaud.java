@@ -48,6 +48,45 @@ public final class SignInToPlaud {
         }
     }
 
+    /**
+     * The workspace's Plaud connections a meeting recorder may keep meetings through without signing in again
+     * (ADR 0034), each with the source that already keeps that account, if one does.
+     */
+    public List<ConnectedAccountView> connectedAccounts() {
+        UUID workspaceId = context.workspace().id();
+        List<PlaudAccountConnection> kept = connections.findAll(workspaceId);
+        return plaud.connectedAccounts(workspaceId).stream()
+                .map(account -> new ConnectedAccountView(account.connectionId(), account.name(), account.state(),
+                        account.accountLabel(), account.accountKey() == null ? null : kept.stream()
+                                .filter(connection -> connection.isAccount(account.accountKey()))
+                                .map(PlaudAccountConnection::sourceId).findFirst().orElse(null)))
+                .toList();
+    }
+
+    /**
+     * A sign-in finished through the workspace's Plaud connection, used like one from Plaud's page. An account a source
+     * already keeps is refused, so its meetings are not kept twice.
+     */
+    public SignIn useConnection(UUID connectionId) {
+        UUID workspaceId = context.workspace().id();
+        PlaudAccounts.ConnectedAccount account;
+        try {
+            account = plaud.connectedAccount(workspaceId, connectionId);
+        } catch (PlaudAccounts.AccessDenied denied) {
+            throw RecorderProblems.connectionSignedOut();
+        } catch (PlaudAccounts.Unavailable unavailable) {
+            throw RecorderProblems.unavailable();
+        }
+        if (keeps(workspaceId, account.accountKey())) {
+            throw RecorderProblems.alreadyKept();
+        }
+        return plaud.borrow(workspaceId, account);
+    }
+
+    private boolean keeps(UUID workspaceId, String accountKey) {
+        return connections.findAll(workspaceId).stream().anyMatch(kept -> kept.isAccount(accountKey));
+    }
+
     /** Called when Plaud's page sends the person back. Never throws: the waiting dialog reads the outcome. */
     public void finish(String state, String code, String error) {
         plaud.finishSignIn(state, code, error);
@@ -83,6 +122,10 @@ public final class SignInToPlaud {
         PlaudAccountConnection connection = PlaudAccountConnection.connect(sourceId, workspaceId,
                 signIn.accountLabel(), signIn.accountKey(), importNew, choice.includeSummaries(), now);
         context.unitOfWork().inTransaction(() -> {
+            // One source per account, so its meetings are kept once (ADR 0034): two dialogs may have picked it.
+            if (keeps(workspaceId, signIn.accountKey())) {
+                throw RecorderProblems.alreadyKept();
+            }
             // Added before the tokens move, so two connects racing for one source cannot both win.
             if (!connections.add(connection)) {
                 throw alreadyConnected();
@@ -124,6 +167,16 @@ public final class SignInToPlaud {
             throw RecorderProblems.signInNotFinished();
         }
         return signIn;
+    }
+
+    /**
+     * A Plaud connection of the workspace as the dialog shows it; the account key stays on the server.
+     *
+     * @param accountLabel  who it signs in as, when Plaud answered
+     * @param keptBySourceId the source that already keeps this account's meetings, if one does
+     */
+    public record ConnectedAccountView(UUID connectionId, String name, PlaudAccounts.ConnectedState state,
+            String accountLabel, UUID keptBySourceId) {
     }
 
     /**

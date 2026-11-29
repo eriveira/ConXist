@@ -82,6 +82,16 @@ export function usePlaudSignIn(t: Translate) {
 
   useEffect(() => () => popup.current?.close(), []);
 
+  /** Uses the workspace's Plaud connection instead of a sign-in on Plaud's page (ADR 0034): already finished. */
+  const fromConnection = (connectionId: string) => {
+    setProblem(null);
+    setStarting(true);
+    void api.plaudSignInFromConnection(connectionId)
+      .then((signIn) => setState({ phase: 'signedIn', signInId: signIn.id, accountLabel: signIn.accountLabel ?? '' }))
+      .catch((error: unknown) => setProblem(problemMessage(error, t)))
+      .finally(() => setStarting(false));
+  };
+
   /** Back to the start; a Plaud window still open is closed, and a sign-in finished there later is never used. */
   const reset = () => {
     popup.current?.close();
@@ -89,5 +99,5 @@ export function usePlaudSignIn(t: Translate) {
     setProblem(null);
   };
 
-  return { state, problem, starting, start, reset };
+  return { state, problem, starting, start, fromConnection, reset };
 }

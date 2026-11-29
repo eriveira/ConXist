@@ -25,6 +25,16 @@ final class RecorderProblems {
                 + "again to keep importing. Meetings already imported stay.");
     }
 
+    static RuleViolation connectionSignedOut() {
+        return new InvalidRecorderLink("connection-signed-out", "Plaud no longer accepts this connection's sign-in, "
+                + "or it is no longer a source. Sign in again in Settings › Connections, or sign in with Plaud here.");
+    }
+
+    static RuleViolation alreadyKept() {
+        return new InvalidRecorderLink("already-kept", "ConXist already keeps this Plaud account's meetings. Open "
+                + "its source on Home instead of adding it twice.");
+    }
+
     static NotFound signInExpired() {
         return new NotFound("plaud.sign-in-not-found", "This sign-in expired. Sign in with Plaud again.");
     }

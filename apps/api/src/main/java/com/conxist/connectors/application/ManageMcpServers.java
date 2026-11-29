@@ -224,10 +224,11 @@ public final class ManageMcpServers {
     }
 
     private McpGateway.ServerFacts listWithRefresh(McpServer server) {
+        String used = credentials.bearer(server);
         try {
-            return gateway.list(server.address(), credentials.bearer(server));
+            return gateway.list(server.address(), used);
         } catch (McpGateway.SignInRefused refused) {
-            return gateway.list(server.address(), credentials.refreshed(server));
+            return gateway.list(server.address(), credentials.refreshed(server, used));
         }
     }
 

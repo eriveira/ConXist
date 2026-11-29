@@ -142,7 +142,7 @@ public final class CallMcpTools implements McpToolbox {
             return new Result(capped(answer.text(), answer.error() ? MAX_ERROR_CHARACTERS : MAX_ANSWER_CHARACTERS),
                     answer.error());
         } catch (McpGateway.SignInRefused refused) {
-            servers.update(server.withStatus(McpServer.Status.SIGN_IN_NEEDED, clock.instant()));
+            servers.markStatus(server.workspaceId(), server.id(), McpServer.Status.SIGN_IN_NEEDED, clock.instant());
             log.info("Workspace {}: MCP server {} refused ConXist's sign-in", server.workspaceId(), server.id());
             return new Result("The server refused ConXist's sign-in. A person signs in again in Settings.", true);
         } catch (McpGateway.Unreachable | McpGateway.NotMcp | McpGateway.AddressRefused unreachable) {
@@ -221,10 +221,11 @@ public final class CallMcpTools implements McpToolbox {
     }
 
     private McpGateway.ToolAnswer callWithRefresh(McpServer server, String tool, Map<String, Object> arguments) {
+        String used = credentials.bearer(server);
         try {
-            return gateway.call(server.address(), credentials.bearer(server), tool, arguments);
+            return gateway.call(server.address(), used, tool, arguments);
         } catch (McpGateway.SignInRefused refused) {
-            return gateway.call(server.address(), credentials.refreshed(server), tool, arguments);
+            return gateway.call(server.address(), credentials.refreshed(server, used), tool, arguments);
         }
     }
 

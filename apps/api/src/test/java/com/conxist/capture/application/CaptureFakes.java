@@ -368,6 +368,34 @@ final class CaptureFakes {
             return id;
         }
 
+        /** The workspace's Plaud connections, and the account each signs in as (null when signed out). */
+        final Map<UUID, String> connections = new java.util.LinkedHashMap<>();
+
+        @Override
+        public List<ConnectedAccount> connectedAccounts(UUID workspaceId) {
+            return connections.entrySet().stream().map(each -> each.getValue() == null
+                    ? new ConnectedAccount(each.getKey(), "Plaud", ConnectedState.SIGNED_OUT, null, null)
+                    : new ConnectedAccount(each.getKey(), "Plaud", ConnectedState.READY, each.getValue(),
+                            keyOf(each.getValue()))).toList();
+        }
+
+        @Override
+        public ConnectedAccount connectedAccount(UUID workspaceId, UUID connectionId) {
+            if (down) {
+                throw new Unavailable("down");
+            }
+            String label = connections.get(connectionId);
+            if (label == null) {
+                throw new AccessDenied("signed out or gone");
+            }
+            return new ConnectedAccount(connectionId, "Plaud", ConnectedState.READY, label, keyOf(label));
+        }
+
+        @Override
+        public SignIn borrow(UUID workspaceId, ConnectedAccount account) {
+            return signIns.get(signedIn(account.accountLabel(), account.accountKey()));
+        }
+
         @Override
         public SignInStart startSignIn(UUID workspaceId) {
             if (down) {

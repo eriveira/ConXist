@@ -6,15 +6,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import com.conxist.capture.adapter.plaudaccount.PlaudAccountStore.Through;
 import com.conxist.capture.adapter.plaudaccount.PlaudOAuth.Tokens;
 import com.conxist.capture.application.PlaudAccounts.AccessDenied;
 import com.conxist.capture.application.PlaudAccounts.Unavailable;
+import com.conxist.connectors.PlaudAccess;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Plaud MCP tool calls made with stored tokens: a connected source's, or a finished sign-in's that no source uses yet.
  * Tokens are refreshed before they expire and once more when Plaud refuses them; a refused refresh means signed out.
+ * A source or sign-in that borrowed the workspace's Plaud connection (ADR 0034) holds no tokens: its calls go through
+ * that connection, which keeps and refreshes its own sign-in.
  */
 final class PlaudTokenSlots {
 
@@ -24,15 +28,18 @@ final class PlaudTokenSlots {
     private final PlaudOAuth oauth;
     private final McpClient mcp;
     private final PlaudAccountStore store;
+    private final PlaudAccess connections;
     private final Clock clock;
     private final Duration signedInTime;
     /** One refresh at a time per source or sign-in: Plaud rotates refresh tokens, so two at once would sign out. */
     private final Map<UUID, Object> refreshLocks = new ConcurrentHashMap<>();
 
-    PlaudTokenSlots(PlaudOAuth oauth, McpClient mcp, PlaudAccountStore store, Clock clock, Duration signedInTime) {
+    PlaudTokenSlots(PlaudOAuth oauth, McpClient mcp, PlaudAccountStore store, PlaudAccess connections, Clock clock,
+            Duration signedInTime) {
         this.oauth = oauth;
         this.mcp = mcp;
         this.store = store;
+        this.connections = connections;
         this.clock = clock;
         this.signedInTime = signedInTime;
     }
@@ -45,6 +52,9 @@ final class PlaudTokenSlots {
 
         /** Refreshes of one slot happen one at a time. */
         UUID key();
+
+        /** The workspace's Plaud connection this slot calls through instead of its own tokens, if it borrowed one. */
+        Optional<Through> through();
     }
 
     Slot source(UUID sourceId) {
@@ -62,6 +72,11 @@ final class PlaudTokenSlots {
             @Override
             public UUID key() {
                 return sourceId;
+            }
+
+            @Override
+            public Optional<Through> through() {
+                return store.sourceConnection(sourceId);
             }
         };
     }
@@ -84,6 +99,12 @@ final class PlaudTokenSlots {
             public UUID key() {
                 return signInId;
             }
+
+            @Override
+            public Optional<Through> through() {
+                return store.signInConnection(workspaceId, signInId, clock.instant().minus(signedInTime))
+                        .map(connectionId -> new Through(workspaceId, connectionId));
+            }
         };
     }
 
@@ -99,6 +120,10 @@ final class PlaudTokenSlots {
 
     /** One tool call with a slot's tokens: refreshed before expiry, and once more if Plaud refuses them. */
     String call(Slot slot, String tool, Map<String, Object> arguments) {
+        Optional<Through> through = slot.through();
+        if (through.isPresent()) {
+            return callThrough(through.get(), tool, arguments);
+        }
         Tokens tokens = slot.load().orElseThrow(() -> new AccessDenied("no tokens"));
         try {
             if (tokens.expiresAt().isBefore(clock.instant().plus(REFRESH_MARGIN))) {
@@ -119,6 +144,19 @@ final class PlaudTokenSlots {
             throw new AccessDenied(signedOut.getMessage());
         } catch (PlaudOAuth.Unreachable | McpClient.SessionGone unreachable) {
             throw new Unavailable(unreachable.getClass().getSimpleName());
+        }
+    }
+
+    /** One tool call through the workspace's Plaud connection, its failures read as this adapter's own. */
+    String callThrough(Through through, String tool, Map<String, Object> arguments) {
+        try {
+            return connections.call(through.workspaceId(), through.connectionId(), tool, arguments);
+        } catch (PlaudAccess.Gone | PlaudAccess.SignedOut signedOut) {
+            throw new AccessDenied("connection " + signedOut.getClass().getSimpleName());
+        } catch (PlaudAccess.Unreachable unreachable) {
+            throw new Unavailable("connection unreachable");
+        } catch (PlaudAccess.ToolFailed failed) {
+            throw new McpClient.ToolFailed();
         }
     }
 

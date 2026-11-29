@@ -233,4 +233,62 @@ class SignInToPlaudTest {
                 .isInstanceOf(RuleViolation.class)
                 .extracting(e -> ((RuleViolation) e).code()).isEqualTo("plaud.unavailable");
     }
+
+    @Test
+    void a_connected_plaud_account_is_offered_with_the_source_that_already_keeps_it() {
+        UUID kept = UUID.randomUUID();
+        UUID fresh = UUID.randomUUID();
+        UUID signedOut = UUID.randomUUID();
+        account.connections.put(kept, "alex@acme.test");
+        account.connections.put(fresh, "sam@acme.test");
+        account.connections.put(signedOut, null);
+        SourceSummary source = sources.add(Provider.PLAUD, "alex@acme.test");
+        signIn.connect(source.id(), new AccountChoice(account.signedIn("alex@acme.test"), List.of(), true, true));
+
+        assertThat(signIn.connectedAccounts())
+                .extracting(SignInToPlaud.ConnectedAccountView::connectionId,
+                        SignInToPlaud.ConnectedAccountView::state,
+                        SignInToPlaud.ConnectedAccountView::accountLabel,
+                        SignInToPlaud.ConnectedAccountView::keptBySourceId)
+                .containsExactly(tuple(kept, PlaudAccounts.ConnectedState.READY, "alex@acme.test", source.id()),
+                        tuple(fresh, PlaudAccounts.ConnectedState.READY, "sam@acme.test", null),
+                        tuple(signedOut, PlaudAccounts.ConnectedState.SIGNED_OUT, null, null));
+    }
+
+    @Test
+    void using_a_connection_gives_a_finished_sign_in_unless_the_account_is_kept_or_signed_out() {
+        UUID kept = UUID.randomUUID();
+        UUID fresh = UUID.randomUUID();
+        UUID signedOut = UUID.randomUUID();
+        account.connections.put(kept, "alex@acme.test");
+        account.connections.put(fresh, "sam@acme.test");
+        account.connections.put(signedOut, null);
+        SourceSummary source = sources.add(Provider.PLAUD, "alex@acme.test");
+        signIn.connect(source.id(), new AccountChoice(account.signedIn("alex@acme.test"), List.of(), true, true));
+
+        PlaudAccounts.SignIn used = signIn.useConnection(fresh);
+        assertThat(used.status()).isEqualTo(SignInStatus.SIGNED_IN);
+        assertThat(used.accountLabel()).isEqualTo("sam@acme.test");
+        assertThat(signIn.status(used.id()).status()).isEqualTo(SignInStatus.SIGNED_IN);
+        assertThatThrownBy(() -> signIn.useConnection(kept)).isInstanceOf(RuleViolation.class)
+                .extracting("code").isEqualTo("plaud.already-kept");
+        assertThatThrownBy(() -> signIn.useConnection(signedOut)).isInstanceOf(RuleViolation.class)
+                .extracting("code").isEqualTo("plaud.connection-signed-out");
+        account.down = true;
+        assertThatThrownBy(() -> signIn.useConnection(fresh)).isInstanceOf(RuleViolation.class)
+                .extracting("code").isEqualTo("plaud.unavailable");
+    }
+
+    @Test
+    void an_account_a_source_already_keeps_is_not_connected_to_a_second_one() {
+        SourceSummary first = sources.add(Provider.PLAUD, "alex@acme.test");
+        SourceSummary second = sources.add(Provider.PLAUD, "alex@acme.test");
+        UUID one = account.signedIn("alex@acme.test");
+        UUID two = account.signedIn("alex@acme.test");
+        signIn.connect(first.id(), new AccountChoice(one, List.of(), true, true));
+
+        assertThatThrownBy(() -> signIn.connect(second.id(), new AccountChoice(two, List.of(), true, true)))
+                .isInstanceOf(RuleViolation.class).extracting("code").isEqualTo("plaud.already-kept");
+        assertThat(connections.find(FixedWorkspace.standard().id(), second.id())).isEmpty();
+    }
 }
