@@ -54,6 +54,19 @@ class StorageController {
         storage.check(request.form());
     }
 
+    /** Checks a key and lists the buckets it can see; a key for one bucket lists none ({@code listed} false). */
+    @PostMapping("/r2/buckets")
+    ManageStorage.BucketChoice buckets(@Valid @RequestBody KeyRequest request) {
+        return storage.buckets(request.accountId(), request.accessKeyId(), request.secret());
+    }
+
+    /** Checks the key reaches a bucket by name; saves nothing. */
+    @PostMapping("/r2/bucket")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void reach(@Valid @RequestBody KeyRequest request) {
+        storage.reach(request.accountId(), request.accessKeyId(), request.secret(), request.bucket());
+    }
+
     /** Connects R2 after the same check; {@code replace} switches from the storage connected before. */
     @PutMapping
     ManageStorage.StorageView connect(@Valid @RequestBody R2Request request) {
@@ -107,6 +120,15 @@ class StorageController {
             default -> BrowseStorage.IfExists.ASK;
         };
         return browse.upload(folder, file.getOriginalFilename(), file.getBytes(), mode);
+    }
+
+    record KeyRequest(@NotNull @Size(max = 64) String accountId, @NotNull @Size(max = 128) String accessKeyId,
+            @NotNull @Size(max = 200) String secret, @Size(max = 63) String bucket) {
+
+        @Override
+        public String toString() {
+            return "KeyRequest[" + accountId + "]";
+        }
     }
 
     record R2Request(@NotNull @Size(max = 64) String accountId, @NotNull @Size(max = 63) String bucket,

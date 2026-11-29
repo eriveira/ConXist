@@ -34,6 +34,8 @@ public final class R2ObjectStore implements ObjectStore {
 
     private static final String REGION = "auto";
     private static final int MAX_READ = 25 * 1024 * 1024;
+    /** The most buckets a key's list offers; R2 accounts have up to 1,000 by default. */
+    private static final int MAX_BUCKETS = 1_000;
     private static final DateTimeFormatter AMZ_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'")
             .withZone(ZoneOffset.UTC);
 
@@ -93,6 +95,40 @@ public final class R2ObjectStore implements ObjectStore {
     }
 
     @Override
+    public List<BucketInfo> buckets(Bucket key) {
+        HttpResponse<byte[]> response = send("GET", key, "/", "", new byte[0]);
+        if (response.statusCode() != 200) {
+            throw failure(response);
+        }
+        Document document = xml(response.body());
+        List<BucketInfo> found = new ArrayList<>();
+        NodeList buckets = document.getElementsByTagName("Bucket");
+        for (int i = 0; i < buckets.getLength() && found.size() < MAX_BUCKETS; i++) {
+            Element bucket = (Element) buckets.item(i);
+            String created = text(bucket, "CreationDate");
+            Instant at;
+            try {
+                at = created.isEmpty() ? null : Instant.parse(created);
+            } catch (RuntimeException unreadable) {
+                at = null;
+            }
+            found.add(new BucketInfo(text(bucket, "Name"), at));
+        }
+        return found;
+    }
+
+    @Override
+    public void reach(Bucket bucket) {
+        HttpResponse<byte[]> response = send("HEAD", bucket, "/" + bucket.name(), "", new byte[0]);
+        if (response.statusCode() == 404) {
+            throw new Failure(Reason.NO_BUCKET, "R2 has no bucket by that name in this account.");
+        }
+        if (response.statusCode() / 100 != 2) {
+            throw failure(response);
+        }
+    }
+
+    @Override
     public Listing list(Bucket bucket, String prefix, String cursor, int max) {
         Map<String, String> query = new LinkedHashMap<>();
         query.put("list-type", "2");
@@ -109,7 +145,12 @@ public final class R2ObjectStore implements ObjectStore {
 
     /** ListObjectsV2's answer: CommonPrefixes are folders, Contents are files. */
     static Listing listing(byte[] xml) {
-        Document document;
+        Document document = xml(xml);
+        return listing(document);
+    }
+
+    /** An S3 answer's XML, read with no DTD or entities. */
+    private static Document xml(byte[] xml) {
         try {
             DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
             factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
@@ -117,10 +158,13 @@ public final class R2ObjectStore implements ObjectStore {
             factory.setXIncludeAware(false);
             factory.setExpandEntityReferences(false);
             factory.setNamespaceAware(false);
-            document = factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
+            return factory.newDocumentBuilder().parse(new ByteArrayInputStream(xml));
         } catch (Exception unreadable) {
             throw new Failure(Reason.REFUSED, "R2 answered with a list ConXist couldn't read. Try again in a moment.");
         }
+    }
+
+    private static Listing listing(Document document) {
         List<String> folders = new ArrayList<>();
         NodeList prefixes = document.getElementsByTagName("CommonPrefixes");
         for (int i = 0; i < prefixes.getLength(); i++) {
@@ -188,7 +232,11 @@ public final class R2ObjectStore implements ObjectStore {
     private static Failure failure(HttpResponse<byte[]> response) {
         int status = response.statusCode();
         String body = new String(response.body(), 0, Math.min(response.body().length, 2_000), StandardCharsets.UTF_8);
-        if (status == 401 || status == 403) {
+        if (status == 401 || body.contains("InvalidAccessKeyId") || body.contains("SignatureDoesNotMatch")) {
+            return new Failure(Reason.BAD_KEY, "R2 doesn't know this key. Paste the Access Key ID and Secret Access Key"
+                    + " Cloudflare showed with the token, or make a new token.");
+        }
+        if (status == 403) {
             return new Failure(Reason.DENIED, "R2 refused the key. Make an API token with Object Read & Write on this bucket.");
         }
         if (status == 404 && body.contains("NoSuchBucket")) {

@@ -32,16 +32,20 @@ public record StorageConnection(UUID id, UUID workspaceId, String accountId, Str
         Objects.requireNonNull(checkedAt);
     }
 
-    /** A new R2 connection from what a person typed, checked; the folder is tidied to {@code a/b/}. */
-    public static StorageConnection r2(UUID id, UUID workspaceId, String accountId, String bucket, String folder,
-            String accessKeyId, String secret, Instant now) {
+    /** An R2 key as a person typed it, checked: the account it belongs to, its ID and its secret. */
+    public record R2Key(String accountId, String accessKeyId, String secret) {
+
+        @Override
+        public String toString() {
+            return "R2Key[" + accountId + "]";
+        }
+    }
+
+    /** Checks a typed key before any bucket is named (owner, 2026-11-29: the bucket is picked after the key). */
+    public static R2Key r2Key(String accountId, String accessKeyId, String secret) {
         String account = trim(accountId);
         if (!ACCOUNT.matcher(account).matches()) {
             throw new InvalidStorage("account", "Paste the Account ID from your Cloudflare dashboard: 32 letters and digits.");
-        }
-        String name = trim(bucket);
-        if (!BUCKET.matcher(name).matches()) {
-            throw new InvalidStorage("bucket", "Type the bucket's name as R2 shows it: 3 to 63 lowercase letters, digits and hyphens.");
         }
         String key = trim(accessKeyId);
         if (!KEY_ID.matcher(key).matches()) {
@@ -51,8 +55,25 @@ public record StorageConnection(UUID id, UUID workspaceId, String accountId, Str
         if (plain.length() < MIN_SECRET || plain.length() > MAX_SECRET || plain.chars().anyMatch(Character::isWhitespace)) {
             throw new InvalidStorage("secret", "Paste the Secret Access Key R2 gave you with the token.");
         }
-        return new StorageConnection(id, workspaceId, account.toLowerCase(java.util.Locale.ROOT), name, folder(folder),
-                key, plain.substring(plain.length() - 4), now, now);
+        return new R2Key(account.toLowerCase(java.util.Locale.ROOT), key, plain);
+    }
+
+    /** Checks a typed bucket name: as R2 shows it. */
+    public static String bucketName(String bucket) {
+        String name = trim(bucket);
+        if (!BUCKET.matcher(name).matches()) {
+            throw new InvalidStorage("bucket", "Type the bucket's name as R2 shows it: 3 to 63 lowercase letters, digits and hyphens.");
+        }
+        return name;
+    }
+
+    /** A new R2 connection from what a person typed, checked; the folder is tidied to {@code a/b/}. */
+    public static StorageConnection r2(UUID id, UUID workspaceId, String accountId, String bucket, String folder,
+            String accessKeyId, String secret, Instant now) {
+        R2Key key = r2Key(accountId, accessKeyId, secret);
+        String name = bucketName(bucket);
+        return new StorageConnection(id, workspaceId, key.accountId(), name, folder(folder), key.accessKeyId(),
+                key.secret().substring(key.secret().length() - 4), now, now);
     }
 
     /** A folder as segments ending in "/", or empty: no "..", no leading "/", no characters R2 keys trip on. */

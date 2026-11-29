@@ -74,6 +74,52 @@ public final class ManageStorage implements WorkspaceStorage {
         return connections.find(workspace.id()).map(StorageView::of);
     }
 
+    /** The buckets a key can see, newest first; {@code listed} is false when the key opens one bucket and can't list. */
+    public record BucketChoice(boolean listed, List<ObjectStore.BucketInfo> buckets) {
+
+        public BucketChoice {
+            buckets = List.copyOf(buckets);
+        }
+    }
+
+    /**
+     * Checks a key before a bucket is picked (owner, 2026-11-29) and lists the buckets it can see. A key Cloudflare
+     * doesn't know is refused; a key for one bucket is fine and lists none, and the person types its name.
+     */
+    public BucketChoice buckets(String accountId, String accessKeyId, String secret) {
+        StorageConnection.R2Key key = StorageConnection.r2Key(accountId, accessKeyId, secret);
+        try {
+            List<ObjectStore.BucketInfo> found = objects.buckets(new ObjectStore.Bucket(key.accountId(), "",
+                    key.accessKeyId(), key.secret()));
+            return new BucketChoice(true, found.stream().sorted(java.util.Comparator.comparing(
+                    ObjectStore.BucketInfo::createdAt, java.util.Comparator.nullsLast(java.util.Comparator.reverseOrder())))
+                    .toList());
+        } catch (ObjectStore.Failure failure) {
+            if (failure.reason() == ObjectStore.Failure.Reason.DENIED) {
+                return new BucketChoice(false, List.of());
+            }
+            log.info("Storage key check for workspace {} failed: {}", workspace.id(), failure.reason());
+            throw refusal(failure);
+        }
+    }
+
+    /** Checks that a key reaches a bucket by name, before its folder is picked; saves nothing. */
+    public void reach(String accountId, String accessKeyId, String secret, String bucket) {
+        StorageConnection.R2Key key = StorageConnection.r2Key(accountId, accessKeyId, secret);
+        String name = StorageConnection.bucketName(bucket);
+        try {
+            objects.reach(new ObjectStore.Bucket(key.accountId(), name, key.accessKeyId(), key.secret()));
+        } catch (ObjectStore.Failure failure) {
+            log.info("Storage bucket check for workspace {} failed: {}", workspace.id(), failure.reason());
+            throw refusal(failure);
+        }
+    }
+
+    private static InvalidStorage refusal(ObjectStore.Failure failure) {
+        return new InvalidStorage(R2 + "-" + failure.reason().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'),
+                failure.getMessage());
+    }
+
     /** Checks the bucket without saving anything: writes, reads and removes a test file in its folder. */
     public void check(R2Form form) {
         StorageConnection candidate = candidate(form);
@@ -237,8 +283,7 @@ public final class ManageStorage implements WorkspaceStorage {
             objects.delete(bucket, key);
         } catch (ObjectStore.Failure failure) {
             log.info("Storage check for workspace {} failed: {}", connection.workspaceId(), failure.reason());
-            throw new InvalidStorage(R2 + "-" + failure.reason().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'),
-                    failure.getMessage());
+            throw refusal(failure);
         }
     }
 

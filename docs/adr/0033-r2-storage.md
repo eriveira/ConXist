@@ -44,3 +44,14 @@ Storage role, which no service could play yet.
   with its own mock.
 - Moving earlier files to a new bucket is not done; they stay where they are.
 - V33 is a migration: it waits for the owner's go to apply.
+
+## Update, 2026-11-29: connecting in three steps
+
+The owner asked for a friendlier connection that picks the bucket after the key, and for the access key ID to show
+only its last 4 characters like the secret (mock `App/mocks/r2-connect-v1`). The dialog now asks for the key first,
+pasted as Cloudflare shows it once or typed, and checks it with ListBuckets. A key that sees every bucket lists them to
+pick from; a key made for one bucket can't list (R2 answers AccessDenied), so the person types the bucket's name and
+ConXist checks it with HeadBucket. A key R2 doesn't know (`InvalidAccessKeyId`, `SignatureDoesNotMatch`) is refused
+as `storage.r2-bad-key`. The folder comes last, starting on `conxist/`, and Connect runs the same write, read and remove
+check. The storage view returns `accessKeyEnding` instead of the access key ID. No migration.
+

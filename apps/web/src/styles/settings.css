@@ -368,3 +368,26 @@
 .check-inline { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .storage-folder-add { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .storage-folder-add .field { min-width: 200px; flex: 1 1 240px; }
+
+/* Connect Cloudflare R2 in three steps (owner, 2026-11-29). */
+.r2-connect { display: grid; gap: 12px; }
+.r2-connect > p, .r2-connect .alert { margin: 0; }
+.r2-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.r2-steps li { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; border-radius: var(--cx-radius-pill); padding: 2px 10px; border: 1px solid var(--cx-border); color: var(--cx-fg-muted); }
+.r2-steps li.on { background: var(--cx-accent-soft); border-color: transparent; color: var(--cx-accent-text); }
+.r2-steps li.done { background: var(--cx-ok-bg); border-color: transparent; color: var(--cx-ok-fg); }
+.r2-again { justify-self: start; }
+.r2-how { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.r2-open { justify-self: start; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; }
+.r2-paste { font-family: var(--cx-font-mono); font-size: 12.5px; min-height: 96px; resize: vertical; width: 100%; }
+.r2-found { margin: 4px 0 0; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); overflow: hidden; }
+.r2-found div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 12px; font-size: 14px; }
+.r2-found div + div { border-top: 1px solid var(--cx-border); }
+.r2-found dt { margin: 0; } .r2-found dd { margin: 0; }
+.r2-found .ok { color: var(--cx-ok-fg); font-weight: 700; } .r2-found .muted { color: var(--cx-fg-muted); }
+.r2-buckets { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.r2-buckets legend { font-weight: 700; margin-bottom: 6px; }
+.r2-buckets .where-opt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); padding: 10px 12px; cursor: pointer; overflow-wrap: anywhere; }
+.r2-buckets .where-opt.on { border-color: var(--cx-accent); background: var(--cx-accent-soft); }
+.r2-place-lead { margin: 0; }
+.r2-place { margin: 0; font-family: var(--cx-font-mono); font-size: 14px; background: var(--cx-bg-alt); border-radius: var(--cx-radius-md); padding: 10px 12px; overflow-wrap: anywhere; }

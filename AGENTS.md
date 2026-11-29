@@ -137,12 +137,16 @@ does not show it for now, owner decision 2026-11-17).
   workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
 - Storage (ADR 0033, owner 2026-11-29): a workspace connects one Cloudflare R2 bucket (and folder) from Settings ›
-  Connections › Add › Keep files, with an R2 API token for that bucket; Test connection and Connect write, read and
+  Connections › Add › Keep files, with an R2 API token for that bucket, in three steps (owner, 2026-11-29): the key,
+  pasted as Cloudflare shows it once (`readPastedKey` finds the account, key ID and secret; the paste stays in the
+  browser) or typed; the bucket, picked from ListBuckets (`POST /api/storage/r2/buckets`) or typed for a key made for
+  one bucket and checked with HeadBucket (`/r2/bucket`); then the folder (`conxist/` to start). Only the last 4
+  characters of the key ID and the secret ever show. Test connection and Connect write, read and
   remove a file first (`ManageStorage`, `R2ObjectStore` signed with `SigV4`, no SDK). V33 `storage_connections`, one
   row per workspace, the secret sealed. New uploads go there as they were uploaded (`RoutingFileStore` through the
   connectors API `WorkspaceStorage`; key `r2:{connection}:{workspace}/{source}/{file}`); switching asks first and
   earlier files stay where they are; disconnecting sends new uploads back to ConXist. `mvn spring-boot:test-run` runs
-  a fake R2 that checks signatures and logs its account, bucket and key.
+  a fake R2 that checks signatures and logs its account, bucket and keys (one for every bucket, one for `acme-conxist` only).
 - Storage explorer (ADR 0036, owner 2026-11-29): Sources › In your storage (`#/sources/storage`, shown only with storage
   connected; Open on the storage card too) lists the workspace's own folder in the bucket (`BrowseStorage`, 100 a page,
   `StoragePath` keeps every call inside `{folder}{workspace}/`), with a source's folder named after it and an upload's
