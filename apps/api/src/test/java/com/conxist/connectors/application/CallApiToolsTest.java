@@ -87,6 +87,20 @@ class CallApiToolsTest {
     }
 
     @Test
+    void tuga_gets_only_the_allowed_get_tools_not_a_post_marked_as_reading() {
+        ApiTool deal = new ApiTool("get_deal", "Deals", ApiTool.Method.GET, "/deals/{id}", "Reads a deal.",
+                List.of(ApiParam.simple("id", ApiParam.In.PATH, "string", true, "")), true, true, true);
+        Integration northwind = new Integration(UUID.randomUUID(), WORKSPACE, "Northwind",
+                URI.create("https://api.northwind.test/v1"), ApiAuth.apiKey(ApiAuth.Place.HEADER, "X-Api-Key"), null,
+                "a9F2", "/me", null, null, null, null, List.of(SEARCH, DELETE, UNTICKED, deal), CLOCK.instant(),
+                CLOCK.instant());
+        stored.put(northwind.id(), northwind);
+
+        assertThat(toolbox.readTools()).extracting(McpToolbox.OfferedTool::modelName)
+                .containsExactly("northwind__get_deal");
+    }
+
+    @Test
     void a_call_goes_to_the_apis_address_with_the_key_and_the_answer_is_data() {
         Integration northwind = added();
 

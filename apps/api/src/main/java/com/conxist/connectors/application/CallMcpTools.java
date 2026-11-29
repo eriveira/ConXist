@@ -90,6 +90,18 @@ public final class CallMcpTools implements McpToolbox {
     }
 
     @Override
+    public List<OfferedTool> readTools() {
+        List<ToolRef> picks = new ArrayList<>();
+        integrations.findAll(workspace.id()).forEach(integration -> integration.tools().stream()
+                // Only a GET: a POST a person marked as reading still sends a body Tuga wrote to the API.
+                .filter(tool -> tool.allowed() && tool.reads() && tool.method() == ApiTool.Method.GET)
+                .forEach(tool -> picks.add(new ToolRef(integration.id(), tool.name()))));
+        // Not the tools of MCP servers: a server labels its own tools read-only, and its calls leave ConXist, so Tuga
+        // gets them only once a person picks them for it (ADR 0028).
+        return offer(picks);
+    }
+
+    @Override
     public Result call(ToolRef ref, Map<String, Object> arguments) {
         Optional<Integration> integration = integrations.find(workspace.id(), ref.serverId());
         if (integration.isPresent()) {
