@@ -1,4 +1,4 @@
-/* Tuga (ADR 0027): the button in the corner of every page and its chat panel, as the approved mock v3 shows. */
+/* Tuga (ADR 0028): the button in the corner of every page and its chat panel, as the approved mock v3 shows. */
 .tuga-open {
   position: fixed; right: 32px; bottom: 24px; z-index: 30;
   display: inline-flex; align-items: center; gap: 10px; min-height: 56px; padding: 0 22px 0 18px;

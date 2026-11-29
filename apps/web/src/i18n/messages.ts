@@ -9,7 +9,6 @@ import { deleteEn, deleteEs } from './deleteMessages';
 import { settingsEn, settingsEs } from './settingsMessages';
 import { mcpEn, mcpEs } from './mcpMessages';
 import { integrationEn, integrationEs } from './integrationMessages';
-import { gmailEn, gmailEs } from './gmailMessages';
 import { guardrailsEn, guardrailsEs } from './guardrailsMessages';
 import { tugaEn, tugaEs } from './tugaMessages';
 
@@ -19,7 +18,7 @@ const en = {
   ...editEn,
   ...shellEn,
   ...agentEn,
-  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...gmailEn, ...guardrailsEn, ...tugaEn,
+  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn,
   'app.theme': 'Theme',
   'app.theme.system': 'System',
   'app.theme.light': 'Light', 'app.theme.dark': 'Dark',
@@ -212,7 +211,7 @@ const es: Messages = {
   ...editEs,
   ...shellEs,
   ...agentEs,
-  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...gmailEs, ...guardrailsEs, ...tugaEs,
+  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs,
   'app.theme': 'Tema',
   'app.theme.system': 'Sistema',
   'app.theme.light': 'Claro', 'app.theme.dark': 'Oscuro',

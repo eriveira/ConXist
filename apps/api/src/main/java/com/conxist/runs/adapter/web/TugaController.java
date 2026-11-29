@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Tuga (ADR 0027): its settings in Settings › Tuga, and the chat. A chat is not kept: the app sends the messages so far
+ * Tuga (ADR 0028): its settings in Settings › Tuga, and the chat. A chat is not kept: the app sends the messages so far
  * with each new one, and the answer comes back when it is done.
  */
 @RestController

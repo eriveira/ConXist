@@ -58,7 +58,7 @@ public final class RunTools {
     }
 
     /**
-     * What Tuga may use (ADR 0027): every one of ConXist's own read tools, and every tool of the workspace's MCP servers
+     * What Tuga may use (ADR 0028): every one of ConXist's own read tools, and every tool of the workspace's MCP servers
      * and integrations that the workspace allows and that only reads.
      */
     Scope everything() {

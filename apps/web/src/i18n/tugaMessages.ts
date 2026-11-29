@@ -1,11 +1,11 @@
-/** The words of Tuga, ConXist's assistant in the corner of every page, and of Settings › Tuga (ADR 0027). */
+/** The words of Tuga, ConXist's assistant in the corner of every page, and of Settings › Tuga (ADR 0028). */
 export const tugaEn = {
   'tuga.open': 'Tuga',
   'tuga.open.label': 'Ask Tuga',
   'tuga.title': 'Tuga',
   'tuga.newChat': 'New chat',
   'tuga.close': 'Close Tuga',
-  'tuga.hello': 'Hi, I’m Tuga. Ask me anything about {name}: its meetings, repositories and email. I only read, and nothing of this chat is kept.',
+  'tuga.hello': 'Hi, I’m Tuga. Ask me anything about {name}: its meetings, documents and the APIs it has connected. I only read, and nothing of this chat is kept.',
   'tuga.message': 'Message to Tuga',
   'tuga.placeholder': 'Message Tuga',
   'tuga.send': 'Send',
@@ -71,7 +71,7 @@ export const tugaEs: Record<keyof typeof tugaEn, string> = {
   'tuga.title': 'Tuga',
   'tuga.newChat': 'Nuevo chat',
   'tuga.close': 'Cerrar Tuga',
-  'tuga.hello': 'Hola, soy Tuga. Pregúntame lo que quieras sobre {name}: sus reuniones, repositorios y correo. Solo leo, y nada de este chat se guarda.',
+  'tuga.hello': 'Hola, soy Tuga. Pregúntame lo que quieras sobre {name}: sus reuniones, documentos y las API que tiene conectadas. Solo leo, y nada de este chat se guarda.',
   'tuga.message': 'Mensaje para Tuga',
   'tuga.placeholder': 'Escribe a Tuga',
   'tuga.send': 'Enviar',

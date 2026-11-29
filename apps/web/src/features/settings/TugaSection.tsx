@@ -17,7 +17,7 @@ import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsP
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; saved: TugaSettings; providers: LlmProviders };
 
 /**
- * Settings › Tuga (ADR 0027), as the approved mock v3 shows: the model Tuga answers on, and its prompt, which a
+ * Settings › Tuga (ADR 0028), as the approved mock v3 shows: the model Tuga answers on, and its prompt, which a
  * workspace may replace after a warning and restore. ConXist's rule and the workspace's Guardrails always come first.
  */
 export function TugaSection({ workspace }: { workspace: Workspace }) {

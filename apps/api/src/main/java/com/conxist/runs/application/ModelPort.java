@@ -26,7 +26,7 @@ public interface ModelPort {
 
     /**
      * One call. {@code history} is an earlier conversation that comes before {@code firstMessage}, oldest first (Tuga's
-     * chat, ADR 0027; empty for an agent's run); {@code exchanges} are the earlier turns of this call's loop with their
+     * chat, ADR 0028; empty for an agent's run); {@code exchanges} are the earlier turns of this call's loop with their
      * tool results, in order; the answer is plain text.
      */
     record Request(ModelChoice model, String system, List<Said> history, String firstMessage, List<Exchange> exchanges,

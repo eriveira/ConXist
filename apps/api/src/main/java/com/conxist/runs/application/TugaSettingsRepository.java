@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import com.conxist.runs.domain.TugaSettings;
 
-/** How each workspace set up Tuga (ADR 0027); a workspace without a row never changed it (revision 0). */
+/** How each workspace set up Tuga (ADR 0028); a workspace without a row never changed it (revision 0). */
 public interface TugaSettingsRepository {
 
     Optional<Saved> find(UUID workspaceId);

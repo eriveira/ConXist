@@ -2,7 +2,7 @@ import { limitCharacters } from './workspaces';
 import type { AgentModel } from './agents';
 import type { RunOutcome } from './testRuns';
 
-/** Settings › Tuga (ADR 0027): the model Tuga answers on, and its prompt. */
+/** Settings › Tuga (ADR 0028): the model Tuga answers on, and its prompt. */
 export interface TugaSettings {
   /** What a save sends back, so a save made from older values is refused instead of undoing a newer change. */
   revision: number;

@@ -12,7 +12,7 @@ import com.conxist.runs.domain.TugaPrompt;
 import com.conxist.runs.domain.TugaSettings;
 
 /**
- * Tuga, ConXist's assistant for a workspace (ADR 0027): a plain chat in the corner of every page that answers from
+ * Tuga, ConXist's assistant for a workspace (ADR 0028): a plain chat in the corner of every page that answers from
  * what the workspace connected, through ConXist's read tools and the read tools of its MCP servers and integrations.
  * It runs in ConXist's run loop with the workspace's run limits, guardrails and copy guard, changes nothing, and keeps
  * nothing: the browser sends the chat so far with each message.

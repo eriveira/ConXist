@@ -4,7 +4,7 @@ import java.util.List;
 import com.conxist.runs.domain.RunOutcome;
 
 /**
- * Tuga's answer to the last message of the chat (ADR 0027). Nothing of it is kept: the browser holds the chat.
+ * Tuga's answer to the last message of the chat (ADR 0028). Nothing of it is kept: the browser holds the chat.
  *
  * @param answer        the answer as plain text, or null when Tuga stopped without one
  * @param requestsFound what the data Tuga read asked to be done, which it did not carry out (ADR 0025)

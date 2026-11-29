@@ -17,7 +17,7 @@ import com.conxist.runs.domain.RunOutcome;
 import com.conxist.runs.domain.RunPrompt;
 
 /**
- * ConXist's own run loop (ADR 0024), shared by an agent's test run (ADR 0012) and Tuga (ADR 0027). The loop, not the
+ * ConXist's own run loop (ADR 0024), shared by an agent's test run (ADR 0012) and Tuga (ADR 0028). The loop, not the
  * prompt, keeps the workspace's run limits (ADR 0023): model turns, tool calls and time. Every tool call goes through
  * {@link RunTools}; outside calls go through the copy guard and the size limit first (ADR 0025), and the model reports
  * requests it found in the data with {@code report_request}.

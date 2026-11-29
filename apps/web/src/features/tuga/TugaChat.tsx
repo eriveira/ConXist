@@ -23,7 +23,7 @@ type Item =
 type Problem = { kind: 'noModel' } | { kind: 'error'; text: string } | null;
 
 /**
- * Tuga (ADR 0027): a button in the bottom-right corner of every page that opens a plain chat with the workspace's
+ * Tuga (ADR 0028): a button in the bottom-right corner of every page that opens a plain chat with the workspace's
  * assistant. It reads what the workspace has connected and changes nothing. The chat lives only here: it is gone on
  * New chat, on switching workspace or when the tab closes.
  */

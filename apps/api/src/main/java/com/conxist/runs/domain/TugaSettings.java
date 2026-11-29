@@ -4,7 +4,7 @@ import java.time.Instant;
 import com.conxist.platform.RuleViolation;
 
 /**
- * How a workspace set up Tuga (ADR 0027): the model it answers on, and its prompt.
+ * How a workspace set up Tuga (ADR 0028): the model it answers on, and its prompt.
  *
  * @param provider        the provider Tuga answers on, or {@code null} until the workspace picks one; Tuga then uses
  *                        where new agents start

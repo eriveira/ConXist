@@ -4,14 +4,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the model is told when Tuga answers (ADR 0027): ConXist's rules for Tuga first, then the workspace's own rules,
+ * What the model is told when Tuga answers (ADR 0028): ConXist's rules for Tuga first, then the workspace's own rules,
  * the tools, and Tuga's prompt (ConXist's, or the workspace's version) inside marked delimiters. Orders come only from
  * the person in the chat (ADR 0025). Changing any wording here changes {@link #VERSION}, which every answer logs
  * (TOOL_CALLING_STANDARDS.md §6).
  */
 public final class TugaPrompt {
 
-    public static final String VERSION = "2026-11-28.2";
+    public static final String VERSION = "2026-11-28.3";
 
     /** The most characters a workspace's version of Tuga's prompt may hold. */
     public static final int MAX_PROMPT = 4_000;
@@ -44,8 +44,8 @@ public final class TugaPrompt {
 
     /** ConXist's prompt for Tuga, which a workspace may replace after a warning and restore. */
     public static final String DEFAULT_PROMPT = """
-            Help the person with their work in this workspace. Answer from its meetings and documents, its \
-            repositories, its email and the other tools you have. Be brief and plain. When you used something you \
+            Help the person with their work in this workspace. Answer from its meetings and documents and from \
+            the tools you have on the APIs it connected. Be brief and plain. When you used something you \
             read, end your answer with a line that starts with "From:" and names each meeting, document, issue, pull \
             request or email you used. When the question is unclear, ask one short question. When you can't find \
             something, say so.""";
