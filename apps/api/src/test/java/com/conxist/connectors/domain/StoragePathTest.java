@@ -32,6 +32,9 @@ class StoragePathTest {
         assertThatThrownBy(() -> StoragePath.name("a/b.md")).isInstanceOf(InvalidStorage.class);
         assertThatThrownBy(() -> StoragePath.name("..")).isInstanceOf(InvalidStorage.class);
         assertThatThrownBy(() -> StoragePath.name("x".repeat(256))).isInstanceOf(InvalidStorage.class);
+        // A right-to-left override or a C1 control could make a name read as something else.
+        assertThatThrownBy(() -> StoragePath.name("invoice\u202Efdp.exe")).isInstanceOf(InvalidStorage.class);
+        assertThatThrownBy(() -> StoragePath.name("a\u0085b")).isInstanceOf(InvalidStorage.class);
     }
 
     @Test

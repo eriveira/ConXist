@@ -16,7 +16,7 @@ public final class StoragePath {
     public static final String CHECK_FILE_PREFIX = ".conxist-check-";
     public static final int MAX_LENGTH = 900;
     public static final int MAX_NAME_LENGTH = 255;
-    private static final Pattern FORBIDDEN = Pattern.compile("[\\p{Cntrl}\\\\]");
+    private static final Pattern FORBIDDEN = Pattern.compile("[\\p{Cntrl}\\p{Cf}\\u0080-\\u009F\\\\]");
 
     private StoragePath() {
     }

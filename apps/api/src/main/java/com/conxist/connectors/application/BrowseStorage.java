@@ -6,6 +6,7 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -37,6 +38,7 @@ public final class BrowseStorage {
     /** The most of a file's text the explorer shows. */
     public static final int MAX_PREVIEW_BYTES = 200 * 1024;
     private static final int MAX_COPIES = 99;
+    private static final int MAX_CURSOR = 1024;
     private static final Set<String> TEXT_EXTENSIONS = Set.of("txt", "md", "markdown", "csv", "tsv", "json", "log",
             "yaml", "yml", "xml", "html", "htm");
 
@@ -84,9 +86,12 @@ public final class BrowseStorage {
 
     public FolderView folder(String rawPath, String cursor) {
         String path = StoragePath.folder(rawPath);
+        if (cursor != null && cursor.length() > MAX_CURSOR) {
+            throw new InvalidStorage("cursor", "That page of the folder is gone. Open the folder again.");
+        }
         Place place = place();
         String prefix = place.connection().objectKey(place.workspaceId() + "/" + path);
-        ObjectStore.Listing listing = call(() -> objects.list(place.bucket(), prefix, cursor, PAGE), "list");
+        ObjectStore.Listing listing = call(() -> objects.list(place.bucket(), prefix, cursor, PAGE), Step.LIST);
         List<String> folderPaths = listing.folders().stream().filter(key -> key.startsWith(prefix))
                 .map(key -> key.substring(prefix.length())).filter(name -> !name.isEmpty())
                 .map(name -> path + name).toList();
@@ -119,6 +124,8 @@ public final class BrowseStorage {
         byte[] content = read(place, path);
         String name = Optional.ofNullable(labels.documents(place.workspaceId(), List.of(reference(place, path)))
                 .get(reference(place, path))).map(StoredFileLabels.Document::title).orElse(StoragePath.nameOf(path));
+        log.info("Workspace {} downloaded a file from its storage {} ({} bytes)", place.workspaceId(),
+                place.connection().id(), content.length);
         return new FileContent(name, content);
     }
 
@@ -132,10 +139,12 @@ public final class BrowseStorage {
         Place place = place();
         byte[] content = read(place, path);
         boolean cut = content.length > MAX_PREVIEW_BYTES;
-        String text = decode(cut ? java.util.Arrays.copyOf(content, MAX_PREVIEW_BYTES) : content, cut);
+        String text = decode(cut ? whole(Arrays.copyOf(content, MAX_PREVIEW_BYTES)) : content);
         if (text.indexOf('\0') >= 0) {
             throw new InvalidStorage("no-preview", "This file isn't plain text. Download it to open it.");
         }
+        log.info("Workspace {} read a text file from its storage {} ({} bytes)", place.workspaceId(),
+                place.connection().id(), content.length);
         return new TextPreview(name, text, cut);
     }
 
@@ -157,6 +166,11 @@ public final class BrowseStorage {
         }
         Place place = place();
         String path = folder + name;
+        if (ifExists == IfExists.REPLACE && heldByDocument(place, path)) {
+            // A source's own file changes only through its source: replacing it here would swap what its document holds.
+            throw new InvalidStorage("source-file", "That file belongs to a source, so it can't be replaced here. Keep both, or "
+                    + "change it in the source.");
+        }
         if (ifExists != IfExists.REPLACE && exists(place, path)) {
             if (ifExists == IfExists.ASK) {
                 throw new Conflict("storage.file-exists", name + " is in this folder already. Replace it or keep both.");
@@ -167,7 +181,7 @@ public final class BrowseStorage {
         call(() -> {
             objects.put(place.bucket(), key(place, finalPath), content);
             return null;
-        }, "put");
+        }, Step.PUT);
         log.info("Workspace {} put a file in its storage {} from the explorer ({} bytes)", place.workspaceId(),
                 place.connection().id(), content.length);
         return new FileEntry(StoragePath.nameOf(finalPath), finalPath, content.length, null, null);
@@ -187,7 +201,12 @@ public final class BrowseStorage {
     }
 
     private boolean exists(Place place, String path) {
-        return call(() -> objects.exists(place.bucket(), key(place, path)), "head");
+        return call(() -> objects.exists(place.bucket(), key(place, path)), Step.HEAD);
+    }
+
+    private boolean heldByDocument(Place place, String path) {
+        String reference = reference(place, path);
+        return labels.documents(place.workspaceId(), List.of(reference)).containsKey(reference);
     }
 
     private byte[] read(Place place, String path) {
@@ -200,7 +219,7 @@ public final class BrowseStorage {
                 }
                 throw failure;
             }
-        }, "get");
+        }, Step.GET);
     }
 
     private FolderEntry entry(String path, Map<UUID, String> sources) {
@@ -229,7 +248,7 @@ public final class BrowseStorage {
     }
 
     private static String reference(Place place, String path) {
-        return WorkspaceStorage.REFERENCE_PREFIX + place.connection().id() + ":" + place.workspaceId() + "/" + path;
+        return WorkspaceStorage.reference(place.connection().id(), place.workspaceId() + "/" + path);
     }
 
     private static String key(Place place, String path) {
@@ -241,42 +260,57 @@ public final class BrowseStorage {
         return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
-    /** UTF-8, strict, except where the cut fell inside a character. */
-    private static String decode(byte[] bytes, boolean cut) {
+    /** Strict UTF-8. */
+    private static String decode(byte[] bytes) {
         try {
             return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
         } catch (CharacterCodingException notUtf8) {
-            if (cut) {
-                return new String(bytes, StandardCharsets.UTF_8);
-            }
             throw new InvalidStorage("no-preview", "This file isn't UTF-8 text. Download it to open it.");
         }
+    }
+
+    /** Drops a character the cut split: the trailing bytes of an unfinished UTF-8 sequence. */
+    static byte[] whole(byte[] cut) {
+        int end = cut.length;
+        int back = 0;
+        while (back < 3 && end - back - 1 >= 0 && (cut[end - back - 1] & 0xC0) == 0x80) {
+            back++;
+        }
+        int lead = end - back - 1;
+        if (lead < 0) {
+            return cut;
+        }
+        int first = cut[lead] & 0xFF;
+        int length = first >= 0xF0 ? 4 : first >= 0xE0 ? 3 : first >= 0xC0 ? 2 : 1;
+        return length > back + 1 ? Arrays.copyOf(cut, lead) : cut;
     }
 
     private record Place(UUID workspaceId, StorageConnection connection, ObjectStore.Bucket bucket) {
     }
 
+    /** The current workspace's storage, with its key; the only way any call reaches the bucket. */
     private Place place() {
         UUID workspaceId = workspace.id();
         StorageConnection connection = connections.find(workspaceId).orElseThrow(ManageStorage.StorageGone::new);
         String secret = connections.secret(workspaceId, connection.id()).orElseThrow(ManageStorage.StorageGone::new);
-        return new Place(workspaceId, connection,
-                new ObjectStore.Bucket(connection.accountId(), connection.bucket(), connection.accessKeyId(), secret));
+        return new Place(workspaceId, connection, ManageStorage.bucket(connection, secret));
     }
+
+    private enum Step { LIST, HEAD, GET, PUT }
 
     private interface Call<T> {
         T run();
     }
 
     /** What the storage answered stays here; the person reads what to do. */
-    private <T> T call(Call<T> call, String what) {
+    private <T> T call(Call<T> call, Step step) {
         try {
             return call.run();
         } catch (ObjectStore.Failure failure) {
-            log.info("Storage {} for workspace {} failed: {}", what, workspace.id(), failure.reason());
+            log.info("Storage {} for workspace {} failed: {}", step, workspace.id(), failure.reason());
             String code = "r2-" + failure.reason().name().toLowerCase(Locale.ROOT).replace('_', '-');
-            if (what.equals("list") && failure.reason() == ObjectStore.Failure.Reason.DENIED) {
+            if (step == Step.LIST && failure.reason() == ObjectStore.Failure.Reason.DENIED) {
                 throw new InvalidStorage("r2-list-denied", "Cloudflare R2 didn't let ConXist list this folder. Give the API token "
                         + "Object Read & Write on the bucket, then Test connection in Settings › Connections.");
             }

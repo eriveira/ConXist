@@ -202,7 +202,7 @@ export function StorageView({ storage, sources, onChanged }: StorageViewProps) {
                         <Icon name="file" size={16} /> <span>{file.document?.title ?? file.name}</span></button></td>
                       <td className="hide-sm">{file.document
                         ? <span className="pill info">{t('storage.view.conxist')}</span>
-                        : <span className="pill soon">{t('storage.view.bucketOnly')}</span>}</td>
+                        : <span className="pill info">{t('storage.view.bucketOnly')}</span>}</td>
                       <td className="num">{sizeOf(file.size, language)}</td>
                       <td className="hide-sm muted">{file.changedAt ? dateTime(file.changedAt, language) : '—'}</td>
                     </tr>
@@ -309,7 +309,7 @@ function StorageFile({ file, onClose }: { file: StorageFileEntry; onClose: () =>
         </button>
       </div>
       {file.document ? <span className="pill info">{t('storage.file.byConxist')}</span>
-        : <span className="pill soon">{t('storage.view.bucketOnly')}</span>}
+        : <span className="pill info">{t('storage.view.bucketOnly')}</span>}
       <dl className="summary">
         <div><dt>{t('storage.view.size')}</dt><dd>{sizeOf(file.size, language)}</dd></div>
         {file.changedAt && <div><dt>{t('storage.view.changed')}</dt><dd>{dateTime(file.changedAt, language)}</dd></div>}

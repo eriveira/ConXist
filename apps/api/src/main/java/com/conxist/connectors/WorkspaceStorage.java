@@ -19,6 +19,11 @@ public interface WorkspaceStorage {
         return reference != null && reference.startsWith(REFERENCE_PREFIX);
     }
 
+    /** The reference to a file at {@code path} ({@code {workspace}/...}) in the storage connection {@code connectionId}. */
+    static String reference(UUID connectionId, String path) {
+        return REFERENCE_PREFIX + connectionId + ":" + path;
+    }
+
     /** The path inside a reference, such as {@code {workspace}/{source}/{file}}; the reference itself otherwise. */
     static String path(String reference) {
         if (!holds(reference)) {

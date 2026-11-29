@@ -104,7 +104,7 @@ export function StorageUploadDialog({ folder, sources, initial, onClose, onDone 
           update(item.key, { status: 'done' });
         } catch (error) {
           if (error instanceof ApiError && error.code === 'storage.file-exists') {
-            update(item.key, { status: 'exists', ifExists: 'replace' });
+            update(item.key, { status: 'exists', ifExists: 'keep-both' });
           } else {
             update(item.key, { status: 'failed', failure: problemMessage(error, t) });
           }

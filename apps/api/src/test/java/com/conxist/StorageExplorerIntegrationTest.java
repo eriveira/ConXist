@@ -166,6 +166,54 @@ class StorageExplorerIntegrationTest {
     }
 
     @Test
+    void a_sources_own_file_is_never_replaced_from_the_explorer() throws Exception {
+        connect();
+        String sourceId = addSource("Kept");
+        mvc.perform(multipart("/api/sources/{id}/files", sourceId)
+                .file(new MockMultipartFile("file", "a.md", "text/markdown", "# Kept".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(status().isCreated());
+        String held = r2.objects().keySet().stream().filter(key -> key.contains(sourceId + "/")).findFirst().orElseThrow();
+        String name = held.substring(held.lastIndexOf('/') + 1);
+        byte[] original = r2.objects().get(held);
+
+        mvc.perform(multipart("/api/storage/files").file(new MockMultipartFile("file", name, "text/plain", new byte[] {6}))
+                        .param("folder", sourceId + "/").param("ifExists", "replace"))
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("storage.source-file"));
+        mvc.perform(multipart("/api/storage/files").file(new MockMultipartFile("file", name, "text/plain", new byte[] {6}))
+                        .param("folder", sourceId + "/"))
+                .andExpect(status().isConflict());
+        assertThat(r2.objects().get(held)).isEqualTo(original);
+    }
+
+    @Test
+    void two_workspaces_sharing_a_bucket_and_folder_never_see_or_touch_each_others_files() throws Exception {
+        connect();
+        String other = JsonMapper.builder().build().readTree(mvc.perform(post("/api/workspaces")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Other " + UUID.randomUUID().toString().substring(0, 6) + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asString();
+        mvc.perform(put("/api/storage").header("X-Workspace-Id", other).contentType(MediaType.APPLICATION_JSON).content(form()))
+                .andExpect(status().isOk());
+        String sourceId = addSource("Mine");
+        mvc.perform(multipart("/api/sources/{id}/files", sourceId)
+                .file(new MockMultipartFile("file", "mine.md", "text/markdown", "# Mine".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(status().isCreated());
+        r2.put("uploads/" + WorkspaceHeaderConfiguration.TEST_WORKSPACE + "/mine.txt", "mine".getBytes(StandardCharsets.UTF_8));
+
+        mvc.perform(get("/api/storage/files").header("X-Workspace-Id", other))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.folders.length()").value(0)).andExpect(jsonPath("$.files.length()").value(0));
+        mvc.perform(get("/api/storage/files").header("X-Workspace-Id", other).param("path", sourceId + "/"))
+                .andExpect(jsonPath("$.files.length()").value(0)).andExpect(jsonPath("$.source").doesNotExist());
+        mvc.perform(get("/api/storage/files/download").header("X-Workspace-Id", other).param("path", "mine.txt"))
+                .andExpect(status().isNotFound());
+        mvc.perform(multipart("/api/storage/files").file(new MockMultipartFile("file", "mine.txt", "text/plain", new byte[] {7}))
+                        .header("X-Workspace-Id", other).param("ifExists", "replace"))
+                .andExpect(status().isCreated());
+        assertThat(r2.objects().get(FakeR2Server.BUCKET + "/uploads/" + WorkspaceHeaderConfiguration.TEST_WORKSPACE + "/mine.txt"))
+                .isEqualTo("mine".getBytes(StandardCharsets.UTF_8));
+        jdbc.sql("delete from storage_connections where workspace_id = :id").param("id", UUID.fromString(other)).update();
+    }
+
+    @Test
     void says_there_is_no_storage_when_the_workspace_keeps_files_in_conxist() throws Exception {
         mvc.perform(get("/api/storage/files")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("storage.not-found"));

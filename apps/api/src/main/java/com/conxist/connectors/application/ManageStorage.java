@@ -131,7 +131,7 @@ public final class ManageStorage implements WorkspaceStorage {
             throw new InvalidStorage("put-failed", "ConXist couldn't save the file in your R2 bucket. Check Cloudflare R2"
                     + " in Settings › Connections, then try again.");
         }
-        return Optional.of(REFERENCE_PREFIX + connection.id() + ":" + path);
+        return Optional.of(WorkspaceStorage.reference(connection.id(), path));
     }
 
     @Override
@@ -197,7 +197,7 @@ public final class ManageStorage implements WorkspaceStorage {
         return bucket(connection, secret);
     }
 
-    private static ObjectStore.Bucket bucket(StorageConnection connection, String secret) {
+    static ObjectStore.Bucket bucket(StorageConnection connection, String secret) {
         return new ObjectStore.Bucket(connection.accountId(), connection.bucket(), connection.accessKeyId(), secret);
     }
 

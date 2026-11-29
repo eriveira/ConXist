@@ -132,8 +132,12 @@ public final class R2ObjectStore implements ObjectStore {
             Element content = (Element) contents.item(i);
             String modified = text(content, "LastModified");
             String size = text(content, "Size");
-            files.add(new Entry(text(content, "Key"), size.isEmpty() ? 0 : Long.parseLong(size),
-                    modified.isEmpty() ? null : Instant.parse(modified)));
+            try {
+                files.add(new Entry(text(content, "Key"), size.isEmpty() ? 0 : Long.parseLong(size),
+                        modified.isEmpty() ? null : Instant.parse(modified)));
+            } catch (RuntimeException unreadable) {
+                throw new Failure(Reason.REFUSED, "R2 answered with a list ConXist couldn't read. Try again in a moment.");
+            }
         }
         String truncated = text(document.getDocumentElement(), "IsTruncated");
         String next = text(document.getDocumentElement(), "NextContinuationToken");

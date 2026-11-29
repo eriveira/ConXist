@@ -15,7 +15,10 @@ public interface StoredFileLabels {
     record Document(UUID sourceId, String sourceName, UUID documentId, String title) {
     }
 
-    /** The names of these sources of the current workspace; an id not listed is not one of its sources. */
+    /**
+     * The names of these sources of {@code workspaceId}, which is the current workspace; an id not listed is not one of
+     * its sources.
+     */
     Map<UUID, String> sourceNames(UUID workspaceId, Collection<UUID> sourceIds);
 
     /**

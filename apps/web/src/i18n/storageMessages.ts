@@ -82,6 +82,8 @@ export const storageEn = {
   'api.storage.file-exists': 'A file with this name is there already. Replace it or keep both.',
   'api.storage.file-not-found': 'That file isn’t in the bucket any more.',
   'api.storage.no-preview': 'ConXist shows only plain text files here. Download it to open it.',
+  'api.storage.source-file': 'That file belongs to a source, so it can’t be replaced here. Keep both, or change it in the source.',
+  'api.storage.cursor': 'That page of the folder is gone. Open the folder again.',
 };
 
 export const storageEs: Record<keyof typeof storageEn, string> = {
@@ -167,4 +169,6 @@ export const storageEs: Record<keyof typeof storageEn, string> = {
   'api.storage.file-exists': 'Ya hay un archivo con este nombre. Reemplázalo o conserva ambos.',
   'api.storage.file-not-found': 'Ese archivo ya no está en el bucket.',
   'api.storage.no-preview': 'ConXist solo muestra aquí archivos de texto plano. Descárgalo para abrirlo.',
+  'api.storage.source-file': 'Ese archivo pertenece a una fuente, así que no se puede reemplazar aquí. Conserva ambos o cámbialo en la fuente.',
+  'api.storage.cursor': 'Esa página de la carpeta ya no está. Vuelve a abrir la carpeta.',
 };

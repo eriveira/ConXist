@@ -155,7 +155,7 @@ describe('The workspace’s storage beside Sources', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Upload (1)' }));
     expect(await within(dialog).findByText(/A file with this name is there already/)).toBeInTheDocument();
 
-    await userEvent.click(within(dialog).getByRole('radio', { name: 'Keep both' }));
+    expect(within(dialog).getByRole('radio', { name: 'Keep both' })).toBeChecked();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Upload (1)' }));
     expect(await within(dialog).findByRole('button', { name: 'Done' })).toBeInTheDocument();
     const sent = calls.filter((call) => call.key === 'POST /api/storage/files').map((call) => (call.init?.body as FormData).get('ifExists'));
