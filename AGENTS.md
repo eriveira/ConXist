@@ -143,6 +143,14 @@ does not show it for now, owner decision 2026-11-17).
   connectors API `WorkspaceStorage`; key `r2:{connection}:{workspace}/{source}/{file}`); switching asks first and
   earlier files stay where they are; disconnecting sends new uploads back to ConXist. `mvn spring-boot:test-run` runs
   a fake R2 that checks signatures and logs its account, bucket and key.
+- Storage explorer (ADR 0036, owner 2026-11-29): Sources › In your storage (`#/sources/storage`, shown only with storage
+  connected; Open on the storage card too) lists the workspace's own folder in the bucket (`BrowseStorage`, 100 a page,
+  `StoragePath` keeps every call inside `{folder}{workspace}/`), with a source's folder named after it and an upload's
+  file linked to its document through the port `StoredFileLabels` (Capture answers it). A file shows the text ConXist
+  read, or a text file's own first 200 KB, as plain text; any file downloads. Upload: into a source (through Capture) or
+  "Only in the bucket" (not read, agents don't see it), Replace or Keep both on a taken name. `.conxist/` is kept for
+  memories and knowledge and never written from the explorer. Agents using the bucket (folder scope, write limits) are
+  the next step.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

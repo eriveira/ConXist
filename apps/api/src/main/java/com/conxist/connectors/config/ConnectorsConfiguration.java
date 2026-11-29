@@ -22,6 +22,8 @@ import com.conxist.connectors.application.IntegrationRepository;
 import com.conxist.connectors.application.IntegrationViews;
 import com.conxist.connectors.application.ManageIntegrations;
 import com.conxist.connectors.application.ManageMcpServers;
+import com.conxist.connectors.StoredFileLabels;
+import com.conxist.connectors.application.BrowseStorage;
 import com.conxist.connectors.application.ManageStorage;
 import com.conxist.connectors.application.McpCatalogue;
 import com.conxist.connectors.application.McpConnections;
@@ -35,6 +37,7 @@ import com.conxist.connectors.application.SetConnectionRoles;
 import com.conxist.connectors.application.StorageRepository;
 import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.CurrentWorkspace;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -165,5 +168,12 @@ class ConnectorsConfiguration {
     ManageStorage manageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace,
             Clock clock) {
         return new ManageStorage(connections, objects, workspace, clock);
+    }
+
+    /** The storage explorer in Sources (ADR 0036); uploads it keeps as they are have the same limit as Capture's. */
+    @Bean
+    BrowseStorage browseStorage(StorageRepository connections, ObjectStore objects, StoredFileLabels labels,
+            CurrentWorkspace workspace, @Value("${conxist.capture.max-file-bytes}") long maxFileBytes) {
+        return new BrowseStorage(connections, objects, labels, workspace, maxFileBytes);
     }
 }

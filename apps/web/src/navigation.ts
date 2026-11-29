@@ -3,14 +3,16 @@ import { useNotice } from './components/useNotice';
 
 /**
  * What Sources shows (ADR 0035): its list, one kept source's page at #/sources/{id}, or a source's view beside the list
- * at #/sources/mcp/{id}. The view's address under Home (#/home/sources/{id}, ADR 0032) still opens it.
+ * at #/sources/mcp/{id}, or the workspace's storage beside it at #/sources/storage (ADR 0036). The view's address under Home (#/home/sources/{id}, ADR 0032) still opens it.
  */
-export type Route = { page: 'list' } | { page: 'source'; sourceId: string } | { page: 'explore'; serverId: string };
+export type Route = { page: 'list' } | { page: 'source'; sourceId: string } | { page: 'explore'; serverId: string }
+  | { page: 'storage' };
 
 const SOURCE = /^#\/sources\/([0-9a-fA-F-]{36})$/;
 const EXPLORE = /^#\/(?:home\/sources|sources\/mcp)\/([0-9a-fA-F-]{36})$/;
 
 export function routeOf(hash: string): Route {
+  if (hash === STORAGE_HREF) return { page: 'storage' };
   const explore = EXPLORE.exec(hash);
   if (explore) return { page: 'explore', serverId: explore[1] };
   const source = SOURCE.exec(hash);
@@ -27,6 +29,8 @@ export function exploreHref(serverId: string): string {
 }
 
 export const SOURCES_HREF = '#/sources';
+/** The workspace's storage, open beside the Sources list (ADR 0036). */
+export const STORAGE_HREF = '#/sources/storage';
 export const AGENTS_HREF = '#/agents';
 
 export const SKILLS_HREF = '#/skills';

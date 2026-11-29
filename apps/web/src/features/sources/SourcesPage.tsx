@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import type { McpServer } from '../../domain/mcps';
+import type { StorageConnection } from '../../domain/storage';
 import type { Provider, Source } from '../../domain/model';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { exploreHref, settingsHref } from '../../navigation';
+import { STORAGE_HREF, exploreHref, settingsHref } from '../../navigation';
 import { AddMenu } from '../add-source/AddMenu';
 import { PlaudDialog } from '../add-source/PlaudDialog';
 import { SignInAgainDialog } from '../add-source/SignInAgainDialog';
@@ -14,6 +15,8 @@ import { UploadDialog } from '../add-source/UploadDialog';
 import { McpSourceCard } from './McpSourceCard';
 import { SourceCard } from './SourceCard';
 import { SourceExplorer } from './SourceExplorer';
+import { StorageSourceCard } from './StorageSourceCard';
+import { StorageView } from './StorageView';
 import { useWorkspace } from './useWorkspace';
 
 type OpenDialog =
@@ -26,9 +29,10 @@ const CLOCK_TICK_MS = 30_000;
 
 /**
  * Sources (ADR 0035): what ConXist keeps a copy of, oldest first, and the connections that play Source, read live; one
- * of those opens its view beside the list. Uploads and Plaud recordings are added from here.
+ * of those opens its view beside the list, and so does the workspace's storage (ADR 0036). Uploads and Plaud
+ * recordings are added from here.
  */
-export function SourcesPage({ explore }: { explore: string | null }) {
+export function SourcesPage({ explore, storage: exploringStorage = false }: { explore: string | null; storage?: boolean }) {
   const t = useT();
   const { state, retry, refresh } = useWorkspace();
   const [mcps, setMcps] = useState<McpServer[] | 'loading' | 'error'>('loading');
@@ -38,6 +42,13 @@ export function SourcesPage({ explore }: { explore: string | null }) {
       .sort((a, b) => a.name.localeCompare(b.name))), () => setMcps('error'));
   };
   useEffect(loadMcps, []);
+  const [storage, setStorage] = useState<StorageConnection | null>(null);
+  useEffect(() => {
+    let current = true;
+    // Storage shows only once it is known to be connected; without it the lane is left out.
+    api.storage().then((found) => { if (current) setStorage(found ?? null); }, () => { if (current) setStorage(null); });
+    return () => { current = false; };
+  }, []);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [syncing, setSyncing] = useState<string | null>(null);
@@ -52,6 +63,11 @@ export function SourcesPage({ explore }: { explore: string | null }) {
     explored.current = explore;
     if (before && !explore) document.querySelector<HTMLAnchorElement>(`a[href="${exploreHref(before)}"]`)?.focus();
   }, [explore]);
+  const wasStorage = useRef(exploringStorage);
+  useEffect(() => {
+    if (wasStorage.current && !exploringStorage) document.querySelector<HTMLAnchorElement>(`a[href="${STORAGE_HREF}"]`)?.focus();
+    wasStorage.current = exploringStorage;
+  }, [exploringStorage]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
@@ -104,9 +120,9 @@ export function SourcesPage({ explore }: { explore: string | null }) {
         <AddMenu providers={state.providers} onChoose={chooseProvider} open={addMenuOpen} onOpenChange={setAddMenuOpen} />
         <p>{t('sources.page.lead')}</p>
       </div>
-      <div className={`home-layout${explore ? ' exploring' : ''}`}>
+      <div className={`home-layout${explore || (exploringStorage && storage) ? ' exploring' : ''}`}>
         <div className="source-groups">
-          {sources.length === 0 && Array.isArray(mcps) && mcps.length === 0 ? (
+          {sources.length === 0 && Array.isArray(mcps) && mcps.length === 0 && !storage ? (
             <button type="button" className="empty empty-action" aria-haspopup="true" aria-expanded={addMenuOpen}
               onClick={() => setAddMenuOpen(true)}>
               <span className="nico"><Icon name="plus" /></span>
@@ -156,10 +172,19 @@ export function SourcesPage({ explore }: { explore: string | null }) {
                   <p className="lane-note">{t('sources.live.empty')} <a href={settingsHref('mcps')}>{t('sources.live.add')}</a></p>
                 )}
               </section>
+              {storage && (
+                <section className="lane" aria-labelledby="sources-storage">
+                  <div className="lane-h"><h2 id="sources-storage">{t('sources.storage.title')}</h2><p>{t('sources.storage.lead')}</p></div>
+                  <div className="lane-nodes source-nodes"><StorageSourceCard storage={storage} open={exploringStorage} /></div>
+                </section>
+              )}
             </>
           )}
         </div>
         {explore && <SourceExplorer key={explore} serverId={explore} />}
+        {!explore && exploringStorage && storage && (
+          <StorageView storage={storage} sources={sources.filter((source) => source.provider === 'UPLOAD')} onChanged={refresh} />
+        )}
       </div>
       {dialog?.kind === 'upload' && (
         <UploadDialog existing={dialog.existing} onClose={() => setDialog(null)} onCaptured={refresh} />

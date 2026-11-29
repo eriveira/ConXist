@@ -12,6 +12,7 @@ const PATHS = {
   check: 'M5 12l5 5 9-10',
   lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
   file: 'M7 3h7l5 5v13H7zM14 3v5h5',
+  folder: 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
   sync: 'M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3M18 3v4h-4M6 21v-4h4',
   alert: 'M12 4l9 16H3zM12 10v4M12 17v.5',
   copy: 'M9 9h11v11H9zM5 15V4h11',

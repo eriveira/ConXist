@@ -12,7 +12,7 @@ import javax.crypto.spec.SecretKeySpec;
 
 /**
  * AWS Signature Version 4 for S3-compatible object storage, such as Cloudflare R2 (region {@code auto}). Signs one
- * request with an access key: the method, the path, no query, the given headers and the payload's hash. Small on
+ * request with an access key: the method, the path, its query (already in canonical form), the given headers and the payload's hash. Small on
  * purpose, so ConXist needs no cloud SDK; checked against AWS's published example in its test.
  */
 public final class SigV4 {
@@ -32,10 +32,16 @@ public final class SigV4 {
      */
     public static String authorization(String method, String path, Map<String, String> headers, String payloadHash,
             String amzDate, String region, String accessKeyId, String secret) {
+        return authorization(method, path, "", headers, payloadHash, amzDate, region, accessKeyId, secret);
+    }
+
+    /** The same, for a request with a query; {@code query} is what {@link #canonicalQuery} gives. */
+    public static String authorization(String method, String path, String query, Map<String, String> headers,
+            String payloadHash, String amzDate, String region, String accessKeyId, String secret) {
         TreeMap<String, String> signed = new TreeMap<>();
         headers.forEach((name, value) -> signed.put(name.toLowerCase(java.util.Locale.ROOT), value.trim()));
         String names = String.join(";", signed.keySet());
-        String canonical = method + "\n" + encodePath(path) + "\n" + "\n"
+        String canonical = method + "\n" + encodePath(path) + "\n" + query + "\n"
                 + signed.entrySet().stream().map(each -> each.getKey() + ":" + each.getValue() + "\n")
                         .collect(Collectors.joining())
                 + "\n" + names + "\n" + payloadHash;
@@ -59,13 +65,27 @@ public final class SigV4 {
         }
     }
 
+    /**
+     * A query in the form SigV4 signs and S3 reads: names sorted, each name and value encoded as RFC 3986 says
+     * ({@code /} too), joined with {@code &}. A null value is left out.
+     */
+    public static String canonicalQuery(Map<String, String> parameters) {
+        return new TreeMap<>(parameters).entrySet().stream().filter(each -> each.getValue() != null)
+                .map(each -> encode(each.getKey(), false) + "=" + encode(each.getValue(), false))
+                .collect(Collectors.joining("&"));
+    }
+
     /** Each path segment encoded as S3 expects (RFC 3986 unreserved characters kept), the slashes kept. */
     static String encodePath(String path) {
+        return encode(path, true);
+    }
+
+    private static String encode(String text, boolean keepSlash) {
         StringBuilder out = new StringBuilder();
-        for (byte b : path.getBytes(StandardCharsets.UTF_8)) {
+        for (byte b : text.getBytes(StandardCharsets.UTF_8)) {
             char c = (char) (b & 0xff);
             if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')
-                    || c == '-' || c == '_' || c == '.' || c == '~' || c == '/') {
+                    || c == '-' || c == '_' || c == '.' || c == '~' || (keepSlash && c == '/')) {
                 out.append(c);
             } else {
                 out.append('%').append(String.format("%02X", b & 0xff));

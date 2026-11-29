@@ -98,7 +98,8 @@ function Workspaces(settings: SettingsProps) {
         {page === 'home' && !oldView && <HomePage />}
         {page === 'sources' && (sourceRoute.page === 'source'
           ? <SourcePage key={sourceRoute.sourceId} sourceId={sourceRoute.sourceId} />
-          : <SourcesPage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null} />)}
+          : <SourcesPage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null}
+            storage={sourceRoute.page === 'storage'} />)}
         {(page === 'agents' || page === 'skills') && <AgentsArea route={agentsRoute} />}
         {page === 'settings' && (
           <SettingsPage workspace={state.current} onSaved={updated} canDelete={state.workspaces.length > 1}

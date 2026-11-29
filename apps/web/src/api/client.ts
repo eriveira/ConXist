@@ -1,4 +1,4 @@
-import type { R2Form, StorageConnection } from '../domain/storage';
+import type { IfExists, R2Form, StorageConnection, StorageFileEntry, StorageFolder, StorageText } from '../domain/storage';
 import type {
   CapturedDocument, ConnectedPlaudAccount, DocumentView, PlaudSignIn, Provider, ProviderId, RecorderConnection, SignInStart, Source, SyncResult, SyncRun,
 } from '../domain/model';
@@ -46,6 +46,18 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+/** A file the API sends as an attachment, as a Blob for the browser to save. */
+async function download(path: string): Promise<Blob> {
+  const headers = new Headers();
+  if (currentWorkspace) headers.set(WORKSPACE_HEADER, currentWorkspace);
+  const response = await fetch(path, { headers });
+  if (!response.ok) {
+    const problem = await problemOf(response);
+    throw new ApiError(response.status, problem.code, problem.detail);
+  }
+  return response.blob();
 }
 
 async function problemOf(response: Response): Promise<{ code: string | null; detail: string | null }> {
@@ -180,6 +192,23 @@ export const api = {
   connectStorage: (form: R2Form, replace: boolean) => putJson<StorageConnection>('/api/storage', { ...form, replace }),
   testStorage: () => postJson<StorageConnection>('/api/storage/test', {}),
   disconnectStorage: () => request<void>('/api/storage', { method: 'DELETE' }),
+  /** One page of a folder of the workspace's own in its storage (ADR 0036); "" is the folder itself. */
+  storageFolder: (path: string, cursor: string | null) => {
+    const query = new URLSearchParams({ path });
+    if (cursor) query.set('cursor', cursor);
+    return request<StorageFolder>(`/api/storage/files?${query.toString()}`);
+  },
+  storageText: (path: string) => request<StorageText>(`/api/storage/files/text?${new URLSearchParams({ path }).toString()}`),
+  /** The file as it is kept, for the browser to save. */
+  storageDownload: (path: string) => download(`/api/storage/files/download?${new URLSearchParams({ path }).toString()}`),
+  /** Puts a file in a folder as it is; ConXist does not read it. */
+  storageUpload: (folder: string, file: File, ifExists: IfExists) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('folder', folder);
+    form.append('ifExists', ifExists);
+    return request<StorageFileEntry>('/api/storage/files', { method: 'POST', body: form });
+  },
   checkMcp: (serverId: string) => postJson<McpCheck>(`${mcpPath(serverId)}/check`, {}),
   /** Fetches the image at this address once and shows it as the server's logo. */
   useMcpLogo: (serverId: string, address: string) => putJson<McpServer>(`${mcpPath(serverId)}/logo`, { address }),

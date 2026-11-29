@@ -5,12 +5,13 @@ import { Icon } from '../../components/Icon';
 import type { StorageConnection } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
+import { STORAGE_HREF } from '../../navigation';
 import { McpLogo } from './McpParts';
 
 /**
  * The workspace's storage on the Connections board (ADR 0033): its bucket and folder, and the key's last 4
  * characters. Test checks it again; Switch opens the dialog for another bucket; Disconnect asks first, since files
- * already in the bucket stay there.
+ * already in the bucket stay there. Open goes to its view in Sources (ADR 0036).
  */
 export function StorageCard({ storage, onSwitch, onChanged, onDisconnected }: {
   storage: StorageConnection; onSwitch: () => void; onChanged: (storage: StorageConnection) => void;
@@ -55,6 +56,8 @@ export function StorageCard({ storage, onSwitch, onChanged, onDisconnected }: {
       <div className="conn-foot">
         <span className="conn-chips"><span className="role-chip STORAGE">{t('conn.role.STORAGE')}</span></span>
         <span className="conn-actions">
+          <a className="btn sm primary" href={STORAGE_HREF} aria-label={t('sources.storage.openLabel', { name: storage.name })}>
+            {t('sources.storage.open')}</a>
           <button type="button" className="btn sm" onClick={() => void test()} disabled={busy}
             aria-label={t('storage.card.testLabel')}>{t('storage.card.test')}</button>
           <button type="button" className="btn sm" onClick={onSwitch} disabled={busy}

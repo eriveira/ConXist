@@ -43,5 +43,12 @@ public interface CapturedDocumentRepository {
 
     List<CapturedDocument> findBySource(UUID workspaceId, UUID sourceId);
 
+    /** The uploads these stored files' references hold, by reference, without their text (ADR 0036). */
+    Map<String, Stored> uploadsByReference(UUID workspaceId, Collection<String> references);
+
+    /** An upload as the storage explorer names it. */
+    record Stored(UUID id, UUID sourceId, String title) {
+    }
+
     Optional<CapturedDocument> find(UUID workspaceId, UUID sourceId, UUID documentId);
 }
