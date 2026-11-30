@@ -16,6 +16,19 @@ public interface StoredFileLabels {
     }
 
     /**
+     * A folder of the storage whose files ConXist reads, so agents can use their text (ADR 0038): an upload source holds
+     * what it read. {@code reading} is false once a person turned it off; the source stays, empty, to turn on again.
+     */
+    record ReadingFolder(String folder, UUID sourceId, String sourceName, boolean reading) {
+    }
+
+    /**
+     * What ConXist reads of these folders of {@code workspaceId} (relative to its folder, each ending in {@code /}), by
+     * folder; a folder not listed was never turned on.
+     */
+    Map<String, ReadingFolder> readingFolders(UUID workspaceId, Collection<String> folders);
+
+    /**
      * The names of these sources of {@code workspaceId}, which is the current workspace; an id not listed is not one of
      * its sources.
      */

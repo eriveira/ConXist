@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
+import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
+import { Switch } from '../../components/Switch';
 import {
-  type StorageConnection, type StorageFileEntry, type StorageFolder, type StorageFolderEntry, crumbsOf, showsText, sizeOf,
+  type StorageConnection, type StorageFileEntry, type StorageFolder, type StorageFolderEntry, canRead, crumbsOf, showsText, sizeOf,
 } from '../../domain/storage';
 import { dateTime } from '../../domain/time';
 import { useLanguage, useT } from '../../i18n/i18n';
@@ -25,7 +27,8 @@ interface StorageViewProps {
  * The workspace's storage, beside the Sources list (ADR 0036), at #/sources/storage: its own folder in the bucket, a
  * page at a time, with a source's folder named after the source. A file opens beside the list (below on a phone):
  * the text ConXist read for a source, else a text file's own text, as plain text; any file downloads. Files go up from
- * Upload or by dropping them on the list. Read live; nothing is kept.
+ * Upload or by dropping them on the list. "Agents can read" (ADR 0038), per folder and per file in a folder that is on,
+ * says whether ConXist reads their text so agents can use it. Read live; nothing is kept.
  */
 export function StorageView({ storage, onChanged }: StorageViewProps) {
   const t = useT();
@@ -40,6 +43,10 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
   const [hot, setHot] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const noticeRef = useRef<HTMLParagraphElement>(null);
+  /** The folder whose "Agents can read" a person is turning on or off, asked first. */
+  const [asking, setAsking] = useState<{ path: string; name: string; on: boolean } | null>(null);
+  const [switching, setSwitching] = useState<string | null>(null);
+  const [fileProblem, setFileProblem] = useState<string | null>(null);
 
   const fetchFolder = useCallback((at: string) => {
     let current = true;
@@ -58,6 +65,7 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
 
   function open(at: string) {
     setNotice(null);
+    setFileProblem(null);
     setPicked(null);
     setQuery('');
     setPath(at);
@@ -78,7 +86,32 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
     }
   }
 
+  /** Turns one file on or off in a folder agents can read: on reads it now, off forgets its text. */
+  async function switchFile(file: StorageFileEntry, on: boolean) {
+    setSwitching(file.path);
+    setFileProblem(null);
+    setNotice(null);
+    try {
+      await api.setFileReading(file.path, on);
+      fetchFolder(path);
+      onChanged();
+    } catch (error) {
+      setFileProblem(problemMessage(error, t));
+    } finally {
+      setSwitching(null);
+    }
+  }
+
   const writable = load.state === 'ready' && load.folder.writable;
+  const hereName = path ? (load.state === 'ready' && load.folder.source?.label) || crumbsOf(path).at(-1)?.name || path : '';
+  const hereSwitch = load.state === 'ready' && writable && canRead(path) && (
+    <span className="reading-here">
+      <span className="muted small" aria-hidden="true">{t('storage.reading.label')}</span>
+      <Switch on={load.folder.reading} label={t('storage.reading.folderLabel', { name: hereName })}
+        onLabel={t('storage.reading.on')} offLabel={t('storage.reading.off')}
+        onChange={(on) => setAsking({ path, name: hereName, on })} />
+    </span>
+  );
   const header = (
     <div className="explorer-h">
       <span className="storage-logo" aria-hidden="true"><Icon name="storage" size={18} /></span>
@@ -123,6 +156,7 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
       <button type="button" className="btn sm" onClick={() => fetchFolder(path)} disabled={load.state === 'loading'}>
         <Icon name="sync" size={16} /> {t('plaud.refresh')}
       </button>
+      {hereSwitch}
       {writable && (
         <button type="button" className="btn sm primary" onClick={() => { setNotice(null); setUpload([]); }}>
           <Icon name="upload" size={16} /> {t('storage.view.upload')}
@@ -168,10 +202,8 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
           } : undefined}
         >
           {!folder.writable && <p className="note">{t('storage.view.reserved')}</p>}
-          {folder.source && (
-            <p className="note">{t('storage.view.sourceNote', { name: folder.source.label ?? '' })}{' '}
-              {folder.source.sourceId && <a href={sourceHref(folder.source.sourceId)}>{t('storage.view.openSource')}</a>}</p>
-          )}
+          {folder.reading && <p className="note">{t('storage.reading.note')}</p>}
+          {fileProblem && <p className="alert error" role="alert"><Icon name="alert" size={18} /> {fileProblem}</p>}
           {empty ? (
             <div className="state"><h3>{t('storage.view.empty')}</h3>{writable && <p className="muted">{t('storage.view.emptyDrop')}</p>}</div>
           ) : folders.length + files.length === 0 ? (
@@ -183,7 +215,7 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
               <table className="storage-table">
                 <thead><tr>
                   <th scope="col">{t('storage.view.name')}</th>
-                  <th scope="col" className="hide-sm">{t('storage.view.by')}</th>
+                  <th scope="col">{t('storage.reading.label')}</th>
                   <th scope="col" className="num">{t('storage.view.size')}</th>
                   <th scope="col" className="hide-sm">{t('storage.view.changed')}</th>
                 </tr></thead>
@@ -192,7 +224,11 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
                     <tr key={entry.path}>
                       <td><button type="button" className="row-link" onClick={() => setPathFrom(entry)}>
                         <Icon name="folder" size={16} /> <span>{folderLabel(entry, t)}</span></button></td>
-                      <td className="hide-sm">{folderBy(entry, t)}</td>
+                      <td>{entry.kind === 'CONXIST' || !writable ? <span className="muted">—</span> : (
+                        <Switch on={entry.reading} label={t('storage.reading.folderLabel', { name: folderLabel(entry, t) })}
+                          onLabel={t('storage.reading.on')} offLabel={t('storage.reading.off')}
+                          onChange={(on) => setAsking({ path: entry.path, name: folderLabel(entry, t), on })} />
+                      )}</td>
                       <td className="num">—</td>
                       <td className="hide-sm">—</td>
                     </tr>
@@ -201,9 +237,11 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
                     <tr key={file.path} aria-current={open?.path === file.path ? 'true' : undefined}>
                       <td><button type="button" className="row-link" onClick={() => setPicked(file)}>
                         <Icon name="file" size={16} /> <span>{file.document?.title ?? file.name}</span></button></td>
-                      <td className="hide-sm">{file.document
-                        ? <span className="pill info">{t('storage.view.conxist')}</span>
-                        : <span className="pill info">{t('storage.view.bucketOnly')}</span>}</td>
+                      <td>{folder.reading ? (
+                        <Switch on={file.document !== null} label={t('storage.reading.fileLabel', { name: file.document?.title ?? file.name })}
+                          onLabel={t('storage.reading.on')} offLabel={t('storage.reading.off')} disabled={switching !== null}
+                          onChange={(on) => void switchFile(file, on)} />
+                      ) : <span className="muted">{path ? t('storage.reading.off') : '—'}</span>}</td>
                       <td className="num">{sizeOf(file.size, language)}</td>
                       <td className="hide-sm muted">{file.changedAt ? dateTime(file.changedAt, language) : '—'}</td>
                     </tr>
@@ -240,9 +278,20 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
       {upload && load.state === 'ready' && (
         <StorageUploadDialog folder={load.folder} initial={upload} onClose={() => setUpload(null)}
           onDone={() => { fetchFolder(path); onChanged(); }}
-          onUploaded={(count) => {
+          onUploaded={(count, read) => {
             setUpload(null);
-            setNotice(t('storage.upload.success', { count, place: `${load.folder.place}${load.folder.path}` }));
+            const place = `${load.folder.place}${load.folder.path}`;
+            setNotice(read === null ? t('storage.upload.success', { count, place })
+              : `${t('storage.upload.success', { count, place })} ${t('storage.upload.read', { count: read })}`);
+          }} />
+      )}
+      {asking && (
+        <ReadingDialog folder={asking} onClose={() => setAsking(null)}
+          onDone={(message) => {
+            setAsking(null);
+            setNotice(message);
+            fetchFolder(path);
+            onChanged();
           }} />
       )}
     </aside>
@@ -259,10 +308,54 @@ function folderLabel(entry: StorageFolderEntry, t: ReturnType<typeof useT>): str
   return entry.name;
 }
 
-function folderBy(entry: StorageFolderEntry, t: ReturnType<typeof useT>) {
-  if (entry.kind === 'SOURCE') return <span className="pill info">{t('storage.view.sourceFolder')}</span>;
-  if (entry.kind === 'CONXIST') return <span className="pill info">{t('storage.view.managed')}</span>;
-  return <span className="muted">{t('storage.view.ownFolder')}</span>;
+/** Asks before "Agents can read" goes on or off for a folder, then does it and says what it did. */
+function ReadingDialog({ folder, onClose, onDone }: {
+  folder: { path: string; name: string; on: boolean };
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function go() {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const done = await api.setFolderReading(folder.path, folder.on);
+      if (!folder.on) {
+        onDone(t('storage.reading.offDone', { name: folder.name }));
+      } else {
+        const read = t('storage.reading.onDone', { name: folder.name, count: done.read });
+        onDone(done.unreadable > 0 ? `${read} ${t('storage.reading.unreadable', { count: done.unreadable })}` : read);
+      }
+    } catch (error) {
+      setProblem(problemMessage(error, t));
+      setBusy(false);
+    }
+  }
+
+  const footer = (
+    <>
+      <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>{t('dialog.cancel')}</button>
+      <span className="grow" />
+      <button type="button" className="btn primary" onClick={() => void go()} disabled={busy}>
+        {busy ? t(folder.on ? 'storage.reading.reading' : 'storage.reading.stopping')
+          : t(folder.on ? 'storage.reading.turnOn' : 'storage.reading.turnOff')}
+      </button>
+    </>
+  );
+  return (
+    <Dialog title={t(folder.on ? 'storage.reading.onTitle' : 'storage.reading.offTitle', { name: folder.name })}
+      subtitle={folder.path} icon={<Icon name="folder" />} closeLabel={t('dialog.close')} onClose={onClose}
+      step={folder.on ? 'on' : 'off'} closable={!busy} footer={footer}>
+      <div className="m-body">
+        {problem && <p className="alert error" role="alert"><Icon name="alert" size={18} />{problem}</p>}
+        <p>{t(folder.on ? 'storage.reading.onBody' : 'storage.reading.offBody')}</p>
+        {folder.on && <p className="note">{t('storage.reading.data')}</p>}
+      </div>
+    </Dialog>
+  );
 }
 
 type Text = { state: 'none' } | { state: 'loading' } | { state: 'failed'; problem: string } | { state: 'ready'; text: string; cut: boolean };

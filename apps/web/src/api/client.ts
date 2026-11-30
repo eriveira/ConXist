@@ -1,5 +1,5 @@
 import type {
-  AgentStorageSettings, IfExists, R2BucketChoice, R2Form, R2Key, StorageConnection, StorageFileEntry, StorageFolder, StorageText, StorageToolId,
+  AgentStorageSettings, FileReading, FolderReading, IfExists, R2BucketChoice, R2Form, R2Key, StorageConnection, StorageFileEntry, StorageFolder, StorageText, StorageToolId,
 } from '../domain/storage';
 import type {
   CapturedDocument, ConnectedPlaudAccount, DocumentView, PlaudSignIn, Provider, ProviderId, RecorderConnection, SignInStart, Source, SyncResult, SyncRun,
@@ -213,6 +213,9 @@ export const api = {
     putJson<AgentStorageSettings>('/api/storage/agents/folders', { path, writable }),
   removeAgentStorageFolder: (path: string) =>
     request<AgentStorageSettings>(`/api/storage/agents/folders?${new URLSearchParams({ path }).toString()}`, { method: 'DELETE' }),
+  /** "Agents can read" for a folder of the workspace's storage (ADR 0038). */
+  setFolderReading: (folder: string, on: boolean) => putJson<FolderReading>('/api/storage/reading', { folder, on }),
+  setFileReading: (path: string, on: boolean) => putJson<FileReading>('/api/storage/reading/file', { path, on }),
   storageUpload: (folder: string, file: File, ifExists: IfExists) => {
     const form = new FormData();
     form.append('file', file);

@@ -8,7 +8,7 @@ import com.conxist.sources.SourceCatalog;
 /**
  * A person deletes a captured document from ConXist. The source itself is never changed: a recording stays in the
  * person's Plaud account, and ConXist remembers its id so later checks do not import it again. An uploaded file's
- * stored copy is removed too.
+ * stored copy is removed too; a file of a folder agents can read (ADR 0038) stays where it is, kept out.
  */
 public final class DeleteDocument {
 
@@ -32,15 +32,22 @@ public final class DeleteDocument {
         CapturedDocument document = documents.find(context.workspace().id(), sourceId, documentId)
                 .orElseThrow(CaptureSources::documentNotFound);
         boolean recording = document.origin() == DocumentOrigin.RECORDING;
-        if (!context.deleteAndAnnounce(documents, document, recording)) {
+        // A file of a folder agents can read (ADR 0038) stays in the storage, kept out so it isn't read again.
+        boolean folderFile = !recording && !ownFile(document);
+        if (!context.deleteAndAnnounce(documents, document, recording || folderFile)) {
             throw CaptureSources.documentNotFound();
         }
         // By ids only, like a read: never the title or the text.
         log.log(System.Logger.Level.INFO, "Document {0} of source {1} in workspace {2} deleted", documentId, sourceId,
                 document.workspaceId());
-        if (!recording) {
+        if (!recording && !folderFile) {
             removeStoredFile(document);
         }
+    }
+
+    /** An upload's own file: ConXist stored it in the source's folder, {@code {workspace}/{source}/}. */
+    private boolean ownFile(CapturedDocument document) {
+        return files.pathOf(document.originReference()).startsWith(document.workspaceId() + "/" + document.sourceId() + "/");
     }
 
     /** The document is already gone; a stored file left behind is logged, by ids, rather than failing the delete. */

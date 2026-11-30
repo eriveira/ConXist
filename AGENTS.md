@@ -152,8 +152,12 @@ does not show it for now, owner decision 2026-11-17).
   `StoragePath` keeps every call inside `{folder}{workspace}/`), with a source's folder named after it and an upload's
   file linked to its document through the port `StoredFileLabels` (Capture answers it). A file shows the text ConXist
   read, or a text file's own first 200 KB, as plain text; any file downloads. Upload puts files into the folder open, as
-  they are (not read, joins no source; owner, 2026-11-30), Replace or Keep both on a taken name. `.conxist/` is kept for
-  memories and knowledge and never written from the explorer.
+  they are, Replace or Keep both on a taken name. `.conxist/` is kept for memories and knowledge and never written from
+  the explorer. Each folder below the top has an "Agents can read" switch (ADR 0038, owner 2026-11-30; V36
+  `reading_folders`, one upload source per folder, `capture/application/ReadFolders`, `PUT /api/storage/reading` and
+  `/reading/file`): on, ConXist reads its files (at most 100 at once) and new uploads there; off, files are only kept.
+  New folders start off; a file in a folder that is on has its own switch (off = keep-out). With storage connected,
+  Sources hides upload sources and Add has no Upload; existing upload sources became folders that are on.
 - Storage for agents (ADR 0037, owner 2026-11-29): four storage tools (`StorageTool`: List files and Read a file start
   allowed, Write a file and Delete a file are ticked after a warning) set on the storage card's Agents page
   (`#/settings/mcps/storage`, V35 `storage_agent_tools`), with the folders agents may reach (`storage_agent_folders`, a

@@ -62,6 +62,18 @@ describe('SourcesPage', () => {
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
+  it('drops the uploaded files cards and the Upload choice once storage is connected', async () => {
+    const r2 = { id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-files', folder: 'conxist/',
+      place: 'acme-files/conxist/', accessKeyEnding: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z' };
+    workspace({ 'GET /api/storage': () => ({ body: r2 }) });
+    render(<SourcesPage explore={null} />);
+
+    await screen.findByRole('heading', { name: 'Team meetings' });
+    expect(screen.queryByRole('heading', { name: 'Product specs' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add source' }));
+    expect(screen.queryByRole('button', { name: /Upload files/ })).not.toBeInTheDocument();
+  });
+
   it('leaves the storage group out while the workspace keeps files in ConXist', async () => {
     workspace();
     render(<SourcesPage explore={null} storage />);

@@ -197,12 +197,66 @@ final class CaptureFakes {
         }
 
         @Override
+        public Optional<CapturedDocument> findByReference(UUID workspaceId, UUID sourceId, String reference) {
+            return saved.stream().filter(d -> d.workspaceId().equals(workspaceId) && d.sourceId().equals(sourceId)
+                    && d.originReference().equals(reference)).findFirst();
+        }
+
+        @Override
+        public void keepOut(UUID workspaceId, UUID sourceId, String reference, Instant at) {
+            keptOut.add(sourceId + "/" + reference);
+        }
+
+        @Override
+        public void letIn(UUID workspaceId, UUID sourceId, String reference) {
+            keptOut.remove(sourceId + "/" + reference);
+        }
+
+        @Override
+        public void letAllIn(UUID workspaceId, UUID sourceId) {
+            keptOut.removeIf(key -> key.startsWith(sourceId + "/"));
+        }
+
+        @Override
         public Optional<CapturedDocument> find(UUID workspaceId, UUID sourceId, UUID documentId) {
             return findBySource(workspaceId, sourceId).stream().filter(d -> d.id().equals(documentId)).findFirst();
         }
     }
 
     /** The import history, in memory, newest last. */
+    static final class Folders implements ReadingFolderRepository {
+        final List<Folder> saved = new ArrayList<>();
+
+        @Override
+        public Optional<Folder> byFolder(UUID workspaceId, String folder) {
+            return saved.stream().filter(f -> f.workspaceId().equals(workspaceId) && f.folder().equals(folder)).findFirst();
+        }
+
+        @Override
+        public Optional<Folder> bySource(UUID workspaceId, UUID sourceId) {
+            return saved.stream().filter(f -> f.workspaceId().equals(workspaceId) && f.sourceId().equals(sourceId)).findFirst();
+        }
+
+        @Override
+        public List<Folder> byFolders(UUID workspaceId, java.util.Collection<String> folders) {
+            return saved.stream().filter(f -> f.workspaceId().equals(workspaceId) && folders.contains(f.folder())).toList();
+        }
+
+        @Override
+        public void save(Folder folder, Instant at) {
+            saved.removeIf(f -> f.sourceId().equals(folder.sourceId()));
+            saved.add(folder);
+        }
+
+        @Override
+        public void saveIfNew(Folder folder, Instant at) {
+            if (saved.stream().noneMatch(f -> f.sourceId().equals(folder.sourceId()) || (f.workspaceId().equals(folder.workspaceId())
+                    && f.folder().equals(folder.folder())))) {
+                saved.add(folder);
+            }
+        }
+    }
+
     static final class History implements SyncHistory {
         final List<SyncRun> runs = new ArrayList<>();
         Instant forgotBefore;

@@ -22,7 +22,7 @@ class JdbcCaptureWorkspaceData implements WorkspaceData {
     /** Children before what they point at. */
     private static final List<String> TABLES = List.of("deleted_recordings", "plaud_recording_picks",
             "plaud_account_tokens", "plaud_account_connections", "plaud_team_connections", "plaud_sign_ins",
-            "source_syncs", "captured_documents", "recorder_keys");
+            "source_syncs", "captured_documents", "reading_folders", "recorder_keys");
 
     private final JdbcClient jdbc;
     private final FileStore files;

@@ -127,6 +127,8 @@ export interface StorageFolderEntry {
   sourceId: string | null;
   /** The source's name, for a source's folder. */
   label: string | null;
+  /** Agents can read it: ConXist reads the text of its files (ADR 0038). */
+  reading: boolean;
 }
 
 /** The document a file holds, when ConXist put it there for a source and read its text. */
@@ -152,6 +154,8 @@ export interface StorageFolder {
   source: StorageFolderEntry | null;
   /** False in ConXist's own folder: nothing is put there from the explorer. */
   writable: boolean;
+  /** Agents can read this folder, so ConXist reads what is put here (ADR 0038). */
+  reading: boolean;
   folders: StorageFolderEntry[];
   files: StorageFileEntry[];
   /** Continues the folder, or null on its last page. */
@@ -166,6 +170,26 @@ export interface StorageText {
 }
 
 export type IfExists = 'ask' | 'replace' | 'keep-both';
+
+/** After turning "Agents can read" on or off for a folder (ADR 0038): how many files ConXist read, and couldn't. */
+export interface FolderReading {
+  folder: string;
+  reading: boolean;
+  read: number;
+  unreadable: number;
+}
+
+/** A file after turning it on or off on its own. */
+export interface FileReading {
+  path: string;
+  reading: boolean;
+  documentId: string | null;
+}
+
+/** Whether a folder can have "Agents can read": any folder but the top and ConXist's own. */
+export function canRead(path: string): boolean {
+  return path !== '' && !path.startsWith('.conxist/');
+}
 
 /** ConXist's own folder, kept for memories and knowledge (ADR 0036). */
 export const RESERVED_FOLDER = '.conxist/';

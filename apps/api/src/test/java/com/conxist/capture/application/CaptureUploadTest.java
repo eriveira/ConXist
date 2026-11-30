@@ -32,7 +32,7 @@ class CaptureUploadTest {
     private final CaptureContext context = new CaptureContext(FixedWorkspace.standard(), events,
             new ImmediateUnitOfWork(), TestClock.fixed());
     private final CaptureUpload captureUpload = new CaptureUpload(sources,
-            new UploadPolicy(1_000, Set.of("text/plain")), extractor, files, documents, context);
+            new UploadPolicy(1_000, Set.of("text/plain")), extractor, files, documents, new CaptureFakes.Folders(), context);
 
     @Test
     void stores_the_file_keeps_its_text_and_announces_it() {

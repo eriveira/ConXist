@@ -12,6 +12,8 @@ import com.conxist.capture.application.CaptureContext;
 import com.conxist.capture.application.CaptureUpload;
 import com.conxist.capture.application.CapturedDocumentRepository;
 import com.conxist.capture.application.LabelStoredFiles;
+import com.conxist.capture.application.ReadFolders;
+import com.conxist.capture.application.ReadingFolderRepository;
 import com.conxist.capture.application.FileStore;
 import com.conxist.capture.application.DeleteDocument;
 import com.conxist.capture.application.EditMeeting;
@@ -40,6 +42,7 @@ import com.conxist.capture.domain.UploadPolicy;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.EventPublisher;
 import com.conxist.platform.UnitOfWork;
+import com.conxist.sources.NewSources;
 import com.conxist.sources.SourceCatalog;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -71,9 +74,22 @@ class CaptureConfiguration {
 
     @Bean
     CaptureUpload captureUpload(SourceCatalog catalog, CaptureProperties properties, TextExtractor extractor,
-            FileStore files, CapturedDocumentRepository documents, CaptureContext context) {
-        UploadPolicy policy = new UploadPolicy(properties.maxFileBytes(), properties.acceptedMediaTypes());
-        return new CaptureUpload(catalog, policy, extractor, files, documents, context);
+            FileStore files, CapturedDocumentRepository documents, ReadingFolderRepository folders,
+            CaptureContext context) {
+        return new CaptureUpload(catalog, uploadPolicy(properties), extractor, files, documents, folders, context);
+    }
+
+    /** "Agents can read" for a folder of the workspace's storage (ADR 0038). */
+    @Bean
+    ReadFolders readFolders(ReadingFolderRepository folders, CapturedDocumentRepository documents,
+            WorkspaceStorage storage, SourceCatalog catalog, NewSources newSources, CaptureProperties properties,
+            TextExtractor extractor, CaptureContext context) {
+        return new ReadFolders(folders, documents, storage, catalog, newSources, uploadPolicy(properties), extractor,
+                context);
+    }
+
+    private static UploadPolicy uploadPolicy(CaptureProperties properties) {
+        return new UploadPolicy(properties.maxFileBytes(), properties.acceptedMediaTypes());
     }
 
     @Bean
@@ -167,8 +183,9 @@ class CaptureConfiguration {
 
     /** Names a source's folder and an upload's file in the workspace's storage, for the storage explorer (ADR 0036). */
     @Bean
-    StoredFileLabels storedFileLabels(SourceCatalog catalog, CapturedDocumentRepository documents) {
-        return new LabelStoredFiles(catalog, documents);
+    StoredFileLabels storedFileLabels(SourceCatalog catalog, CapturedDocumentRepository documents,
+            ReadingFolderRepository folders) {
+        return new LabelStoredFiles(catalog, documents, folders);
     }
 
     @Bean

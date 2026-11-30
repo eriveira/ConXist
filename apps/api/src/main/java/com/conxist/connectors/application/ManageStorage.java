@@ -3,6 +3,7 @@ package com.conxist.connectors.application;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +12,7 @@ import com.conxist.agents.AgentBriefs;
 import com.conxist.connectors.WorkspaceStorage;
 import com.conxist.connectors.domain.InvalidStorage;
 import com.conxist.connectors.domain.StorageConnection;
+import com.conxist.connectors.domain.StoragePath;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -197,6 +199,84 @@ public final class ManageStorage implements WorkspaceStorage {
                     + " in Settings › Connections, then try again.");
         }
         return Optional.of(WorkspaceStorage.reference(connection.id(), path));
+    }
+
+    @Override
+    public Optional<List<StoredFile>> files(UUID workspaceId, String rawFolder, int max) {
+        String folder = StoragePath.folder(rawFolder);
+        if (StoragePath.reserved(folder)) {
+            throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
+        }
+        Optional<StorageConnection> found = connections.find(workspaceId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        StorageConnection connection = found.get();
+        ObjectStore.Bucket bucket = bucket(connection);
+        String prefix = connection.objectKey(workspaceId + "/" + folder);
+        List<StoredFile> files = new ArrayList<>();
+        String cursor = null;
+        do {
+            ObjectStore.Listing listing = listing(bucket, prefix, cursor, workspaceId);
+            for (ObjectStore.Entry entry : listing.files()) {
+                String name = entry.key().startsWith(prefix) ? entry.key().substring(prefix.length()) : "";
+                if (name.isEmpty() || name.contains("/") || name.startsWith(StoragePath.CHECK_FILE_PREFIX)) {
+                    continue;
+                }
+                files.add(new StoredFile(folder + name, WorkspaceStorage.reference(connection.id(),
+                        workspaceId + "/" + folder + name), entry.size()));
+                if (files.size() > max) {
+                    return Optional.of(List.copyOf(files));
+                }
+            }
+            cursor = listing.next();
+        } while (cursor != null);
+        return Optional.of(List.copyOf(files));
+    }
+
+    @Override
+    public Optional<StoredFile> file(UUID workspaceId, String rawPath) {
+        String path = StoragePath.file(rawPath);
+        if (StoragePath.reserved(path)) {
+            throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
+        }
+        Optional<StorageConnection> found = connections.find(workspaceId);
+        if (found.isEmpty()) {
+            return Optional.empty();
+        }
+        StorageConnection connection = found.get();
+        String key = connection.objectKey(workspaceId + "/" + path);
+        return listing(bucket(connection), key, null, workspaceId).files().stream()
+                .filter(entry -> entry.key().equals(key)).findFirst()
+                .map(entry -> new StoredFile(path, WorkspaceStorage.reference(connection.id(), workspaceId + "/" + path),
+                        entry.size()));
+    }
+
+    @Override
+    public byte[] read(String reference) {
+        Target target = target(reference).orElseThrow(() -> new InvalidStorage("r2-no-file",
+                "That file is in storage this workspace no longer has connected."));
+        try {
+            return objects.get(target.bucket(), target.key());
+        } catch (ObjectStore.Failure failure) {
+            log.info("Reading a stored file failed: {}", failure.reason());
+            throw new InvalidStorage("r2-" + failure.reason().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'),
+                    failure.getMessage());
+        }
+    }
+
+    private ObjectStore.Listing listing(ObjectStore.Bucket bucket, String prefix, String cursor, UUID workspaceId) {
+        try {
+            return objects.list(bucket, prefix, cursor, BrowseStorage.PAGE);
+        } catch (ObjectStore.Failure failure) {
+            log.info("Listing storage for workspace {} failed: {}", workspaceId, failure.reason());
+            if (failure.reason() == ObjectStore.Failure.Reason.DENIED) {
+                throw new InvalidStorage("r2-list-denied", "Cloudflare R2 didn't let ConXist list this folder. Give the API "
+                        + "token Object Read & Write on the bucket, then Test connection in Settings › Connections.");
+            }
+            throw new InvalidStorage("r2-" + failure.reason().name().toLowerCase(java.util.Locale.ROOT).replace('_', '-'),
+                    failure.getMessage());
+        }
     }
 
     @Override

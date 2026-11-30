@@ -51,4 +51,16 @@ public interface CapturedDocumentRepository {
     }
 
     Optional<CapturedDocument> find(UUID workspaceId, UUID sourceId, UUID documentId);
+
+    /** The document of the source that holds this origin reference, such as a stored file's. */
+    Optional<CapturedDocument> findByReference(UUID workspaceId, UUID sourceId, String originReference);
+
+    /** Keeps this reference out of the source from now on, as a delete with keep-out does (ADR 0038: a file turned off). */
+    void keepOut(UUID workspaceId, UUID sourceId, String originReference, Instant at);
+
+    /** Lets a reference kept out of the source in again. */
+    void letIn(UUID workspaceId, UUID sourceId, String originReference);
+
+    /** Lets every reference kept out of the source in again. */
+    void letAllIn(UUID workspaceId, UUID sourceId);
 }

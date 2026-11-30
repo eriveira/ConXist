@@ -110,14 +110,17 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
 
   const chooseProvider = (provider: Provider) =>
     setDialog(provider.provider === 'PLAUD' ? { kind: 'plaud' } : { kind: 'upload' });
-  const sources = [...state.sources].sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+  // With storage connected, files are uploaded there, and agents read the folders turned on (ADR 0038).
+  const sources = [...state.sources].filter((source) => !storage || source.provider !== 'UPLOAD')
+    .sort((a, b) => a.addedAt.localeCompare(b.addedAt));
+  const providers = storage ? state.providers.filter((provider) => provider.provider !== 'UPLOAD') : state.providers;
   const live = Array.isArray(mcps) ? mcps : [];
 
   return (
     <section className="page sources-page" aria-labelledby="sources-title">
       <div className="page-h">
         <h1 id="sources-title">{t('sources.title')}</h1>
-        <AddMenu providers={state.providers} onChoose={chooseProvider} open={addMenuOpen} onOpenChange={setAddMenuOpen} />
+        <AddMenu providers={providers} onChoose={chooseProvider} open={addMenuOpen} onOpenChange={setAddMenuOpen} />
         <p>{t('sources.page.lead')}</p>
       </div>
       <div className={`home-layout${explore || (exploringStorage && storage) ? ' exploring' : ''}`}>

@@ -35,7 +35,7 @@ class DeleteDocumentTest {
             new CaptureFakes.Account(), new CaptureFakes.AccountConnections(), new CaptureFakes.Picks(), documents,
             new CaptureFakes.History(), context, 2_000_000);
     private final CaptureUpload captureUpload = new CaptureUpload(sources,
-            new UploadPolicy(1_000, Set.of("text/plain")), new CaptureFakes.Extractor(), files, documents, context);
+            new UploadPolicy(1_000, Set.of("text/plain")), new CaptureFakes.Extractor(), files, documents, new CaptureFakes.Folders(), context);
     private final DeleteDocument deleteDocument = new DeleteDocument(sources, documents, files, context);
 
     @Test
