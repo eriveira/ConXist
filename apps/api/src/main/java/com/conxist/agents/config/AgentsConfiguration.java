@@ -16,6 +16,7 @@ import com.conxist.agents.application.DeleteAgent;
 import com.conxist.agents.application.DeleteSkill;
 import com.conxist.agents.application.ListAgents;
 import com.conxist.agents.application.ListSkills;
+import com.conxist.agents.application.ListToolUses;
 import com.conxist.agents.application.PublishAgent;
 import com.conxist.agents.application.PublishSkill;
 import com.conxist.agents.application.ReadAgent;
@@ -55,6 +56,11 @@ class AgentsConfiguration {
     @Bean
     ListAgents listAgents(AgentBook book) {
         return new ListAgents(book);
+    }
+
+    @Bean
+    ListToolUses listToolUses(AgentBook book) {
+        return new ListToolUses(book);
     }
 
     @Bean

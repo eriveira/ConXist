@@ -93,7 +93,7 @@ does not show it for now, owner decision 2026-11-17).
   its own key uses `CONXIST_ANTHROPIC_API_KEY` or `CONXIST_OPENAI_API_KEY` when set; every model the key offers with an
   Allowed box (OpenAI's list keeps only the chat models agents can run on), who uses each and at what effort, a default model and effort per provider,
   and which provider new agents start on, grouped by provider in lists that fold away (ADR 0022, V23)),
-  Tuga (ADR 0028, below), Connections (ADR 0017 and ADR 0032, below; its APIs are Integrations, ADR 0027, below, with no menu item of their own), Variables (ADR 0018, below), and Guardrails
+  Tuga (ADR 0028, below), Connections (ADR 0017 and ADR 0032, below; its APIs are Integrations, ADR 0027, below, with no menu item of their own), ConXist tools (ADR 0038, below), Variables (ADR 0018, below), and Guardrails
   (ADR 0025, V26; ADR 0026, V27: ConXist's rule, which a workspace may replace with its own version after a warning and
   restore (owner, 2026-11-28); the workspace's own rules up to 2,000 characters that every agent follows after it,
   starting on ConXist's suggested ones (`SuggestedRules`, ADR 0031, V31: null = suggestions, also in the Tuga chat and
@@ -162,6 +162,10 @@ does not show it for now, owner decision 2026-11-17).
   `StorageReach`). Run limits add the largest file (1 to 25 MB) and files per run (0 to 100). Writes to the workspace's
   own bucket are not outside calls, so the copy guard does not check them; Try it shows refusals. What an agent uses
   can't be unticked, removed or disconnected.
+- ConXist tools (ADR 0038, owner 2026-11-30): Settings › ConXist tools (`#/settings/tools`) lists ConXist's own tools
+  in two groups, Meetings and documents (always available) and Your storage (state from the storage card, which keeps
+  their switches), each with the agents that use it (draft, live, archived; `ListToolUses`, `GET
+  /api/agents/tools/uses`) and Tuga, and a meeting tool's details. It changes nothing; an agent's ConXist tools link to it.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

@@ -317,6 +317,32 @@ class AgentsTest {
     }
 
     @Test
+    void conxist_tool_uses_name_draft_live_and_archived_agents() {
+        ListToolUses toolUses = new ListToolUses(book);
+        AgentView created = ready("Notes");
+        AgentView live = publish.publish(created.id(), created.revision());
+        AgentDefinition d = live.draft();
+        save.save(live.id(), live.revision(), new AgentDefinition(d.name(), d.purpose(), d.instructions(), d.skills(),
+                List.of(AgentTool.GET_TRANSCRIPT, AgentTool.LIST_SOURCES), d.model(), d.mcpTools()));
+        AgentView other = ready("Digest");
+        AgentView moved = save.save(other.id(), other.revision(), new AgentDefinition(other.draft().name(),
+                other.draft().purpose(), other.draft().instructions(), other.draft().skills(),
+                List.of(AgentTool.LIST_MEETINGS), other.draft().model(), other.draft().mcpTools()));
+        archive.archive(moved.id(), moved.revision());
+        create.create("Empty");
+
+        assertThat(toolUses.list()).extracting(ListToolUses.ToolUse::tool, ListToolUses.ToolUse::agentName,
+                ListToolUses.ToolUse::where, ListToolUses.ToolUse::archived)
+                .containsExactlyInAnyOrder(
+                        tuple(AgentTool.GET_TRANSCRIPT, "Notes", "BOTH", false),
+                        tuple(AgentTool.LIST_SOURCES, "Notes", "DRAFT", false),
+                        tuple(AgentTool.LIST_MEETINGS, "Digest", "DRAFT", true));
+
+        workspace = new FixedWorkspace(UUID.randomUUID());
+        assertThat(toolUses.list()).isEmpty();
+    }
+
+    @Test
     void another_workspaces_agent_is_not_found() {
         AgentView created = ready("Summarizer");
         workspace = new FixedWorkspace(UUID.randomUUID());

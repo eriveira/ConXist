@@ -18,7 +18,7 @@ import type { Guardrails, GuardrailsChange } from '../domain/guardrails';
 import type { ChatLine, TugaAnswer, TugaChange, TugaSettings } from '../domain/tuga';
 import type { AgentDraft, DraftingChange, DraftingSettings, SkillDraft } from '../domain/drafting';
 import type { Variable } from '../domain/variables';
-import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentVersion } from '../domain/agents';
+import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentToolUse, AgentVersion } from '../domain/agents';
 import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 
@@ -318,6 +318,7 @@ export const api = {
   plaudConnections: () => request<RecorderConnection[]>('/api/recorders/plaud/connections'),
   agents: () => request<AgentSummary[]>('/api/agents'),
   agentTools: () => request<AgentToolInfo[]>('/api/agents/tools'),
+  agentToolUses: () => request<AgentToolUse[]>('/api/agents/tools/uses'),
   createAgent: (agent: NewAgent) => postJson<Agent>('/api/agents', agent),
   agent: (agentId: string) => request<Agent>(agentPath(agentId)),
   /** Saves the draft only if the agent is still at `revision`; a 409 means it changed elsewhere. */

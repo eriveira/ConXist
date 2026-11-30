@@ -3,6 +3,7 @@ import type { Workspace } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { SETTINGS_MENU, settingsHref, useSettingsSection } from '../../navigation';
+import { ConxistToolsSection } from './ConxistToolsSection';
 import { GeneralSection } from './GeneralSection';
 import { GuardrailsSection } from './GuardrailsSection';
 import { LlmProvidersSection } from './LlmProvidersSection';
@@ -12,8 +13,8 @@ import { IntegrationsSection } from '../integrations/IntegrationsSection';
 import { McpsSection } from '../mcps/McpsSection';
 
 /**
- * A workspace's Settings, opened from the workspace menu: General, LLM providers, Tuga, Connections, Variables and
- * Guardrails. An API's page opens under Connections, where its card is (ADR 0032).
+ * A workspace's Settings, opened from the workspace menu: General, LLM providers, Tuga, Connections, ConXist tools,
+ * Variables and Guardrails. An API's page opens under Connections, where its card is (ADR 0032).
  */
 export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
   workspace: Workspace; onSaved: (workspace: Workspace) => void;
@@ -56,6 +57,7 @@ export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
           {section === 'llm' && <LlmProvidersSection />}
           {section === 'tuga' && <TugaSection workspace={workspace} />}
           {section === 'mcps' && <McpsSection />}
+          {section === 'tools' && <ConxistToolsSection />}
           {section === 'integrations' && <IntegrationsSection />}
           {section === 'variables' && <VariablesSection />}
           {section === 'guardrails' && <GuardrailsSection workspaceId={workspace.id} />}
