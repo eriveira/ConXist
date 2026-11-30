@@ -29,15 +29,14 @@ const card = (name: string) => screen.getByRole('heading', { name }).closest('ar
 describe('SourcesPage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('shows each kept source as a card, oldest first, with its count and last check', async () => {
+  it('shows each kept source as a card, with its count and last check, and no upload sources', async () => {
     workspace();
     render(<SourcesPage explore={null} />);
 
     await screen.findByRole('heading', { name: 'Team meetings' });
     const lane = screen.getByRole('heading', { level: 2, name: 'Kept in ConXist' }).closest('section')!;
     const titles = within(lane).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
-    expect(titles).toEqual(['Product specs', 'Team meetings']);
-    expect(card('Product specs')).toHaveTextContent('3 documents');
+    expect(titles).toEqual(['Team meetings']);
     const plaud = card('Team meetings');
     expect(plaud).toHaveTextContent('Acme Engineering');
     expect(plaud).toHaveTextContent('2 meetings');
@@ -74,11 +73,21 @@ describe('SourcesPage', () => {
     expect(screen.queryByRole('button', { name: /Upload files/ })).not.toBeInTheDocument();
   });
 
-  it('leaves the storage group out while the workspace keeps files in ConXist', async () => {
-    workspace();
-    render(<SourcesPage explore={null} storage />);
-    await screen.findByRole('heading', { name: 'Team meetings' });
-    expect(screen.queryByRole('heading', { name: 'In your storage' })).not.toBeInTheDocument();
+  it('shows ConXist’s own storage when no bucket is connected, and opens its view to upload there', async () => {
+    workspace({
+      'GET /api/storage/files?path=': () => ({ body: { path: '', place: 'ConXist', source: null, writable: true, reading: false, next: null, folders: [], files: [] } }),
+    });
+    const { container } = render(<SourcesPage explore={null} storage />);
+
+    const lane = (await screen.findByRole('heading', { level: 2, name: 'In your storage' })).closest('section')!;
+    expect(within(lane).getByRole('heading', { name: 'ConXist storage' })).toBeInTheDocument();
+    expect(within(lane).getByText('Encrypted, on ConXist')).toBeInTheDocument();
+    expect(within(lane).getByRole('link', { name: 'Open ConXist storage' })).toHaveAttribute('href', '#/sources/storage');
+    expect(screen.queryByRole('heading', { name: 'Product specs' })).not.toBeInTheDocument();
+    expect(await screen.findByText('Kept in ConXist, encrypted. Everything works the same when you connect a bucket.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Connect a bucket' })).toHaveAttribute('href', '#/settings/mcps');
+    expect(await screen.findByText('This folder is empty.')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
   });
 
   it('shows a paused Plaud Team and lets the person retry', async () => {
@@ -117,24 +126,15 @@ describe('SourcesPage', () => {
     expect(within(card('Team meetings')).getByText('Sync failed')).toHaveClass('pill', 'error');
   });
 
-  it('invites the first connection when nothing is connected', async () => {
+  it('with nothing connected yet, offers the storage to upload and Plaud in Add, with no Upload there', async () => {
     workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }) });
     const { container } = render(<SourcesPage explore={null} />);
 
-    expect(await screen.findByText('Connect your first source')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Sources' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add source' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'ConXist storage' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Kept in ConXist' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Add source' }));
+    expect(screen.queryByRole('button', { name: /Upload files/ })).not.toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
-  });
-
-  it('opens the Add source menu from the first-source card', async () => {
-    workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }) });
-    render(<SourcesPage explore={null} />);
-
-    await userEvent.click(await screen.findByRole('button', { name: /Connect your first source/ }));
-
-    expect(screen.getByRole('button', { name: 'Add source' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: /Upload files/ })).toBeInTheDocument();
   });
 
   it('has no accessibility violations with sources', async () => {
@@ -163,7 +163,7 @@ describe('SourcesPage', () => {
     workspace({ 'GET /api/sources': () => ({ body: [] }), 'GET /api/recorders/plaud/connections': () => ({ body: [] }),
       'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }), 'GET /api/agents': () => ({ body: [] }) });
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('Connect your first source')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'ConXist storage' })).toBeInTheDocument();
   });
 
   it('asks the person to sign in again when Plaud signed ConXist out of their account', async () => {

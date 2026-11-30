@@ -18,7 +18,8 @@ type Load =
   | { state: 'ready'; folder: StorageFolder; more: 'idle' | 'loading' | string };
 
 interface StorageViewProps {
-  storage: StorageConnection;
+  /** The bucket the workspace connected; null for ConXist's own storage (ADR 0039). */
+  storage: StorageConnection | null;
   /** Called after an upload, so the Sources list counts the new files. */
   onChanged: () => void;
 }
@@ -116,8 +117,11 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
     <div className="explorer-h">
       <span className="storage-logo" aria-hidden="true"><Icon name="storage" size={18} /></span>
       <div className="grow">
-        <h2 id="storage-title" ref={title} tabIndex={-1}>{storage.name}</h2>
-        <p className="muted small">{t('storage.view.lead', { place: storage.place })}</p>
+        <h2 id="storage-title" ref={title} tabIndex={-1}>{storage?.name ?? t('storage.conxist.name')}</h2>
+        <p className="muted small">
+          {storage ? t('storage.view.lead', { place: storage.place })
+            : <>{t('storage.conxist.lead')} <a href={settingsHref('mcps')}>{t('storage.conxist.connect')}</a></>}
+        </p>
       </div>
       <a className="btn sm ghost" href={settingsHref('mcps')} aria-label={t('storage.view.settingsLabel')}>
         <Icon name="settings" size={16} /> {t('plaud.settings')}
@@ -126,11 +130,12 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
     </div>
   );
 
+  const top = storage?.place ?? t('storage.conxist.name');
   const crumbs = (
     <nav className="crumbs" aria-label={t('storage.view.where')}>
       <ol>
-        <li>{path ? <button type="button" className="link" onClick={() => open('')}>{storage.place}</button>
-          : <span aria-current="page">{storage.place}</span>}</li>
+        <li>{path ? <button type="button" className="link" onClick={() => open('')}>{top}</button>
+          : <span aria-current="page">{top}</span>}</li>
         {crumbsOf(path).map((crumb, index, all) => {
           const name = index === 0 && load.state === 'ready' && load.folder.source?.path === crumb.path
             ? load.folder.source.label ?? crumb.name : folderName(crumb.path, crumb.name, t);

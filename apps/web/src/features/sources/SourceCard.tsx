@@ -15,7 +15,6 @@ export interface SourceCardProps {
   /** A plain-language reason, already translated, when the last sync failed. */
   syncProblem: string | null;
   now: Date;
-  onAddFiles?: () => void;
   onSync?: () => void;
   /** Shown instead of Retry when Plaud signed ConXist out of a personal account. */
   onSignInAgain?: () => void;
@@ -24,7 +23,7 @@ export interface SourceCardProps {
 /** One kept source on Home: what it is, what it holds, its state, and one action. */
 export function SourceCard(props: SourceCardProps) {
   const t = useT();
-  const { source, label, documentCount, connection, syncing, lastImported, syncProblem, now, onAddFiles, onSync, onSignInAgain } = props;
+  const { source, label, documentCount, connection, syncing, lastImported, syncProblem, now, onSync, onSignInAgain } = props;
   const recorder = source.provider === 'PLAUD';
   const paused = connection?.status === 'PAUSED';
   const signedOut = paused && connection?.kind === 'ACCOUNT';
@@ -62,14 +61,6 @@ export function SourceCard(props: SourceCardProps) {
                 <Icon name="sync" size={16} /> {paused || syncProblem ? t('node.retry') : t('node.sync')}
               </button>
             )}
-          </div>
-        )}
-        {!recorder && onAddFiles && (
-          <div className="nrow">
-            <span />
-            <button type="button" className="btn sm" onClick={onAddFiles}>
-              <Icon name="upload" size={16} /> {t('node.addFiles')}
-            </button>
           </div>
         )}
         <div className="nrow">

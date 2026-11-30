@@ -1,6 +1,7 @@
 package com.conxist.connectors.config;
 
 import java.net.http.HttpClient;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.List;
 import com.conxist.agents.AgentBriefs;
@@ -10,6 +11,7 @@ import com.conxist.connectors.adapter.api.HttpApiGateway;
 import com.conxist.connectors.adapter.mcp.HttpMcpGateway;
 import com.conxist.connectors.adapter.openapi.OpenApiReader;
 import com.conxist.connectors.adapter.plaud.JacksonPlaudAnswers;
+import com.conxist.connectors.adapter.storage.LocalObjectStore;
 import com.conxist.connectors.adapter.storage.R2ObjectStore;
 import com.conxist.connectors.application.AllowedMcpTools;
 import com.conxist.connectors.application.ApiDescriptions;
@@ -37,10 +39,12 @@ import com.conxist.connectors.application.McpGateway;
 import com.conxist.connectors.application.McpServerRepository;
 import com.conxist.connectors.application.McpServerViews;
 import com.conxist.connectors.application.ObjectStore;
+import com.conxist.connectors.application.StoragePlaces;
 import com.conxist.connectors.application.SetConnectionRoles;
 import com.conxist.connectors.application.StorageRepository;
 import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.CurrentWorkspace;
+import com.conxist.platform.SecretBox;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -170,8 +174,18 @@ class ConnectorsConfiguration {
     /** Settings › Connections' storage, and where other modules keep files ({@code WorkspaceStorage}). */
     @Bean
     ManageStorage manageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace,
-            Clock clock, AgentBriefs agents) {
-        return new ManageStorage(connections, objects, workspace, clock, agents);
+            Clock clock, AgentBriefs agents, StoragePlaces places) {
+        return new ManageStorage(connections, objects, workspace, clock, agents, places);
+    }
+
+    /**
+     * Where a workspace's files are: its bucket, else ConXist's own storage (ADR 0039), in the folder Capture has always
+     * kept uploads in, sealed the same way.
+     */
+    @Bean
+    StoragePlaces storagePlaces(StorageRepository connections, ObjectStore objects, SecretBox box,
+            @Value("${conxist.capture.storage-root}") Path storageRoot) {
+        return new StoragePlaces(connections, objects, new LocalObjectStore(storageRoot, box));
     }
 
     /** What the workspace lets agents do in its storage now; answers the agents module too (ADR 0037). */
@@ -198,8 +212,8 @@ class ConnectorsConfiguration {
 
     /** The storage explorer in Sources (ADR 0036); uploads it keeps as they are have the same limit as Capture's. */
     @Bean
-    BrowseStorage browseStorage(StorageRepository connections, ObjectStore objects, StoredFileLabels labels,
-            CurrentWorkspace workspace, @Value("${conxist.capture.max-file-bytes}") long maxFileBytes) {
-        return new BrowseStorage(connections, objects, labels, workspace, maxFileBytes);
+    BrowseStorage browseStorage(StoragePlaces places, StoredFileLabels labels, CurrentWorkspace workspace,
+            @Value("${conxist.capture.max-file-bytes}") long maxFileBytes) {
+        return new BrowseStorage(places, labels, workspace, maxFileBytes);
     }
 }

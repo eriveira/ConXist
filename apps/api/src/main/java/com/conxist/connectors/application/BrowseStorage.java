@@ -15,9 +15,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import com.conxist.connectors.StoredFileLabels;
-import com.conxist.connectors.WorkspaceStorage;
 import com.conxist.connectors.domain.InvalidStorage;
-import com.conxist.connectors.domain.StorageConnection;
+import com.conxist.connectors.application.StoragePlaces.Place;
 import com.conxist.connectors.domain.StoragePath;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
@@ -26,7 +25,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The storage explorer (ADR 0036): a person browses the workspace's own folder in its connected storage, a page at a
+ * The storage explorer (ADR 0036): a person browses the workspace's own folder in its connected storage, or in
+ * ConXist's own storage when it connected none (ADR 0039), a page at a
  * time, opens a file's text, downloads it, or puts a file there that ConXist does not read. It never reaches outside
  * {@code {folder}{workspace}/}, never writes in ConXist's own folder ({@link StoragePath#RESERVED_FOLDER}), and keeps
  * nothing: each call asks the storage again. Which folders agents can read is Capture's (ADR 0038), asked through
@@ -43,16 +43,13 @@ public final class BrowseStorage {
     private static final Set<String> TEXT_EXTENSIONS = Set.of("txt", "md", "markdown", "csv", "tsv", "json", "log",
             "yaml", "yml", "xml", "html", "htm");
 
-    private final StorageRepository connections;
-    private final ObjectStore objects;
+    private final StoragePlaces places;
     private final StoredFileLabels labels;
     private final CurrentWorkspace workspace;
     private final long maxFileBytes;
 
-    public BrowseStorage(StorageRepository connections, ObjectStore objects, StoredFileLabels labels,
-            CurrentWorkspace workspace, long maxFileBytes) {
-        this.connections = connections;
-        this.objects = objects;
+    public BrowseStorage(StoragePlaces places, StoredFileLabels labels, CurrentWorkspace workspace, long maxFileBytes) {
+        this.places = places;
         this.labels = labels;
         this.workspace = workspace;
         this.maxFileBytes = maxFileBytes;
@@ -92,8 +89,8 @@ public final class BrowseStorage {
             throw new InvalidStorage("cursor", "That page of the folder is gone. Open the folder again.");
         }
         Place place = place();
-        String prefix = place.connection().objectKey(place.workspaceId() + "/" + path);
-        ObjectStore.Listing listing = call(() -> objects.list(place.bucket(), prefix, cursor, PAGE), Step.LIST);
+        String prefix = place.key(path);
+        ObjectStore.Listing listing = call(() -> place.store().list(place.bucket(), prefix, cursor, PAGE), Step.LIST);
         List<String> folderPaths = listing.folders().stream().filter(key -> key.startsWith(prefix))
                 .map(key -> key.substring(prefix.length())).filter(name -> !name.isEmpty())
                 .map(name -> path + name).toList();
@@ -118,7 +115,7 @@ public final class BrowseStorage {
         }
         FolderEntry here = path.isEmpty() ? null : entry(path, reading);
         FolderEntry source = here != null && here.kind() == FolderKind.SOURCE ? here : null;
-        return new FolderView(path, place.connection().place(), source, !StoragePath.reserved(path),
+        return new FolderView(path, place.label(), source, !StoragePath.reserved(path),
                 here != null && here.reading(), folders, files, listing.next());
     }
 
@@ -130,7 +127,7 @@ public final class BrowseStorage {
         String name = Optional.ofNullable(labels.documents(place.workspaceId(), List.of(reference(place, path)))
                 .get(reference(place, path))).map(StoredFileLabels.Document::title).orElse(StoragePath.nameOf(path));
         log.info("Workspace {} downloaded a file from its storage {} ({} bytes)", place.workspaceId(),
-                place.connection().id(), content.length);
+                place.name(), content.length);
         return new FileContent(name, content);
     }
 
@@ -149,7 +146,7 @@ public final class BrowseStorage {
             throw new InvalidStorage("no-preview", "This file isn't plain text. Download it to open it.");
         }
         log.info("Workspace {} read a text file from its storage {} ({} bytes)", place.workspaceId(),
-                place.connection().id(), content.length);
+                place.name(), content.length);
         return new TextPreview(name, text, cut);
     }
 
@@ -184,11 +181,11 @@ public final class BrowseStorage {
         }
         String finalPath = path;
         call(() -> {
-            objects.put(place.bucket(), key(place, finalPath), content);
+            place.store().put(place.bucket(), key(place, finalPath), content);
             return null;
         }, Step.PUT);
         log.info("Workspace {} put a file in its storage {} from the explorer ({} bytes)", place.workspaceId(),
-                place.connection().id(), content.length);
+                place.name(), content.length);
         return new FileEntry(StoragePath.nameOf(finalPath), finalPath, content.length, null, null);
     }
 
@@ -202,17 +199,17 @@ public final class BrowseStorage {
         if (StoragePath.reserved(path)) {
             throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
         }
-        Place place = place();
+        Place place = bucket();
         if (heldByDocument(place, path)) {
             throw new InvalidStorage("source-file", "That file belongs to a source, so it can't be replaced here.");
         }
         boolean replaced = exists(place, path);
         call(() -> {
-            objects.put(place.bucket(), key(place, path), content);
+            place.store().put(place.bucket(), key(place, path), content);
             return null;
         }, Step.PUT);
         log.info("Workspace {}: an agent wrote a file in its storage {} ({} bytes)", place.workspaceId(),
-                place.connection().id(), content.length);
+                place.name(), content.length);
         return replaced;
     }
 
@@ -222,7 +219,7 @@ public final class BrowseStorage {
         if (StoragePath.reserved(path)) {
             throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
         }
-        Place place = place();
+        Place place = bucket();
         if (heldByDocument(place, path)) {
             throw new InvalidStorage("source-file", "That file belongs to a source, so it can't be deleted here.");
         }
@@ -230,10 +227,10 @@ public final class BrowseStorage {
             throw new FileGone();
         }
         call(() -> {
-            objects.delete(place.bucket(), key(place, path));
+            place.store().delete(place.bucket(), key(place, path));
             return null;
         }, Step.DELETE);
-        log.info("Workspace {}: an agent deleted a file in its storage {}", place.workspaceId(), place.connection().id());
+        log.info("Workspace {}: an agent deleted a file in its storage {}", place.workspaceId(), place.name());
     }
 
     private String freeName(Place place, String folder, String name) {
@@ -250,7 +247,7 @@ public final class BrowseStorage {
     }
 
     private boolean exists(Place place, String path) {
-        return call(() -> objects.exists(place.bucket(), key(place, path)), Step.HEAD);
+        return call(() -> place.store().exists(place.bucket(), key(place, path)), Step.HEAD);
     }
 
     private boolean heldByDocument(Place place, String path) {
@@ -261,7 +258,7 @@ public final class BrowseStorage {
     private byte[] read(Place place, String path) {
         return call(() -> {
             try {
-                return objects.get(place.bucket(), key(place, path));
+                return place.store().get(place.bucket(), key(place, path));
             } catch (ObjectStore.Failure failure) {
                 if (failure.reason() == ObjectStore.Failure.Reason.NO_FILE) {
                     throw new FileGone();
@@ -299,11 +296,11 @@ public final class BrowseStorage {
     }
 
     private static String reference(Place place, String path) {
-        return WorkspaceStorage.reference(place.connection().id(), place.workspaceId() + "/" + path);
+        return place.reference(path);
     }
 
     private static String key(Place place, String path) {
-        return place.connection().objectKey(place.workspaceId() + "/" + path);
+        return place.key(path);
     }
 
     private static String extension(String name) {
@@ -337,15 +334,17 @@ public final class BrowseStorage {
         return length > back + 1 ? Arrays.copyOf(cut, lead) : cut;
     }
 
-    private record Place(UUID workspaceId, StorageConnection connection, ObjectStore.Bucket bucket) {
+    /**
+     * The current workspace's storage: its bucket, with its key, else ConXist's own (ADR 0039); the only way any call
+     * reaches the files.
+     */
+    private Place place() {
+        return places.of(workspace.id());
     }
 
-    /** The current workspace's storage, with its key; the only way any call reaches the bucket. */
-    private Place place() {
-        UUID workspaceId = workspace.id();
-        StorageConnection connection = connections.find(workspaceId).orElseThrow(ManageStorage.StorageGone::new);
-        String secret = connections.secret(workspaceId, connection.id()).orElseThrow(ManageStorage.StorageGone::new);
-        return new Place(workspaceId, connection, ManageStorage.bucket(connection, secret));
+    /** Agents write only to a bucket the workspace connected (ADR 0037), never to ConXist's own storage. */
+    private Place bucket() {
+        return places.connected(workspace.id()).orElseThrow(ManageStorage.StorageGone::new);
     }
 
     private enum Step { LIST, HEAD, GET, PUT, DELETE }
@@ -373,7 +372,7 @@ public final class BrowseStorage {
     static final class FileGone extends NotFound {
 
         FileGone() {
-            super("storage.file-not-found", "That file isn't in the bucket any more.");
+            super("storage.file-not-found", "That file isn't in your storage any more.");
         }
     }
 }

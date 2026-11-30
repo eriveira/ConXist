@@ -11,7 +11,6 @@ import { AddMenu } from '../add-source/AddMenu';
 import { PlaudDialog } from '../add-source/PlaudDialog';
 import { SignInAgainDialog } from '../add-source/SignInAgainDialog';
 import { providerName } from '../add-source/providerText';
-import { UploadDialog } from '../add-source/UploadDialog';
 import { McpSourceCard } from './McpSourceCard';
 import { SourceCard } from './SourceCard';
 import { SourceExplorer } from './SourceExplorer';
@@ -20,7 +19,6 @@ import { StorageView } from './StorageView';
 import { useWorkspace } from './useWorkspace';
 
 type OpenDialog =
-  | { kind: 'upload'; existing?: Source }
   | { kind: 'plaud' }
   | { kind: 'sign-in-again'; source: Source; accountLabel: string }
   | null;
@@ -29,8 +27,8 @@ const CLOCK_TICK_MS = 30_000;
 
 /**
  * Sources (ADR 0035): what ConXist keeps a copy of, oldest first, and the connections that play Source, read live; one
- * of those opens its view beside the list, and so does the workspace's storage (ADR 0036). Uploads and Plaud
- * recordings are added from here.
+ * of those opens its view beside the list, and so does the workspace's storage (ADR 0036). Plaud
+ * recordings are added from here; files go up in the storage's view (ADR 0039).
  */
 export function SourcesPage({ explore, storage: exploringStorage = false }: { explore: string | null; storage?: boolean }) {
   const t = useT();
@@ -42,13 +40,16 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
       .sort((a, b) => a.name.localeCompare(b.name))), () => setMcps('error'));
   };
   useEffect(loadMcps, []);
-  const [storage, setStorage] = useState<StorageConnection | null>(null);
-  useEffect(() => {
+  // The bucket the workspace connected, else null: its files are kept in ConXist's own storage (ADR 0039).
+  const [storage, setStorage] = useState<StorageConnection | null | 'loading' | 'error'>('loading');
+  const loadStorage = () => {
     let current = true;
-    // Storage shows only once it is known to be connected; without it the lane is left out.
-    api.storage().then((found) => { if (current) setStorage(found ?? null); }, () => { if (current) setStorage(null); });
+    setStorage('loading');
+    api.storage().then((found) => { if (current) setStorage(found ?? null); }, () => { if (current) setStorage('error'); });
     return () => { current = false; };
-  }, []);
+  };
+  useEffect(loadStorage, []);
+  const known = storage !== 'loading' && storage !== 'error';
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [syncing, setSyncing] = useState<string | null>(null);
@@ -87,7 +88,7 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
         <div className="panel">
           <h1>{t('sources.error.title')}</h1>
           <p>{t('sources.error.body')}</p>
-          <button type="button" className="btn primary" onClick={() => { retry(); loadMcps(); }}>{t('sources.retry')}</button>
+          <button type="button" className="btn primary" onClick={() => { retry(); loadMcps(); loadStorage(); }}>{t('sources.retry')}</button>
         </div>
       </div>
     );
@@ -108,12 +109,11 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
     }
   }
 
-  const chooseProvider = (provider: Provider) =>
-    setDialog(provider.provider === 'PLAUD' ? { kind: 'plaud' } : { kind: 'upload' });
-  // With storage connected, files are uploaded there, and agents read the folders turned on (ADR 0038).
-  const sources = [...state.sources].filter((source) => !storage || source.provider !== 'UPLOAD')
+  const chooseProvider = (provider: Provider) => { if (provider.provider === 'PLAUD') setDialog({ kind: 'plaud' }); };
+  // Files are uploaded to the workspace's storage, and agents read the folders turned on (ADR 0038, ADR 0039).
+  const sources = [...state.sources].filter((source) => source.provider !== 'UPLOAD')
     .sort((a, b) => a.addedAt.localeCompare(b.addedAt));
-  const providers = storage ? state.providers.filter((provider) => provider.provider !== 'UPLOAD') : state.providers;
+  const providers = state.providers.filter((provider) => provider.provider !== 'UPLOAD');
   const live = Array.isArray(mcps) ? mcps : [];
 
   return (
@@ -123,16 +123,8 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
         <AddMenu providers={providers} onChoose={chooseProvider} open={addMenuOpen} onOpenChange={setAddMenuOpen} />
         <p>{t('sources.page.lead')}</p>
       </div>
-      <div className={`home-layout${explore || (exploringStorage && storage) ? ' exploring' : ''}`}>
+      <div className={`home-layout${explore || (exploringStorage && known) ? ' exploring' : ''}`}>
         <div className="source-groups">
-          {sources.length === 0 && Array.isArray(mcps) && mcps.length === 0 && !storage ? (
-            <button type="button" className="empty empty-action" aria-haspopup="true" aria-expanded={addMenuOpen}
-              onClick={() => setAddMenuOpen(true)}>
-              <span className="nico"><Icon name="plus" /></span>
-              <span className="empty-title">{t('sources.empty.title')}</span>
-              <span className="empty-body">{t('sources.empty.body')}</span>
-            </button>
-          ) : (
             <>
               {sources.length > 0 && (
                 <section className="lane" aria-labelledby="sources-kept">
@@ -149,7 +141,6 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
                         lastImported={imported[source.id] ?? null}
                         syncProblem={problems[source.id] ?? null}
                         now={now}
-                        onAddFiles={source.provider === 'UPLOAD' ? () => setDialog({ kind: 'upload', existing: source }) : undefined}
                         onSync={source.provider === 'PLAUD' && state.connections[source.id] ? () => void sync(source) : undefined}
                         onSignInAgain={() => setDialog({ kind: 'sign-in-again', source, accountLabel: state.connections[source.id]?.label ?? source.accountLabel })}
                       />
@@ -175,23 +166,19 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
                   <p className="lane-note">{t('sources.live.empty')} <a href={settingsHref('mcps')}>{t('sources.live.add')}</a></p>
                 )}
               </section>
-              {storage && (
+              {known && (
                 <section className="lane" aria-labelledby="sources-storage">
                   <div className="lane-h"><h2 id="sources-storage">{t('sources.storage.title')}</h2><p>{t('sources.storage.lead')}</p></div>
                   <div className="lane-nodes source-nodes"><StorageSourceCard storage={storage} open={exploringStorage} /></div>
                 </section>
               )}
             </>
-          )}
         </div>
         {explore && <SourceExplorer key={explore} serverId={explore} />}
-        {!explore && exploringStorage && storage && (
+        {!explore && exploringStorage && known && (
           <StorageView storage={storage} onChanged={refresh} />
         )}
       </div>
-      {dialog?.kind === 'upload' && (
-        <UploadDialog existing={dialog.existing} onClose={() => setDialog(null)} onCaptured={refresh} />
-      )}
       {dialog?.kind === 'plaud' && <PlaudDialog onClose={() => setDialog(null)} onCaptured={refresh} />}
       {dialog?.kind === 'sign-in-again' && (
         <SignInAgainDialog source={dialog.source} accountLabel={dialog.accountLabel}
