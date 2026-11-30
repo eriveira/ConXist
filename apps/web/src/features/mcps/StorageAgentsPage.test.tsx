@@ -17,7 +17,7 @@ const SETTINGS: AgentStorageSettings = {
     { tool: 'write_file', allowed: false, changesThings: true, usedBy: [], tuga: false },
     { tool: 'delete_file', allowed: false, changesThings: true, usedBy: [], tuga: false },
   ],
-  folders: [{ path: `${SOURCE}/`, writable: false, source: 'Q3 planning', usedBy: ['Weekly digest'] }],
+  folders: [{ path: `${SOURCE}/`, writable: false, source: 'Q3 planning', usedBy: ['Weekly digest'], tuga: false }],
 };
 
 describe('What agents may do in the workspace’s storage', () => {
@@ -45,7 +45,7 @@ describe('What agents may do in the workspace’s storage', () => {
       'GET /api/sources': () => ({ body: [] }),
       'PUT /api/storage/agents/folders': (init) => {
         const { path, writable } = JSON.parse(String(init?.body)) as { path: string; writable: boolean };
-        added = { ...SETTINGS, folders: [...SETTINGS.folders, { path, writable, source: null, usedBy: [] }] };
+        added = { ...SETTINGS, folders: [...SETTINGS.folders, { path, writable, source: null, usedBy: [], tuga: false }] };
         return { body: added };
       },
       [`DELETE /api/storage/agents/folders?path=${encodeURIComponent(`${SOURCE}/`)}`]: () => ({
@@ -68,5 +68,35 @@ describe('What agents may do in the workspace’s storage', () => {
     expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/folders')?.init?.body)))
       .toEqual({ path: 'agents/digests/', writable: true });
     expect(within(folders).getByRole('checkbox', { name: 'Agents may write in agents/digests/' })).toBeChecked();
+  });
+
+  it('lets Tuga write only in a folder agents may write to, never a source’s', async () => {
+    const drafts = { path: 'drafts/', writable: true, source: null, usedBy: [], tuga: false };
+    const contracts = { path: 'contracts/', writable: false, source: null, usedBy: [], tuga: false };
+    const calls = stubApi({
+      'GET /api/storage': () => ({ body: STORAGE }),
+      'GET /api/storage/agents': () => ({ body: { ...SETTINGS, folders: [...SETTINGS.folders, drafts, contracts] } }),
+      'GET /api/sources': () => ({ body: [] }),
+      'PUT /api/storage/agents/tuga-folders': (init) => {
+        const { on } = JSON.parse(String(init?.body)) as { on: boolean };
+        return { body: { ...SETTINGS, folders: [...SETTINGS.folders, { ...drafts, tuga: on }, contracts] } };
+      },
+    });
+    const { container } = render(<StorageAgentsPage />);
+
+    const folders = await screen.findByRole('region', { name: 'Folders agents may reach' });
+    const source = within(folders).getByText('Uploads · Q3 planning').closest('li') as HTMLElement;
+    expect(within(source).queryByRole('checkbox', { name: /^Tuga/ })).not.toBeInTheDocument();
+    expect(within(folders).queryByRole('checkbox', { name: 'Tuga may write in contracts/' })).not.toBeInTheDocument();
+    const box = within(folders).getByRole('checkbox', { name: 'Tuga may write in drafts/' });
+    expect(box).not.toBeChecked();
+
+    await userEvent.click(box);
+
+    expect(await within(folders).findByRole('checkbox', { name: 'Tuga may write in drafts/' })).toBeChecked();
+    expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/tuga-folders')?.init?.body)))
+      .toEqual({ path: 'drafts/', on: true });
+    expect(screen.getByText(/asks you in the chat before each change/)).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
   });
 });

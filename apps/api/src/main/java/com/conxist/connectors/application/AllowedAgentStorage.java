@@ -69,6 +69,18 @@ public final class AllowedAgentStorage implements AgentStorage {
         return sourceIdOf(path).map(id -> labels.sourceNames(workspaceId, List.of(id)).containsKey(id)).orElse(false);
     }
 
+    /**
+     * Whether a path (a folder ending in {@code /}, or a file) is in a folder ConXist reads for an upload source
+     * (ADR 0038), on or off: that folder is a source's too, so Tuga never writes in it (ADR 0041).
+     */
+    boolean inReadingFolder(UUID workspaceId, String path) {
+        List<String> folders = new java.util.ArrayList<>();
+        for (int slash = path.indexOf('/'); slash > 0; slash = path.indexOf('/', slash + 1)) {
+            folders.add(path.substring(0, slash + 1));
+        }
+        return !folders.isEmpty() && !labels.readingFolders(workspaceId, folders).isEmpty();
+    }
+
     /** A source's folder is a top folder named by the source's id (ADR 0033). */
     static Optional<UUID> sourceIdOf(String path) {
         int slash = path.indexOf('/');

@@ -5,6 +5,8 @@
   accepted with the pull request)
 - Date: 2026-11-30
 - Deciders: owner, Claude
+- Changed by: ADR 0041 (Tuga may propose writes and deletes in folders a person picks, made only on the person's
+  press; point 3)
 - Builds on: ADR 0022 (tools that change things ask first), ADR 0028 (Tuga only reads), ADR 0037 (storage for agents),
   ADR 0038 (Settings › ConXist tools)
 

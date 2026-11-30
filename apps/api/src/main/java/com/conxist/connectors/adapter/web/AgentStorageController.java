@@ -39,10 +39,16 @@ class AgentStorageController {
         return agents.setTools(request.tools());
     }
 
-    /** The storage tools Tuga reads with (ADR 0040): list_files and read_file at most. */
+    /** The storage tools Tuga may use (ADR 0040, ADR 0041). */
     @PutMapping("/tuga-tools")
     ManageAgentStorage.AgentStorageView tugaTools(@Valid @RequestBody ToolsRequest request) {
         return agents.setTugaTools(request.tools());
+    }
+
+    /** Lets Tuga write in a folder agents may write to (ADR 0041), or stops it. */
+    @PutMapping("/tuga-folders")
+    ManageAgentStorage.AgentStorageView tugaFolder(@Valid @RequestBody TugaFolderRequest request) {
+        return agents.setTugaFolder(request.path(), request.on());
     }
 
     /** Adds a folder agents may reach, or changes whether they may write in it. */
@@ -57,6 +63,9 @@ class AgentStorageController {
     }
 
     record ToolsRequest(@NotNull @Size(max = 10) List<@NotNull @Size(max = 40) String> tools) {
+    }
+
+    record TugaFolderRequest(@NotNull @Size(max = MAX_PATH) String path, boolean on) {
     }
 
     record FolderRequest(@NotNull @Size(max = MAX_PATH) String path, boolean writable) {

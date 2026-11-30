@@ -213,6 +213,16 @@ public final class BrowseStorage {
         return replaced;
     }
 
+    /** Whether a document of a source holds the file at that path, so only its source may change it. */
+    public boolean heldByDocument(String rawPath) {
+        return heldByDocument(bucket(), StoragePath.file(rawPath));
+    }
+
+    /** Whether a file is at that path of the workspace's storage now. */
+    public boolean has(String rawPath) {
+        return exists(bucket(), StoragePath.file(rawPath));
+    }
+
     /** Removes a file for an agent (ADR 0037); never in ConXist's own folder or a file a document holds. */
     public void remove(String rawPath) {
         String path = StoragePath.file(rawPath);

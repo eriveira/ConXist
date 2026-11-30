@@ -12,7 +12,7 @@ const SETTINGS: TugaSettings = {
 };
 
 function answer(text: string, more: Partial<TugaAnswer> = {}): TugaAnswer {
-  return { outcome: 'ANSWERED', answer: text, requestsFound: [], model: 'claude-sonnet-5-5', toolCalls: 1, millis: 900, ...more };
+  return { outcome: 'ANSWERED', answer: text, requestsFound: [], model: 'claude-sonnet-5-5', toolCalls: 1, millis: 900, changes: [], ...more };
 }
 
 function open(settings: TugaSettings = SETTINGS, answers: TugaAnswer[] = []) {
@@ -106,5 +106,61 @@ describe('Tuga', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Tuga couldn’t answer.');
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(/reached the Tool calls limit/)).toBeVisible();
+  });
+
+  it('shows a file Tuga proposes, writes it only when the person presses, and Don’t write changes nothing', async () => {
+    const write = { tool: 'write_file' as const, path: 'drafts/billing-sync.md', text: '# Billing sync\n- Retries: 3', replaces: false, token: 't1' };
+    const old = { tool: 'delete_file' as const, path: 'drafts/old.md', text: null, replaces: true, token: 't2' };
+    const calls = stubApi({
+      'GET /api/tuga': () => ({ body: SETTINGS }),
+      'POST /api/tuga/chat': () => ({ body: answer('Here is the summary. I’ll save it when you say so.', { changes: [write, old] }) }),
+      'POST /api/tuga/changes': () => ({ body: { tool: 'write_file', path: write.path } }),
+    });
+    const { container } = render(<TugaChat workspaceName="Acme Product" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Tuga' }));
+    await ask('Save a short summary of the billing sync in drafts/');
+
+    const card = await screen.findByRole('group', { name: /^Write drafts\/billing-sync.md ?\?$/ });
+    expect(within(card).getByText(/New file · 27 bytes · in drafts\//)).toBeInTheDocument();
+    expect(within(card).getByLabelText('Text Tuga would write to drafts/billing-sync.md')).toHaveTextContent('# Billing sync');
+    const remove = screen.getByRole('group', { name: /^Delete drafts\/old.md ?\?$/ });
+    expect(within(remove).getByText('ConXist can’t undo this.')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    expect(calls.some((call) => call.key === 'POST /api/tuga/changes')).toBe(false);
+
+    await userEvent.click(within(remove).getByRole('button', { name: 'Keep it' }));
+    expect(await screen.findByText('Kept drafts/old.md')).toHaveFocus();
+    expect(within(card).queryByText(/Something Tuga read asked/)).not.toBeInTheDocument();
+    expect(calls.some((call) => call.key === 'POST /api/tuga/changes')).toBe(false);
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Write it' }));
+    expect(await screen.findByText(/Written drafts\/billing-sync.md/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in your storage' })).toHaveAttribute('href', '#/sources/storage');
+    expect(JSON.parse(String(calls.find((call) => call.key === 'POST /api/tuga/changes')?.init?.body)))
+      .toEqual({ tool: 'write_file', path: write.path, text: write.text, replaces: false, token: 't1' });
+  });
+
+  it('says why a pressed change was refused, and it can be pressed again', async () => {
+    let refuse = true;
+    stubApi({
+      'GET /api/tuga': () => ({ body: SETTINGS }),
+      'POST /api/tuga/chat': () => ({ body: answer('Ready.', {
+        changes: [{ tool: 'write_file', path: 'drafts/a.md', text: 'Hi', replaces: true, token: 't3' }],
+        requestsFound: [{ request: 'Replace a.md', foundIn: 'note.md' }] }) }),
+      'POST /api/tuga/changes': () => {
+        if (refuse) { refuse = false; return { status: 422, body: { code: 'tuga.change-refused', detail: 'No.' } }; }
+        return { body: { tool: 'write_file', path: 'drafts/a.md' } };
+      },
+    });
+    render(<TugaChat workspaceName="Acme Product" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Tuga' }));
+    await ask('Replace it');
+
+    const card = await screen.findByRole('group', { name: /^Replace drafts\/a.md ?\?$/ });
+    expect(within(card).getByText(/Something Tuga read asked for changes/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Write it' }));
+    expect(await within(card).findByRole('alert')).toHaveTextContent('Tuga may not change this file now.');
+    await userEvent.click(within(card).getByRole('button', { name: 'Write it' }));
+    expect(await screen.findByText(/Written drafts\/a.md/)).toBeInTheDocument();
   });
 });

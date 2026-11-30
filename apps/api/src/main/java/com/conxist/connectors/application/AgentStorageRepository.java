@@ -15,7 +15,7 @@ public interface AgentStorageRepository {
 
     void saveTools(UUID workspaceId, List<StorageTool> tools, Instant at);
 
-    /** The tools Tuga may read with (ADR 0040); none when it never turned any on. */
+    /** The storage tools Tuga may use (ADR 0040, ADR 0041); none when it never turned any on. */
     List<StorageTool> tugaTools(UUID workspaceId);
 
     void saveTugaTools(UUID workspaceId, List<StorageTool> tools, Instant at);
@@ -28,4 +28,10 @@ public interface AgentStorageRepository {
 
     /** False when it was not there. */
     boolean deleteFolder(UUID workspaceId, String path);
+
+    /** The folders Tuga may write in (ADR 0041): only folders agents may write to. */
+    List<String> tugaWriteFolders(UUID workspaceId);
+
+    /** Lets Tuga write in a folder agents may write to, or stops it; false when there is no such folder. */
+    boolean setTugaWritable(UUID workspaceId, String path, boolean on);
 }

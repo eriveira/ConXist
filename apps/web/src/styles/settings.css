@@ -364,7 +364,7 @@
 .storage-folder-list li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; flex-wrap: wrap; }
 .storage-folder-list li + li { border-top: 1px solid var(--cx-border); }
 .storage-folder-list .grow { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
-.storage-folder-modes { display: inline-flex; align-items: center; gap: 8px; }
+.storage-folder-modes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .check-inline { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 .storage-folder-add { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .storage-folder-add .field { min-width: 200px; flex: 1 1 240px; }

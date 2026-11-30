@@ -78,7 +78,8 @@ public class JdbcAgentStorageRepository implements AgentStorageRepository {
         jdbc.sql("""
                 insert into storage_agent_folders (workspace_id, path, writable, added_at)
                 values (:workspaceId, :path, :writable, :at)
-                on conflict (workspace_id, path) do update set writable = excluded.writable
+                on conflict (workspace_id, path) do update set writable = excluded.writable,
+                    tuga_writable = storage_agent_folders.tuga_writable and excluded.writable
                 """)
                 .param("workspaceId", workspaceId)
                 .param("path", folder.path())
@@ -92,6 +93,25 @@ public class JdbcAgentStorageRepository implements AgentStorageRepository {
         return jdbc.sql("delete from storage_agent_folders where workspace_id = :workspaceId and path = :path")
                 .param("workspaceId", workspaceId)
                 .param("path", path)
+                .update() > 0;
+    }
+
+    @Override
+    public List<String> tugaWriteFolders(UUID workspaceId) {
+        return jdbc.sql("select path from storage_agent_folders where workspace_id = :workspaceId and tuga_writable"
+                        + " order by path")
+                .param("workspaceId", workspaceId)
+                .query(String.class)
+                .list();
+    }
+
+    @Override
+    public boolean setTugaWritable(UUID workspaceId, String path, boolean on) {
+        return jdbc.sql("update storage_agent_folders set tuga_writable = :on"
+                        + " where workspace_id = :workspaceId and path = :path and writable")
+                .param("workspaceId", workspaceId)
+                .param("path", path)
+                .param("on", on)
                 .update() > 0;
     }
 }

@@ -1,13 +1,14 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
-import { type ChatLine, chatToSend, type TugaAnswer } from '../../domain/tuga';
+import { type ChatLine, chatToSend, type TugaAnswer, type TugaFileChange } from '../../domain/tuga';
 import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
 import { Counter } from '../agents/FormParts';
+import { type ChangeState, TugaChangeCard } from './TugaChangeCard';
 
 /** What the API takes when Tuga's settings could not be read: the same limits the server keeps. */
 const MAX_MESSAGES = 40;
@@ -15,17 +16,21 @@ const MAX_MESSAGE = 4000;
 /** The counter shows once a message gets this close to the most it may hold. */
 const COUNTER_FROM = 0.8;
 
-/** One item of the chat: a line the person or Tuga said, or a note on why Tuga stopped, which is not sent again. */
+/**
+ * One item of the chat: a line the person or Tuga said, a note on why Tuga stopped, or a file change Tuga proposes
+ * (ADR 0041). Notes and changes are not sent again.
+ */
 type Item =
   | { kind: 'line'; line: ChatLine; found: TugaAnswer['requestsFound'] }
-  | { kind: 'note'; text: string };
+  | { kind: 'note'; text: string }
+  | { kind: 'change'; id: number; change: TugaFileChange; state: ChangeState; flagged: boolean };
 
 type Problem = { kind: 'noModel' } | { kind: 'error'; text: string } | null;
 
 /**
  * Tuga (ADR 0028): a button in the bottom-right corner of every page that opens a plain chat with the workspace's
- * assistant. It reads what the workspace has connected and changes nothing. The chat lives only here: it is gone on
- * New chat, on switching workspace or when the tab closes.
+ * assistant. It reads what the workspace has connected. It changes a file only as a proposal the person presses for
+ * (ADR 0041). The chat lives only here: it is gone on New chat, on switching workspace or when the tab closes.
  */
 export function TugaChat({ workspaceName }: { workspaceName: string }) {
   const t = useT();
@@ -39,6 +44,8 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const asking = useRef<AbortController | null>(null);
+  const nextChange = useRef(0);
+  const pressing = useRef(new Set<number>());
   const ids = { title: useId(), count: useId() };
   const panel = useRef<HTMLElement>(null);
   const narrow = useNarrow();
@@ -106,7 +113,12 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
       if (controller.signal.aborted) return;
       setItems((now) => [...now, answer.outcome === 'ANSWERED'
         ? { kind: 'line', line: { from: 'TUGA', text: answer.answer }, found: answer.requestsFound }
-        : { kind: 'note', text: t(`tuga.outcome.${answer.outcome}` as MessageKey) }]);
+        : { kind: 'note', text: t(`tuga.outcome.${answer.outcome}` as MessageKey) },
+      ...(answer.changes ?? []).map((change): Item => ({
+        kind: 'change', id: nextChange.current++, change, state: { status: 'asking' },
+        // Something Tuga read asked for a change, or Tuga stopped early: the card says to check it.
+        flagged: answer.requestsFound.length > 0 || answer.outcome !== 'ANSWERED',
+      }))]);
     } catch (error) {
       if (controller.signal.aborted) return;
       setProblem(error instanceof ApiError && error.code === 'tuga.no-model-key'
@@ -116,6 +128,31 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
         asking.current = null;
         setBusy(false);
       }
+    }
+  }
+
+  /** Keyed by the change's own id, so a press that ends after New chat never lands on another card. */
+  function setChange(id: number, state: ChangeState) {
+    setItems((now) => now.map((item) => (item.kind === 'change' && item.id === id ? { ...item, state } : item)));
+  }
+
+  /** The person pressed on a proposed change: nothing changes on Don't write; Write it asks ConXist to make it. */
+  async function answerChange(id: number, change: TugaFileChange, make: boolean) {
+    if (!make) {
+      setChange(id, { status: 'declined' });
+      return;
+    }
+    // Two presses in one frame both see the card as asking; only the first is sent.
+    if (pressing.current.has(id)) return;
+    pressing.current.add(id);
+    setChange(id, { status: 'busy' });
+    try {
+      await api.applyTugaChange(change);
+      setChange(id, { status: 'done' });
+    } catch (error) {
+      setChange(id, { status: 'failed', problem: problemMessage(error, t) });
+    } finally {
+      pressing.current.delete(id);
     }
   }
 
@@ -165,7 +202,10 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
       </header>
       <div ref={log} className="tuga-log" role="log" aria-live="polite">
         <p className="tuga-says">{t('tuga.hello', { name: workspaceName })}</p>
-        {items.map((item, index) => (item.kind === 'note'
+        {items.map((item, index) => (item.kind === 'change'
+          ? <TugaChangeCard key={`change-${item.id}`} change={item.change} state={item.state} flagged={item.flagged}
+              onAnswer={(make) => void answerChange(item.id, item.change, make)} onOpenStorage={() => setOpen(false)} />
+          : item.kind === 'note'
           ? <p key={index} className="tuga-says note"><Icon name="info" size={16} /> {item.text}</p>
           : item.line.from === 'PERSON'
             ? <p key={index} className="tuga-me"><span className="sr-only">{t('tuga.you')}: </span>{item.line.text}</p>

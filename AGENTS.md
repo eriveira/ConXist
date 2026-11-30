@@ -44,7 +44,7 @@ does not show it for now, owner decision 2026-11-17).
 - `apps/web/`: the web app (the Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
   free of React; screens live in `features`.
 
-## Current state (2026-11-29)
+## Current state (2026-11-30)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -172,19 +172,29 @@ does not show it for now, owner decision 2026-11-17).
   in two groups, Meetings and documents and Your storage, each with the agents that use it (draft, live, archived;
   `ListToolUses`, `GET /api/agents/tools/uses`) and Tuga, and a meeting tool's details. Each tool has an Agents switch and
   a Tuga switch (V37 `conxist_tool_switches`, no row = on for both, `SwitchConxistTools`; `storage_tuga_tools`, none to
-  start; `GET /api/agents/tools/switches`, `PUT .../switches/{tool}`, `PUT /api/storage/agents/tuga-tools`). Tuga never
-  gets Write or Delete (`storage.tuga-reads-only`); a tool an agent uses stays on for agents (409
-  `conxist-tool.in-use`); allowing a storage tool that changes files asks first. An agent page offers only tools on for
-  agents; a draft with one that is off has the problem `conxist-tool-unavailable`. Tuga's run reads the root port
-  `ConxistTools.forTuga()` and `AgentFiles.offerToTuga`/`callForTuga` (read only, the whole workspace folder but
-  `.conxist/`, whatever folders agents may reach; owner 2026-11-30).
+  start; `GET /api/agents/tools/switches`, `PUT .../switches/{tool}`, `PUT /api/storage/agents/tuga-tools`). A tool an
+  agent uses stays on for agents (409 `conxist-tool.in-use`); allowing a storage tool that changes files, for agents or
+  for Tuga, asks first. An agent page offers only tools on for agents; a draft with one that is off has the problem
+  `conxist-tool-unavailable`. Tuga's run reads the root port `ConxistTools.forTuga()` and
+  `AgentFiles.offerToTuga`/`callForTuga` (reads the whole workspace folder but `.conxist/`, whatever folders agents may
+  reach; owner 2026-11-30).
+- Tuga writes (ADR 0041, owner 2026-11-30): Write a file and Delete a file have a Tuga switch too (off, asks first),
+  and each folder agents may write to that is no source's has a "Tuga may write" box on the storage card (V38
+  `storage_agent_folders.tuga_writable`, off; cleared when agents may no longer write there;
+  `PUT /api/storage/agents/tuga-folders`). Tuga's write tools are offered only while some folder is ticked, and Tuga
+  never writes in its run: `AgentFiles.proposeForTuga` checks the change as if made and returns it in
+  `TugaAnswer.changes`; the chat shows it as a card (path, size, the whole text) with Write it / Don't write or Delete it
+  / Keep it, and only the press calls `POST /api/tuga/changes`, which `applyForTuga` checks again (ConXist's seal over
+  the exact change, 2 hours; switch, folder, not a source's or an upload source's reading folder, not `.conxist/`, the
+  file not changed since; largest file, at most 1 MB for Tuga). Proposals count against the run limits' files per
+  run.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
   kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
 - Tuga (ADR 0028, owner 2026-11-28): ConXist's own assistant, a button in the corner of every page that opens a plain
   chat. It reads with ConXist's own read tools switched on for it (ADR 0040) and the allowed GET tools of the workspace's APIs (no MCP server tools
-  yet), never one that changes things, and answers in plain text ending with "From:". Nothing is kept: the app sends the chat so far
+  yet), never an outside tool that changes things (files only as proposals the person presses for, ADR 0041), and answers in plain text ending with "From:". Nothing is kept: the app sends the chat so far
   (up to 40 messages) to `POST /api/tuga/chat`. It runs through the same `runs/application/ToolLoop` as test runs
   (limits, copy guard, `report_request`). Settings › Tuga (V29 `tuga_settings`) picks its provider, model and effort
   (else where new agents start) and holds its prompt, editable after a warning and restorable; Tuga's own fixed rules

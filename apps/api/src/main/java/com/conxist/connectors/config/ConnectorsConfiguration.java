@@ -206,8 +206,9 @@ class ConnectorsConfiguration {
     /** The storage as a tool of agents' runs (ADR 0037). */
     @Bean
     StorageForAgents agentFiles(AllowedAgentStorage allowed, AgentStorageRepository settings,
-            StorageRepository connections, BrowseStorage storage, CurrentWorkspace workspace) {
-        return new StorageForAgents(allowed, settings, connections, storage, workspace);
+            StorageRepository connections, BrowseStorage storage, CurrentWorkspace workspace, SecretBox box,
+            Clock clock) {
+        return new StorageForAgents(allowed, settings, connections, storage, workspace, box, clock);
     }
 
     /** The storage explorer in Sources (ADR 0036); uploads it keeps as they are have the same limit as Capture's. */

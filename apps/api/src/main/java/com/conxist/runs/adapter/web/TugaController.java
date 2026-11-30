@@ -2,15 +2,19 @@ package com.conxist.runs.adapter.web;
 
 import java.time.Instant;
 import java.util.List;
+import com.conxist.connectors.AgentFiles;
+import com.conxist.platform.RuleViolation;
 import com.conxist.runs.application.ModelStart;
 import com.conxist.runs.application.Tuga;
 import com.conxist.runs.application.TugaAnswer;
 import com.conxist.runs.application.TugaSettingsRepository;
+import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.TugaPrompt;
 import com.conxist.runs.domain.TugaSettings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,6 +30,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/tuga")
 class TugaController {
+
+    /** As long as a path of the workspace's storage may be (`StoragePath`). */
+    static final int MAX_PATH = 901;
+    /** Tuga's largest change, in characters; its bytes are checked again against the run limits. */
+    static final int MAX_CHANGE_CHARACTERS = (int) RunLimits.MAX_TUGA_CHANGE_BYTES;
 
     private final Tuga tuga;
 
@@ -52,6 +61,23 @@ class TugaController {
     TugaAnswer ask(@Valid @RequestBody ChatRequest request) {
         return tuga.ask(request.messages().stream()
                 .map(message -> new Tuga.ChatMessage(message.from() == From.PERSON, message.text())).toList());
+    }
+
+    /**
+     * Makes one change Tuga proposed, when the person pressed for it (ADR 0041): only a change ConXist sealed when Tuga
+     * proposed it, exactly as the card showed it, checked again as if new. The JSON body is capped before it is read
+     * (`JsonBodyLimitFilter`). A refusal comes back as 422 with the reason, so the chat can say why.
+     */
+    @PostMapping("/changes")
+    ChangeDone apply(@Valid @RequestBody ChangeRequest request) {
+        AgentFiles.Result result = tuga.apply(new AgentFiles.Change(request.tool(), request.path(), request.text(),
+                request.replaces(), request.token()));
+        if (result.error()) {
+            throw new RuleViolation(result.refused() == null ? "tuga.change-failed"
+                    : AgentFiles.Result.CHANGE_STALE.equals(result.refused()) ? "tuga.change-stale"
+                    : "tuga.change-refused", result.text());
+        }
+        return new ChangeDone(request.tool(), request.path());
     }
 
     private TugaView view(TugaSettingsRepository.Saved saved) {
@@ -85,6 +111,24 @@ class TugaController {
     }
 
     enum From { PERSON, TUGA }
+
+    /**
+     * @param text     the whole text to write; null for a delete
+     * @param replaces what the card showed: a file is at that path
+     * @param token    ConXist's seal from the proposal
+     */
+    record ChangeRequest(@NotNull @Pattern(regexp = "write_file|delete_file") String tool,
+            @NotNull @Size(max = MAX_PATH) String path, @Size(max = MAX_CHANGE_CHARACTERS) String text, boolean replaces,
+            @NotNull @Size(max = 2_000) String token) {
+
+        @Override
+        public String toString() {
+            return "ChangeRequest[" + tool + ", " + (text == null ? 0 : text.length()) + " characters]";
+        }
+    }
+
+    record ChangeDone(String tool, String path) {
+    }
 
     record Model(String provider, String model, String effort) {
     }
