@@ -1,7 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
-import type { Source } from '../../domain/model';
 import type { StorageConnection, StorageFolder } from '../../domain/storage';
 import { stubApi } from '../../testing';
 import { StorageView } from './StorageView';
@@ -12,9 +11,6 @@ const STORAGE: StorageConnection = {
   id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-files', folder: 'conxist/',
   place: 'acme-files/conxist/', accessKeyEnding: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z',
 };
-const UPLOADS: Source = {
-  id: SOURCE, category: 'CAPTURE', provider: 'UPLOAD', name: 'Q3 planning', accountLabel: '', addedAt: '2026-11-20T10:00:00Z',
-} as Source;
 const TOP: StorageFolder = {
   path: '', place: 'acme-files/conxist/', source: null, writable: true, next: null,
   folders: [
@@ -41,7 +37,7 @@ describe('The workspace’s storage beside Sources', () => {
       [q('')]: () => ({ body: TOP }),
       'GET /api/storage/files/text?path=retro-ideas.md': () => ({ body: { name: 'retro-ideas.md', text: '# Retro\n<b>Demo Friday</b>', cut: false } }),
     });
-    const { container } = render(<StorageView storage={STORAGE} sources={[UPLOADS]} onChanged={() => {}} />);
+    const { container } = render(<StorageView storage={STORAGE} onChanged={() => {}} />);
 
     expect(await screen.findByRole('button', { name: 'Q3 planning' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Knowledge and memories' })).toBeInTheDocument();
@@ -69,7 +65,7 @@ describe('The workspace’s storage beside Sources', () => {
         mediaType: 'application/pdf', origin: 'UPLOAD', capturedAt: '2026-11-28T16:40:00Z', editedAt: null,
         text: 'Attendees: Alex, Priya', meeting: null } }),
     });
-    render(<StorageView storage={STORAGE} sources={[UPLOADS]} onChanged={() => {}} />);
+    render(<StorageView storage={STORAGE} onChanged={() => {}} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Q3 planning' }));
     expect(await screen.findByText(/These files belong to Q3 planning/)).toBeInTheDocument();
@@ -91,7 +87,7 @@ describe('The workspace’s storage beside Sources', () => {
       [q('')]: () => ({ body: TOP }),
       [q('.conxist/')]: () => ({ body: { ...TOP, path: '.conxist/', writable: false, folders: [], files: [] } }),
     });
-    render(<StorageView storage={STORAGE} sources={[]} onChanged={() => {}} />);
+    render(<StorageView storage={STORAGE} onChanged={() => {}} />);
     expect(await screen.findByRole('button', { name: 'Upload' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Knowledge and memories' }));
@@ -103,41 +99,38 @@ describe('The workspace’s storage beside Sources', () => {
     stubApi({
       [q('')]: () => ({ status: 422, body: { code: 'storage.r2-list-denied', detail: 'R2 said no.' } }),
     });
-    render(<StorageView storage={STORAGE} sources={[]} onChanged={() => {}} />);
+    render(<StorageView storage={STORAGE} onChanged={() => {}} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Give the API token Object Read & Write');
     expect(screen.getByRole('link', { name: 'Open Settings › Connections' })).toHaveAttribute('href', '#/settings/mcps');
   });
 
-  it('uploads into a source: a file ConXist reads joins it, one it can’t read goes to the bucket only', async () => {
+  it('uploads into the folder open, as the files are: no source is picked and nothing joins one', async () => {
     const onChanged = vi.fn();
     const calls = stubApi({
       [q('')]: () => ({ body: TOP }),
       [q(`${SOURCE}/`)]: () => ({ body: IN_SOURCE }),
-      [`POST /api/sources/${SOURCE}/files`]: () => ({ status: 201, body: { id: 'd9' } }),
-      'POST /api/storage/files': () => ({ status: 201, body: { name: 'whiteboard.png', path: `${SOURCE}/whiteboard.png`, size: 3, changedAt: null, document: null } }),
+      'POST /api/storage/files': () => ({ status: 201, body: { name: 'board.md', path: `${SOURCE}/board.md`, size: 3, changedAt: null, document: null } }),
     });
-    render(<StorageView storage={STORAGE} sources={[UPLOADS]} onChanged={onChanged} />);
+    render(<StorageView storage={STORAGE} onChanged={onChanged} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Q3 planning' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Upload' }));
 
-    const dialog = await screen.findByRole('dialog', { name: 'Upload to Q3 planning' });
+    const dialog = await screen.findByRole('dialog', { name: `Upload to ${SOURCE}/` });
+    expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
+    expect(within(dialog).getByText(/To add files to a source, use Upload in that source/)).toBeInTheDocument();
     await userEvent.upload(within(dialog).getByTestId('storage-file-input'), [
       new File(['# Board'], 'board.md', { type: 'text/markdown' }),
       new File(['png'], 'whiteboard.png', { type: 'image/png' }),
     ]);
-    expect(within(dialog).getByText('Joins Q3 planning')).toBeInTheDocument();
-    expect(within(dialog).getByRole('radio', { name: 'Only keep it in the bucket' })).toBeChecked();
-
     await userEvent.click(within(dialog).getByRole('button', { name: 'Upload (2)' }));
     expect(await within(dialog).findByRole('button', { name: 'Done' })).toBeInTheDocument();
-    expect(within(dialog).getByText('In Q3 planning')).toBeInTheDocument();
-    const bucket = calls.find((call) => call.key === 'POST /api/storage/files');
-    expect((bucket?.init?.body as FormData).get('folder')).toBe(`${SOURCE}/`);
-    expect(calls.filter((call) => call.key === `POST /api/sources/${SOURCE}/files`)).toHaveLength(1);
+    const sent = calls.filter((call) => call.key === 'POST /api/storage/files');
+    expect(sent.map((call) => (call.init?.body as FormData).get('folder'))).toEqual([`${SOURCE}/`, `${SOURCE}/`]);
+    expect(calls.some((call) => call.key.startsWith('POST /api/sources'))).toBe(false);
     expect(onChanged).toHaveBeenCalled();
   });
 
-  it('at the top, keeps files in the bucket only when asked, and asks Replace or Keep both for a name there already', async () => {
+  it('at the top, asks Replace or Keep both for a name there already', async () => {
     let tries = 0;
     const calls = stubApi({
       [q('')]: () => ({ body: TOP }),
@@ -145,12 +138,9 @@ describe('The workspace’s storage beside Sources', () => {
         ? { status: 409, body: { code: 'storage.file-exists', detail: 'There already.' } }
         : { status: 201, body: { name: 'retro-ideas (2).md', path: 'retro-ideas (2).md', size: 3, changedAt: null, document: null } }),
     });
-    render(<StorageView storage={STORAGE} sources={[UPLOADS]} onChanged={() => {}} />);
+    render(<StorageView storage={STORAGE} onChanged={() => {}} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Upload' }));
     const dialog = await screen.findByRole('dialog', { name: 'Upload to acme-files/conxist/' });
-    expect(within(dialog).getByRole('radio', { name: /Add to a source/ })).toBeChecked();
-
-    await userEvent.click(within(dialog).getByRole('radio', { name: /Only keep them in the bucket/ }));
     await userEvent.upload(within(dialog).getByTestId('storage-file-input'), new File(['abc'], 'retro-ideas.md'));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Upload (1)' }));
     expect(await within(dialog).findByText(/A file with this name is there already/)).toBeInTheDocument();

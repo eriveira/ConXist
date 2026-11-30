@@ -52,3 +52,11 @@ be kept free now.
   or `.conxist/`; the largest file an agent writes (1 to 25 MB, 1 to start) and files per run (0 to 100, 20 to start)
   are run limits in Settings › General. The copy guard does not check writes into the workspace's own bucket; the
   folder and size limits do.
+
+## Update, 2026-11-30 (owner)
+
+The owner asked to remove the "Where should the files go?" choice. Upload in the explorer now puts every file into the
+folder open, as it is, through `BrowseStorage.upload`: ConXist doesn't read it, and no source holds it, also in a
+source's folder. Decision 5's "joins that source through Capture", the source picker and New source are gone from the
+explorer; a file joins a source only through that source's own Upload (Add › Upload, or the source's page). A name
+taken still asks Replace or Keep both, and a source's own file still can't be replaced here.

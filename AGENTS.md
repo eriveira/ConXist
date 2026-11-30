@@ -151,8 +151,8 @@ does not show it for now, owner decision 2026-11-17).
   connected; Open on the storage card too) lists the workspace's own folder in the bucket (`BrowseStorage`, 100 a page,
   `StoragePath` keeps every call inside `{folder}{workspace}/`), with a source's folder named after it and an upload's
   file linked to its document through the port `StoredFileLabels` (Capture answers it). A file shows the text ConXist
-  read, or a text file's own first 200 KB, as plain text; any file downloads. Upload: into a source (through Capture) or
-  "Only in the bucket" (not read, agents don't see it), Replace or Keep both on a taken name. `.conxist/` is kept for
+  read, or a text file's own first 200 KB, as plain text; any file downloads. Upload puts files into the folder open, as
+  they are (not read, joins no source; owner, 2026-11-30), Replace or Keep both on a taken name. `.conxist/` is kept for
   memories and knowledge and never written from the explorer.
 - Storage for agents (ADR 0037, owner 2026-11-29): four storage tools (`StorageTool`: List files and Read a file start
   allowed, Write a file and Delete a file are ticked after a warning) set on the storage card's Agents page
