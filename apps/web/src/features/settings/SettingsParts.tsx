@@ -4,7 +4,7 @@ import { useT } from '../../i18n/i18n';
 
 /** One card of Settings, with its heading and a sentence on what it is for. */
 export function SettingsCard({ id, title, lead, badge, action, children }: {
-  id: string; title: string; lead: string; badge?: ReactNode; action?: ReactNode; children: ReactNode;
+  id: string; title: string; lead: ReactNode; badge?: ReactNode; action?: ReactNode; children: ReactNode;
 }) {
   return (
     <section className="settings-card" aria-labelledby={id}>

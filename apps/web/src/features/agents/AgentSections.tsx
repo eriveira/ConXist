@@ -121,6 +121,7 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
               </label>
               );
             })}
+            <a className="tool-fold-more" href={settingsHref('tools')}>{t('agent.tools.whatTheseDo')}</a>
           </AgentToolGroup>
           {mcps === null ? (
             <p className="alert error" role="alert">

@@ -10,6 +10,7 @@ import com.conxist.agents.application.ArchiveAgent;
 import com.conxist.agents.application.CreateAgent;
 import com.conxist.agents.application.DeleteAgent;
 import com.conxist.agents.application.ListAgents;
+import com.conxist.agents.application.ListToolUses;
 import com.conxist.agents.application.PublishAgent;
 import com.conxist.agents.application.ReadAgent;
 import com.conxist.agents.application.RestoreAgentVersion;
@@ -54,10 +55,11 @@ class AgentsController {
     private final RestoreAgentVersion restoreVersion;
     private final ArchiveAgent archiveAgent;
     private final DeleteAgent deleteAgent;
+    private final ListToolUses listToolUses;
 
     AgentsController(CreateAgent createAgent, ListAgents listAgents, ReadAgent readAgent, SaveAgentDraft saveDraft,
             PublishAgent publishAgent, RestoreAgentVersion restoreVersion, ArchiveAgent archiveAgent,
-            DeleteAgent deleteAgent) {
+            DeleteAgent deleteAgent, ListToolUses listToolUses) {
         this.createAgent = createAgent;
         this.listAgents = listAgents;
         this.readAgent = readAgent;
@@ -66,6 +68,7 @@ class AgentsController {
         this.restoreVersion = restoreVersion;
         this.archiveAgent = archiveAgent;
         this.deleteAgent = deleteAgent;
+        this.listToolUses = listToolUses;
     }
 
     @GetMapping
@@ -79,6 +82,12 @@ class AgentsController {
         return Arrays.stream(AgentTool.values())
                 .map(tool -> new ToolInfo(tool.name(), tool.toolName(), tool.readOnly()))
                 .toList();
+    }
+
+    /** Which agents use each of these tools, in a draft or a live version, archived ones too (ADR 0038). */
+    @GetMapping("/tools/uses")
+    List<ListToolUses.ToolUse> toolUses() {
+        return listToolUses.list();
     }
 
     @PostMapping

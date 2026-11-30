@@ -120,6 +120,12 @@ class AgentsIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":1}"))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/agents").header(HEADER, other)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/agents/tools/uses").header(HEADER, owner))
+                .andExpect(jsonPath("$[0].tool").value("GET_TRANSCRIPT"))
+                .andExpect(jsonPath("$[0].agentName").value("Summary"))
+                .andExpect(jsonPath("$[0].where").value("DRAFT"))
+                .andExpect(jsonPath("$[0].archived").value(false));
+        mvc.perform(get("/api/agents/tools/uses").header(HEADER, other)).andExpect(jsonPath("$").isEmpty());
         mvc.perform(post("/api/agents/{id}/publish", id).header(HEADER, owner)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2}"))
                 .andExpect(jsonPath("$.publishedVersion").value(1));

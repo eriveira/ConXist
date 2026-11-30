@@ -94,6 +94,15 @@ export interface AgentToolInfo {
   readOnly: boolean;
 }
 
+/** An agent that uses one of ConXist's own tools, in its draft, its live version or both (ADR 0038). */
+export interface AgentToolUse {
+  tool: string;
+  agentId: string;
+  agentName: string;
+  where: 'DRAFT' | 'LIVE' | 'BOTH';
+  archived: boolean;
+}
+
 export const MAX_NAME_LENGTH = 60;
 export const MAX_PURPOSE_LENGTH = 200;
 export const MAX_INSTRUCTIONS_LENGTH = 8_000;

@@ -80,7 +80,7 @@ export function useAgentsRoute(): AgentsRoute {
  * The parts of a workspace's Settings, each at #/settings/{section}; #/settings opens General. Connections keeps the
  * address #/settings/mcps (ADR 0032); its APIs open at #/settings/integrations/{id}, which has no menu item of its own.
  */
-export const SETTINGS_SECTIONS = ['general', 'llm', 'tuga', 'mcps', 'integrations', 'variables', 'guardrails'] as const;
+export const SETTINGS_SECTIONS = ['general', 'llm', 'tuga', 'mcps', 'tools', 'integrations', 'variables', 'guardrails'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 /** The sections the Settings menu lists. */
 export const SETTINGS_MENU: readonly SettingsSection[] = SETTINGS_SECTIONS.filter((section) => section !== 'integrations');

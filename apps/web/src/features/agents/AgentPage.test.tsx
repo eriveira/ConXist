@@ -64,6 +64,7 @@ describe('AgentPage', () => {
       expect(screen.getByRole('region', { name: new RegExp(section) })).toBeInTheDocument();
     }
     expect(screen.getByRole('checkbox', { name: /Read a transcript/ })).toBeChecked();
+    expect(screen.getByRole('link', { name: 'What these do' })).toHaveAttribute('href', '#/settings/tools');
     for (const gone of ['Takes in and gives back', 'Knowledge', 'Limits']) {
       expect(screen.queryByRole('region', { name: new RegExp(gone) })).not.toBeInTheDocument();
     }
