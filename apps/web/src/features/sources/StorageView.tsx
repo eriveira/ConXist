@@ -38,6 +38,8 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
   const [picked, setPicked] = useState<StorageFileEntry | null>(null);
   const [upload, setUpload] = useState<File[] | null>(null);
   const [hot, setHot] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
 
   const fetchFolder = useCallback((at: string) => {
     let current = true;
@@ -52,8 +54,10 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
 
   useEffect(() => fetchFolder(path), [fetchFolder, path]);
   useEffect(() => { title.current?.focus(); }, []);
+  useEffect(() => { if (notice) noticeRef.current?.focus(); }, [notice]);
 
   function open(at: string) {
+    setNotice(null);
     setPicked(null);
     setQuery('');
     setPath(at);
@@ -120,7 +124,7 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
         <Icon name="sync" size={16} /> {t('plaud.refresh')}
       </button>
       {writable && (
-        <button type="button" className="btn sm primary" onClick={() => setUpload([])}>
+        <button type="button" className="btn sm primary" onClick={() => { setNotice(null); setUpload([]); }}>
           <Icon name="upload" size={16} /> {t('storage.view.upload')}
         </button>
       )}
@@ -160,7 +164,7 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
           onDrop={writable ? (event) => {
             event.preventDefault();
             setHot(false);
-            if (event.dataTransfer.files.length) setUpload(Array.from(event.dataTransfer.files));
+            if (event.dataTransfer.files.length) { setNotice(null); setUpload(Array.from(event.dataTransfer.files)); }
           } : undefined}
         >
           {!folder.writable && <p className="note">{t('storage.view.reserved')}</p>}
@@ -231,10 +235,15 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
       {header}
       {crumbs}
       {toolbar}
+      {notice && <p ref={noticeRef} tabIndex={-1} role="status" className="alert ok done-note"><Icon name="check" size={18} /><span>{notice}</span></p>}
       {body}
       {upload && load.state === 'ready' && (
         <StorageUploadDialog folder={load.folder} initial={upload} onClose={() => setUpload(null)}
-          onDone={() => { fetchFolder(path); onChanged(); }} />
+          onDone={() => { fetchFolder(path); onChanged(); }}
+          onUploaded={(count) => {
+            setUpload(null);
+            setNotice(t('storage.upload.success', { count, place: `${load.folder.place}${load.folder.path}` }));
+          }} />
       )}
     </aside>
   );
