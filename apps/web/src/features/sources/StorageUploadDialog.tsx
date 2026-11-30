@@ -25,6 +25,8 @@ interface StorageUploadDialogProps {
   onClose: () => void;
   /** Called once files went up, so the folder reads them again. */
   onDone: () => void;
+  /** Called when every file went up: the dialog's work is done, so it closes and the page says so. */
+  onUploaded: (count: number) => void;
 }
 
 let keys = 0;
@@ -40,7 +42,7 @@ function itemOf(file: File): Item {
  * doesn't read them; a file joins a source only through that source's own Upload (owner, 2026-11-29). A name there
  * already asks Replace or Keep both.
  */
-export function StorageUploadDialog({ folder, initial, onClose, onDone }: StorageUploadDialogProps) {
+export function StorageUploadDialog({ folder, initial, onClose, onDone, onUploaded }: StorageUploadDialogProps) {
   const t = useT();
   const language = useLanguage();
   const ids = useId();
@@ -57,6 +59,7 @@ export function StorageUploadDialog({ folder, initial, onClose, onDone }: Storag
 
   async function send() {
     setBusy(true);
+    let failed = false;
     for (const item of toSend) {
       update(item.key, { status: 'sending', failure: null });
       try {
@@ -64,14 +67,18 @@ export function StorageUploadDialog({ folder, initial, onClose, onDone }: Storag
         update(item.key, { status: 'done' });
       } catch (error) {
         if (error instanceof ApiError && error.code === 'storage.file-exists') {
+          failed = true;
           update(item.key, { status: 'exists', ifExists: 'keep-both' });
         } else {
+          failed = true;
           update(item.key, { status: 'failed', failure: problemMessage(error, t) });
         }
       }
     }
     onDone();
     setBusy(false);
+    const uploaded = items.filter((item) => item.status === 'done').length + toSend.length;
+    if (!failed && items.every((item) => !item.refused)) onUploaded(uploaded);
   }
 
   const footer = finished ? (

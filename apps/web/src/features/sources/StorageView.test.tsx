@@ -123,7 +123,8 @@ describe('The workspace’s storage beside Sources', () => {
       new File(['png'], 'whiteboard.png', { type: 'image/png' }),
     ]);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Upload (2)' }));
-    expect(await within(dialog).findByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(await screen.findByText(`Uploaded 2 files to acme-files/conxist/${SOURCE}/.`)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const sent = calls.filter((call) => call.key === 'POST /api/storage/files');
     expect(sent.map((call) => (call.init?.body as FormData).get('folder'))).toEqual([`${SOURCE}/`, `${SOURCE}/`]);
     expect(calls.some((call) => call.key.startsWith('POST /api/sources'))).toBe(false);
@@ -147,7 +148,8 @@ describe('The workspace’s storage beside Sources', () => {
 
     expect(within(dialog).getByRole('radio', { name: 'Keep both' })).toBeChecked();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Upload (1)' }));
-    expect(await within(dialog).findByRole('button', { name: 'Done' })).toBeInTheDocument();
+    expect(await screen.findByText('Uploaded 1 file to acme-files/conxist/.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const sent = calls.filter((call) => call.key === 'POST /api/storage/files').map((call) => (call.init?.body as FormData).get('ifExists'));
     expect(sent).toEqual(['ask', 'keep-both']);
   });
