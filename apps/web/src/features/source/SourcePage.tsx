@@ -7,6 +7,7 @@ import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { SOURCES_HREF } from '../../navigation';
 import { providerName } from '../add-source/providerText';
+import { UploadDialog } from '../add-source/UploadDialog';
 import { checkedText } from '../sources/SourceCard';
 import { useWorkspace } from '../sources/useWorkspace';
 import { HistoryTab } from './HistoryTab';
@@ -16,7 +17,7 @@ type Tab = 'documents' | 'history';
 
 /**
  * One source: what it is and how it is connected, what ConXist holds from it, and (for a meeting recorder) every
- * check of Plaud. Read-only: nothing here changes the source.
+ * check of Plaud. An upload source also takes more files here (Add files).
  */
 export function SourcePage({ sourceId }: { sourceId: string }) {
   const t = useT();
@@ -25,6 +26,7 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
   const [syncing, setSyncing] = useState(false);
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
+  const [adding, setAdding] = useState(false);
   const tabsId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const ready = state.status === 'ready';
@@ -106,6 +108,13 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
             {recorder && connection && <li>{t(connection.includeSummaries ? 'source.summaries.on' : 'source.summaries.off')}</li>}
           </ul>
         </div>
+        {source.provider === 'UPLOAD' && (
+          <div className="sactions">
+            <button type="button" className="btn primary" onClick={() => setAdding(true)}>
+              <Icon name="upload" size={16} /> {t('node.addFiles')}
+            </button>
+          </div>
+        )}
         {recorder && connection && (
           <div className="sactions">
             {syncing ? <Pill tone="busy">{t('node.syncing')}</Pill>
@@ -120,6 +129,10 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
           </div>
         )}
       </header>
+      {adding && (
+        <UploadDialog existing={source} onClose={() => setAdding(false)}
+          onCaptured={() => { setVersion((current) => current + 1); refresh(); }} />
+      )}
       {syncProblem && <p className="alert error" role="alert"><Icon name="alert" size={18} />{syncProblem}</p>}
       {paused && <p className="alert error" role="alert"><Icon name="alert" size={18} />{t(connection?.kind === 'ACCOUNT' ? 'node.signedOut' : 'node.accessLost')}</p>}
       <div className="tabs" role="tablist" aria-label={source.name}>
