@@ -25,6 +25,19 @@ public interface ObjectStore {
     /** Removes an object; one already gone is not an error. */
     void delete(Bucket bucket, String key);
 
+    /**
+     * The buckets this key can see in its account, by name (ListBuckets); the bucket's own name is not used. A key
+     * made for one bucket can't list them: that fails as {@code DENIED}.
+     */
+    List<BucketInfo> buckets(Bucket key);
+
+    /** Fails unless this key reaches this bucket (HeadBucket). */
+    void reach(Bucket bucket);
+
+    /** A bucket a key can see. */
+    record BucketInfo(String name, Instant createdAt) {
+    }
+
     /** True when the bucket holds an object at this key. */
     boolean exists(Bucket bucket, String key);
 
@@ -49,7 +62,7 @@ public interface ObjectStore {
     /** Why a call failed, in words a person can act on; never the storage's own answer. */
     final class Failure extends RuntimeException {
 
-        public enum Reason { DENIED, NO_BUCKET, NO_FILE, UNREACHABLE, REFUSED }
+        public enum Reason { DENIED, BAD_KEY, NO_BUCKET, NO_FILE, UNREACHABLE, REFUSED }
 
         private final Reason reason;
 

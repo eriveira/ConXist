@@ -483,7 +483,7 @@ describe('AgentPage', () => {
   it('picks the workspace’s storage tools and folders inside what the workspace allows, and says what is missing', async () => {
     const calls = api(AGENT, {
       'GET /api/storage': () => ({ body: { id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme',
-        folder: 'conxist/', place: 'acme/conxist/', accessKeyId: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z',
+        folder: 'conxist/', place: 'acme/conxist/', accessKeyEnding: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z',
         checkedAt: '2026-11-29T10:00:00Z' } }),
       'GET /api/storage/agents': () => ({ body: {
         tools: [

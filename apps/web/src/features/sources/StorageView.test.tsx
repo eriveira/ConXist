@@ -10,7 +10,7 @@ const SOURCE = '11111111-1111-1111-1111-111111111111';
 const DOC = '22222222-2222-2222-2222-222222222222';
 const STORAGE: StorageConnection = {
   id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-files', folder: 'conxist/',
-  place: 'acme-files/conxist/', accessKeyId: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z',
+  place: 'acme-files/conxist/', accessKeyEnding: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z',
 };
 const UPLOADS: Source = {
   id: SOURCE, category: 'CAPTURE', provider: 'UPLOAD', name: 'Q3 planning', accountLabel: '', addedAt: '2026-11-20T10:00:00Z',

@@ -30,6 +30,12 @@ public final class FakeR2Server implements AutoCloseable {
     public static final String BUCKET = "acme-conxist";
     public static final String ACCESS_KEY_ID = "fakeR2AccessKeyId0001";
     public static final String SECRET = "fake-r2-secret-0123456789abcdefc204";
+    /** A second bucket the first key can see, empty. */
+    public static final String ARCHIVE = "acme-archive";
+    /** A key made for {@link #BUCKET} only: it can't list buckets or reach {@link #ARCHIVE}. */
+    public static final String ONE_BUCKET_KEY_ID = "fakeR2OneBucketKey01";
+    public static final String ONE_BUCKET_SECRET = "fake-r2-one-bucket-secret-0123456789ab";
+    private static final Map<String, String> KEYS = Map.of(ACCESS_KEY_ID, SECRET, ONE_BUCKET_KEY_ID, ONE_BUCKET_SECRET);
 
     private final HttpServer server;
     private final Map<String, byte[]> objects = new ConcurrentHashMap<>();
@@ -38,11 +44,13 @@ public final class FakeR2Server implements AutoCloseable {
 
     public FakeR2Server() throws IOException {
         buckets.add(BUCKET);
+        buckets.add(ARCHIVE);
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", this::handle);
         server.start();
         System.out.println("Fake Cloudflare R2: account " + ACCOUNT_ID + ", bucket " + BUCKET + ", Access Key ID "
-                + ACCESS_KEY_ID + ", Secret Access Key " + SECRET);
+                + ACCESS_KEY_ID + ", Secret Access Key " + SECRET + "; one-bucket key " + ONE_BUCKET_KEY_ID + " / "
+                + ONE_BUCKET_SECRET);
     }
 
     /** The endpoint to configure, without the account in it. */
@@ -72,13 +80,28 @@ public final class FakeR2Server implements AutoCloseable {
         String path = exchange.getRequestURI().getPath();
         Map<String, String> query = query(exchange.getRequestURI().getRawQuery());
         byte[] body = exchange.getRequestBody().readAllBytes();
-        if (!signedRight(exchange, method, path, SigV4.canonicalQuery(query), body)) {
+        String keyId = signedBy(exchange, method, path, SigV4.canonicalQuery(query), body);
+        if (keyId == null) {
             send(exchange, 403, "<Error><Code>SignatureDoesNotMatch</Code></Error>");
             return;
         }
+        boolean oneBucket = keyId.equals(ONE_BUCKET_KEY_ID);
         String rest = path.substring(1);
+        if (rest.isEmpty() && method.equals("GET")) {
+            send(exchange, oneBucket ? 403 : 200, oneBucket ? "<Error><Code>AccessDenied</Code></Error>" : allBuckets());
+            return;
+        }
         int slash = rest.indexOf('/');
         String bucket = slash < 0 ? rest : rest.substring(0, slash);
+        if (oneBucket && !bucket.equals(BUCKET)) {
+            send(exchange, 403, "<Error><Code>AccessDenied</Code></Error>");
+            return;
+        }
+        if (slash < 0 && method.equals("HEAD")) {
+            exchange.sendResponseHeaders(buckets.contains(bucket) ? 200 : 404, -1);
+            exchange.close();
+            return;
+        }
         if (buckets.contains(bucket) && (slash < 0 || slash == rest.length() - 1) && method.equals("GET")
                 && "2".equals(query.get("list-type"))) {
             send(exchange, 200, list(bucket, query));
@@ -165,6 +188,14 @@ public final class FakeR2Server implements AutoCloseable {
         return xml.append("</ListBucketResult>").toString();
     }
 
+    /** ListBuckets: every bucket, by name. */
+    private String allBuckets() {
+        StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><ListAllMyBucketsResult><Buckets>");
+        new TreeSet<>(buckets).forEach(name -> xml.append("<Bucket><Name>").append(name)
+                .append("</Name><CreationDate>2026-11-29T10:00:00Z</CreationDate></Bucket>"));
+        return xml.append("</Buckets></ListAllMyBucketsResult>").toString();
+    }
+
     private static String escape(String text) {
         return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
@@ -184,19 +215,25 @@ public final class FakeR2Server implements AutoCloseable {
         return query;
     }
 
-    private static boolean signedRight(HttpExchange exchange, String method, String path, String query, byte[] body) {
+    /** The key that signed this request right, or null. */
+    private static String signedBy(HttpExchange exchange, String method, String path, String query, byte[] body) {
         String given = exchange.getRequestHeaders().getFirst("Authorization");
         String date = exchange.getRequestHeaders().getFirst("x-amz-date");
         String hash = exchange.getRequestHeaders().getFirst("x-amz-content-sha256");
-        if (given == null || date == null || hash == null || !hash.equals(SigV4.sha256Hex(body))
-                || !given.contains("Credential=" + ACCESS_KEY_ID + "/")) {
-            return false;
+        if (given == null || date == null || hash == null || !hash.equals(SigV4.sha256Hex(body))) {
+            return null;
         }
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("host", exchange.getRequestHeaders().getFirst("Host"));
         headers.put("x-amz-content-sha256", hash);
         headers.put("x-amz-date", date);
-        return given.equals(SigV4.authorization(method, path, query, headers, hash, date, "auto", ACCESS_KEY_ID, SECRET));
+        for (Map.Entry<String, String> key : KEYS.entrySet()) {
+            if (given.contains("Credential=" + key.getKey() + "/") && given.equals(SigV4.authorization(method, path,
+                    query, headers, hash, date, "auto", key.getKey(), key.getValue()))) {
+                return key.getKey();
+            }
+        }
+        return null;
     }
 
     private static void send(HttpExchange exchange, int status, String text) throws IOException {

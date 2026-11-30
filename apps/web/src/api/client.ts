@@ -1,5 +1,5 @@
 import type {
-  AgentStorageSettings, IfExists, R2Form, StorageConnection, StorageFileEntry, StorageFolder, StorageText, StorageToolId,
+  AgentStorageSettings, IfExists, R2BucketChoice, R2Form, R2Key, StorageConnection, StorageFileEntry, StorageFolder, StorageText, StorageToolId,
 } from '../domain/storage';
 import type {
   CapturedDocument, ConnectedPlaudAccount, DocumentView, PlaudSignIn, Provider, ProviderId, RecorderConnection, SignInStart, Source, SyncResult, SyncRun,
@@ -191,6 +191,8 @@ export const api = {
   /** The workspace's storage, or undefined while it keeps files in ConXist (ADR 0033). */
   storage: () => request<StorageConnection | undefined>('/api/storage'),
   checkStorage: (form: R2Form) => postJson<void>('/api/storage/check', form),
+  storageBuckets: (key: R2Key) => postJson<R2BucketChoice>('/api/storage/r2/buckets', key),
+  reachStorageBucket: (key: R2Key, bucket: string) => postJson<void>('/api/storage/r2/bucket', { ...key, bucket }),
   connectStorage: (form: R2Form, replace: boolean) => putJson<StorageConnection>('/api/storage', { ...form, replace }),
   testStorage: () => postJson<StorageConnection>('/api/storage/test', {}),
   disconnectStorage: () => request<void>('/api/storage', { method: 'DELETE' }),

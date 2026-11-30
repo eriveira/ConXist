@@ -48,7 +48,7 @@ describe('SourcesPage', () => {
 
   it('shows the workspace’s storage in its own group once connected, and opens its view beside the lanes', async () => {
     const r2 = { id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-files', folder: 'conxist/',
-      place: 'acme-files/conxist/', accessKeyId: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z' };
+      place: 'acme-files/conxist/', accessKeyEnding: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z' };
     workspace({
       'GET /api/storage': () => ({ body: r2 }),
       'GET /api/storage/files?path=': () => ({ body: { path: '', place: r2.place, source: null, writable: true, next: null, folders: [], files: [] } }),

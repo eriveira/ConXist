@@ -9,7 +9,8 @@ export interface StorageConnection {
   folder: string;
   /** The bucket and folder as people read it: acme-conxist/uploads/. */
   place: string;
-  accessKeyId: string;
+  /** The access key ID's last 4 characters; the ID itself never comes back. */
+  accessKeyEnding: string;
   /** The secret's last 4 characters; the secret itself never comes back. */
   keyEnding: string;
   addedAt: string;
@@ -46,9 +47,73 @@ export function fieldOf(code: string | null): keyof R2Form | null {
     case 'storage.bucket': case 'storage.r2-no-bucket': return 'bucket';
     case 'storage.folder': return 'folder';
     case 'storage.key': return 'accessKeyId';
-    case 'storage.secret': case 'storage.r2-denied': return 'secret';
+    case 'storage.secret': case 'storage.r2-denied': case 'storage.r2-bad-key': return 'secret';
     default: return null;
   }
+}
+
+/** An R2 key as ConXist reads it from what a person pasted or typed; the bucket comes after it. */
+export interface R2Key {
+  accountId: string;
+  accessKeyId: string;
+  secret: string;
+}
+
+/** A bucket a key can see. */
+export interface R2Bucket {
+  name: string;
+  createdAt: string | null;
+}
+
+/** The buckets a key can see; {@code listed} is false for a key made for one bucket, which can't list. */
+export interface R2BucketChoice {
+  listed: boolean;
+  buckets: R2Bucket[];
+}
+
+/** What ConXist found in a paste; a part it did not find is empty. */
+export interface PastedKey extends R2Key {
+  /** The paste looks like an email address and holds no key. */
+  looksLikeEmail: boolean;
+}
+
+const ACCOUNT_IN_ADDRESS = /https?:\/\/([0-9a-f]{32})\.(?:[a-z]{2,4}\.)?r2\.cloudflarestorage\.com/i;
+
+/** The value right after a label such as "Access Key ID": the rest of its line, else the next non-empty line only. */
+function after(text: string, label: RegExp, value: RegExp): string {
+  const at = text.search(label);
+  if (at < 0) return '';
+  const lines = text.slice(at).replace(label, '').split('\n');
+  const line = lines[0].trim() || lines.slice(1).find((each) => each.trim()) || '';
+  const found = line.trim().match(value)?.[0] ?? '';
+  return found === line.trim() ? found : '';
+}
+
+/**
+ * Reads the account, access key ID and secret from what Cloudflare shows once after a token is made (owner,
+ * 2026-11-29). Labels first ("Access Key ID", "Secret Access Key", "Account ID"), then the S3 address that holds the
+ * account, then R2's own shapes: a 32-character hex access key ID and a 64-character hex secret. The token value
+ * itself is not used. Nothing pasted leaves the browser except what this returns.
+ */
+export function readPastedKey(pasted: string): PastedKey {
+  const text = pasted.trim();
+  const accountId = text.match(ACCOUNT_IN_ADDRESS)?.[1]
+    ?? after(text, /account\s*id\s*[:=]?/i, /[0-9a-f]{32}/i);
+  let accessKeyId = after(text, /access\s*key\s*id\s*[:=]?/i, /[A-Za-z0-9]{16,128}/);
+  let secret = after(text, /secret\s*access\s*key\s*[:=]?/i, /[^\s"',]{20,200}/);
+  const words = text.replace(ACCOUNT_IN_ADDRESS, ' ').split(/[\s"',;]+/);
+  if (!secret) secret = words.find((word) => /^[0-9a-f]{64}$/i.test(word)) ?? '';
+  if (!accessKeyId) {
+    accessKeyId = words.find((word) => /^[0-9a-f]{32}$/i.test(word) && word.toLowerCase() !== accountId.toLowerCase()) ?? '';
+  }
+  if (accessKeyId && accessKeyId === secret) accessKeyId = '';
+  const found = Boolean(accountId || accessKeyId || secret);
+  return { accountId, accessKeyId, secret, looksLikeEmail: !found && /\S+@\S+\.\S+/.test(text) };
+}
+
+/** The last 4 characters of a key part, all ConXist shows of it. */
+export function endingOf(value: string): string {
+  return value.slice(-4);
 }
 
 /** What a folder in the storage explorer is (ADR 0036): one of a source's, ConXist's own, or one the team made. */

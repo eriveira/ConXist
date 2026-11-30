@@ -71,7 +71,7 @@ class StorageIntegrationTest {
         mvc.perform(post("/api/storage/check").contentType(MediaType.APPLICATION_JSON)
                         .content(form(FakeR2Server.BUCKET, "wrong-secret-0123456789abcdef", false)))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("storage.r2-denied"));
+                .andExpect(jsonPath("$.code").value("storage.r2-bad-key"));
         mvc.perform(post("/api/storage/check").contentType(MediaType.APPLICATION_JSON)
                         .content(form("no-such-bucket", FakeR2Server.SECRET, false)))
                 .andExpect(jsonPath("$.code").value("storage.r2-no-bucket"));
@@ -84,6 +84,8 @@ class StorageIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.place").value("acme-conxist/uploads/"))
                 .andExpect(jsonPath("$.keyEnding").value("c204"))
+                .andExpect(jsonPath("$.accessKeyEnding").isString())
+                .andExpect(jsonPath("$.accessKeyId").doesNotExist())
                 .andReturn().getResponse().getContentAsString();
         assertThat(saved).doesNotContain(FakeR2Server.SECRET);
         assertThat(r2.objects().keySet()).noneMatch(key -> key.contains(".conxist-check-"));
@@ -95,6 +97,44 @@ class StorageIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("storage.exists"));
         mvc.perform(post("/api/storage/test")).andExpect(status().isOk());
+    }
+
+    @Test
+    void a_key_is_checked_first_then_lists_its_buckets_or_reaches_the_one_it_was_made_for() throws Exception {
+        java.util.Set<String> before = r2.objects().keySet();
+        // A key that sees every bucket lists them, so the person picks one.
+        mvc.perform(post("/api/storage/r2/buckets").contentType(MediaType.APPLICATION_JSON)
+                        .content(key(FakeR2Server.ACCESS_KEY_ID, FakeR2Server.SECRET, null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.listed").value(true))
+                .andExpect(jsonPath("$.buckets[*].name").value(org.hamcrest.Matchers.containsInAnyOrder(
+                        FakeR2Server.BUCKET, FakeR2Server.ARCHIVE)));
+        // A key Cloudflare doesn't know is refused before any bucket is named.
+        mvc.perform(post("/api/storage/r2/buckets").contentType(MediaType.APPLICATION_JSON)
+                        .content(key(FakeR2Server.ACCESS_KEY_ID, "wrong-secret-0123456789abcdef", null)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("storage.r2-bad-key"));
+        mvc.perform(post("/api/storage/r2/buckets").contentType(MediaType.APPLICATION_JSON)
+                        .content(key("someone@example.test", FakeR2Server.SECRET, null).replace(FakeR2Server.ACCOUNT_ID,
+                                "someone@example.test")))
+                .andExpect(jsonPath("$.code").value("storage.account"));
+
+        // A key made for one bucket can't list; the person types the bucket's name and ConXist checks it.
+        mvc.perform(post("/api/storage/r2/buckets").contentType(MediaType.APPLICATION_JSON)
+                        .content(key(FakeR2Server.ONE_BUCKET_KEY_ID, FakeR2Server.ONE_BUCKET_SECRET, null)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.listed").value(false))
+                .andExpect(jsonPath("$.buckets").isEmpty());
+        mvc.perform(post("/api/storage/r2/bucket").contentType(MediaType.APPLICATION_JSON)
+                        .content(key(FakeR2Server.ONE_BUCKET_KEY_ID, FakeR2Server.ONE_BUCKET_SECRET, FakeR2Server.BUCKET)))
+                .andExpect(status().isNoContent());
+        mvc.perform(post("/api/storage/r2/bucket").contentType(MediaType.APPLICATION_JSON)
+                        .content(key(FakeR2Server.ONE_BUCKET_KEY_ID, FakeR2Server.ONE_BUCKET_SECRET, FakeR2Server.ARCHIVE)))
+                .andExpect(jsonPath("$.code").value("storage.r2-denied"));
+        mvc.perform(post("/api/storage/r2/bucket").contentType(MediaType.APPLICATION_JSON)
+                        .content(key(FakeR2Server.ACCESS_KEY_ID, FakeR2Server.SECRET, "no-such-bucket")))
+                .andExpect(jsonPath("$.code").value("storage.r2-no-bucket"));
+        assertThat(r2.objects().keySet()).as("checking a key writes nothing").isEqualTo(before);
     }
 
     @Test
@@ -240,6 +280,12 @@ class StorageIntegrationTest {
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonMapper.builder().build().readTree(body).get("id").asString();
+    }
+
+    private static String key(String keyId, String secret, String bucket) {
+        return """
+                {"accountId":"%s","accessKeyId":"%s","secret":"%s","bucket":%s}
+                """.formatted(FakeR2Server.ACCOUNT_ID, keyId, secret, bucket == null ? "null" : "\"" + bucket + "\"");
     }
 
     private static String form(String bucket, String secret, boolean replace) {
