@@ -28,7 +28,9 @@ export type Choices =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; sources: Source[]; tools: AgentToolInfo[]; skills: SkillSummary[]; providers: LlmProviders; mcps: McpServer[] | null;
-      variables: Variable[] | null; storage: StorageChoice };
+      variables: Variable[] | null; storage: StorageChoice;
+      /** ConXist's own tools switched off for agents in Settings › ConXist tools (ADR 0040): not offered. */
+      offForAgents: string[] };
 
 /** The workspace's storage and what agents may do there (ADR 0037): none connected, or it could not load. */
 export type StorageChoice = { connection: StorageConnection; settings: AgentStorageSettings } | 'none' | 'error';
@@ -66,9 +68,13 @@ export function AgentPage({ agentId }: { agentId: string }) {
       api.storage()
         .then(async (connection): Promise<StorageChoice> => (connection
           ? { connection, settings: await api.agentStorage() } : 'none'))
-        .catch((): StorageChoice => 'error')])
-      .then(([sources, tools, skills, providers, mcps, variables, storage]) =>
-        setChoices({ status: 'ready', sources, tools, skills, providers, mcps, variables, storage }))
+        .catch((): StorageChoice => 'error'),
+      // Without the switches every tool shows; the API still refuses one that is off.
+      api.conxistToolSwitches()
+        .then((switches) => switches.filter((each) => !each.agents).map((each) => each.tool))
+        .catch(() => [] as string[])])
+      .then(([sources, tools, skills, providers, mcps, variables, storage, offForAgents]) =>
+        setChoices({ status: 'ready', sources, tools, skills, providers, mcps, variables, storage, offForAgents }))
       .catch(() => setChoices({ status: 'error' }));
   }, []);
 
@@ -206,6 +212,7 @@ export function AgentPage({ agentId }: { agentId: string }) {
 
 const MODEL_PROBLEMS = ['model-required', 'model-unavailable'];
 const MCP_PROBLEM = 'mcp-tool-unavailable';
+const CONXIST_PROBLEM = 'conxist-tool-unavailable';
 const STORAGE_PROBLEM = 'storage-unavailable';
 
 /** The storage tools the agent picked that change files, by the names Try it warns about. */
@@ -232,11 +239,11 @@ function currentProblems(saved: string[], draft: AgentDefinition, pinned: Pinned
   const modelProblem = draft.model && !modelAvailable(choices.providers, draft.model) ? ['model-unavailable'] : [];
   const mcps = choices.mcps;
   const storage = storageProblem(saved, draft, choices.storage);
-  if (mcps === null) return [...saved.filter((code) => !SKILL_PROBLEMS.includes(code) && !MODEL_PROBLEMS.includes(code)
-    && code !== STORAGE_PROBLEM), ...modelProblem, ...storage,
-    ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills), draft.tools)];
-  const mcpProblem = draft.mcpTools.some((pick) => !pickAllowed(mcps, pick)) ? [MCP_PROBLEM] : [];
-  return [...saved.filter((code) => !SKILL_PROBLEMS.includes(code) && !MODEL_PROBLEMS.includes(code) && code !== MCP_PROBLEM
-    && code !== STORAGE_PROBLEM), ...modelProblem, ...mcpProblem, ...storage,
+  const needed = skillRows(draft.skills, pinned, choices.skills).flatMap((row) => row.skill?.needs ?? []);
+  const conxist = [...draft.tools, ...needed].some((tool) => choices.offForAgents.includes(tool)) ? [CONXIST_PROBLEM] : [];
+  const worked = (code: string) => SKILL_PROBLEMS.includes(code) || MODEL_PROBLEMS.includes(code) || code === STORAGE_PROBLEM
+    || code === CONXIST_PROBLEM || (mcps !== null && code === MCP_PROBLEM);
+  const mcpProblem = mcps !== null && draft.mcpTools.some((pick) => !pickAllowed(mcps, pick)) ? [MCP_PROBLEM] : [];
+  return [...saved.filter((code) => !worked(code)), ...modelProblem, ...mcpProblem, ...storage, ...conxist,
     ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills), draft.tools)];
 }

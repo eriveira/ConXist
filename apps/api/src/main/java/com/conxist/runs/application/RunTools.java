@@ -10,6 +10,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import com.conxist.agents.AgentBrief;
+import com.conxist.agents.ConxistTools;
 import com.conxist.capture.MeetingLibrary;
 import com.conxist.connectors.AgentFiles;
 import com.conxist.connectors.McpToolbox;
@@ -35,6 +36,7 @@ public final class RunTools {
     private final MeetingLibrary library;
     private final McpToolbox mcp;
     private final AgentFiles files;
+    private final ConxistTools conxistTools;
     private final Map<String, Tool> registry = new LinkedHashMap<>();
 
     /** Without the workspace's storage. */
@@ -43,6 +45,13 @@ public final class RunTools {
     }
 
     public RunTools(SourceCatalog sources, MeetingLibrary library, McpToolbox mcp, AgentFiles files) {
+        this(sources, library, mcp, files, ConxistTools.all());
+    }
+
+    /** @param conxistTools which of ConXist's own tools Tuga reads with (ADR 0040) */
+    public RunTools(SourceCatalog sources, MeetingLibrary library, McpToolbox mcp, AgentFiles files,
+            ConxistTools conxistTools) {
+        this.conxistTools = conxistTools;
         this.files = files;
         this.sources = sources;
         this.library = library;
@@ -79,11 +88,15 @@ public final class RunTools {
     }
 
     /**
-     * What Tuga may use (ADR 0028): every one of ConXist's own read tools, and every tool of the workspace's MCP servers
-     * and integrations that the workspace allows and that only reads.
+     * What Tuga may use (ADR 0028): ConXist's own read tools the workspace switched on for Tuga, the storage tools it
+     * lets Tuga read with (ADR 0040), and every tool of the workspace's MCP servers and integrations that the workspace
+     * allows and that only reads.
      */
     Scope everything() {
-        return new Scope(registry.values().stream().map(Tool::fullName).toList(), mcp.readTools());
+        List<String> own = conxistTools.forTuga();
+        return new Scope(registry.values().stream().map(Tool::fullName).filter(own::contains).toList(), mcp.readTools(),
+                files.offerToTuga().stream().filter(tool -> !tool.changesThings()).toList(),
+                new AgentFiles.Reach(List.of(), List.of()), new Writes(0, 0), true);
     }
 
     /**
@@ -168,8 +181,8 @@ public final class RunTools {
      */
     private Called callStorage(ModelPort.ToolCall call, AgentFiles.Tool tool, Scope scope) {
         Map<String, Object> input = call.input() == null ? Map.of() : call.input();
-        AgentFiles.Result result = files.call(tool.id(), input, scope.reach(),
-                new AgentFiles.Writes(scope.writes().maxBytes(), scope.writes().left()));
+        AgentFiles.Result result = scope.tuga() ? files.callForTuga(tool.id(), input) : files.call(tool.id(), input,
+                scope.reach(), new AgentFiles.Writes(scope.writes().maxBytes(), scope.writes().left()));
         if (result.wrote()) {
             scope.writes().wrote();
         }
@@ -291,13 +304,20 @@ public final class RunTools {
      *
      * @param toolNames the agent's tools, by full name
      * @param mcpTools  the MCP tools this run offers, by the name the model sees
+     * @param tuga      true for Tuga's chat, whose storage calls are checked against what Tuga may use (ADR 0040)
      */
     record Scope(List<String> toolNames, List<McpToolbox.OfferedTool> mcpTools, List<AgentFiles.Tool> storageTools,
-            AgentFiles.Reach reach, Writes writes) {
+            AgentFiles.Reach reach, Writes writes, boolean tuga) {
 
         Scope {
             mcpTools = List.copyOf(mcpTools);
             storageTools = List.copyOf(storageTools);
+        }
+
+        /** An agent's run. */
+        Scope(List<String> toolNames, List<McpToolbox.OfferedTool> mcpTools, List<AgentFiles.Tool> storageTools,
+                AgentFiles.Reach reach, Writes writes) {
+            this(toolNames, mcpTools, storageTools, reach, writes, false);
         }
 
         /** Without the workspace's storage. */

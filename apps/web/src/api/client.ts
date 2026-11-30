@@ -18,7 +18,7 @@ import type { Guardrails, GuardrailsChange } from '../domain/guardrails';
 import type { ChatLine, TugaAnswer, TugaChange, TugaSettings } from '../domain/tuga';
 import type { AgentDraft, DraftingChange, DraftingSettings, SkillDraft } from '../domain/drafting';
 import type { Variable } from '../domain/variables';
-import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentToolUse, AgentVersion } from '../domain/agents';
+import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentToolUse, AgentVersion, ConxistToolSwitch } from '../domain/agents';
 import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 
@@ -209,6 +209,8 @@ export const api = {
   /** What agents may do in the workspace's storage (ADR 0037). */
   agentStorage: () => request<AgentStorageSettings>('/api/storage/agents'),
   setAgentStorageTools: (tools: StorageToolId[]) => putJson<AgentStorageSettings>('/api/storage/agents/tools', { tools }),
+  /** The storage tools Tuga reads with; only tools that read (ADR 0040). */
+  setTugaStorageTools: (tools: StorageToolId[]) => putJson<AgentStorageSettings>('/api/storage/agents/tuga-tools', { tools }),
   setAgentStorageFolder: (path: string, writable: boolean) =>
     putJson<AgentStorageSettings>('/api/storage/agents/folders', { path, writable }),
   removeAgentStorageFolder: (path: string) =>
@@ -322,6 +324,10 @@ export const api = {
   agents: () => request<AgentSummary[]>('/api/agents'),
   agentTools: () => request<AgentToolInfo[]>('/api/agents/tools'),
   agentToolUses: () => request<AgentToolUse[]>('/api/agents/tools/uses'),
+  /** Which of ConXist's own tools agents may pick and Tuga reads with (ADR 0040). */
+  conxistToolSwitches: () => request<ConxistToolSwitch[]>('/api/agents/tools/switches'),
+  setConxistToolSwitch: (tool: string, agents: boolean, tuga: boolean) =>
+    putJson<ConxistToolSwitch[]>(`/api/agents/tools/switches/${encodeURIComponent(tool)}`, { agents, tuga }),
   createAgent: (agent: NewAgent) => postJson<Agent>('/api/agents', agent),
   agent: (agentId: string) => request<Agent>(agentPath(agentId)),
   /** Saves the draft only if the agent is still at `revision`; a 409 means it changed elsewhere. */

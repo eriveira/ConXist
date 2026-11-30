@@ -92,8 +92,10 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
 
       <Section number={4} title={t('agent.section.tools')} lead={t('agent.section.tools.lead')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
-          {({ tools, skills, mcps, storage }) => {
+          {({ tools: all, skills, mcps, storage, offForAgents }) => {
             const rows = skillRows(draft.skills, pinned, skills);
+            // A tool switched off for agents is not offered; one the draft still has stays, to take off (ADR 0040).
+            const tools = all.filter((tool) => !offForAgents.includes(tool.id) || draft.tools.includes(tool.id));
             const alone = mcps !== null && !mcps.some((server) => server.tools.some((tool) => tool.allowed));
             const picked = tools.filter((tool) => draft.tools.includes(tool.id)).length;
             return (

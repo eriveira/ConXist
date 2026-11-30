@@ -12,7 +12,8 @@ import com.conxist.connectors.domain.StorageTool;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** What a workspace lets agents do in its storage (ADR 0037), in {@code storage_agent_tools} and {@code _folders}. */
+/** What a workspace lets agents do in its storage (ADR 0037), in {@code storage_agent_tools} and
+ * {@code _folders}, and which storage tools Tuga reads with (ADR 0040), in {@code storage_tuga_tools}. */
 @Repository
 public class JdbcAgentStorageRepository implements AgentStorageRepository {
 
@@ -35,6 +36,27 @@ public class JdbcAgentStorageRepository implements AgentStorageRepository {
     public void saveTools(UUID workspaceId, List<StorageTool> tools, Instant at) {
         jdbc.sql("""
                 insert into storage_agent_tools (workspace_id, tools, updated_at) values (:workspaceId, :tools, :at)
+                on conflict (workspace_id) do update set tools = excluded.tools, updated_at = excluded.updated_at
+                """)
+                .param("workspaceId", workspaceId)
+                .param("tools", tools.stream().map(StorageTool::id).toArray(String[]::new))
+                .param("at", Timestamp.from(at))
+                .update();
+    }
+
+    @Override
+    public List<StorageTool> tugaTools(UUID workspaceId) {
+        return jdbc.sql("select tools from storage_tuga_tools where workspace_id = :workspaceId")
+                .param("workspaceId", workspaceId)
+                .query((row, number) -> Arrays.stream((String[]) row.getArray("tools").getArray())
+                        .map(StorageTool::of).flatMap(Optional::stream).toList())
+                .optional().orElse(List.of());
+    }
+
+    @Override
+    public void saveTugaTools(UUID workspaceId, List<StorageTool> tools, Instant at) {
+        jdbc.sql("""
+                insert into storage_tuga_tools (workspace_id, tools, updated_at) values (:workspaceId, :tools, :at)
                 on conflict (workspace_id) do update set tools = excluded.tools, updated_at = excluded.updated_at
                 """)
                 .param("workspaceId", workspaceId)

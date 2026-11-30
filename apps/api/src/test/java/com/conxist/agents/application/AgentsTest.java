@@ -26,6 +26,7 @@ import com.conxist.agents.domain.McpToolPick;
 import com.conxist.agents.domain.SkillDefinition;
 import com.conxist.agents.domain.SkillPin;
 import com.conxist.agents.domain.SkillSource;
+import com.conxist.agents.domain.ToolSwitch;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
@@ -43,9 +44,22 @@ class AgentsTest {
             new ImmediateUnitOfWork(), clock);
     private final Models models = new Models();
     private final java.util.Set<String> allowedMcpTools = new java.util.HashSet<>();
+    private final Map<UUID, Map<AgentTool, ToolSwitch>> savedSwitches = new HashMap<>();
+    private final ToolSwitchesRepository switches = new ToolSwitchesRepository() {
+        @Override
+        public Map<AgentTool, ToolSwitch> find(UUID workspaceId) {
+            return Map.copyOf(savedSwitches.getOrDefault(workspaceId, Map.of()));
+        }
+
+        @Override
+        public void save(UUID workspaceId, AgentTool tool, ToolSwitch value, Instant at) {
+            savedSwitches.computeIfAbsent(workspaceId, id -> new HashMap<>()).put(tool, value);
+        }
+    };
     private final AgentBook book = new AgentBook(repository, () -> workspace.id(),
             skills, models,
-            (serverId, tool) -> allowedMcpTools.contains(serverId + "/" + tool), new ImmediateUnitOfWork(), clock);
+            (serverId, tool) -> allowedMcpTools.contains(serverId + "/" + tool), com.conxist.agents.AgentStorage.none(),
+            switches, new ImmediateUnitOfWork(), clock);
     private final AddSkill addSkill = new AddSkill(skills);
     private final SaveSkillDraft saveSkill = new SaveSkillDraft(skills);
     private final PublishSkill publishSkill = new PublishSkill(skills);
@@ -344,6 +358,56 @@ class AgentsTest {
 
         workspace = new FixedWorkspace(UUID.randomUUID());
         assertThat(toolUses.list()).isEmpty();
+    }
+
+    @Test
+    void a_conxist_tool_switches_off_for_agents_only_once_no_agent_uses_it_and_tuga_follows_its_own_switch() {
+        SwitchConxistTools tools = new SwitchConxistTools(book, switches, new ListToolUses(book));
+        assertThat(tools.view()).allSatisfy(view -> assertThat(view.agents() && view.tuga()).isTrue());
+        assertThat(tools.forTuga()).containsExactly("conxist.list_sources", "conxist.list_meetings",
+                "conxist.get_transcript");
+
+        AgentView notes = ready("Notes");
+        assertThatThrownBy(() -> tools.set(AgentTool.GET_TRANSCRIPT, new ToolSwitch(false, true)))
+                .isInstanceOf(Conflict.class).hasMessageContaining("Notes uses this tool")
+                .extracting(e -> ((Conflict) e).code()).isEqualTo("conxist-tool.in-use");
+
+        tools.set(AgentTool.LIST_SOURCES, new ToolSwitch(false, false));
+        assertThat(tools.view()).filteredOn(view -> view.tool() == AgentTool.LIST_SOURCES).singleElement()
+                .satisfies(view -> {
+                    assertThat(view.agents()).isFalse();
+                    assertThat(view.tuga()).isFalse();
+                });
+        assertThat(tools.forTuga()).containsExactly("conxist.list_meetings", "conxist.get_transcript");
+
+        AgentDefinition d = notes.draft();
+        AgentView picked = save.save(notes.id(), notes.revision(), new AgentDefinition(d.name(), d.purpose(),
+                d.instructions(), d.skills(), List.of(AgentTool.GET_TRANSCRIPT, AgentTool.LIST_SOURCES), d.model(),
+                d.mcpTools()));
+        assertThat(picked.problems()).containsExactly("conxist-tool-unavailable");
+        assertCode(() -> publish.publish(picked.id(), picked.revision()), "agent.conxist-tool-unavailable");
+
+        workspace = new FixedWorkspace(UUID.randomUUID());
+        assertThat(tools.forTuga()).hasSize(3);
+    }
+
+    @Test
+    void a_skill_that_needs_a_tool_switched_off_for_agents_says_so_and_the_tool_can_be_switched_on_again() {
+        SwitchConxistTools tools = new SwitchConxistTools(book, switches, new ListToolUses(book));
+        SkillView skill = summarySkill();
+        tools.set(AgentTool.GET_TRANSCRIPT, new ToolSwitch(false, true));
+        AgentView created = create.create("Writer");
+        AgentView ready = save.save(created.id(), created.revision(), withSkills(
+                new AgentDefinition("Writer", "", "Write.", List.of(), List.of(), SONNET, List.of()),
+                List.of(new SkillPin(skill.id(), 1))));
+
+        assertThat(ready.problems()).containsExactlyInAnyOrder("conxist-tool-unavailable", "skill-needs-tool");
+
+        tools.set(AgentTool.GET_TRANSCRIPT, new ToolSwitch(true, true));
+        assertThat(read.get(ready.id()).problems()).containsExactly("skill-needs-tool");
+        // Already off, the Tuga switch alone changes without the in-use check.
+        tools.set(AgentTool.LIST_SOURCES, new ToolSwitch(false, true));
+        tools.set(AgentTool.LIST_SOURCES, new ToolSwitch(false, false));
     }
 
     @Test

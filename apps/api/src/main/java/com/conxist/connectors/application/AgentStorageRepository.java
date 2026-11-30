@@ -15,6 +15,11 @@ public interface AgentStorageRepository {
 
     void saveTools(UUID workspaceId, List<StorageTool> tools, Instant at);
 
+    /** The tools Tuga may read with (ADR 0040); none when it never turned any on. */
+    List<StorageTool> tugaTools(UUID workspaceId);
+
+    void saveTugaTools(UUID workspaceId, List<StorageTool> tools, Instant at);
+
     /** Its folders, by path. */
     List<AgentFolder> folders(UUID workspaceId);
 

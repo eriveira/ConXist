@@ -23,6 +23,19 @@ public interface AgentFiles {
     Result call(String tool, Map<String, Object> arguments, Reach reach, Writes writes);
 
     /**
+     * The storage tools the workspace lets Tuga read with (ADR 0040): only tools that read, over the folders agents may
+     * reach. None by default.
+     */
+    default List<Tool> offerToTuga() {
+        return List.of();
+    }
+
+    /** Runs one of Tuga's calls, checked again against what the workspace lets Tuga use now; it never writes. */
+    default Result callForTuga(String tool, Map<String, Object> arguments) {
+        return new Result("This tool is not allowed for Tuga in this workspace.", true, false, Result.NOT_ALLOWED, null);
+    }
+
+    /**
      * @param id            such as {@code read_file}
      * @param modelName     the name the model sees, such as {@code storage_read_file}
      * @param changesThings true for writing and deleting

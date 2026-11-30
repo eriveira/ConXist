@@ -227,6 +227,8 @@ export interface AgentStorageTool {
   allowed: boolean;
   changesThings: boolean;
   usedBy: string[];
+  /** Tuga reads with it in the chat (ADR 0040); never a tool that changes files. */
+  tuga: boolean;
 }
 
 /** A folder agents may reach: the most any agent gets. {@code source} names the source whose folder it is. */

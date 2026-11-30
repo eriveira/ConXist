@@ -28,6 +28,8 @@ import com.conxist.agents.application.SaveAgentDraft;
 import com.conxist.agents.application.SaveSkillDraft;
 import com.conxist.agents.application.SkillBook;
 import com.conxist.agents.application.SkillRepository;
+import com.conxist.agents.application.SwitchConxistTools;
+import com.conxist.agents.application.ToolSwitchesRepository;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.UnitOfWork;
 import org.springframework.context.annotation.Bean;
@@ -44,8 +46,14 @@ class AgentsConfiguration {
 
     @Bean
     AgentBook agentBook(AgentRepository agents, CurrentWorkspace workspace, SkillBook skills, AgentModels models,
-            AgentMcpTools mcpTools, AgentStorage storage, UnitOfWork unitOfWork, Clock clock) {
-        return new AgentBook(agents, workspace, skills, models, mcpTools, storage, unitOfWork, clock);
+            AgentMcpTools mcpTools, AgentStorage storage, ToolSwitchesRepository switches, UnitOfWork unitOfWork,
+            Clock clock) {
+        return new AgentBook(agents, workspace, skills, models, mcpTools, storage, switches, unitOfWork, clock);
+    }
+
+    @Bean
+    SwitchConxistTools switchConxistTools(AgentBook book, ToolSwitchesRepository switches, ListToolUses uses) {
+        return new SwitchConxistTools(book, switches, uses);
     }
 
     @Bean

@@ -12,6 +12,7 @@ const TOOLS = [
   { id: 'LIST_MEETINGS', toolName: 'conxist.list_meetings', readOnly: true },
   { id: 'GET_TRANSCRIPT', toolName: 'conxist.get_transcript', readOnly: true },
 ];
+const SWITCHES = TOOLS.map((tool) => ({ tool: tool.id, toolName: tool.toolName, readOnly: true, agents: true, tuga: true }));
 const STYLE_ID = '44444444-4444-4444-4444-444444444444';
 const SUMMARY_ID = '55555555-5555-5555-5555-555555555555';
 const SKILLS: SkillSummary[] = [
@@ -42,6 +43,7 @@ function api(agent: Agent, routes: Parameters<typeof stubApi>[0] = {}) {
     'GET /api/test-runs/status': () => ({ body: { ready: true } }),
     [`GET /api/sources/${SOURCE.id}/documents`]: () => ({ body: [] }),
     'GET /api/storage': () => ({ status: 204, body: null }),
+    'GET /api/agents/tools/switches': () => ({ body: SWITCHES }),
     ...routes,
   });
 }
@@ -252,6 +254,23 @@ describe('AgentPage', () => {
     const sent = bodyOf(calls, `PUT /api/agents/${ID}/draft`);
     expect(sent.draft.skills).toEqual([{ skillId: SUMMARY_ID, version: 1 }]);
     expect(sent.draft.tools).toEqual(['LIST_MEETINGS', 'GET_TRANSCRIPT']);
+  });
+
+  it('offers only the ConXist tools switched on for agents, and keeps one the draft has so it can be taken off', async () => {
+    const off = (tool: string) => SWITCHES.map((each) => (each.tool === tool ? { ...each, agents: false } : each));
+    api(AGENT, { 'GET /api/agents/tools/switches': () => ({ body: off('LIST_MEETINGS') }) });
+    const { unmount } = render(<AgentPage agentId={ID} />);
+
+    expect(await screen.findByRole('checkbox', { name: /Read a transcript/ })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: /List meetings/ })).not.toBeInTheDocument();
+    unmount();
+
+    api(AGENT, { 'GET /api/agents/tools/switches': () => ({ body: off('GET_TRANSCRIPT') }) });
+    render(<AgentPage agentId={ID} />);
+    expect(await screen.findByText(/A ConXist tool it uses, or one its skills need, is switched off for agents/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('checkbox', { name: /Read a transcript/ }));
+    expect(screen.queryByText(/A ConXist tool it uses, or one its skills need, is switched off for agents/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Read a transcript/ })).not.toBeInTheDocument();
   });
 
   it('says there is nothing to add yet when the workspace has no published skill', async () => {

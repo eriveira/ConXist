@@ -6,14 +6,17 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import com.conxist.agents.AgentMcpTools;
-import com.conxist.agents.AgentStorage;
 import com.conxist.agents.AgentModels;
+import com.conxist.agents.AgentStorage;
 import com.conxist.agents.domain.Agent;
 import com.conxist.agents.domain.AgentDefinition;
-import com.conxist.agents.domain.StorageAccess;
+import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.AgentVersion;
 import com.conxist.agents.domain.InvalidAgent;
+import com.conxist.agents.domain.StorageAccess;
+import com.conxist.agents.domain.ToolSwitch;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -31,6 +34,8 @@ public final class AgentBook {
     /** Reported when an MCP tool the agent uses is gone from its server or no longer allowed (ADR 0017). */
     static final String MCP_TOOL_UNAVAILABLE = "mcp-tool-unavailable";
     static final String STORAGE_UNAVAILABLE = "storage-unavailable";
+    /** Reported when one of ConXist's own tools the agent uses is switched off for agents (ADR 0040). */
+    static final String CONXIST_TOOL_UNAVAILABLE = "conxist-tool-unavailable";
 
     private final AgentRepository agents;
     private final CurrentWorkspace workspace;
@@ -38,16 +43,14 @@ public final class AgentBook {
     private final AgentModels models;
     private final AgentMcpTools mcpTools;
     private final AgentStorage storage;
+    private final ToolSwitchesRepository switches;
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
     public AgentBook(AgentRepository agents, CurrentWorkspace workspace, SkillBook skills, AgentModels models,
-            AgentMcpTools mcpTools, UnitOfWork unitOfWork, Clock clock) {
-        this(agents, workspace, skills, models, mcpTools, AgentStorage.none(), unitOfWork, clock);
-    }
-
-    public AgentBook(AgentRepository agents, CurrentWorkspace workspace, SkillBook skills, AgentModels models,
-            AgentMcpTools mcpTools, AgentStorage storage, UnitOfWork unitOfWork, Clock clock) {
+            AgentMcpTools mcpTools, AgentStorage storage, ToolSwitchesRepository switches, UnitOfWork unitOfWork,
+            Clock clock) {
+        this.switches = switches;
         this.storage = storage;
         this.agents = agents;
         this.workspace = workspace;
@@ -124,6 +127,15 @@ public final class AgentBook {
         }
         if (!storageAllowed(draft.storage())) {
             problems.add(STORAGE_UNAVAILABLE);
+        }
+        // A tool switched off for agents (ADR 0040), in the draft or needed by a skill it follows.
+        List<AgentTool> wanted = Stream.concat(draft.tools().stream(),
+                pinned.stream().flatMap(skill -> skill.needs().stream())).distinct().toList();
+        if (!wanted.isEmpty()) {
+            var saved = switches.find(workspaceId());
+            if (wanted.stream().anyMatch(tool -> !saved.getOrDefault(tool, ToolSwitch.ON).agents())) {
+                problems.add(CONXIST_TOOL_UNAVAILABLE);
+            }
         }
         if (pinned.size() < draft.skills().size()) {
             problems.add(SKILL_MISSING);
