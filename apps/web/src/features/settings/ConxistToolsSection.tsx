@@ -16,12 +16,12 @@ type Ready = { status: 'ready'; switches: ConxistToolSwitch[]; uses: AgentToolUs
 type State = { status: 'loading' } | { status: 'error' } | Ready;
 
 /** What a press asks before or instead of saving: a tool an agent uses stays on, a tool that changes files asks first. */
-type Hold = { tool: string; kind: 'in-use' | 'ask' } | null;
+type Hold = { tool: string; kind: 'in-use' | 'ask' | 'ask-tuga' } | null;
 
 /**
  * Every tool ConXist itself gives agents and Tuga, in one place (ADR 0038), each with a switch for agents and one for
- * Tuga (ADR 0040). A tool an agent uses stays on for agents; a storage tool that changes files asks before agents get
- * it, and Tuga never gets one, since Tuga only reads.
+ * Tuga (ADR 0040). A tool an agent uses stays on for agents; a storage tool that changes files asks before agents or
+ * Tuga get it. Tuga only proposes such a change in the chat, in the folders a person lets it write in (ADR 0041).
  */
 export function ConxistToolsSection() {
   const t = useT();
@@ -234,30 +234,39 @@ function StorageTools({ storage, busy, hold, onHold, onRetry, onSet }: {
               <div className="cx-tool-h">
                 <b>{name}</b> <code>{tool.tool}</code>
                 <Kind readOnly={!tool.changesThings} changes={t('settings.tools.changesFiles')} />
-                <ToolSwitches name={name} agents={tool.allowed} tuga={tool.changesThings ? null : tool.tuga}
+                <ToolSwitches name={name} agents={tool.allowed} tuga={tool.tuga}
                   busy={busy !== null}
                   onAgents={(on) => {
                     if (!on && users.length > 0) onHold({ tool: tool.tool, kind: 'in-use' });
                     else if (on && tool.changesThings) onHold({ tool: tool.tool, kind: 'ask' });
                     else void setAgents(tool.tool, on);
                   }}
-                  onTuga={(on) => void setTuga(tool.tool, on)} />
+                  onTuga={(on) => {
+                    if (on && tool.changesThings) onHold({ tool: tool.tool, kind: 'ask-tuga' });
+                    else void setTuga(tool.tool, on);
+                  }} />
               </div>
               <small>{t(`storage.tool.${tool.tool}.about` as MessageKey)}</small>
+              {tool.changesThings && (
+                <small className="muted">{t('settings.tools.tugaAsks')}{' '}
+                  <a href={STORAGE_SETTINGS_HREF}>{t('settings.tools.tugaFolders')}</a>.</small>
+              )}
               <div className="cx-tool-users">
                 <UsedBy count={users.length + (tool.tuga ? 1 : 0)} />
                 {users.map((user) => <span key={user} className="cx-tool-name">{user}</span>)}
                 {tool.tuga && <a className="cx-tool-user cx-tool-tuga" href={settingsHref('tuga')}>Tuga</a>}
               </div>
               {held === 'in-use' && <InUse names={users} links={null} />}
-              {held === 'ask' && (
-                <AskFirst name={name} place={storage.connection.place}
+              {(held === 'ask' || held === 'ask-tuga') && (
+                <AskFirst name={name} place={storage.connection.place} forTuga={held === 'ask-tuga'}
                   onAnswer={(allow, from) => {
                     // The question goes away with the focus in it, so focus goes back to the switch that asked.
-                    const back = from.closest('li')?.querySelector<HTMLButtonElement>('[role="switch"]');
+                    const switches = from.closest('li')?.querySelectorAll<HTMLButtonElement>('[role="switch"]');
+                    const back = switches?.[held === 'ask-tuga' ? 1 : 0];
                     onHold(null);
                     requestAnimationFrame(() => back?.focus());
-                    if (allow) void setAgents(tool.tool, true);
+                    if (allow && held === 'ask-tuga') void setTuga(tool.tool, true);
+                    else if (allow) void setAgents(tool.tool, true);
                   }} />
               )}
             </li>
@@ -268,9 +277,9 @@ function StorageTools({ storage, busy, hold, onHold, onRetry, onSet }: {
   );
 }
 
-/** The two switches of one tool; {@code tuga} is null for a tool Tuga never gets, since Tuga only reads. */
+/** The two switches of one tool: may agents pick it, may Tuga use it. */
 function ToolSwitches({ name, agents, tuga, busy, onAgents, onTuga }: {
-  name: string; agents: boolean; tuga: boolean | null; busy: boolean;
+  name: string; agents: boolean; tuga: boolean; busy: boolean;
   onAgents: (on: boolean) => void; onTuga: (on: boolean) => void;
 }) {
   const t = useT();
@@ -279,11 +288,9 @@ function ToolSwitches({ name, agents, tuga, busy, onAgents, onTuga }: {
       <Switch on={agents} name={t('settings.tools.agents')} label={t('settings.tools.agents.label', { name })}
         onLabel={t('settings.tools.on')} offLabel={t('settings.tools.off')}
         onChange={(on) => { if (!busy) onAgents(on); }} />
-      {tuga === null ? <small className="cx-tool-only muted">{t('settings.tools.tugaReadsOnly')}</small> : (
-        <Switch on={tuga} name="Tuga" label={t('settings.tools.tuga.label', { name })}
-          onLabel={t('settings.tools.on')} offLabel={t('settings.tools.off')}
-          onChange={(on) => { if (!busy) onTuga(on); }} />
-      )}
+      <Switch on={tuga} name="Tuga" label={t('settings.tools.tuga.label', { name })}
+        onLabel={t('settings.tools.on')} offLabel={t('settings.tools.off')}
+        onChange={(on) => { if (!busy) onTuga(on); }} />
     </span>
   );
 }
@@ -308,9 +315,12 @@ function InUse({ names, links }: { names: string[]; links: ReactNode }) {
   );
 }
 
-/** Asks before agents may use a storage tool that changes files, as Connections does (ADR 0022). */
-function AskFirst({ name, place, onAnswer }: {
-  name: string; place: string; onAnswer: (allow: boolean, from: HTMLElement) => void;
+/**
+ * Asks before agents may use a storage tool that changes files, as Connections does (ADR 0022), or before Tuga may
+ * propose such changes in the chat (ADR 0041).
+ */
+function AskFirst({ name, place, forTuga, onAnswer }: {
+  name: string; place: string; forTuga: boolean; onAnswer: (allow: boolean, from: HTMLElement) => void;
 }) {
   const t = useT();
   const id = useId();
@@ -321,14 +331,16 @@ function AskFirst({ name, place, onAnswer }: {
     <div ref={ref} className="tool-ask" role="group" tabIndex={-1} aria-labelledby={`${id}-ask`} data-own-escape
       aria-describedby={`${id}-ask-body`}
       onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); answer(false); } }}>
-      <b id={`${id}-ask`}>{t('mcp.warn.title', { name })}</b>
+      <b id={`${id}-ask`}>{forTuga ? t('settings.tools.tugaWarn.title') : t('mcp.warn.title', { name })}</b>
       <span id={`${id}-ask-body`}>
-        <span className="tool-ask-text">{t('storage.warn.body')}</span>
+        <span className="tool-ask-text">{t(forTuga ? 'settings.tools.tugaWarn.body' : 'storage.warn.body')}</span>
         <span className="tool-ask-text warn"><Icon name="alert" size={14} /> {t('storage.warn.undo', { place })}</span>
       </span>
       <span className="tool-ask-actions">
         <button type="button" className="btn sm" onClick={() => answer(false)}>{t('mcp.warn.keep')}</button>
-        <button type="button" className="btn sm primary" onClick={() => answer(true)}>{t('mcp.warn.allow')}</button>
+        <button type="button" className="btn sm primary" onClick={() => answer(true)}>
+          {t(forTuga ? 'settings.tools.tugaWarn.allow' : 'mcp.warn.allow')}
+        </button>
       </span>
     </div>
   );

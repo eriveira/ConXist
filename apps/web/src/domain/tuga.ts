@@ -61,6 +61,29 @@ export interface TugaAnswer {
   model: string;
   toolCalls: number;
   millis: number;
+  /** The file changes Tuga proposes (ADR 0041); none is made until the person presses for it. */
+  changes: TugaFileChange[];
+}
+
+/** A file Tuga proposes to write or delete in a folder a person lets it write in (ADR 0041). */
+export interface TugaFileChange {
+  tool: 'write_file' | 'delete_file';
+  path: string;
+  /** The whole text to write; null for a delete. */
+  text: string | null;
+  /** A file is at that path now, so a write replaces it. */
+  replaces: boolean;
+}
+
+/** The folder a path is in, such as `drafts/`, or empty for the top. */
+export function folderOf(path: string): string {
+  const slash = path.lastIndexOf('/');
+  return slash < 0 ? '' : path.slice(0, slash + 1);
+}
+
+/** The size of a text as it is written, in UTF-8 bytes. */
+export function byteSize(text: string): number {
+  return new TextEncoder().encode(text).length;
 }
 
 /**

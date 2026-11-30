@@ -20,7 +20,8 @@ type State =
  * The workspace's storage in Settings › Connections (ADR 0037): the folders agents may reach, the most any agent gets.
  * Each agent picks its own folders inside these on its page. A source's folder can only be read; ConXist's own folder
  * is never offered. What an agent uses stays until it is taken off that agent. Which storage tools agents and Tuga
- * may use is set in Settings › ConXist tools (ADR 0040).
+ * may use is set in Settings › ConXist tools (ADR 0040). A folder agents may write to can also let Tuga write there,
+ * asking the person in the chat each time (ADR 0041).
  */
 export function StorageAgentsPage() {
   const t = useT();
@@ -84,15 +85,17 @@ export function StorageAgentsPage() {
       {problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>}
       <StorageFolders folders={settings.folders} sources={sources} busy={busy}
         onSet={(path, writable) => change(`folder:${path}`, () => api.setAgentStorageFolder(path, writable))}
+        onTuga={(path, on) => change(`folder:${path}`, () => api.setTugaStorageFolder(path, on))}
         onRemove={(path) => change(`folder:${path}`, () => api.removeAgentStorageFolder(path))} />
     </section>
   );
 }
 
 /** The folders agents may reach, each with whether they may write there, and a way to add one. */
-function StorageFolders({ folders, sources, busy, onSet, onRemove }: {
+function StorageFolders({ folders, sources, busy, onSet, onTuga, onRemove }: {
   folders: AgentStorageFolder[]; sources: Source[]; busy: string | null;
-  onSet: (path: string, writable: boolean) => Promise<void>; onRemove: (path: string) => Promise<void>;
+  onSet: (path: string, writable: boolean) => Promise<void>; onTuga: (path: string, on: boolean) => Promise<void>;
+  onRemove: (path: string) => Promise<void>;
 }) {
   const t = useT();
   const heading = useId();
@@ -137,6 +140,14 @@ function StorageFolders({ folders, sources, busy, onSet, onRemove }: {
                         onChange={() => { if (!busy) void onSet(folder.path, !folder.writable); }} />
                       {t('storage.agents.write')}
                     </label>
+                    {folder.writable && (
+                      <label className="check-inline">
+                        <input type="checkbox" checked={folder.tuga} aria-disabled={Boolean(busy) || undefined}
+                          aria-label={t('storage.agents.tugaWriteLabel', { name })}
+                          onChange={() => { if (!busy) void onTuga(folder.path, !folder.tuga); }} />
+                        {t('storage.agents.tugaWrite')}
+                      </label>
+                    )}
                   </>)}
                 </span>
                 <button type="button" className="btn sm ghost" aria-disabled={Boolean(busy) || undefined}
@@ -177,6 +188,7 @@ function StorageFolders({ folders, sources, busy, onSet, onRemove }: {
         </form>
       )}
       <p className="note"><Icon name="info" size={14} /> {t('storage.agents.folders.note')}</p>
+      <p className="note"><Icon name="info" size={14} /> {t('storage.agents.tugaNote')}</p>
     </section>
   );
 }

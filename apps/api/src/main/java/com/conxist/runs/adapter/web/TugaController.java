@@ -2,6 +2,8 @@ package com.conxist.runs.adapter.web;
 
 import java.time.Instant;
 import java.util.List;
+import com.conxist.connectors.AgentFiles;
+import com.conxist.platform.RuleViolation;
 import com.conxist.runs.application.ModelStart;
 import com.conxist.runs.application.Tuga;
 import com.conxist.runs.application.TugaAnswer;
@@ -11,6 +13,7 @@ import com.conxist.runs.domain.TugaSettings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -26,6 +29,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/tuga")
 class TugaController {
+
+    /** The most characters a change may send: 25 MB, the largest file a workspace may allow, checked again in bytes. */
+    static final int MAX_CHANGE_TEXT = 25 * 1024 * 1024;
 
     private final Tuga tuga;
 
@@ -52,6 +58,21 @@ class TugaController {
     TugaAnswer ask(@Valid @RequestBody ChatRequest request) {
         return tuga.ask(request.messages().stream()
                 .map(message -> new Tuga.ChatMessage(message.from() == From.PERSON, message.text())).toList());
+    }
+
+    /**
+     * Makes one change Tuga proposed, when the person pressed for it (ADR 0041). Checked again as if new; a refusal
+     * comes back as 422 with the reason, so the chat can say why.
+     */
+    @PostMapping("/changes")
+    ChangeDone apply(@Valid @RequestBody ChangeRequest request) {
+        AgentFiles.Result result = tuga.apply(new AgentFiles.Change(request.tool(), request.path(), request.text(),
+                false));
+        if (result.error()) {
+            throw new RuleViolation(result.refused() == null ? "tuga.change-failed" : "tuga.change-refused",
+                    result.text());
+        }
+        return new ChangeDone(request.tool(), request.path());
     }
 
     private TugaView view(TugaSettingsRepository.Saved saved) {
@@ -85,6 +106,19 @@ class TugaController {
     }
 
     enum From { PERSON, TUGA }
+
+    /** @param text the whole text to write; null for a delete */
+    record ChangeRequest(@NotNull @Pattern(regexp = "write_file|delete_file") String tool,
+            @NotNull @Size(max = 1024) String path, @Size(max = MAX_CHANGE_TEXT) String text) {
+
+        @Override
+        public String toString() {
+            return "ChangeRequest[" + tool + ", " + (text == null ? 0 : text.length()) + " characters]";
+        }
+    }
+
+    record ChangeDone(String tool, String path) {
+    }
 
     record Model(String provider, String model, String effort) {
     }

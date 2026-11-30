@@ -3,6 +3,7 @@ package com.conxist.runs.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import com.conxist.connectors.AgentFiles;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.RuleViolation;
@@ -14,8 +15,9 @@ import com.conxist.runs.domain.TugaSettings;
 /**
  * Tuga, ConXist's assistant for a workspace (ADR 0028): a plain chat in the corner of every page that answers from
  * what the workspace connected, through ConXist's read tools and the read tools of its MCP servers and integrations.
- * It runs in ConXist's run loop with the workspace's run limits, guardrails and copy guard, changes nothing, and keeps
- * nothing: the browser sends the chat so far with each message.
+ * It runs in ConXist's run loop with the workspace's run limits, guardrails and copy guard, and keeps nothing: the
+ * browser sends the chat so far with each message. It changes a file only when the person presses for a change it
+ * proposed (ADR 0041).
  */
 public final class Tuga {
 
@@ -104,7 +106,7 @@ public final class Tuga {
         LlmProviders.Call call = providers.callFor(model, "Tuga").orElseThrow(() -> new RuleViolation(
                 "tuga.model-unavailable", "Tuga's model can't be used now. Pick another in Settings, Tuga."));
         Guardrails rules = guardrails.current();
-        RunTools.Scope scope = tools.everything();
+        RunTools.Scope scope = tools.everything(limits.current());
         String system = TugaPrompt.system(current.prompt(), ToolLoop.descriptions(tools, scope),
                 variables.of(workspace.id()), rules);
         List<ChatMessage> earlier = chat.subList(0, chat.size() - 1);
@@ -114,7 +116,19 @@ public final class Tuga {
                 chat.getLast().text(), "", earlier.stream().filter(message -> !message.fromPerson())
                         .map(ChatMessage::text).toList(), TugaPrompt.version(current.prompt())), tools, clock).run();
         return new TugaAnswer(ended.outcome(), ended.answer(), ended.requestsFound(), call.choice().id(),
-                ended.toolCalls(), ended.millis());
+                ended.toolCalls(), ended.millis(), scope.writes().proposals());
+    }
+
+    /**
+     * Makes one change Tuga proposed, now that the person pressed for it in the chat (ADR 0041). Everything is checked
+     * again against what Tuga may use now, with the workspace's largest file; nothing of the text is logged.
+     */
+    public AgentFiles.Result apply(AgentFiles.Change change) {
+        AgentFiles.Result result = tools.applyForTuga(change, limits.current());
+        log.log(System.Logger.Level.INFO, "Workspace {0}: the person pressed for Tuga''s {1} ({2} characters): {3}",
+                workspace.id(), change.tool(), change.text() == null ? 0 : change.text().length(),
+                result.error() ? "not made, " + (result.refused() == null ? "storage failed" : result.refused()) : "made");
+        return result;
     }
 
     private static void check(List<ChatMessage> chat) {

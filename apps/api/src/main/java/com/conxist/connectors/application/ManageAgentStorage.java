@@ -52,8 +52,11 @@ public final class ManageAgentStorage {
     public record ToolView(String tool, boolean allowed, boolean changesThings, List<String> usedBy, boolean tuga) {
     }
 
-    /** A folder agents may reach; {@code source} names the source whose folder it is in, else null. */
-    public record FolderView(String path, boolean writable, String source, List<String> usedBy) {
+    /**
+     * A folder agents may reach; {@code source} names the source whose folder it is in, else null. {@code tuga}: Tuga
+     * may write in it (ADR 0041), only where agents may write.
+     */
+    public record FolderView(String path, boolean writable, String source, List<String> usedBy, boolean tuga) {
     }
 
     public record AgentStorageView(List<ToolView> tools, List<FolderView> folders) {
@@ -72,9 +75,11 @@ public final class ManageAgentStorage {
         List<AgentFolder> folders = settings.folders(workspaceId);
         Map<UUID, String> sources = labels.sourceNames(workspaceId,
                 folders.stream().map(folder -> AllowedAgentStorage.sourceIdOf(folder.path())).flatMap(Optional::stream).toList());
+        List<String> tugaFolders = settings.tugaWriteFolders(workspaceId);
         List<FolderView> views = folders.stream().map(folder -> new FolderView(folder.path(), folder.writable(),
                 AllowedAgentStorage.sourceIdOf(folder.path()).map(sources::get).orElse(null),
-                names(uses.stream().filter(use -> usesInside(use, folder)).toList()))).toList();
+                names(uses.stream().filter(use -> usesInside(use, folder)).toList()),
+                folder.writable() && tugaFolders.contains(folder.path()))).toList();
         return new AgentStorageView(tools, views);
     }
 
@@ -97,20 +102,33 @@ public final class ManageAgentStorage {
         return view();
     }
 
-    /** Sets the storage tools Tuga reads with (ADR 0040): only those that read, since Tuga never changes anything. */
+    /**
+     * Sets the storage tools Tuga may use (ADR 0040). Writing and deleting (ADR 0041) only ever happen in folders a
+     * person lets Tuga write in, and only when the person presses for each change in the chat.
+     */
     public AgentStorageView setTugaTools(Collection<String> ids) {
         List<StorageTool> tools = new ArrayList<>();
         for (String id : new LinkedHashSet<>(ids)) {
-            StorageTool tool = StorageTool.of(id).orElseThrow(() -> new InvalidStorage("tool", "There is no storage tool " + id + "."));
-            if (tool.changesThings()) {
-                throw new InvalidStorage("tuga-reads-only", "Tuga only reads, so it can't use " + id + ".");
-            }
-            tools.add(tool);
+            tools.add(StorageTool.of(id).orElseThrow(() -> new InvalidStorage("tool", "There is no storage tool " + id + ".")));
         }
         UUID workspaceId = workspace.id();
         requireStorage(workspaceId);
         settings.saveTugaTools(workspaceId, java.util.Arrays.stream(StorageTool.values()).filter(tools::contains).toList(),
                 clock.instant());
+        return view();
+    }
+
+    /** Lets Tuga write in a folder agents may write to (ADR 0041), or stops it. Never a source's folder. */
+    public AgentStorageView setTugaFolder(String rawPath, boolean on) {
+        String path = StoragePath.folder(rawPath);
+        UUID workspaceId = workspace.id();
+        requireStorage(workspaceId);
+        if (on && (path.isEmpty() || StoragePath.reserved(path) || allowed.isSourceFolder(workspaceId, path))) {
+            throw new InvalidStorage("tuga-folder", "Tuga writes only in a folder agents may write to, never a source's.");
+        }
+        if (!settings.setTugaWritable(workspaceId, path, on) && on) {
+            throw new InvalidStorage("tuga-folder", "Let agents write in this folder first; Tuga writes only where they may.");
+        }
         return view();
     }
 

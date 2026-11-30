@@ -15,7 +15,7 @@ import type { PlaudMeetingsPage, PlaudNote, PlaudTranscript } from '../domain/pl
 import type { ConnectionCheck, LlmProvider, LlmProviders, OfferedModels } from '../domain/settings';
 import type { RunLimits } from '../domain/runLimits';
 import type { Guardrails, GuardrailsChange } from '../domain/guardrails';
-import type { ChatLine, TugaAnswer, TugaChange, TugaSettings } from '../domain/tuga';
+import type { ChatLine, TugaAnswer, TugaChange, TugaFileChange, TugaSettings } from '../domain/tuga';
 import type { AgentDraft, DraftingChange, DraftingSettings, SkillDraft } from '../domain/drafting';
 import type { Variable } from '../domain/variables';
 import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentToolUse, AgentVersion, ConxistToolSwitch } from '../domain/agents';
@@ -152,6 +152,9 @@ export const api = {
   askTuga: (messages: ChatLine[], signal?: AbortSignal) => request<TugaAnswer>('/api/tuga/chat', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages }), signal,
   }),
+  /** Makes a change Tuga proposed, now that the person pressed for it (ADR 0041); checked again as if new. */
+  applyTugaChange: (change: TugaFileChange) =>
+    postJson<{ tool: string; path: string }>('/api/tuga/changes', { tool: change.tool, path: change.path, text: change.text }),
   drafting: () => request<DraftingSettings>('/api/tuga/drafting'),
   saveDrafting: (change: DraftingChange) => putJson<DraftingSettings>('/api/tuga/drafting', change),
   /** Tuga drafts an agent from a name and a brief; nothing is created. */
@@ -209,10 +212,13 @@ export const api = {
   /** What agents may do in the workspace's storage (ADR 0037). */
   agentStorage: () => request<AgentStorageSettings>('/api/storage/agents'),
   setAgentStorageTools: (tools: StorageToolId[]) => putJson<AgentStorageSettings>('/api/storage/agents/tools', { tools }),
-  /** The storage tools Tuga reads with; only tools that read (ADR 0040). */
+  /** The storage tools Tuga may use (ADR 0040); writing and deleting only where a person lets it (ADR 0041). */
   setTugaStorageTools: (tools: StorageToolId[]) => putJson<AgentStorageSettings>('/api/storage/agents/tuga-tools', { tools }),
   setAgentStorageFolder: (path: string, writable: boolean) =>
     putJson<AgentStorageSettings>('/api/storage/agents/folders', { path, writable }),
+  /** Lets Tuga write in a folder agents may write to, or stops it (ADR 0041). */
+  setTugaStorageFolder: (path: string, on: boolean) =>
+    putJson<AgentStorageSettings>('/api/storage/agents/tuga-folders', { path, on }),
   removeAgentStorageFolder: (path: string) =>
     request<AgentStorageSettings>(`/api/storage/agents/folders?${new URLSearchParams({ path }).toString()}`, { method: 'DELETE' }),
   /** "Agents can read" for a folder of the workspace's storage (ADR 0038). */

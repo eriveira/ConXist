@@ -72,8 +72,8 @@ describe('ConxistToolsSection', () => {
     expect(within(rows[0]).getByRole('switch', { name: 'Tuga may use List files' })).not.toBeChecked();
     expect(rows[0]).toHaveTextContent('Release planner');
     expect(within(rows[3]).getByRole('switch', { name: 'Agents may use Delete a file' })).not.toBeChecked();
-    expect(within(rows[3]).queryByRole('switch', { name: /^Tuga/ })).not.toBeInTheDocument();
-    expect(rows[3]).toHaveTextContent('Tuga only reads');
+    expect(within(rows[3]).getByRole('switch', { name: 'Tuga may use Delete a file' })).not.toBeChecked();
+    expect(rows[3]).toHaveTextContent('Tuga asks you in the chat before each change');
     expect(rows[3]).toHaveTextContent('Changes files');
     expect(within(storage).getByRole('link', { name: 'the storage card’s Agents page' }))
       .toHaveAttribute('href', '#/settings/mcps/storage');
@@ -140,6 +140,38 @@ describe('ConxistToolsSection', () => {
     expect(await within(rows[1]).findByRole('switch', { name: 'Tuga may use Read a file' })).toBeChecked();
     expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/tuga-tools')?.init?.body)))
       .toEqual({ tools: ['read_file'] });
+  });
+
+  it('asks before Tuga may change files, and Keep it off leaves the switch off', async () => {
+    const calls = stubApi({
+      'GET /api/agents/tools/switches': () => ({ body: TOOLS }),
+      'GET /api/agents/tools/uses': () => ({ body: [] }),
+      'GET /api/storage': () => ({ body: STORAGE }),
+      'GET /api/storage/agents': () => ({ body: STORAGE_TOOLS }),
+      'PUT /api/storage/agents/tuga-tools': (init) => {
+        const { tools } = JSON.parse(String(init?.body)) as { tools: string[] };
+        return { body: { ...STORAGE_TOOLS, tools: STORAGE_TOOLS.tools.map((tool) => ({ ...tool, tuga: tools.includes(tool.tool) })) } };
+      },
+    });
+    const { container } = open();
+
+    const storage = await screen.findByRole('region', { name: 'Your storage · Cloudflare R2, acme-files/conxist/' });
+    const rows = within(storage).getAllByRole('listitem');
+    expect(within(rows[2]).getByRole('link', { name: 'the folders you tick for it' }))
+      .toHaveAttribute('href', '#/settings/mcps/storage');
+    const tuga = within(rows[2]).getByRole('switch', { name: 'Tuga may use Write a file' });
+    await userEvent.click(tuga);
+    expect(within(rows[2]).getByRole('group', { name: 'Let Tuga change files?' })).toHaveFocus();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(within(rows[2]).getByRole('button', { name: 'Keep it off' }));
+    expect(calls.some((call) => call.key === 'PUT /api/storage/agents/tuga-tools')).toBe(false);
+    await waitFor(() => expect(within(rows[2]).getByRole('switch', { name: 'Tuga may use Write a file' })).toHaveFocus());
+
+    await userEvent.click(within(rows[2]).getByRole('switch', { name: 'Tuga may use Write a file' }));
+    await userEvent.click(within(rows[2]).getByRole('button', { name: 'Allow for Tuga' }));
+    expect(await within(rows[2]).findByRole('switch', { name: 'Tuga may use Write a file' })).toBeChecked();
+    expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/tuga-tools')?.init?.body)))
+      .toEqual({ tools: ['write_file'] });
   });
 
   it('offers to connect storage when the workspace has none', async () => {

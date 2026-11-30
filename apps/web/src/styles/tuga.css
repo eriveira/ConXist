@@ -123,3 +123,31 @@
 .draft-missing-brief { margin: 0 0 8px 38px; }
 @media (max-width: 560px) { .draft-missing-brief { margin-left: 0; } }
 .field .hint.draft-hint { display: block; }
+
+/* A file change Tuga proposes (ADR 0041): nothing changes until the person presses. */
+.tuga-change {
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; font-size: 14px;
+  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); background: var(--cx-surface-raised);
+}
+.tuga-change b { font-size: 15px; overflow-wrap: anywhere; }
+.tuga-change code { font-family: var(--cx-font-mono); font-size: 13px; }
+.tuga-change-meta { color: var(--cx-fg-muted); }
+.tuga-change-text {
+  margin: 0; max-height: 220px; overflow: auto; padding: 8px 10px; white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--cx-font-mono); font-size: 13px; line-height: 1.45;
+  background: var(--cx-surface); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-sm);
+}
+.tuga-change-text:focus-visible { outline: 3px solid var(--cx-action); outline-offset: 2px; }
+.tuga-change-warn, .tuga-change-problem {
+  display: flex; gap: 6px; align-items: flex-start; margin: 0; color: var(--cx-warn-fg);
+}
+.tuga-change-problem { padding: 6px 8px; border-radius: var(--cx-radius-sm); background: var(--cx-err-bg); color: var(--cx-err-fg); }
+.tuga-change-warn svg, .tuga-change-problem svg { flex: none; margin-top: 2px; }
+.tuga-change-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.tuga-done {
+  display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; font-size: 14px;
+  border-radius: var(--cx-radius-sm); background: var(--cx-ok-bg); color: var(--cx-ok-fg);
+}
+.tuga-done svg { flex: none; margin-top: 2px; }
+.tuga-done span { overflow-wrap: anywhere; }
+.tuga-done a { color: inherit; font-weight: 700; }

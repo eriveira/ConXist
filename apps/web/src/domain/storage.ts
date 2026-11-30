@@ -227,7 +227,10 @@ export interface AgentStorageTool {
   allowed: boolean;
   changesThings: boolean;
   usedBy: string[];
-  /** Tuga reads with it in the chat (ADR 0040); never a tool that changes files. */
+  /**
+   * Tuga may use it in the chat (ADR 0040). Writing and deleting only in folders a person lets Tuga write in, and only
+   * when the person presses for each change (ADR 0041).
+   */
   tuga: boolean;
 }
 
@@ -237,6 +240,8 @@ export interface AgentStorageFolder {
   writable: boolean;
   source: string | null;
   usedBy: string[];
+  /** Tuga may write in it (ADR 0041); only where agents may write, never a source's folder. */
+  tuga: boolean;
 }
 
 export interface AgentStorageSettings {
