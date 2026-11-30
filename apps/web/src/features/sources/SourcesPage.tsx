@@ -183,7 +183,7 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
         </div>
         {explore && <SourceExplorer key={explore} serverId={explore} />}
         {!explore && exploringStorage && storage && (
-          <StorageView storage={storage} sources={sources.filter((source) => source.provider === 'UPLOAD')} onChanged={refresh} />
+          <StorageView storage={storage} onChanged={refresh} />
         )}
       </div>
       {dialog?.kind === 'upload' && (

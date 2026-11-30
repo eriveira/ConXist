@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
-import type { Source } from '../../domain/model';
 import {
   type StorageConnection, type StorageFileEntry, type StorageFolder, type StorageFolderEntry, crumbsOf, showsText, sizeOf,
 } from '../../domain/storage';
@@ -18,8 +17,6 @@ type Load =
 
 interface StorageViewProps {
   storage: StorageConnection;
-  /** The workspace's upload sources, which a file can join. */
-  sources: readonly Source[];
   /** Called after an upload, so the Sources list counts the new files. */
   onChanged: () => void;
 }
@@ -30,7 +27,7 @@ interface StorageViewProps {
  * the text ConXist read for a source, else a text file's own text, as plain text; any file downloads. Files go up from
  * Upload or by dropping them on the list. Read live; nothing is kept.
  */
-export function StorageView({ storage, sources, onChanged }: StorageViewProps) {
+export function StorageView({ storage, onChanged }: StorageViewProps) {
   const t = useT();
   const language = useLanguage();
   const filterId = useId();
@@ -236,7 +233,7 @@ export function StorageView({ storage, sources, onChanged }: StorageViewProps) {
       {toolbar}
       {body}
       {upload && load.state === 'ready' && (
-        <StorageUploadDialog folder={load.folder} sources={sources} initial={upload} onClose={() => setUpload(null)}
+        <StorageUploadDialog folder={load.folder} initial={upload} onClose={() => setUpload(null)}
           onDone={() => { fetchFolder(path); onChanged(); }} />
       )}
     </aside>
