@@ -176,7 +176,8 @@ does not show it for now, owner decision 2026-11-17).
   gets Write or Delete (`storage.tuga-reads-only`); a tool an agent uses stays on for agents (409
   `conxist-tool.in-use`); allowing a storage tool that changes files asks first. An agent page offers only tools on for
   agents; a draft with one that is off has the problem `conxist-tool-unavailable`. Tuga's run reads the root port
-  `ConxistTools.forTuga()` and `AgentFiles.offerToTuga`/`callForTuga` (read only, inside the agents' folders).
+  `ConxistTools.forTuga()` and `AgentFiles.offerToTuga`/`callForTuga` (read only, the whole workspace folder but
+  `.conxist/`, whatever folders agents may reach; owner 2026-11-30).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

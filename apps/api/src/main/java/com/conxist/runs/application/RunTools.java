@@ -16,6 +16,7 @@ import com.conxist.connectors.AgentFiles;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunPrompt;
+import com.conxist.sources.Provider;
 import com.conxist.sources.SourceCatalog;
 import com.conxist.sources.SourceSummary;
 
@@ -222,8 +223,13 @@ public final class RunTools {
         }
         StringBuilder text = new StringBuilder();
         readable.forEach(source -> text.append("- id: ").append(source.id()).append(", name: ").append(source.name())
-                .append(", kind: ").append(source.provider()).append('\n'));
+                .append(", kind: ").append(kind(source)).append('\n'));
         return new Answer(text.toString().strip(), null);
+    }
+
+    /** An upload source is a folder of the workspace's storage whose files ConXist reads (ADR 0038). */
+    private static String kind(SourceSummary source) {
+        return source.provider() == Provider.UPLOAD ? "storage folder (its files' text)" : source.provider().name();
     }
 
     private Answer listMeetings(Call call) {

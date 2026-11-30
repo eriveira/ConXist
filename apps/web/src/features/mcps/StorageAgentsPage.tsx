@@ -17,9 +17,10 @@ type State =
   | { status: 'ready'; storage: StorageConnection; settings: AgentStorageSettings; sources: Source[] };
 
 /**
- * The workspace's storage in Settings › Connections (ADR 0037): the folders agents and Tuga may reach, the most any
- * agent gets. Which storage tools they may use is set in Settings › ConXist tools (ADR 0040). Each agent picks its own folders inside these on its page. A source's folder can
- * only be read; ConXist's own folder is never offered. What an agent uses stays until it is taken off that agent.
+ * The workspace's storage in Settings › Connections (ADR 0037): the folders agents may reach, the most any agent gets.
+ * Each agent picks its own folders inside these on its page. A source's folder can only be read; ConXist's own folder
+ * is never offered. What an agent uses stays until it is taken off that agent. Which storage tools agents and Tuga
+ * may use is set in Settings › ConXist tools (ADR 0040).
  */
 export function StorageAgentsPage() {
   const t = useT();
