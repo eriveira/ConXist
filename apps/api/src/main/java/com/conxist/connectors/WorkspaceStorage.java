@@ -40,6 +40,27 @@ public interface WorkspaceStorage {
      */
     Optional<String> put(UUID workspaceId, String path, byte[] content);
 
+    /** A file right in a folder of the workspace's storage: its path (relative to the workspace's folder) and reference. */
+    record StoredFile(String path, String reference, long size) {
+    }
+
+    /**
+     * The files right in {@code folder} of the workspace's own folder (ADR 0038), relative to it, such as
+     * {@code contracts/}; at most {@code max} plus one, so a caller can tell there are more. ConXist's own folder and
+     * check files are left out. Empty when the workspace has no storage connected; a folder outside the workspace's
+     * folder is refused.
+     */
+    Optional<List<StoredFile>> files(UUID workspaceId, String folder, int max);
+
+    /**
+     * The file at {@code path} of the workspace's own folder, when it is there; a path outside it, or in ConXist's own
+     * folder, is refused. Empty when the workspace has no storage connected or the file isn't there.
+     */
+    Optional<StoredFile> file(UUID workspaceId, String path);
+
+    /** The content of a file this workspace's storage holds now, by its reference. */
+    byte[] read(String reference);
+
     /**
      * Removes a file by its reference. A file in storage the workspace no longer has connected stays where it is: the
      * call fails, and the caller logs it.

@@ -5,6 +5,8 @@ import java.util.UUID;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.EventPublisher;
 import com.conxist.platform.UnitOfWork;
+import com.conxist.sources.NewSources;
+import com.conxist.sources.Provider;
 import com.conxist.sources.SourceAdded;
 import com.conxist.sources.SourceSummary;
 import com.conxist.sources.domain.InvalidSource;
@@ -12,7 +14,7 @@ import com.conxist.sources.domain.Source;
 import com.conxist.sources.domain.SourceDraft;
 
 /** Connects a new source to the workspace's hub. */
-public final class AddSource {
+public final class AddSource implements NewSources {
 
     private final SourceRepository sources;
     private final CurrentWorkspace workspace;
@@ -27,6 +29,11 @@ public final class AddSource {
         this.events = events;
         this.unitOfWork = unitOfWork;
         this.clock = clock;
+    }
+
+    @Override
+    public SourceSummary add(Provider provider, String name) {
+        return add(new SourceDraft(provider, name, ""));
     }
 
     public SourceSummary add(SourceDraft draft) {

@@ -78,6 +78,16 @@ a.btn.ghost { color: var(--cx-accent-text); }
 .pill.live { background: var(--cx-ok-bg); color: var(--cx-ok-fg); }
 .pill.error { background: var(--cx-err-bg); color: var(--cx-err-fg); }
 
+/* switch: a track and knob, with its state in words beside it */
+.switch { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; background: none; border: 0; padding: 0; color: var(--cx-fg);
+  font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.switch .track { position: relative; width: 34px; height: 20px; flex: none; border-radius: var(--cx-radius-pill); background: var(--cx-fg-muted); transition: background .15s; }
+.switch .knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: var(--cx-radius-pill); background: var(--cx-surface); transition: left .15s; }
+.switch.on .track { background: var(--cx-ok-fg); }
+.switch.on .knob { left: 16px; }
+.switch[disabled] { opacity: .55; cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) { .switch .track, .switch .knob { transition: none; } }
+
 /* page */
 /* pages run to the window's edges with the header's gutter, so Add source and Ask ConXist sit under the account menu */
 :root { --page-gutter: 24px; }

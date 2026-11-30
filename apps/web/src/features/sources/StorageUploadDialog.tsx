@@ -17,6 +17,8 @@ interface Item {
   status: Status;
   failure: string | null;
   ifExists: IfExists;
+  /** In a folder agents can read: whether ConXist read the file once it was up; null before, or elsewhere. */
+  read: boolean | null;
 }
 
 interface StorageUploadDialogProps {
@@ -25,22 +27,25 @@ interface StorageUploadDialogProps {
   onClose: () => void;
   /** Called once files went up, so the folder reads them again. */
   onDone: () => void;
-  /** Called when every file went up: the dialog's work is done, so it closes and the page says so. */
-  onUploaded: (count: number) => void;
+  /**
+   * Called when every file went up: the dialog's work is done, so it closes and the page says so. {@code read} counts
+   * the files ConXist read, in a folder agents can read; null elsewhere.
+   */
+  onUploaded: (count: number, read: number | null) => void;
 }
 
 let keys = 0;
 function itemOf(file: File): Item {
   return {
     key: `f${keys++}`, file, refused: file.size === 0 ? 'empty' : file.size > MAX_FILE_BYTES ? 'too-large' : null,
-    status: 'waiting', failure: null, ifExists: 'ask',
+    status: 'waiting', failure: null, ifExists: 'ask', read: null,
   };
 }
 
 /**
- * Upload from the storage explorer (ADR 0036): files go into the folder open in the bucket, as they are. ConXist
- * doesn't read them; a file joins a source only through that source's own Upload (owner, 2026-11-29). A name there
- * already asks Replace or Keep both.
+ * Upload from the storage explorer (ADR 0036): files go into the folder open in the bucket, as they are. In a folder
+ * agents can read (ADR 0038), ConXist then reads each one; one it can't read stays in the bucket as it is. A name
+ * there already asks Replace or Keep both.
  */
 export function StorageUploadDialog({ folder, initial, onClose, onDone, onUploaded }: StorageUploadDialogProps) {
   const t = useT();
@@ -60,11 +65,17 @@ export function StorageUploadDialog({ folder, initial, onClose, onDone, onUpload
   async function send() {
     setBusy(true);
     let failed = false;
+    let readNow = 0;
     for (const item of toSend) {
       update(item.key, { status: 'sending', failure: null });
       try {
-        await api.storageUpload(folder.path, item.file, item.ifExists);
-        update(item.key, { status: 'done' });
+        const entry = await api.storageUpload(folder.path, item.file, item.ifExists);
+        let read: boolean | null = null;
+        if (folder.reading) {
+          read = await api.setFileReading(entry.path, true).then(() => true, () => false);
+          if (read) readNow++;
+        }
+        update(item.key, { status: 'done', read });
       } catch (error) {
         if (error instanceof ApiError && error.code === 'storage.file-exists') {
           failed = true;
@@ -77,8 +88,10 @@ export function StorageUploadDialog({ folder, initial, onClose, onDone, onUpload
     }
     onDone();
     setBusy(false);
-    const uploaded = items.filter((item) => item.status === 'done').length + toSend.length;
-    if (!failed && items.every((item) => !item.refused)) onUploaded(uploaded);
+    const before = items.filter((item) => item.status === 'done');
+    const uploaded = before.length + toSend.length;
+    const read = folder.reading ? before.filter((item) => item.read).length + readNow : null;
+    if (!failed && items.every((item) => !item.refused)) onUploaded(uploaded, read);
   }
 
   const footer = finished ? (
@@ -93,13 +106,13 @@ export function StorageUploadDialog({ folder, initial, onClose, onDone, onUpload
     </>
   );
 
-  const place = folder.path ? t('storage.upload.toFolder', { folder: folder.path }) : t('storage.upload.toTop', { place: folder.place });
+  const place = folder.path ? t('storage.upload.toFolder', { folder: folder.source?.label ?? folder.path }) : t('storage.upload.toTop', { place: folder.place });
 
   return (
     <Dialog title={place} subtitle={folder.place} icon={<Icon name="upload" />} closeLabel={t('dialog.close')}
       onClose={onClose} footer={footer} closable={!busy} step={finished ? 'done' : 'files'} wide>
       <div className="m-body storage-upload">
-        <p className="lead">{t('storage.upload.asIs', { place: `${folder.place}${folder.path}` })}</p>
+        <p className="lead">{t(folder.reading ? 'storage.upload.asIsRead' : 'storage.upload.asIs', { place: `${folder.place}${folder.path}` })}</p>
         <ul className="files" aria-live="polite">
           {items.map((item) => (
             <li key={item.key} className={item.status === 'failed' || item.refused ? 'bad' : undefined}>
@@ -146,7 +159,7 @@ export function StorageUploadDialog({ folder, initial, onClose, onDone, onUpload
 
 function itemNote(item: Item, t: ReturnType<typeof useT>): string {
   if (item.status === 'sending') return t('upload.status.sending');
-  if (item.status === 'done') return t('storage.upload.inBucket');
+  if (item.status === 'done') return item.read === false ? t('storage.upload.keptOnly') : t('storage.upload.inBucket');
   if (item.status === 'failed') return item.failure ?? t('error.generic');
   if (item.status === 'exists') return t('storage.upload.exists');
   if (item.refused) return t(item.refused === 'empty' ? 'upload.files.problem.empty' : 'upload.files.problem.too-large');

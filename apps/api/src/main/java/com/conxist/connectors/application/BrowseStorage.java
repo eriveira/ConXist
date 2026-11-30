@@ -29,7 +29,8 @@ import org.slf4j.LoggerFactory;
  * The storage explorer (ADR 0036): a person browses the workspace's own folder in its connected storage, a page at a
  * time, opens a file's text, downloads it, or puts a file there that ConXist does not read. It never reaches outside
  * {@code {folder}{workspace}/}, never writes in ConXist's own folder ({@link StoragePath#RESERVED_FOLDER}), and keeps
- * nothing: each call asks the storage again. Uploads that join a source go through Capture, not here.
+ * nothing: each call asks the storage again. Which folders agents can read is Capture's (ADR 0038), asked through
+ * {@link StoredFileLabels}.
  */
 public final class BrowseStorage {
 
@@ -60,7 +61,8 @@ public final class BrowseStorage {
     /** What a folder is: one of a source's, ConXist's own, or one the team made. */
     public enum FolderKind { SOURCE, CONXIST, OWN }
 
-    public record FolderEntry(String name, String path, FolderKind kind, UUID sourceId, String label) {
+    /** {@code reading}: agents can read it, ConXist reads the text of its files (ADR 0038). */
+    public record FolderEntry(String name, String path, FolderKind kind, UUID sourceId, String label, boolean reading) {
     }
 
     /** A file; {@code document} is set when ConXist put it there for a source and read its text. */
@@ -69,9 +71,9 @@ public final class BrowseStorage {
 
     /**
      * One page of a folder. {@code source} is set inside a source's folder; {@code writable} says whether a file can
-     * be put here.
+     * be put here; {@code reading} whether agents can read it (ADR 0038), so ConXist reads what is put here.
      */
-    public record FolderView(String path, String place, FolderEntry source, boolean writable,
+    public record FolderView(String path, String place, FolderEntry source, boolean writable, boolean reading,
             List<FolderEntry> folders, List<FileEntry> files, String next) {
     }
 
@@ -95,9 +97,12 @@ public final class BrowseStorage {
         List<String> folderPaths = listing.folders().stream().filter(key -> key.startsWith(prefix))
                 .map(key -> key.substring(prefix.length())).filter(name -> !name.isEmpty())
                 .map(name -> path + name).toList();
-        Map<UUID, String> sources = labels.sourceNames(place.workspaceId(),
-                folderPaths.stream().map(BrowseStorage::sourceIdOf).flatMap(Optional::stream).toList());
-        List<FolderEntry> folders = folderPaths.stream().map(each -> entry(each, sources)).toList();
+        List<String> asked = new ArrayList<>(folderPaths);
+        if (!path.isEmpty()) {
+            asked.add(path);
+        }
+        Map<String, StoredFileLabels.ReadingFolder> reading = labels.readingFolders(place.workspaceId(), asked);
+        List<FolderEntry> folders = folderPaths.stream().map(each -> entry(each, reading)).toList();
 
         List<ObjectStore.Entry> objectsHere = listing.files().stream().filter(file -> file.key().startsWith(prefix))
                 .filter(file -> !file.key().equals(prefix))
@@ -111,10 +116,10 @@ public final class BrowseStorage {
             files.add(new FileEntry(StoragePath.nameOf(filePath), filePath, file.size(), file.changedAt(),
                     documents.get(references.get(file.key()))));
         }
-        FolderEntry source = sourceIdOf(path).map(id -> labels.sourceNames(place.workspaceId(), List.of(id)))
-                .map(names -> entry(path, names)).filter(entry -> entry.kind() == FolderKind.SOURCE).orElse(null);
-        return new FolderView(path, place.connection().place(), source, !StoragePath.reserved(path), folders, files,
-                listing.next());
+        FolderEntry here = path.isEmpty() ? null : entry(path, reading);
+        FolderEntry source = here != null && here.kind() == FolderKind.SOURCE ? here : null;
+        return new FolderView(path, place.connection().place(), source, !StoragePath.reserved(path),
+                here != null && here.reading(), folders, files, listing.next());
     }
 
     /** A file as it is kept, to download; up to the size of an upload. */
@@ -266,26 +271,28 @@ public final class BrowseStorage {
         }, Step.GET);
     }
 
-    private FolderEntry entry(String path, Map<UUID, String> sources) {
+    /**
+     * A folder: ConXist's own; one an upload source holds, named after the source when the folder is named by its id
+     * (ADR 0033); or one the team made.
+     */
+    private FolderEntry entry(String path, Map<String, StoredFileLabels.ReadingFolder> reading) {
         String name = StoragePath.nameOf(path);
         if (path.equals(StoragePath.RESERVED_FOLDER)) {
-            return new FolderEntry(name, path, FolderKind.CONXIST, null, null);
+            return new FolderEntry(name, path, FolderKind.CONXIST, null, null, false);
         }
-        Optional<UUID> sourceId = sourceIdOf(path);
-        if (sourceId.isPresent() && sources.containsKey(sourceId.get())) {
-            return new FolderEntry(name, path, FolderKind.SOURCE, sourceId.get(), sources.get(sourceId.get()));
+        StoredFileLabels.ReadingFolder folder = reading.get(path);
+        if (folder != null) {
+            String label = sourceIdOf(path).filter(folder.sourceId()::equals).map(id -> folder.sourceName()).orElse(null);
+            return new FolderEntry(name, path, FolderKind.SOURCE, folder.sourceId(), label, folder.reading());
         }
-        return new FolderEntry(name, path, FolderKind.OWN, null, null);
+        return new FolderEntry(name, path, FolderKind.OWN, null, null, false);
     }
 
-    /** A source's folder is a top folder named by the source's id, as Capture's uploads make it (ADR 0033). */
+    /** A folder named by a source's id, as Capture's uploads make it (ADR 0033). */
     private static Optional<UUID> sourceIdOf(String path) {
-        int slash = path.indexOf('/');
-        if (slash < 0 || slash != path.length() - 1) {
-            return Optional.empty();
-        }
+        String name = StoragePath.nameOf(path);
         try {
-            return Optional.of(UUID.fromString(path.substring(0, slash)));
+            return Optional.of(UUID.fromString(name));
         } catch (IllegalArgumentException notAnId) {
             return Optional.empty();
         }

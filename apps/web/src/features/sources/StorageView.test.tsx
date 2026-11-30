@@ -12,16 +12,16 @@ const STORAGE: StorageConnection = {
   place: 'acme-files/conxist/', accessKeyEnding: 'k', keyEnding: '9f2c', addedAt: '2026-11-29T10:00:00Z', checkedAt: '2026-11-29T10:00:00Z',
 };
 const TOP: StorageFolder = {
-  path: '', place: 'acme-files/conxist/', source: null, writable: true, next: null,
+  path: '', place: 'acme-files/conxist/', source: null, writable: true, reading: false, next: null,
   folders: [
-    { name: SOURCE, path: `${SOURCE}/`, kind: 'SOURCE', sourceId: SOURCE, label: 'Q3 planning' },
-    { name: '.conxist', path: '.conxist/', kind: 'CONXIST', sourceId: null, label: null },
-    { name: 'contracts', path: 'contracts/', kind: 'OWN', sourceId: null, label: null },
+    { name: SOURCE, path: `${SOURCE}/`, kind: 'SOURCE', sourceId: SOURCE, label: 'Q3 planning', reading: true },
+    { name: '.conxist', path: '.conxist/', kind: 'CONXIST', sourceId: null, label: null, reading: false },
+    { name: 'contracts', path: 'contracts/', kind: 'OWN', sourceId: null, label: null, reading: false },
   ],
   files: [{ name: 'retro-ideas.md', path: 'retro-ideas.md', size: 6_144, changedAt: '2026-11-25T18:02:00Z', document: null }],
 };
 const IN_SOURCE: StorageFolder = {
-  path: `${SOURCE}/`, place: 'acme-files/conxist/', writable: true, next: 'n1', folders: [],
+  path: `${SOURCE}/`, place: 'acme-files/conxist/', writable: true, reading: true, next: 'n1', folders: [],
   source: TOP.folders[0],
   files: [{ name: 'f7a', path: `${SOURCE}/f7a`, size: 1_887_437, changedAt: '2026-11-28T16:40:00Z',
     document: { sourceId: SOURCE, sourceName: 'Q3 planning', documentId: DOC, title: 'Q3 roadmap review.pdf' } }],
@@ -41,7 +41,9 @@ describe('The workspace’s storage beside Sources', () => {
 
     expect(await screen.findByRole('button', { name: 'Q3 planning' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Knowledge and memories' })).toBeInTheDocument();
-    expect(screen.getByText('Managed by ConXist')).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Agents can read Q3 planning' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Agents can read contracts' })).not.toBeChecked();
+    expect(screen.queryByRole('switch', { name: /Knowledge and memories/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'contracts' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Close' })).toHaveAttribute('href', '#/sources');
     expect(await accessibilityViolations(container)).toEqual([]);
@@ -68,7 +70,8 @@ describe('The workspace’s storage beside Sources', () => {
     render(<StorageView storage={STORAGE} onChanged={() => {}} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Q3 planning' }));
-    expect(await screen.findByText(/These files belong to Q3 planning/)).toBeInTheDocument();
+    expect(await screen.findByText(/Agents can read this folder: ConXist reads the text of its files/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Agents can read Q3 roadmap review.pdf' })).toBeChecked();
     expect(within(screen.getByRole('navigation', { name: 'Folder' })).getByText('Q3 planning')).toHaveAttribute('aria-current', 'page');
 
     await userEvent.click(screen.getByRole('button', { name: 'Q3 roadmap review.pdf' }));
@@ -104,31 +107,75 @@ describe('The workspace’s storage beside Sources', () => {
     expect(screen.getByRole('link', { name: 'Open Settings › Connections' })).toHaveAttribute('href', '#/settings/mcps');
   });
 
-  it('uploads into the folder open, as the files are: no source is picked and nothing joins one', async () => {
+  it('uploads into the folder open as the files are, and ConXist reads them there when agents can read it', async () => {
     const onChanged = vi.fn();
+    let reads = 0;
     const calls = stubApi({
       [q('')]: () => ({ body: TOP }),
       [q(`${SOURCE}/`)]: () => ({ body: IN_SOURCE }),
       'POST /api/storage/files': () => ({ status: 201, body: { name: 'board.md', path: `${SOURCE}/board.md`, size: 3, changedAt: null, document: null } }),
+      'PUT /api/storage/reading/file': () => (reads++ === 0
+        ? { body: { path: `${SOURCE}/board.md`, reading: true, documentId: 'd9' } }
+        : { status: 422, body: { code: 'document.unreadable', detail: 'Can’t read it.' } }),
     });
     render(<StorageView storage={STORAGE} onChanged={onChanged} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Q3 planning' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Upload' }));
 
-    const dialog = await screen.findByRole('dialog', { name: `Upload to ${SOURCE}/` });
+    const dialog = await screen.findByRole('dialog', { name: 'Upload to Q3 planning' });
     expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
-    expect(within(dialog).getByText(/To add files to a source, use Upload in that source/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Agents can read this folder, so ConXist reads their text too/)).toBeInTheDocument();
     await userEvent.upload(within(dialog).getByTestId('storage-file-input'), [
       new File(['# Board'], 'board.md', { type: 'text/markdown' }),
       new File(['png'], 'whiteboard.png', { type: 'image/png' }),
     ]);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Upload (2)' }));
-    expect(await screen.findByText(`Uploaded 2 files to acme-files/conxist/${SOURCE}/.`)).toBeInTheDocument();
+    expect(await screen.findByText(`Uploaded 2 files to acme-files/conxist/${SOURCE}/. ConXist read 1 of them.`)).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const sent = calls.filter((call) => call.key === 'POST /api/storage/files');
     expect(sent.map((call) => (call.init?.body as FormData).get('folder'))).toEqual([`${SOURCE}/`, `${SOURCE}/`]);
+    expect(calls.filter((call) => call.key === 'PUT /api/storage/reading/file')).toHaveLength(2);
     expect(calls.some((call) => call.key.startsWith('POST /api/sources'))).toBe(false);
     expect(onChanged).toHaveBeenCalled();
+  });
+
+  it('asks before agents can read a folder, says what ConXist read, and asks again before it stops', async () => {
+    let on = false;
+    const calls = stubApi({
+      [q('')]: () => ({ body: { ...TOP, folders: TOP.folders.map((entry) => entry.name === 'contracts' ? { ...entry, kind: on ? 'SOURCE' : 'OWN', reading: on } : entry) } }),
+      'PUT /api/storage/reading': (init) => {
+        on = JSON.parse(String(init?.body)).on;
+        return { body: { folder: 'contracts/', reading: on, read: 2, unreadable: 1 } };
+      },
+    });
+    render(<StorageView storage={STORAGE} onChanged={() => {}} />);
+    await userEvent.click(await screen.findByRole('switch', { name: 'Agents can read contracts' }));
+    const ask = await screen.findByRole('dialog', { name: 'Let agents read contracts?' });
+    expect(within(ask).getByText(/never an order/)).toBeInTheDocument();
+    await userEvent.click(within(ask).getByRole('button', { name: 'Let agents read' }));
+    expect(await screen.findByText('Agents can read contracts. ConXist read 2 files. 1 it can’t read stays in the bucket as it is.')).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Agents can read contracts' })).toBeChecked();
+
+    await userEvent.click(screen.getByRole('switch', { name: 'Agents can read contracts' }));
+    const stop = await screen.findByRole('dialog', { name: 'Stop agents reading contracts?' });
+    expect(within(stop).getByText(/including any corrections/)).toBeInTheDocument();
+    await userEvent.click(within(stop).getByRole('button', { name: 'Stop reading' }));
+    expect(await screen.findByText('Agents no longer read contracts. Its files stay in the bucket.')).toBeInTheDocument();
+    const sent = calls.filter((call) => call.key === 'PUT /api/storage/reading').map((call) => JSON.parse(String(call.init?.body)));
+    expect(sent).toEqual([{ folder: 'contracts/', on: true }, { folder: 'contracts/', on: false }]);
+  });
+
+  it('turns one file off in a folder agents can read', async () => {
+    const calls = stubApi({
+      [q('')]: () => ({ body: TOP }),
+      [q(`${SOURCE}/`)]: () => ({ body: IN_SOURCE }),
+      'PUT /api/storage/reading/file': () => ({ body: { path: `${SOURCE}/f7a`, reading: false, documentId: null } }),
+    });
+    render(<StorageView storage={STORAGE} onChanged={() => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Q3 planning' }));
+    await userEvent.click(await screen.findByRole('switch', { name: 'Agents can read Q3 roadmap review.pdf' }));
+    const sent = calls.filter((call) => call.key === 'PUT /api/storage/reading/file').map((call) => JSON.parse(String(call.init?.body)));
+    expect(sent).toEqual([{ path: `${SOURCE}/f7a`, on: false }]);
   });
 
   it('at the top, asks Replace or Keep both for a name there already', async () => {

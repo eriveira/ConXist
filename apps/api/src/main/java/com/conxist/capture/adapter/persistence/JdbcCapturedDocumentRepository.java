@@ -240,6 +240,55 @@ class JdbcCapturedDocumentRepository implements CapturedDocumentRepository {
                 .optional();
     }
 
+    @Override
+    public Optional<CapturedDocument> findByReference(UUID workspaceId, UUID sourceId, String originReference) {
+        return jdbc.sql("""
+                select id, workspace_id, source_id, title, media_type, size_bytes, text_content, text_sealed,
+                       origin, origin_reference, captured_at, edited_at
+                from captured_documents
+                where workspace_id = :workspaceId and source_id = :sourceId and origin_reference = :reference
+                """)
+                .param("workspaceId", workspaceId)
+                .param("sourceId", sourceId)
+                .param("reference", originReference)
+                .query(this::toDocument)
+                .optional();
+    }
+
+    @Override
+    public void keepOut(UUID workspaceId, UUID sourceId, String originReference, Instant at) {
+        jdbc.sql("""
+                insert into deleted_recordings (workspace_id, source_id, origin_reference, deleted_at)
+                values (:workspaceId, :sourceId, :reference, :at)
+                on conflict (source_id, origin_reference) do nothing
+                """)
+                .param("workspaceId", workspaceId)
+                .param("sourceId", sourceId)
+                .param("reference", originReference)
+                .param("at", Timestamp.from(at))
+                .update();
+    }
+
+    @Override
+    public void letIn(UUID workspaceId, UUID sourceId, String originReference) {
+        jdbc.sql("""
+                delete from deleted_recordings
+                where workspace_id = :workspaceId and source_id = :sourceId and origin_reference = :reference
+                """)
+                .param("workspaceId", workspaceId)
+                .param("sourceId", sourceId)
+                .param("reference", originReference)
+                .update();
+    }
+
+    @Override
+    public void letAllIn(UUID workspaceId, UUID sourceId) {
+        jdbc.sql("delete from deleted_recordings where workspace_id = :workspaceId and source_id = :sourceId")
+                .param("workspaceId", workspaceId)
+                .param("sourceId", sourceId)
+                .update();
+    }
+
     /**
      * A save and a delete of the same recording take turns, until the end of their transactions. Without it, a check
      * that is importing a recording while a person deletes it would wait on the unique index, find the old row gone

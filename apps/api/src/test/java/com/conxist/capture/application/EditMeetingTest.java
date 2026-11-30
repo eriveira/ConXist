@@ -103,7 +103,7 @@ class EditMeetingTest {
 
         SourceSummary uploads = sources.add(Provider.UPLOAD, "");
         CaptureUpload upload = new CaptureUpload(sources, new UploadPolicy(1_000, Set.of("text/plain")),
-                new CaptureFakes.Extractor(), new CaptureFakes.Files(), documents, context);
+                new CaptureFakes.Extractor(), new CaptureFakes.Files(), documents, new CaptureFakes.Folders(), context);
         UUID file = upload.capture(uploads.id(), "notes.txt", "Notes".getBytes(UTF_8)).id();
         assertThatThrownBy(() -> editMeeting.edit(uploads.id(), file, null, "Notes", Map.of(), Map.of()))
                 .extracting(e -> ((RuleViolation) e).code()).isEqualTo("document.not-a-meeting");
