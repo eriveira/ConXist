@@ -154,7 +154,7 @@ export const api = {
   }),
   /** Makes a change Tuga proposed, now that the person pressed for it (ADR 0041); checked again as if new. */
   applyTugaChange: (change: TugaFileChange) =>
-    postJson<{ tool: string; path: string }>('/api/tuga/changes', { tool: change.tool, path: change.path, text: change.text }),
+    postJson<{ tool: string; path: string }>('/api/tuga/changes', { tool: change.tool, path: change.path, text: change.text, replaces: change.replaces, token: change.token }),
   drafting: () => request<DraftingSettings>('/api/tuga/drafting'),
   saveDrafting: (change: DraftingChange) => putJson<DraftingSettings>('/api/tuga/drafting', change),
   /** Tuga drafts an agent from a name and a brief; nothing is created. */

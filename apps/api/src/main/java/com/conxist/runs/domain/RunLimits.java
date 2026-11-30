@@ -9,11 +9,26 @@ import com.conxist.platform.RuleViolation;
  */
 public record RunLimits(int maxSteps, int timeoutSeconds, int maxToolCalls, int maxWriteMegabytes, int maxWrites) {
 
+    /** The largest file an agent may write, in bytes. */
+    public long maxWriteBytes() {
+        return (long) maxWriteMegabytes * 1024 * 1024;
+    }
+
+    /** The largest file Tuga may write in one change, in bytes. */
+    public long maxTugaChangeBytes() {
+        return Math.min(maxWriteBytes(), MAX_TUGA_CHANGE_BYTES);
+    }
+
     /** What a workspace that never changed its limits uses. */
     public static final RunLimits DEFAULT = new RunLimits(6, 120, 10);
     /** The upload limit (25 MB): an agent never writes a larger file than a person may upload. */
     public static final int MAX_WRITE_MEGABYTES = 25;
     public static final int MAX_WRITES = 100;
+    /**
+     * The largest file Tuga may write in one change (ADR 0041), whatever the workspace allows agents: the change goes
+     * back to ConXist in the person's press, a JSON body ConXist caps at 4 MB before it is read.
+     */
+    public static final long MAX_TUGA_CHANGE_BYTES = 1024 * 1024;
     public static final int MAX_STEPS = 20;
     public static final int MIN_TIMEOUT_SECONDS = 10;
     public static final int MAX_TIMEOUT_SECONDS = 600;

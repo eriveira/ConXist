@@ -88,8 +88,9 @@ public interface AgentFiles {
      * @param tool     {@code write_file} or {@code delete_file}
      * @param text     the whole text to write; null for a delete
      * @param replaces true when a file is at that path now
+     * @param token    ConXist's seal over this change, so only a change Tuga proposed, exactly as shown, can be made
      */
-    record Change(String tool, String path, String text, boolean replaces) {
+    record Change(String tool, String path, String text, boolean replaces, String token) {
     }
 
     /** What proposing gave: the result for the model and, when ConXist found nothing against it, the change. */
@@ -110,5 +111,7 @@ public interface AgentFiles {
         public static final String SOURCE_FOLDER = "SOURCE_FOLDER";
         public static final String WRITES_USED = "WRITES_USED";
         public static final String FILE_TOO_LARGE = "FILE_TOO_LARGE";
+        /** Tuga's change is not one it proposed as shown, has expired, or the file changed since (ADR 0041). */
+        public static final String CHANGE_STALE = "CHANGE_STALE";
     }
 }

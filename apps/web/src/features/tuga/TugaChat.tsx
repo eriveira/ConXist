@@ -23,7 +23,7 @@ const COUNTER_FROM = 0.8;
 type Item =
   | { kind: 'line'; line: ChatLine; found: TugaAnswer['requestsFound'] }
   | { kind: 'note'; text: string }
-  | { kind: 'change'; change: TugaFileChange; state: ChangeState };
+  | { kind: 'change'; id: number; change: TugaFileChange; state: ChangeState; flagged: boolean };
 
 type Problem = { kind: 'noModel' } | { kind: 'error'; text: string } | null;
 
@@ -44,6 +44,8 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const asking = useRef<AbortController | null>(null);
+  const nextChange = useRef(0);
+  const pressing = useRef(new Set<number>());
   const ids = { title: useId(), count: useId() };
   const panel = useRef<HTMLElement>(null);
   const narrow = useNarrow();
@@ -112,7 +114,11 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
       setItems((now) => [...now, answer.outcome === 'ANSWERED'
         ? { kind: 'line', line: { from: 'TUGA', text: answer.answer }, found: answer.requestsFound }
         : { kind: 'note', text: t(`tuga.outcome.${answer.outcome}` as MessageKey) },
-      ...(answer.changes ?? []).map((change): Item => ({ kind: 'change', change, state: { status: 'asking' } }))]);
+      ...(answer.changes ?? []).map((change): Item => ({
+        kind: 'change', id: nextChange.current++, change, state: { status: 'asking' },
+        // Something Tuga read asked for a change, or Tuga stopped early: the card says to check it.
+        flagged: answer.requestsFound.length > 0 || answer.outcome !== 'ANSWERED',
+      }))]);
     } catch (error) {
       if (controller.signal.aborted) return;
       setProblem(error instanceof ApiError && error.code === 'tuga.no-model-key'
@@ -125,22 +131,28 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
     }
   }
 
-  function setChange(at: number, state: ChangeState) {
-    setItems((now) => now.map((item, index) => (index === at && item.kind === 'change' ? { ...item, state } : item)));
+  /** Keyed by the change's own id, so a press that ends after New chat never lands on another card. */
+  function setChange(id: number, state: ChangeState) {
+    setItems((now) => now.map((item) => (item.kind === 'change' && item.id === id ? { ...item, state } : item)));
   }
 
   /** The person pressed on a proposed change: nothing changes on Don't write; Write it asks ConXist to make it. */
-  async function answerChange(at: number, change: TugaFileChange, make: boolean) {
+  async function answerChange(id: number, change: TugaFileChange, make: boolean) {
     if (!make) {
-      setChange(at, { status: 'declined' });
+      setChange(id, { status: 'declined' });
       return;
     }
-    setChange(at, { status: 'busy' });
+    // Two presses in one frame both see the card as asking; only the first is sent.
+    if (pressing.current.has(id)) return;
+    pressing.current.add(id);
+    setChange(id, { status: 'busy' });
     try {
       await api.applyTugaChange(change);
-      setChange(at, { status: 'done' });
+      setChange(id, { status: 'done' });
     } catch (error) {
-      setChange(at, { status: 'failed', problem: problemMessage(error, t) });
+      setChange(id, { status: 'failed', problem: problemMessage(error, t) });
+    } finally {
+      pressing.current.delete(id);
     }
   }
 
@@ -191,8 +203,8 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
       <div ref={log} className="tuga-log" role="log" aria-live="polite">
         <p className="tuga-says">{t('tuga.hello', { name: workspaceName })}</p>
         {items.map((item, index) => (item.kind === 'change'
-          ? <TugaChangeCard key={index} change={item.change} state={item.state}
-              onAnswer={(make) => void answerChange(index, item.change, make)} />
+          ? <TugaChangeCard key={`change-${item.id}`} change={item.change} state={item.state} flagged={item.flagged}
+              onAnswer={(make) => void answerChange(item.id, item.change, make)} onOpenStorage={() => setOpen(false)} />
           : item.kind === 'note'
           ? <p key={index} className="tuga-says note"><Icon name="info" size={16} /> {item.text}</p>
           : item.line.from === 'PERSON'

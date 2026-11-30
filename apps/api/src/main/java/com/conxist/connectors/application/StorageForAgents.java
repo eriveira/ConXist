@@ -1,6 +1,12 @@
 package com.conxist.connectors.application;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.HexFormat;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -13,7 +19,9 @@ import com.conxist.connectors.domain.StoragePath;
 import com.conxist.connectors.domain.StorageReach;
 import com.conxist.connectors.domain.StorageTool;
 import com.conxist.platform.CurrentWorkspace;
+import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
+import com.conxist.platform.SecretBox;
 
 /**
  * The workspace's own storage as an agent's tool (ADR 0037), through the same calls as the storage explorer. Each call
@@ -23,6 +31,9 @@ import com.conxist.platform.RuleViolation;
 public final class StorageForAgents implements AgentFiles {
 
     static final String PREFIX = "storage_";
+    /** How long a person has to press for a change Tuga proposed. */
+    static final Duration PROPOSAL_LIFE = Duration.ofHours(2);
+    private static final byte[] SEAL_CONTEXT = "conxist:tuga-change:v1".getBytes(StandardCharsets.UTF_8);
     /** The workspace's own folder as a whole: every path inside it. */
     private static final String WHOLE = "";
 
@@ -31,14 +42,21 @@ public final class StorageForAgents implements AgentFiles {
     private final StorageRepository connections;
     private final BrowseStorage storage;
     private final CurrentWorkspace workspace;
+    private final SecretBox box;
+    private final Clock clock;
 
+    /**
+     * @param box   seals each change Tuga proposes, so the press can make only that change, as shown (ADR 0041)
+     */
     public StorageForAgents(AllowedAgentStorage settings, AgentStorageRepository folders, StorageRepository connections,
-            BrowseStorage storage, CurrentWorkspace workspace) {
+            BrowseStorage storage, CurrentWorkspace workspace, SecretBox box, Clock clock) {
         this.settings = settings;
         this.folders = folders;
         this.connections = connections;
         this.storage = storage;
         this.workspace = workspace;
+        this.box = box;
+        this.clock = clock;
     }
 
     @Override
@@ -105,9 +123,10 @@ public final class StorageForAgents implements AgentFiles {
         try {
             String path = StoragePath.file(required(text(input, "path"), "path"));
             String content = tool.get() == StorageTool.WRITE_FILE ? required(text(input, "text"), "text") : null;
-            Result problem = check(workspaceId, tool.get(), tugaReach(workspaceId), path, content, writes, true);
-            if (problem != null) {
-                return new Proposal(problem, null);
+            Optional<Result> problem = check(workspaceId, tugaReach(workspaceId), new Asked(tool.get(), path, content, true),
+                    writes);
+            if (problem.isPresent()) {
+                return new Proposal(problem.get(), null);
             }
             boolean there = storage.has(path);
             if (tool.get() == StorageTool.DELETE_FILE && !there) {
@@ -116,7 +135,7 @@ public final class StorageForAgents implements AgentFiles {
             String verb = tool.get() == StorageTool.DELETE_FILE ? "Deleting " : there ? "Replacing " : "Writing ";
             return new Proposal(answer(verb + path + " is shown to the person as a proposal. Nothing changes until"
                     + " they press for it in the chat; do not say it is done."),
-                    new Change(tool.get().id(), path, content, there));
+                    new Change(tool.get().id(), path, content, there, seal(workspaceId, tool.get(), path, content, there)));
         } catch (RuleViolation problem) {
             return new Proposal(failed(problem.getMessage()), null);
         }
@@ -130,12 +149,65 @@ public final class StorageForAgents implements AgentFiles {
         if (tool.isEmpty() || !tool.get().changesThings()) {
             return refused(Result.NOT_ALLOWED, "Tuga may no longer change files in this workspace.");
         }
+        if (!sealed(change, workspaceId, tool.get())) {
+            return refused(Result.CHANGE_STALE, "This is not a change Tuga proposed, or it is too old. Ask Tuga again.");
+        }
+        try {
+            if (storage.has(StoragePath.file(change.path())) != change.replaces()) {
+                return refused(Result.CHANGE_STALE, "The file changed since Tuga proposed this. Ask Tuga again.");
+            }
+        } catch (RuleViolation problem) {
+            return failed(problem.getMessage());
+        }
         Map<String, Object> input = new LinkedHashMap<>();
         input.put("path", change.path());
         if (change.text() != null) {
             input.put("text", change.text());
         }
-        return run(tool.get(), input, tugaReach(workspaceId), writes, workspaceId, true);
+        try {
+            return run(tool.get(), input, tugaReach(workspaceId), writes, workspaceId, true);
+        } catch (NotFound gone) {
+            return refused(Result.CHANGE_STALE, "The file is gone since Tuga proposed this. Ask Tuga again.");
+        }
+    }
+
+    /**
+     * ConXist's seal over a change: the workspace, the tool, the path, a hash of the text, whether it replaces a file,
+     * and until when it may be made. Only ConXist can make one, so the press makes exactly what the card showed.
+     */
+    private String seal(UUID workspaceId, StorageTool tool, String path, String text, boolean replaces) {
+        String fields = String.join("\n", workspaceId.toString(), tool.id(), path, hash(text), String.valueOf(replaces),
+                String.valueOf(clock.instant().plus(PROPOSAL_LIFE).getEpochSecond()));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(box.seal(fields.getBytes(StandardCharsets.UTF_8),
+                SEAL_CONTEXT));
+    }
+
+    private boolean sealed(Change change, UUID workspaceId, StorageTool tool) {
+        if (change.token() == null || change.token().length() > 2_000) {
+            return false;
+        }
+        String[] fields;
+        try {
+            fields = new String(box.open(Base64.getUrlDecoder().decode(change.token()), SEAL_CONTEXT),
+                    StandardCharsets.UTF_8).split("\n", -1);
+        } catch (RuntimeException notOurs) {
+            return false;
+        }
+        return fields.length == 6 && fields[0].equals(workspaceId.toString()) && fields[1].equals(tool.id())
+                && fields[2].equals(change.path()) && fields[3].equals(hash(change.text()))
+                && fields[4].equals(String.valueOf(change.replaces()))
+                && clock.instant().getEpochSecond() <= Long.parseLong(fields[5]);
+    }
+
+    private static String hash(String text) {
+        if (text == null) {
+            return "-";
+        }
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 
     /** The tool, if the workspace has storage and lets Tuga use it now. */
@@ -157,7 +229,8 @@ public final class StorageForAgents implements AgentFiles {
         List<String> sourceFolders = settings.sourceFolders(workspaceId, agentFolders);
         List<String> write = folders.tugaWriteFolders(workspaceId).stream()
                 .filter(path -> agentFolders.contains(new AgentFolder(path, true)))
-                .filter(path -> !path.isEmpty() && sourceFolders.stream().noneMatch(path::startsWith)).toList();
+                .filter(path -> !path.isEmpty() && sourceFolders.stream().noneMatch(path::startsWith))
+                .filter(path -> !settings.inReadingFolder(workspaceId, path)).toList();
         List<AgentFolder> reach = new ArrayList<>();
         reach.add(new AgentFolder(WHOLE, false));
         write.forEach(path -> reach.add(new AgentFolder(path, true)));
@@ -223,65 +296,85 @@ public final class StorageForAgents implements AgentFiles {
     }
 
     private Result write(UUID workspaceId, StorageReach can, String rawPath, String text, Writes writes, boolean tuga) {
-        String path = StoragePath.file(required(rawPath, "path"));
-        Result problem = check(workspaceId, StorageTool.WRITE_FILE, can, path, required(text, "text"), writes, tuga);
-        if (problem != null) {
-            return problem;
+        Asked asked = new Asked(StorageTool.WRITE_FILE, StoragePath.file(required(rawPath, "path")), required(text, "text"),
+                tuga);
+        Optional<Result> problem = check(workspaceId, can, asked, writes);
+        if (problem.isPresent()) {
+            return problem.get();
         }
         byte[] content = text.getBytes(StandardCharsets.UTF_8);
-        boolean replaced = storage.write(path, content);
-        return new Result((replaced ? "Replaced " : "Wrote ") + path + " (" + content.length + " bytes).", false, true,
-                null, null);
+        boolean replaced = storage.write(asked.path(), content);
+        return new Result((replaced ? "Replaced " : "Wrote ") + asked.path() + " (" + content.length + " bytes).", false,
+                true, null, null);
     }
 
     /** A delete changes the bucket as a write does, so it counts against the run's writes too. */
     private Result delete(UUID workspaceId, StorageReach can, String rawPath, Writes writes, boolean tuga) {
-        String path = StoragePath.file(required(rawPath, "path"));
-        Result problem = check(workspaceId, StorageTool.DELETE_FILE, can, path, null, writes, tuga);
-        if (problem != null) {
-            return problem;
+        Asked asked = new Asked(StorageTool.DELETE_FILE, StoragePath.file(required(rawPath, "path")), null, tuga);
+        Optional<Result> problem = check(workspaceId, can, asked, writes);
+        if (problem.isPresent()) {
+            return problem.get();
         }
-        storage.remove(path);
-        return new Result("Deleted " + path + ".", false, true, null, null);
+        storage.remove(asked.path());
+        return new Result("Deleted " + asked.path() + ".", false, true, null, null);
+    }
+
+    /** A write or a delete one run asks for; {@code tuga} for Tuga's, which has its own limits and wording (ADR 0041). */
+    private record Asked(StorageTool tool, String path, String text, boolean tuga) {
+
+        boolean deleting() {
+            return tool == StorageTool.DELETE_FILE;
+        }
+
+        String nothing() {
+            return deleting() ? " Nothing was deleted." : " Nothing was written.";
+        }
     }
 
     /**
-     * Why a write or a delete may not happen, or null when it may: never in a source's folder, only inside the write
-     * folders, within the run's writes and the largest file.
+     * Why a write or a delete may not happen, if it may not: never in a source's folder (for Tuga, nor in a folder
+     * ConXist reads for an upload source, nor a file a document holds), only inside the write folders, within the run's
+     * writes and the largest file.
      */
-    private Result check(UUID workspaceId, StorageTool tool, StorageReach can, String path, String text, Writes writes,
-            boolean tuga) {
-        boolean deleting = tool == StorageTool.DELETE_FILE;
-        String nothing = deleting ? " Nothing was deleted." : " Nothing was written.";
-        String who = tuga ? "Tuga" : "Agents";
-        if (settings.isSourceFolder(workspaceId, path) || can.sourceFolders().stream().anyMatch(path::startsWith)) {
-            return refused(Result.SOURCE_FOLDER, who + " can't " + (deleting ? "delete in" : "write to")
-                    + " a source's folder." + nothing);
+    private Optional<Result> check(UUID workspaceId, StorageReach can, Asked asked, Writes writes) {
+        String path = asked.path();
+        if (settings.isSourceFolder(workspaceId, path) || can.sourceFolders().stream().anyMatch(path::startsWith)
+                || (asked.tuga() && settings.inReadingFolder(workspaceId, path))) {
+            return Optional.of(refused(Result.SOURCE_FOLDER, (asked.tuga() ? "Tuga" : "Agents") + " can't "
+                    + (asked.deleting() ? "delete in" : "write to") + " a source's folder." + asked.nothing()));
         }
         if (!can.canWrite(path)) {
-            return refused(Result.OUTSIDE_FOLDERS, tuga
-                    ? "Outside the folders a person lets Tuga write in: " + (can.write().isEmpty() ? "none"
-                            : String.join(", ", can.write())) + "." + nothing
-                    : deleting ? "Agents delete only inside their write folders." + nothing
-                            : "Outside this agent's write folders." + nothing);
+            return Optional.of(refused(Result.OUTSIDE_FOLDERS, outside(can, asked)));
+        }
+        if (asked.tuga() && storage.heldByDocument(path)) {
+            return Optional.of(refused(Result.SOURCE_FOLDER, "That file belongs to a source's document." + asked.nothing()));
         }
         if (writes.left() <= 0) {
-            return refused(Result.WRITES_USED, (deleting ? "This run may change no more files."
-                    : "This run may write no more files.") + nothing);
+            return Optional.of(refused(Result.WRITES_USED, (asked.deleting() ? "This run may change no more files."
+                    : "This run may write no more files.") + asked.nothing()));
         }
-        if (deleting) {
-            return null;
+        if (asked.deleting()) {
+            return Optional.empty();
         }
-        byte[] content = text.getBytes(StandardCharsets.UTF_8);
-        if (content.length == 0) {
-            return failed("The text is empty." + nothing);
+        int bytes = asked.text().getBytes(StandardCharsets.UTF_8).length;
+        if (bytes == 0) {
+            return Optional.of(failed("The text is empty." + asked.nothing()));
         }
-        if (content.length > writes.maxBytes()) {
-            return new Result("The file would be " + content.length + " bytes, over the " + writes.maxBytes()
-                    + " this workspace allows. Write less." + nothing, true, false, Result.FILE_TOO_LARGE,
-                    String.valueOf(writes.maxBytes()));
+        if (bytes > writes.maxBytes()) {
+            return Optional.of(new Result("The file would be " + bytes + " bytes, over the " + writes.maxBytes()
+                    + " this workspace allows. Write less." + asked.nothing(), true, false, Result.FILE_TOO_LARGE,
+                    String.valueOf(writes.maxBytes())));
         }
-        return null;
+        return Optional.empty();
+    }
+
+    private static String outside(StorageReach can, Asked asked) {
+        if (asked.tuga()) {
+            return "Outside the folders a person lets Tuga write in: " + (can.write().isEmpty() ? "none"
+                    : String.join(", ", can.write())) + "." + asked.nothing();
+        }
+        return (asked.deleting() ? "Agents delete only inside their write folders." : "Outside this agent's write folders.")
+                + asked.nothing();
     }
 
     /** Tuga's tools say what it may do: read anywhere but ConXist's own, and propose changes in its folders. */

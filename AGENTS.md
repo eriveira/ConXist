@@ -184,8 +184,10 @@ does not show it for now, owner decision 2026-11-17).
   `PUT /api/storage/agents/tuga-folders`). Tuga's write tools are offered only while some folder is ticked, and Tuga
   never writes in its run: `AgentFiles.proposeForTuga` checks the change as if made and returns it in
   `TugaAnswer.changes`; the chat shows it as a card (path, size, the whole text) with Write it / Don't write or Delete it
-  / Keep it, and only the press calls `POST /api/tuga/changes`, which `applyForTuga` checks again (switch, folder, not a
-  source's, not `.conxist/`, largest file). Proposals count against the run limits' files per run.
+  / Keep it, and only the press calls `POST /api/tuga/changes`, which `applyForTuga` checks again (ConXist's seal over
+  the exact change, 2 hours; switch, folder, not a source's or an upload source's reading folder, not `.conxist/`, the
+  file not changed since; largest file, at most 1 MB for Tuga). Proposals count against the run limits' files per
+  run.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

@@ -73,6 +73,8 @@ export interface TugaFileChange {
   text: string | null;
   /** A file is at that path now, so a write replaces it. */
   replaces: boolean;
+  /** ConXist's seal over the change, sent back with the press: only this change, as shown, can be made. */
+  token: string;
 }
 
 /** The folder a path is in, such as `drafts/`, or empty for the top. */

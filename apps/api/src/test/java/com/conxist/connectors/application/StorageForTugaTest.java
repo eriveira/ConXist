@@ -16,6 +16,11 @@ import com.conxist.connectors.StoredFileLabels;
 import com.conxist.connectors.domain.AgentFolder;
 import com.conxist.connectors.domain.StorageConnection;
 import com.conxist.connectors.domain.StorageTool;
+import com.conxist.platform.SecretBox;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +39,7 @@ class StorageForTugaTest {
     private final Connections connections = new Connections();
     private final Objects objects = new Objects();
     private final NoLabels labels = new NoLabels();
+    private final MovingClock clock = new MovingClock();
     private StorageForAgents files;
 
     @BeforeEach
@@ -41,7 +47,7 @@ class StorageForTugaTest {
         StoragePlaces places = new StoragePlaces(connections, objects, objects);
         BrowseStorage browse = new BrowseStorage(places, labels, () -> WORKSPACE, 25L * 1024 * 1024);
         files = new StorageForAgents(new AllowedAgentStorage(settings, connections, labels, () -> WORKSPACE), settings,
-                connections, browse, () -> WORKSPACE);
+                connections, browse, () -> WORKSPACE, new SecretBox(new byte[32]), clock);
         connections.connection = new StorageConnection(UUID.randomUUID(), WORKSPACE, "a".repeat(32), "acme-conxist",
                 "conxist/", "AKIAEXAMPLEKEY12345", "9f2c", NOW, NOW);
         settings.folders.add(new AgentFolder("drafts/", true));
@@ -69,8 +75,8 @@ class StorageForTugaTest {
         assertThat(files.offerToTuga()).extracting(AgentFiles.Tool::id).containsExactly("read_file");
         assertRefused(files.proposeForTuga("write_file", Map.of("path", "drafts/new.md", "text", "Hi"), WRITES),
                 AgentFiles.Result.OUTSIDE_FOLDERS);
-        assertRefused(files.applyForTuga(new AgentFiles.Change("delete_file", "drafts/plan.md", null, true), WRITES),
-                AgentFiles.Result.OUTSIDE_FOLDERS);
+        assertRefused(files.applyForTuga(new AgentFiles.Change("delete_file", "drafts/plan.md", null, true, null), WRITES),
+                AgentFiles.Result.CHANGE_STALE);
         assertThat(objects.content).containsKey(key("drafts/plan.md")).doesNotContainKey(key("drafts/new.md"));
     }
 
@@ -84,7 +90,9 @@ class StorageForTugaTest {
                 Map.of("path", "drafts/plan.md", "text", "The new plan."), WRITES);
         assertThat(proposal.result().error()).isFalse();
         assertThat(proposal.result().wrote()).isFalse();
-        assertThat(proposal.change()).isEqualTo(new AgentFiles.Change("write_file", "drafts/plan.md", "The new plan.", true));
+        assertThat(proposal.change()).extracting(AgentFiles.Change::tool, AgentFiles.Change::path, AgentFiles.Change::text,
+                AgentFiles.Change::replaces).containsExactly("write_file", "drafts/plan.md", "The new plan.", true);
+        assertThat(proposal.change().token()).isNotBlank();
         assertThat(new String(objects.content.get(key("drafts/plan.md")), StandardCharsets.UTF_8)).isEqualTo("The plan.");
         assertRefused(files.callForTuga("write_file", Map.of("path", "drafts/plan.md", "text", "x")),
                 AgentFiles.Result.NOT_ALLOWED);
@@ -103,7 +111,8 @@ class StorageForTugaTest {
 
         assertThat(files.proposeForTuga("delete_file", Map.of("path", "drafts/gone.md"), WRITES).change()).isNull();
         AgentFiles.Proposal proposal = files.proposeForTuga("delete_file", Map.of("path", "drafts/plan.md"), WRITES);
-        assertThat(proposal.change()).isEqualTo(new AgentFiles.Change("delete_file", "drafts/plan.md", null, true));
+        assertThat(proposal.change()).extracting(AgentFiles.Change::tool, AgentFiles.Change::path, AgentFiles.Change::text,
+                AgentFiles.Change::replaces).containsExactly("delete_file", "drafts/plan.md", null, true);
         assertThat(objects.content).containsKey(key("drafts/plan.md"));
 
         assertThat(files.applyForTuga(proposal.change(), WRITES).wrote()).isTrue();
@@ -122,16 +131,20 @@ class StorageForTugaTest {
 
         assertRefused(files.proposeForTuga("delete_file", Map.of("path", source + "/call.txt"), WRITES),
                 AgentFiles.Result.SOURCE_FOLDER);
-        assertRefused(files.applyForTuga(new AgentFiles.Change("delete_file", source + "/call.txt", null, true), WRITES),
-                AgentFiles.Result.SOURCE_FOLDER);
-        assertRefused(files.applyForTuga(new AgentFiles.Change("write_file", "contracts/x.md", "Hi", false), WRITES),
+        assertRefused(files.proposeForTuga("write_file", Map.of("path", "contracts/x.md", "text", "Hi"), WRITES),
                 AgentFiles.Result.OUTSIDE_FOLDERS);
-        assertRefused(files.applyForTuga(new AgentFiles.Change("write_file", "private/pay.md", "Hi", true), WRITES),
+        assertRefused(files.proposeForTuga("write_file", Map.of("path", "private/pay.md", "text", "Hi"), WRITES),
                 AgentFiles.Result.OUTSIDE_FOLDERS);
-        assertThat(files.applyForTuga(new AgentFiles.Change("write_file", ".conxist/memory.md", "Hi", false), WRITES)
-                .error()).isTrue();
-        assertThat(files.applyForTuga(new AgentFiles.Change("write_file", "drafts/../private/pay.md", "Hi", true), WRITES)
-                .error()).isTrue();
+        assertThat(files.proposeForTuga("write_file", Map.of("path", ".conxist/memory.md", "text", "Hi"), WRITES).change())
+                .isNull();
+        assertThat(files.proposeForTuga("write_file", Map.of("path", "drafts/../private/pay.md", "text", "Hi"), WRITES)
+                .change()).isNull();
+        // A press the browser makes up, or changes, is not one Tuga proposed.
+        for (AgentFiles.Change forged : List.of(
+                new AgentFiles.Change("delete_file", source + "/call.txt", null, true, null),
+                new AgentFiles.Change("write_file", "private/pay.md", "Hi", true, "bm90LWEtc2VhbA"))) {
+            assertRefused(files.applyForTuga(forged, WRITES), AgentFiles.Result.CHANGE_STALE);
+        }
         assertThat(objects.content).containsKey(key(source + "/call.txt")).doesNotContainKey(key(".conxist/memory.md"));
         assertThat(new String(objects.content.get(key("private/pay.md")), StandardCharsets.UTF_8)).isEqualTo("Salaries.");
     }
@@ -163,8 +176,69 @@ class StorageForTugaTest {
                 new AgentFiles.Writes(1024, 0)), AgentFiles.Result.WRITES_USED);
         assertRefused(files.proposeForTuga("write_file", Map.of("path", "drafts/a.md", "text", "x".repeat(11)),
                 new AgentFiles.Writes(10, 5)), AgentFiles.Result.FILE_TOO_LARGE);
-        assertRefused(files.applyForTuga(new AgentFiles.Change("write_file", "drafts/a.md", "x".repeat(11), false),
-                new AgentFiles.Writes(10, 1)), AgentFiles.Result.FILE_TOO_LARGE);
+        AgentFiles.Change fits = files.proposeForTuga("write_file", Map.of("path", "drafts/a.md", "text", "x".repeat(11)),
+                new AgentFiles.Writes(20, 1)).change();
+        assertRefused(files.applyForTuga(fits, new AgentFiles.Writes(10, 1)), AgentFiles.Result.FILE_TOO_LARGE);
+    }
+
+    @Test
+    void the_press_makes_only_the_change_tuga_proposed_as_shown_and_only_while_it_is_fresh() {
+        settings.tuga = List.of(StorageTool.WRITE_FILE, StorageTool.DELETE_FILE);
+        settings.tugaFolders.add("drafts/");
+        AgentFiles.Change shown = files.proposeForTuga("write_file", Map.of("path", "drafts/new.md", "text", "Hi"),
+                WRITES).change();
+
+        for (AgentFiles.Change altered : List.of(
+                new AgentFiles.Change("write_file", "drafts/new.md", "Something else", false, shown.token()),
+                new AgentFiles.Change("write_file", "drafts/plan.md", "Hi", true, shown.token()),
+                new AgentFiles.Change("delete_file", "drafts/new.md", null, false, shown.token()))) {
+            assertRefused(files.applyForTuga(altered, WRITES), AgentFiles.Result.CHANGE_STALE);
+        }
+
+        // A file appeared at that path since the card said "New file": nothing is overwritten.
+        objects.content.put(key("drafts/new.md"), "Someone's.".getBytes(StandardCharsets.UTF_8));
+        assertRefused(files.applyForTuga(shown, WRITES), AgentFiles.Result.CHANGE_STALE);
+        objects.content.remove(key("drafts/new.md"));
+
+        clock.now = clock.now.plus(Duration.ofHours(3));
+        assertRefused(files.applyForTuga(shown, WRITES), AgentFiles.Result.CHANGE_STALE);
+        assertThat(objects.content).doesNotContainKey(key("drafts/new.md"));
+    }
+
+    @Test
+    void tuga_never_writes_in_a_folder_conxist_reads_for_an_upload_source() {
+        settings.tuga = List.of(StorageTool.WRITE_FILE);
+        settings.tugaFolders.add("drafts/");
+        labels.reading.add("drafts/notes/");
+
+        assertRefused(files.proposeForTuga("write_file", Map.of("path", "drafts/notes/a.md", "text", "Hi"), WRITES),
+                AgentFiles.Result.SOURCE_FOLDER);
+        assertThat(files.proposeForTuga("write_file", Map.of("path", "drafts/a.md", "text", "Hi"), WRITES).change())
+                .isNotNull();
+
+        labels.reading.add("drafts/");
+        assertThat(files.offerToTuga()).isEmpty();
+        assertRefused(files.proposeForTuga("write_file", Map.of("path", "drafts/a.md", "text", "Hi"), WRITES),
+                AgentFiles.Result.SOURCE_FOLDER);
+    }
+
+    private static final class MovingClock extends Clock {
+        Instant now = NOW;
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
     }
 
     @Test
@@ -358,10 +432,14 @@ class StorageForTugaTest {
     /** Labels no file; names the sources in {@code sources}. */
     private static final class NoLabels implements StoredFileLabels {
         final List<UUID> sources = new ArrayList<>();
+        final List<String> reading = new ArrayList<>();
 
         @Override
         public Map<String, ReadingFolder> readingFolders(UUID workspaceId, Collection<String> folders) {
-            return Map.of();
+            Map<String, ReadingFolder> found = new HashMap<>();
+            folders.stream().filter(reading::contains)
+                    .forEach(folder -> found.put(folder, new ReadingFolder(folder, UUID.randomUUID(), "Notes", true)));
+            return found;
         }
 
         @Override

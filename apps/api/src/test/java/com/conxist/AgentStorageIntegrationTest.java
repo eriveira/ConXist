@@ -130,36 +130,53 @@ class AgentStorageIntegrationTest {
         tugaFolder(workspace, "drafts/", true).andExpect(status().isOk());
 
         // The person presses for a change Tuga proposed: only with the switch on, only in Tuga's folders.
-        tugaChange(workspace, "write_file", "drafts/plan.md", "The plan.")
+        AgentFiles.Writes writes = new AgentFiles.Writes(MB, 20);
+        // Off for Tuga: nothing to propose, and a press for a made-up change is refused.
+        assertThat(in(workspace, () -> files.proposeForTuga("write_file",
+                Map.of("path", "drafts/plan.md", "text", "The plan."), writes)).change()).isNull();
+        tugaChange(workspace, new AgentFiles.Change("write_file", "drafts/plan.md", "The plan.", false, "made-up"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("tuga.change-refused"));
         mvc.perform(put("/api/storage/agents/tuga-tools").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"tools\":[\"read_file\",\"write_file\"]}"))
                 .andExpect(status().isOk());
-        tugaChange(workspace, "write_file", "drafts/plan.md", "The plan.").andExpect(status().isOk())
+        AgentFiles.Change shown = in(workspace, () -> files.proposeForTuga("write_file",
+                Map.of("path", "drafts/plan.md", "text", "The plan."), writes)).change();
+        assertThat(shown).isNotNull();
+
+        tugaChange(workspace, new AgentFiles.Change("write_file", "drafts/plan.md", "Other text", false, shown.token()))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("tuga.change-stale"));
+        tugaChange(workspace, shown).andExpect(status().isOk())
                 .andExpect(jsonPath("$.path").value("drafts/plan.md"));
         mvc.perform(get("/api/storage/files/text").header(HEADER, workspace).param("path", "drafts/plan.md"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.text").value("The plan."));
-        tugaChange(workspace, "write_file", "contracts/x.md", "Hi")
-                .andExpect(status().isUnprocessableEntity())
-                .andExpect(jsonPath("$.code").value("tuga.change-refused"));
-        tugaChange(workspace, "delete_file", "drafts/plan.md", null)
-                .andExpect(status().isUnprocessableEntity());
-        tugaChange(workspace, "rename_file", "drafts/plan.md", null).andExpect(status().isBadRequest());
+        // Pressed twice: the file is there now, so the card's "new file" no longer holds.
+        tugaChange(workspace, shown).andExpect(jsonPath("$.code").value("tuga.change-stale"));
+        assertThat(in(workspace, () -> files.proposeForTuga("write_file",
+                Map.of("path", "contracts/x.md", "text", "Hi"), writes)).result().refused())
+                .isEqualTo(AgentFiles.Result.OUTSIDE_FOLDERS);
+        tugaChange(workspace, new AgentFiles.Change("rename_file", "drafts/plan.md", null, true, "x"))
+                .andExpect(status().isBadRequest());
 
+        AgentFiles.Change again = in(workspace, () -> files.proposeForTuga("write_file",
+                Map.of("path", "drafts/plan.md", "text", "Again."), writes)).change();
         tugaFolder(workspace, "drafts/", false).andExpect(status().isOk())
                 .andExpect(jsonPath("$.folders[?(@.path == 'drafts/')].tuga").value(false));
-        tugaChange(workspace, "write_file", "drafts/plan.md", "Again.")
-                .andExpect(jsonPath("$.code").value("tuga.change-refused"));
+        tugaChange(workspace, again).andExpect(jsonPath("$.code").value("tuga.change-refused"));
     }
 
-    private org.springframework.test.web.servlet.ResultActions tugaChange(String workspace, String tool, String path,
-            String text) throws Exception {
-        String body = tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(
-                text == null ? Map.of("tool", tool, "path", path) : Map.of("tool", tool, "path", path, "text", text));
+    private org.springframework.test.web.servlet.ResultActions tugaChange(String workspace, AgentFiles.Change change)
+            throws Exception {
+        Map<String, Object> body = new java.util.HashMap<>(Map.of("tool", change.tool(), "path", change.path(),
+                "replaces", change.replaces(), "token", change.token()));
+        if (change.text() != null) {
+            body.put("text", change.text());
+        }
         return mvc.perform(post("/api/tuga/changes").header(HEADER, workspace)
-                .contentType(MediaType.APPLICATION_JSON).content(body));
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(body)));
     }
 
     private org.springframework.test.web.servlet.ResultActions tugaFolder(String workspace, String path, boolean on)

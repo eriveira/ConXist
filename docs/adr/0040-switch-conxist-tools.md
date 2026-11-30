@@ -5,6 +5,8 @@
   accepted with the pull request)
 - Date: 2026-11-30
 - Deciders: owner, Claude
+- Changed by: ADR 0041 (Tuga may propose writes and deletes in folders a person picks, made only on the person's
+  press; point 3)
 - Builds on: ADR 0022 (tools that change things ask first), ADR 0028 (Tuga only reads), ADR 0037 (storage for agents),
   ADR 0038 (Settings › ConXist tools)
 
@@ -22,8 +24,7 @@ A workspace could not keep a tool away from its agents, nor choose what Tuga rea
    file stay as the workspace set them for agents; Write a file and Delete a file stay off until a person allows them.
    Tuga's storage tools are new and start off.
 3. **Tuga only reads** (ADR 0028): Write a file and Delete a file have no Tuga switch, and the API refuses them for
-   Tuga (`storage.tuga-reads-only`). (Changed by ADR 0041: Tuga may propose writes and deletes in folders a person
-   picks, made only when the person presses.) Tuga reads the whole of the workspace's own folder, as the person sees it in Sources › In your storage, except
+   Tuga (`storage.tuga-reads-only`). Tuga reads the whole of the workspace's own folder, as the person sees it in Sources › In your storage, except
    ConXist's own `.conxist/`, whatever folders agents may reach, and is never given writes. (Changed after the owner
    tried it on 2026-11-30: with no agent folders set, Tuga saw nothing of the bucket.)
 4. **What an agent uses stays on for agents.** Turning a tool off for agents is refused while any agent, archived ones

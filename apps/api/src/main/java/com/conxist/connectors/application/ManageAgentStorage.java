@@ -123,7 +123,8 @@ public final class ManageAgentStorage {
         String path = StoragePath.folder(rawPath);
         UUID workspaceId = workspace.id();
         requireStorage(workspaceId);
-        if (on && (path.isEmpty() || StoragePath.reserved(path) || allowed.isSourceFolder(workspaceId, path))) {
+        if (on && (path.isEmpty() || StoragePath.reserved(path) || allowed.isSourceFolder(workspaceId, path)
+                || allowed.inReadingFolder(workspaceId, path))) {
             throw new InvalidStorage("tuga-folder", "Tuga writes only in a folder agents may write to, never a source's.");
         }
         if (!settings.setTugaWritable(workspaceId, path, on) && on) {
