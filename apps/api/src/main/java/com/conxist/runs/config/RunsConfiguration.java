@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.List;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.capture.MeetingLibrary;
+import com.conxist.agents.ConxistTools;
 import com.conxist.connectors.AgentFiles;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.platform.CurrentWorkspace;
@@ -58,8 +59,9 @@ class RunsConfiguration {
     }
 
     @Bean
-    RunTools runTools(SourceCatalog sources, MeetingLibrary library, McpToolbox mcp, AgentFiles files) {
-        return new RunTools(sources, library, mcp, files);
+    RunTools runTools(SourceCatalog sources, MeetingLibrary library, McpToolbox mcp, AgentFiles files,
+            ConxistTools conxistTools) {
+        return new RunTools(sources, library, mcp, files, conxistTools);
     }
 
     @Bean

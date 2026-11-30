@@ -1,4 +1,5 @@
-/* Settings › ConXist tools (ADR 0038): ConXist's own tools in groups, each with who uses it and its details. */
+/* Settings › ConXist tools (ADR 0038): ConXist's own tools in groups, each with its switches for agents and Tuga
+   (ADR 0040), who uses it and its details. */
 .cx-tools { margin: 0 0 18px; }
 .cx-tools > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .cx-tools-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin: 0 0 8px; }
@@ -8,8 +9,13 @@
 .cx-tool > small { color: var(--cx-fg-muted); font-size: 13.5px; }
 .cx-tool-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .cx-tool-h code { font-family: var(--cx-font-mono); font-size: 12.5px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }
-.cx-tool-state { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--cx-fg-muted); white-space: nowrap; }
-.cx-tool-state.on { color: var(--cx-ok-fg); }
+.cx-tool-switches { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.cx-tool-switches .switch { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.cx-tool-only { display: inline-flex; align-items: center; min-height: 32px; font-size: 13.5px; }
+.cx-tools-status { display: flex; justify-content: flex-end; min-height: 20px; margin: -6px 0 4px; }
+.cx-tool-lock { margin: 6px 0 0; }
+.cx-tool-lock .cx-tool-users { margin-top: 6px; }
+.cx-tool .tool-ask { margin-top: 6px; }
 .cx-tool-users { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
 .cx-tool-user {
   display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border: 1px solid var(--cx-border);
@@ -32,4 +38,4 @@
 }
 .cx-tools-empty b { color: var(--cx-fg); }
 @media (max-width: 520px) { .cx-tool-details dl { grid-template-columns: 1fr; } .cx-tool-details dd { margin-bottom: 6px; } }
-@media (max-width: 520px) { .cx-tool-state { margin-left: 0; } }
+@media (max-width: 520px) { .cx-tool-switches { margin-left: 0; width: 100%; } }

@@ -6,6 +6,7 @@
 - Date: 2026-11-30
 - Deciders: owner, Claude
 - Builds on: ADR 0010 (agents), ADR 0028 (Tuga), ADR 0032 (Connections), ADR 0037 (storage for agents)
+- Changed by: ADR 0040 (each tool gets a switch for agents and one for Tuga; point 3 no longer holds)
 
 ## Context
 

@@ -161,23 +161,28 @@ does not show it for now, owner decision 2026-11-17).
   shows ConXist's own storage (ADR 0039: `StoragePlaces`, `LocalObjectStore` on `conxist.capture.storage-root`, sealed
   per key like `LocalFileStore`, so old uploads show in their source's folder); agents' storage tools need a bucket.
 - Storage for agents (ADR 0037, owner 2026-11-29): four storage tools (`StorageTool`: List files and Read a file start
-  allowed, Write a file and Delete a file are ticked after a warning) set on the storage card's Agents page
-  (`#/settings/mcps/storage`, V35 `storage_agent_tools`), with the folders agents may reach (`storage_agent_folders`, a
+  allowed, Write a file and Delete a file are switched on after a warning) set in Settings › ConXist tools since ADR 0040
+  (V35 `storage_agent_tools`); the storage card's Agents page (`#/settings/mcps/storage`) keeps the folders agents may reach (`storage_agent_folders`, a
   source's folder read only, never `.conxist/`). Each agent picks its tools and read and write folders inside those
   (`AgentDefinition.storage`); every call is checked again (`StorageForAgents` through the port `AgentFiles`,
   `StorageReach`). Run limits add the largest file (1 to 25 MB) and files per run (0 to 100). Writes to the workspace's
   own bucket are not outside calls, so the copy guard does not check them; Try it shows refusals. What an agent uses
   can't be unticked, removed or disconnected.
-- ConXist tools (ADR 0038, owner 2026-11-30): Settings › ConXist tools (`#/settings/tools`) lists ConXist's own tools
-  in two groups, Meetings and documents (always available) and Your storage (state from the storage card, which keeps
-  their switches), each with the agents that use it (draft, live, archived; `ListToolUses`, `GET
-  /api/agents/tools/uses`) and Tuga, and a meeting tool's details. It changes nothing; an agent's ConXist tools link to it.
+- ConXist tools (ADR 0038, owner 2026-11-30; ADR 0040): Settings › ConXist tools (`#/settings/tools`) lists ConXist's own tools
+  in two groups, Meetings and documents and Your storage, each with the agents that use it (draft, live, archived;
+  `ListToolUses`, `GET /api/agents/tools/uses`) and Tuga, and a meeting tool's details. Each tool has an Agents switch and
+  a Tuga switch (V37 `conxist_tool_switches`, no row = on for both, `SwitchConxistTools`; `storage_tuga_tools`, none to
+  start; `GET /api/agents/tools/switches`, `PUT .../switches/{tool}`, `PUT /api/storage/agents/tuga-tools`). Tuga never
+  gets Write or Delete (`storage.tuga-reads-only`); a tool an agent uses stays on for agents (409
+  `conxist-tool.in-use`); allowing a storage tool that changes files asks first. An agent page offers only tools on for
+  agents; a draft with one that is off has the problem `conxist-tool-unavailable`. Tuga's run reads the root port
+  `ConxistTools.forTuga()` and `AgentFiles.offerToTuga`/`callForTuga` (read only, inside the agents' folders).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
   kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
 - Tuga (ADR 0028, owner 2026-11-28): ConXist's own assistant, a button in the corner of every page that opens a plain
-  chat. It reads with ConXist's own read tools and the allowed GET tools of the workspace's APIs (no MCP server tools
+  chat. It reads with ConXist's own read tools switched on for it (ADR 0040) and the allowed GET tools of the workspace's APIs (no MCP server tools
   yet), never one that changes things, and answers in plain text ending with "From:". Nothing is kept: the app sends the chat so far
   (up to 40 messages) to `POST /api/tuga/chat`. It runs through the same `runs/application/ToolLoop` as test runs
   (limits, copy guard, `report_request`). Settings › Tuga (V29 `tuga_settings`) picks its provider, model and effort

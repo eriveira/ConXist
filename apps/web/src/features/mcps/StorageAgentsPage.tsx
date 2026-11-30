@@ -2,24 +2,23 @@ import { type FormEvent, useCallback, useEffect, useId, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
-import type { McpTool } from '../../domain/mcps';
 import type { Source } from '../../domain/model';
 import {
-  type AgentStorageFolder, type AgentStorageSettings, folderPath, type StorageConnection, type StorageToolId,
+  type AgentStorageFolder, type AgentStorageSettings, folderPath, type StorageConnection,
 } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
 import { ErrorState, LoadingState, SavedStatus } from '../settings/SettingsParts';
-import { McpLogo, McpToolTable } from './McpParts';
+import { McpLogo } from './McpParts';
 
 type State =
   | { status: 'loading' } | { status: 'error' } | { status: 'none' }
   | { status: 'ready'; storage: StorageConnection; settings: AgentStorageSettings; sources: Source[] };
 
 /**
- * The workspace's storage in Settings › Connections (ADR 0037): the storage tools agents may use, and the folders they
- * may reach, the most any agent gets. Each agent picks its own folders inside these on its page. A source's folder can
+ * The workspace's storage in Settings › Connections (ADR 0037): the folders agents and Tuga may reach, the most any
+ * agent gets. Which storage tools they may use is set in Settings › ConXist tools (ADR 0040). Each agent picks its own folders inside these on its page. A source's folder can
  * only be read; ConXist's own folder is never offered. What an agent uses stays until it is taken off that agent.
  */
 export function StorageAgentsPage() {
@@ -69,20 +68,6 @@ export function StorageAgentsPage() {
     }
   }
 
-  const allowed = new Set<string>(settings.tools.filter((tool) => tool.allowed).map((tool) => tool.tool));
-  const tools: McpTool[] = settings.tools.map((tool) => ({
-    name: tool.tool, title: t(`storage.tool.${tool.tool}`), description: t(`storage.tool.${tool.tool}.about`),
-    readOnly: !tool.changesThings, allowed: tool.allowed,
-    usedBy: tool.usedBy.map((agentName) => ({ agentId: agentName, agentName, where: 'DRAFT', archived: false })),
-  }));
-  const toggle = (tool: McpTool) => {
-    const next = new Set(allowed);
-    if (next.has(tool.name)) next.delete(tool.name);
-    else next.add(tool.name);
-    void change(tool.name, () => api.setAgentStorageTools(settings.tools.map((each) => each.tool)
-      .filter((id): id is StorageToolId => next.has(id))));
-  };
-
   return (
     <section className="settings-card" aria-labelledby="storage-agents-title">
       {back}
@@ -91,18 +76,11 @@ export function StorageAgentsPage() {
         <h2 id="storage-agents-title">{storage.name}</h2>
       </div>
       <p className="lead mcp-address">{t('storage.agents.lead', { place: storage.place })}</p>
-      <div className="models-head">
-        <h3>{t('mcp.page.tools')}</h3>
-        <span className="muted">{t('mcp.page.toolsCount', { total: tools.length, count: allowed.size })}</span>
-        <SavedStatus saved={saved && !busy} />
-      </div>
+      <p className="note"><Icon name="info" size={14} />
+        <span>{t('storage.agents.toolsMoved')} <a href={settingsHref('tools')}>{t('storage.agents.toolsLink')}</a>.</span>
+      </p>
+      <div className="cx-tools-status"><SavedStatus saved={saved && !busy} /></div>
       {problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>}
-      <McpToolTable server={storage} tools={tools} allowed={allowed} busy={busy} onToggle={toggle}
-        words={{
-          changesNote: t('storage.tool.changesNote'),
-          warnBody: t('storage.warn.body'),
-          warnUndo: t('storage.warn.undo', { place: storage.place }),
-        }} />
       <StorageFolders folders={settings.folders} sources={sources} busy={busy}
         onSet={(path, writable) => change(`folder:${path}`, () => api.setAgentStorageFolder(path, writable))}
         onRemove={(path) => change(`folder:${path}`, () => api.removeAgentStorageFolder(path))} />

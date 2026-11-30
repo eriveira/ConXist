@@ -34,6 +34,11 @@ public final class PublishAgent {
                 throw new InvalidAgent(AgentBook.MCP_TOOL_UNAVAILABLE,
                         "An MCP tool this agent uses is no longer allowed. Remove it from Tools, then publish.");
             }
+            if (problems.contains(AgentBook.CONXIST_TOOL_UNAVAILABLE)) {
+                throw new InvalidAgent(AgentBook.CONXIST_TOOL_UNAVAILABLE, "A ConXist tool this agent uses, or one its"
+                        + " skills need, is switched off for agents. Switch it on in Settings, ConXist tools, or take it off,"
+                        + " then publish.");
+            }
             Agent.Published published = agent.publish(book.clock().instant());
             book.save(agent, published.agent());
             book.agents().addVersion(published.version());

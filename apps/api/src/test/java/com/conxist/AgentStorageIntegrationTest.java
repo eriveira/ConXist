@@ -88,6 +88,24 @@ class AgentStorageIntegrationTest {
     }
 
     @Test
+    void tuga_reads_storage_only_with_the_read_tools_a_person_turns_on() throws Exception {
+        String workspace = workspaceWithStorage("Tuga reads");
+        mvc.perform(get("/api/storage/agents").header(HEADER, workspace))
+                .andExpect(jsonPath("$.tools[1].tool").value("read_file"))
+                .andExpect(jsonPath("$.tools[1].tuga").value(false));
+        mvc.perform(put("/api/storage/agents/tuga-tools").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"tools\":[\"write_file\"]}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("storage.tuga-reads-only"));
+        mvc.perform(put("/api/storage/agents/tuga-tools").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"tools\":[\"list_files\",\"read_file\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tools[0].tuga").value(true))
+                .andExpect(jsonPath("$.tools[1].tuga").value(true))
+                .andExpect(jsonPath("$.tools[2].tuga").value(false));
+    }
+
+    @Test
     void an_agents_picks_must_be_allowed_and_what_agents_use_cannot_be_taken_away() throws Exception {
         String workspace = workspaceWithStorage("In use");
         folder(workspace, "agents/", true).andExpect(status().isOk());

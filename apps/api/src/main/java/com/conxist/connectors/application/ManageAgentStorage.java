@@ -48,8 +48,8 @@ public final class ManageAgentStorage {
         this.clock = clock;
     }
 
-    /** A storage tool, whether agents may use it, and the agents that use it. */
-    public record ToolView(String tool, boolean allowed, boolean changesThings, List<String> usedBy) {
+    /** A storage tool, whether agents may use it, the agents that use it, and whether Tuga reads with it. */
+    public record ToolView(String tool, boolean allowed, boolean changesThings, List<String> usedBy, boolean tuga) {
     }
 
     /** A folder agents may reach; {@code source} names the source whose folder it is in, else null. */
@@ -62,10 +62,12 @@ public final class ManageAgentStorage {
     public AgentStorageView view() {
         UUID workspaceId = workspace.id();
         List<StorageTool> allowedTools = allowed.allowedTools(workspaceId);
+        List<StorageTool> tugaTools = settings.tugaTools(workspaceId);
         List<AgentBriefs.StorageUse> uses = agents.storageUses();
         List<ToolView> tools = java.util.Arrays.stream(StorageTool.values())
                 .map(tool -> new ToolView(tool.id(), allowedTools.contains(tool), tool.changesThings(),
-                        names(uses.stream().filter(use -> use.tools().contains(tool.id())).toList())))
+                        names(uses.stream().filter(use -> use.tools().contains(tool.id())).toList()),
+                        tugaTools.contains(tool)))
                 .toList();
         List<AgentFolder> folders = settings.folders(workspaceId);
         Map<UUID, String> sources = labels.sourceNames(workspaceId,
@@ -91,6 +93,23 @@ public final class ManageAgentStorage {
             throw inUse("tool-in-use", "Agents use this tool", broken);
         }
         settings.saveTools(workspaceId, java.util.Arrays.stream(StorageTool.values()).filter(tools::contains).toList(),
+                clock.instant());
+        return view();
+    }
+
+    /** Sets the storage tools Tuga reads with (ADR 0040): only those that read, since Tuga never changes anything. */
+    public AgentStorageView setTugaTools(Collection<String> ids) {
+        List<StorageTool> tools = new ArrayList<>();
+        for (String id : new LinkedHashSet<>(ids)) {
+            StorageTool tool = StorageTool.of(id).orElseThrow(() -> new InvalidStorage("tool", "There is no storage tool " + id + "."));
+            if (tool.changesThings()) {
+                throw new InvalidStorage("tuga-reads-only", "Tuga only reads, so it can't use " + id + ".");
+            }
+            tools.add(tool);
+        }
+        UUID workspaceId = workspace.id();
+        requireStorage(workspaceId);
+        settings.saveTugaTools(workspaceId, java.util.Arrays.stream(StorageTool.values()).filter(tools::contains).toList(),
                 clock.instant());
         return view();
     }

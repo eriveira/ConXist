@@ -58,12 +58,39 @@ public final class StorageForAgents implements AgentFiles {
                 || !settings.allowedTools(workspaceId).contains(tool.get())) {
             return refused(Result.NOT_ALLOWED, "This tool is no longer allowed in this workspace.");
         }
+        return run(workspaceId, tool.get(), arguments, reach, writes);
+    }
+
+    @Override
+    public List<Tool> offerToTuga() {
+        UUID workspaceId = workspace.id();
+        if (connections.find(workspaceId).isEmpty()) {
+            return List.of();
+        }
+        return folders.tugaTools(workspaceId).stream().filter(tool -> !tool.changesThings())
+                .map(StorageForAgents::tool).toList();
+    }
+
+    /** Tuga reads where agents may read: every folder the workspace lets agents reach. It never writes. */
+    @Override
+    public Result callForTuga(String id, Map<String, Object> arguments) {
+        UUID workspaceId = workspace.id();
+        Optional<StorageTool> tool = StorageTool.of(id);
+        if (tool.isEmpty() || tool.get().changesThings() || connections.find(workspaceId).isEmpty()
+                || !folders.tugaTools(workspaceId).contains(tool.get())) {
+            return refused(Result.NOT_ALLOWED, "This tool is not allowed for Tuga in this workspace.");
+        }
+        List<String> reachable = folders.folders(workspaceId).stream().map(AgentFolder::path).toList();
+        return run(workspaceId, tool.get(), arguments, new Reach(reachable, List.of()), new Writes(0, 0));
+    }
+
+    private Result run(UUID workspaceId, StorageTool tool, Map<String, Object> arguments, Reach reach, Writes writes) {
         Map<String, Object> input = arguments == null ? Map.of() : arguments;
         List<AgentFolder> allowed = folders.folders(workspaceId);
         StorageReach can = new StorageReach(allowed, reach.read(), reach.write(),
                 settings.sourceFolders(workspaceId, allowed));
         try {
-            return switch (tool.get()) {
+            return switch (tool) {
                 case LIST_FILES -> list(can, text(input, "folder"), blankless(text(input, "cursor")));
                 case READ_FILE -> read(can, text(input, "path"));
                 case WRITE_FILE -> write(workspaceId, can, text(input, "path"), text(input, "text"), writes);

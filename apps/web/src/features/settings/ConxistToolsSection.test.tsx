@@ -1,16 +1,16 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
-import type { AgentToolInfo, AgentToolUse } from '../../domain/agents';
+import type { AgentToolUse, ConxistToolSwitch } from '../../domain/agents';
 import type { AgentStorageSettings } from '../../domain/storage';
 import { stubApi } from '../../testing';
 import { SettingsPage } from './SettingsPage';
 
 const WORKSPACE = { id: 'w1', name: 'Acme Product', description: '', sourceCount: 1, createdAt: '2026-11-18T12:00:00Z' };
-const TOOLS: AgentToolInfo[] = [
-  { id: 'LIST_SOURCES', toolName: 'conxist.list_sources', readOnly: true },
-  { id: 'LIST_MEETINGS', toolName: 'conxist.list_meetings', readOnly: true },
-  { id: 'GET_TRANSCRIPT', toolName: 'conxist.get_transcript', readOnly: true },
+const TOOLS: ConxistToolSwitch[] = [
+  { tool: 'LIST_SOURCES', toolName: 'conxist.list_sources', readOnly: true, agents: true, tuga: true },
+  { tool: 'LIST_MEETINGS', toolName: 'conxist.list_meetings', readOnly: true, agents: true, tuga: true },
+  { tool: 'GET_TRANSCRIPT', toolName: 'conxist.get_transcript', readOnly: true, agents: true, tuga: true },
 ];
 const USES: AgentToolUse[] = [
   { tool: 'GET_TRANSCRIPT', agentId: 'a1', agentName: 'Meeting notes', where: 'BOTH', archived: false },
@@ -22,10 +22,10 @@ const STORAGE = {
 };
 const STORAGE_TOOLS: AgentStorageSettings = {
   tools: [
-    { tool: 'list_files', allowed: true, changesThings: false, usedBy: ['Release planner'] },
-    { tool: 'read_file', allowed: true, changesThings: false, usedBy: [] },
-    { tool: 'write_file', allowed: true, changesThings: true, usedBy: [] },
-    { tool: 'delete_file', allowed: false, changesThings: true, usedBy: [] },
+    { tool: 'list_files', allowed: true, changesThings: false, usedBy: ['Release planner'], tuga: false },
+    { tool: 'read_file', allowed: true, changesThings: false, usedBy: [], tuga: false },
+    { tool: 'write_file', allowed: true, changesThings: true, usedBy: [], tuga: false },
+    { tool: 'delete_file', allowed: false, changesThings: true, usedBy: [], tuga: false },
   ],
   folders: [],
 };
@@ -43,7 +43,7 @@ describe('ConxistToolsSection', () => {
 
   it('lists ConXist’s own tools with who uses each, and the storage tools as the storage card sets them', async () => {
     stubApi({
-      'GET /api/agents/tools': () => ({ body: TOOLS }),
+      'GET /api/agents/tools/switches': () => ({ body: TOOLS }),
       'GET /api/agents/tools/uses': () => ({ body: USES }),
       'GET /api/storage': () => ({ body: STORAGE }),
       'GET /api/storage/agents': () => ({ body: STORAGE_TOOLS }),
@@ -54,7 +54,8 @@ describe('ConxistToolsSection', () => {
     expect(screen.getByRole('link', { name: 'ConXist tools' })).toHaveAttribute('aria-current', 'page');
     const transcript = within(meetings).getAllByRole('listitem')[2];
     expect(transcript).toHaveTextContent('Read a transcript');
-    expect(transcript).toHaveTextContent('Always available');
+    expect(within(transcript).getByRole('switch', { name: 'Agents may use Read a transcript' })).toBeChecked();
+    expect(within(transcript).getByRole('switch', { name: 'Tuga may use Read a transcript' })).toBeChecked();
     expect(within(transcript).getByRole('link', { name: 'Meeting notes' })).toHaveAttribute('href', '#/agents/a1');
     expect(within(transcript).getByRole('link', { name: 'Tuga' })).toHaveAttribute('href', '#/settings/tuga');
 
@@ -67,18 +68,83 @@ describe('ConxistToolsSection', () => {
 
     const storage = screen.getByRole('region', { name: 'Your storage · Cloudflare R2, acme-files/conxist/' });
     const rows = within(storage).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Agents may use');
+    expect(within(rows[0]).getByRole('switch', { name: 'Agents may use List files' })).toBeChecked();
+    expect(within(rows[0]).getByRole('switch', { name: 'Tuga may use List files' })).not.toBeChecked();
     expect(rows[0]).toHaveTextContent('Release planner');
-    expect(rows[3]).toHaveTextContent('Not allowed');
+    expect(within(rows[3]).getByRole('switch', { name: 'Agents may use Delete a file' })).not.toBeChecked();
+    expect(within(rows[3]).queryByRole('switch', { name: /^Tuga/ })).not.toBeInTheDocument();
+    expect(rows[3]).toHaveTextContent('Tuga only reads');
     expect(rows[3]).toHaveTextContent('Changes files');
     expect(within(storage).getByRole('link', { name: 'the storage card’s Agents page' }))
       .toHaveAttribute('href', '#/settings/mcps/storage');
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
+  it('keeps a tool an agent uses on for agents, naming the agents, and switches the others', async () => {
+    const calls = stubApi({
+      'GET /api/agents/tools/switches': () => ({ body: TOOLS }),
+      'GET /api/agents/tools/uses': () => ({ body: USES }),
+      'GET /api/storage': () => ({ status: 204, body: null }),
+      'PUT /api/agents/tools/switches/LIST_SOURCES': (init) => {
+        const { agents, tuga } = JSON.parse(String(init?.body)) as { agents: boolean; tuga: boolean };
+        return { body: TOOLS.map((tool) => (tool.tool === 'LIST_SOURCES' ? { ...tool, agents, tuga } : tool)) };
+      },
+    });
+    open();
+
+    const meetings = await screen.findByRole('region', { name: 'Meetings and documents' });
+    const [sources, , transcript] = within(meetings).getAllByRole('listitem');
+    await userEvent.click(within(transcript).getByRole('switch', { name: 'Agents may use Read a transcript' }));
+    expect(within(transcript).getByRole('status'))
+      .toHaveTextContent('Meeting notes and Weekly digest use this tool, so it stays on for agents.');
+    expect(within(within(transcript).getByRole('status')).getByRole('link', { name: 'Weekly digest' }))
+      .toHaveAttribute('href', '#/agents/a2');
+    expect(calls.some((call) => call.key.startsWith('PUT'))).toBe(false);
+
+    await userEvent.click(within(sources).getByRole('switch', { name: 'Tuga may use List sources' }));
+    expect(await within(sources).findByRole('switch', { name: 'Tuga may use List sources' })).not.toBeChecked();
+    expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/agents/tools/switches/LIST_SOURCES')?.init?.body)))
+      .toEqual({ agents: true, tuga: false });
+    expect(within(sources).queryByRole('link', { name: 'Tuga' })).not.toBeInTheDocument();
+  });
+
+  it('asks before agents may use a storage tool that changes files, and lets Tuga read storage', async () => {
+    const calls = stubApi({
+      'GET /api/agents/tools/switches': () => ({ body: TOOLS }),
+      'GET /api/agents/tools/uses': () => ({ body: [] }),
+      'GET /api/storage': () => ({ body: STORAGE }),
+      'GET /api/storage/agents': () => ({ body: STORAGE_TOOLS }),
+      'PUT /api/storage/agents/tools': (init) => {
+        const { tools } = JSON.parse(String(init?.body)) as { tools: string[] };
+        return { body: { ...STORAGE_TOOLS, tools: STORAGE_TOOLS.tools.map((tool) => ({ ...tool, allowed: tools.includes(tool.tool) })) } };
+      },
+      'PUT /api/storage/agents/tuga-tools': (init) => {
+        const { tools } = JSON.parse(String(init?.body)) as { tools: string[] };
+        return { body: { ...STORAGE_TOOLS, tools: STORAGE_TOOLS.tools.map((tool) => ({ ...tool, tuga: tools.includes(tool.tool) })) } };
+      },
+    });
+    open();
+
+    const storage = await screen.findByRole('region', { name: 'Your storage · Cloudflare R2, acme-files/conxist/' });
+    const rows = within(storage).getAllByRole('listitem');
+    await userEvent.click(within(rows[3]).getByRole('switch', { name: 'Agents may use Delete a file' }));
+    expect(within(rows[3]).getByRole('group', { name: 'Let agents use Delete a file?' })).toHaveFocus();
+    expect(calls.some((call) => call.key === 'PUT /api/storage/agents/tools')).toBe(false);
+    await userEvent.click(within(rows[3]).getByRole('button', { name: 'Allow this tool' }));
+    expect(await within(rows[3]).findByRole('switch', { name: 'Agents may use Delete a file' })).toBeChecked();
+    await waitFor(() => expect(within(rows[3]).getByRole('switch', { name: 'Agents may use Delete a file' })).toHaveFocus());
+    expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/tools')?.init?.body)))
+      .toEqual({ tools: ['list_files', 'read_file', 'write_file', 'delete_file'] });
+
+    await userEvent.click(within(rows[1]).getByRole('switch', { name: 'Tuga may use Read a file' }));
+    expect(await within(rows[1]).findByRole('switch', { name: 'Tuga may use Read a file' })).toBeChecked();
+    expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/tuga-tools')?.init?.body)))
+      .toEqual({ tools: ['read_file'] });
+  });
+
   it('offers to connect storage when the workspace has none', async () => {
     stubApi({
-      'GET /api/agents/tools': () => ({ body: TOOLS }),
+      'GET /api/agents/tools/switches': () => ({ body: TOOLS }),
       'GET /api/agents/tools/uses': () => ({ body: [] }),
       'GET /api/storage': () => ({ status: 204, body: null }),
     });
@@ -91,7 +157,7 @@ describe('ConxistToolsSection', () => {
 
   it('keeps the meeting tools when only the storage can’t be read', async () => {
     stubApi({
-      'GET /api/agents/tools': () => ({ body: TOOLS }),
+      'GET /api/agents/tools/switches': () => ({ body: TOOLS }),
       'GET /api/agents/tools/uses': () => ({ body: [] }),
       'GET /api/storage': () => ({ status: 500, body: {} }),
     });
@@ -103,7 +169,7 @@ describe('ConxistToolsSection', () => {
   });
 
   it('says when the tools can’t be read, and tries again', async () => {
-    stubApi({ 'GET /api/agents/tools': () => ({ status: 500, body: {} }) });
+    stubApi({ 'GET /api/agents/tools/switches': () => ({ status: 500, body: {} }) });
     open();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Retry');

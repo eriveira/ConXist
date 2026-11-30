@@ -103,6 +103,15 @@ export interface AgentToolUse {
   archived: boolean;
 }
 
+/** Whether agents may pick one of ConXist's own tools, and whether Tuga reads with it (ADR 0040). */
+export interface ConxistToolSwitch {
+  tool: string;
+  toolName: string;
+  readOnly: boolean;
+  agents: boolean;
+  tuga: boolean;
+}
+
 export const MAX_NAME_LENGTH = 60;
 export const MAX_PURPOSE_LENGTH = 200;
 export const MAX_INSTRUCTIONS_LENGTH = 8_000;

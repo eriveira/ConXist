@@ -11,6 +11,8 @@ import com.conxist.agents.application.CreateAgent;
 import com.conxist.agents.application.DeleteAgent;
 import com.conxist.agents.application.ListAgents;
 import com.conxist.agents.application.ListToolUses;
+import com.conxist.agents.application.SwitchConxistTools;
+import com.conxist.agents.domain.ToolSwitch;
 import com.conxist.agents.application.PublishAgent;
 import com.conxist.agents.application.ReadAgent;
 import com.conxist.agents.application.RestoreAgentVersion;
@@ -56,10 +58,11 @@ class AgentsController {
     private final ArchiveAgent archiveAgent;
     private final DeleteAgent deleteAgent;
     private final ListToolUses listToolUses;
+    private final SwitchConxistTools switches;
 
     AgentsController(CreateAgent createAgent, ListAgents listAgents, ReadAgent readAgent, SaveAgentDraft saveDraft,
             PublishAgent publishAgent, RestoreAgentVersion restoreVersion, ArchiveAgent archiveAgent,
-            DeleteAgent deleteAgent, ListToolUses listToolUses) {
+            DeleteAgent deleteAgent, ListToolUses listToolUses, SwitchConxistTools switches) {
         this.createAgent = createAgent;
         this.listAgents = listAgents;
         this.readAgent = readAgent;
@@ -69,6 +72,7 @@ class AgentsController {
         this.archiveAgent = archiveAgent;
         this.deleteAgent = deleteAgent;
         this.listToolUses = listToolUses;
+        this.switches = switches;
     }
 
     @GetMapping
@@ -88,6 +92,21 @@ class AgentsController {
     @GetMapping("/tools/uses")
     List<ListToolUses.ToolUse> toolUses() {
         return listToolUses.list();
+    }
+
+    /** Whether agents may pick each of ConXist's own tools, and whether Tuga reads with it (ADR 0040). */
+    @GetMapping("/tools/switches")
+    List<SwitchConxistTools.SwitchView> toolSwitches() {
+        return switches.view();
+    }
+
+    /** Sets one tool's switches; a tool an agent uses stays on for agents (409 conxist-tool.in-use). */
+    @PutMapping("/tools/switches/{tool}")
+    List<SwitchConxistTools.SwitchView> setToolSwitch(@PathVariable AgentTool tool, @Valid @RequestBody SwitchRequest request) {
+        return switches.set(tool, new ToolSwitch(request.agents(), request.tuga()));
+    }
+
+    record SwitchRequest(@NotNull Boolean agents, @NotNull Boolean tuga) {
     }
 
     @PostMapping

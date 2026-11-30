@@ -12,10 +12,10 @@ const STORAGE = {
 };
 const SETTINGS: AgentStorageSettings = {
   tools: [
-    { tool: 'list_files', allowed: true, changesThings: false, usedBy: [] },
-    { tool: 'read_file', allowed: true, changesThings: false, usedBy: ['Weekly digest'] },
-    { tool: 'write_file', allowed: false, changesThings: true, usedBy: [] },
-    { tool: 'delete_file', allowed: false, changesThings: true, usedBy: [] },
+    { tool: 'list_files', allowed: true, changesThings: false, usedBy: [], tuga: false },
+    { tool: 'read_file', allowed: true, changesThings: false, usedBy: ['Weekly digest'], tuga: false },
+    { tool: 'write_file', allowed: false, changesThings: true, usedBy: [], tuga: false },
+    { tool: 'delete_file', allowed: false, changesThings: true, usedBy: [], tuga: false },
   ],
   folders: [{ path: `${SOURCE}/`, writable: false, source: 'Q3 planning', usedBy: ['Weekly digest'] }],
 };
@@ -23,30 +23,18 @@ const SETTINGS: AgentStorageSettings = {
 describe('What agents may do in the workspace’s storage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('ticks a tool that changes files only after a warning, and keeps what agents use', async () => {
-    const calls = stubApi({
+  it('keeps the folders and points to Settings › ConXist tools for the tools', async () => {
+    stubApi({
       'GET /api/storage': () => ({ body: STORAGE }),
       'GET /api/storage/agents': () => ({ body: SETTINGS }),
       'GET /api/sources': () => ({ body: [] }),
-      'PUT /api/storage/agents/tools': (init) => {
-        const { tools } = JSON.parse(String(init?.body)) as { tools: string[] };
-        return { body: { ...SETTINGS, tools: SETTINGS.tools.map((tool) => ({ ...tool, allowed: tools.includes(tool.tool) })) } };
-      },
     });
     const { container } = render(<StorageAgentsPage />);
 
     expect(await screen.findByRole('heading', { name: 'Cloudflare R2' })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Allow read_file' })).toBeDisabled();
-    expect(screen.getByText('Used by Weekly digest. Turn it off in those agents first.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings › ConXist tools' })).toHaveAttribute('href', '#/settings/tools');
+    expect(screen.queryByRole('checkbox', { name: /^Allow / })).not.toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
-
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Allow write_file' }));
-    expect(screen.getByText(/ConXist can’t undo a change to acme-files\/conxist\//)).toBeInTheDocument();
-    expect(calls.some((call) => call.key === 'PUT /api/storage/agents/tools')).toBe(false);
-    await userEvent.click(screen.getByRole('button', { name: 'Allow this tool' }));
-    expect(await screen.findByRole('checkbox', { name: 'Allow write_file' })).toBeChecked();
-    expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/tools')?.init?.body)))
-      .toEqual({ tools: ['list_files', 'read_file', 'write_file'] });
   });
 
   it('lists the folders agents may reach, a source’s as read only, and adds one agents may write to', async () => {

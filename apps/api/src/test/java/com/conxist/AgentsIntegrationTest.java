@@ -126,6 +126,17 @@ class AgentsIntegrationTest {
                 .andExpect(jsonPath("$[0].where").value("DRAFT"))
                 .andExpect(jsonPath("$[0].archived").value(false));
         mvc.perform(get("/api/agents/tools/uses").header(HEADER, other)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(put("/api/agents/tools/switches/GET_TRANSCRIPT").header(HEADER, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"agents\":false,\"tuga\":true}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("conxist-tool.in-use"));
+        mvc.perform(put("/api/agents/tools/switches/LIST_SOURCES").header(HEADER, owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"agents\":false,\"tuga\":false}"))
+                .andExpect(jsonPath("$[0].tool").value("LIST_SOURCES"))
+                .andExpect(jsonPath("$[0].agents").value(false))
+                .andExpect(jsonPath("$[0].tuga").value(false));
+        mvc.perform(get("/api/agents/tools/switches").header(HEADER, other))
+                .andExpect(jsonPath("$[0].agents").value(true));
         mvc.perform(post("/api/agents/{id}/publish", id).header(HEADER, owner)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2}"))
                 .andExpect(jsonPath("$.publishedVersion").value(1));

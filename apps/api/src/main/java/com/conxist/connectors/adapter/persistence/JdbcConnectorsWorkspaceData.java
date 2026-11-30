@@ -27,5 +27,6 @@ class JdbcConnectorsWorkspaceData implements WorkspaceData {
         jdbc.sql("delete from storage_connections where workspace_id = :id").param("id", workspaceId).update();
         jdbc.sql("delete from storage_agent_tools where workspace_id = :id").param("id", workspaceId).update();
         jdbc.sql("delete from storage_agent_folders where workspace_id = :id").param("id", workspaceId).update();
+        jdbc.sql("delete from storage_tuga_tools where workspace_id = :id").param("id", workspaceId).update();
     }
 }
