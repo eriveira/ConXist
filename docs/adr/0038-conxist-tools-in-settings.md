@@ -19,8 +19,10 @@ the app listed them together, so the owner could not find what ConXist itself of
    and Tuga, in two groups: Meetings and documents (always available, they only read) and Your storage. The tools of
    connected servers and APIs stay in Connections, which the page links.
 2. **Each tool says who uses it.** Agents in their draft, live version or both, archived ones too
-   (`ListToolUses`, `GET /api/agents/tools/uses`), and Tuga for the meeting tools, each linked. A meeting tool's
-   Details show its name for the model, its inputs and that the run limits apply.
+   (`ListToolUses`, `GET /api/agents/tools/uses`), and Tuga for the meeting tools, each linked. A storage tool names the
+   agents that use it, as the storage card does (`GET /api/storage/agents` gives names only). A meeting tool's Details
+   show its name for the model, its inputs, what it reads and that the run limits apply; they open under the row
+   rather than in a side pane, so they read the same on a phone.
 3. **One place to change each thing.** The page changes nothing. The meeting tools have no workspace switch (each
    agent picks them); the storage tools show whether agents may use them and link to the storage card's Agents page,
    where their switches and folders stay. Without storage, the group offers Connect storage.

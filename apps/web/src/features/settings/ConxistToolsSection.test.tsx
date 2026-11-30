@@ -65,7 +65,7 @@ describe('ConxistToolsSection', () => {
     expect(transcript).toHaveTextContent('Weekly digest draft, archived');
     expect(transcript).toHaveTextContent('Meeting notes live version and draft');
 
-    const storage = screen.getByRole('region', { name: 'Your storage · acme-files/conxist/' });
+    const storage = screen.getByRole('region', { name: 'Your storage · Cloudflare R2, acme-files/conxist/' });
     const rows = within(storage).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Agents may use');
     expect(rows[0]).toHaveTextContent('Release planner');
@@ -87,6 +87,19 @@ describe('ConxistToolsSection', () => {
     const storage = await screen.findByRole('region', { name: 'Your storage' });
     expect(storage).toHaveTextContent('No storage connected');
     expect(within(storage).getByRole('link', { name: 'Connect storage' })).toHaveAttribute('href', '#/settings/mcps');
+  });
+
+  it('keeps the meeting tools when only the storage can’t be read', async () => {
+    stubApi({
+      'GET /api/agents/tools': () => ({ body: TOOLS }),
+      'GET /api/agents/tools/uses': () => ({ body: [] }),
+      'GET /api/storage': () => ({ status: 500, body: {} }),
+    });
+    open();
+
+    const storage = await screen.findByRole('region', { name: 'Your storage' });
+    expect(within(storage).getByRole('alert')).toHaveTextContent('We couldn’t read your storage’s tools.');
+    expect(screen.getByRole('region', { name: 'Meetings and documents' })).toHaveTextContent('Read a transcript');
   });
 
   it('says when the tools can’t be read, and tries again', async () => {

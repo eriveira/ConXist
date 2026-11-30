@@ -9,7 +9,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { agentHref, settingsHref, STORAGE_SETTINGS_HREF } from '../../navigation';
 import { ErrorState, LoadingState, SettingsCard } from './SettingsParts';
 
-type Storage = { connection: StorageConnection; tools: AgentStorageTool[] } | null;
+type Storage = { connection: StorageConnection; tools: AgentStorageTool[] } | null | 'error';
 type State =
   | { status: 'loading' } | { status: 'error' }
   | { status: 'ready'; tools: AgentToolInfo[]; uses: AgentToolUse[]; storage: Storage };
@@ -25,8 +25,7 @@ export function ConxistToolsSection() {
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     try {
-      const [tools, uses, connection] = await Promise.all([api.agentTools(), api.agentToolUses(), api.storage()]);
-      const storage = connection ? { connection, tools: (await api.agentStorage()).tools } : null;
+      const [tools, uses, storage] = await Promise.all([api.agentTools(), api.agentToolUses(), readStorage()]);
       setState({ status: 'ready', tools, uses, storage });
     } catch {
       setState({ status: 'error' });
@@ -42,7 +41,7 @@ export function ConxistToolsSection() {
       {state.status === 'ready' && (
         <>
           <MeetingTools tools={state.tools} uses={state.uses} />
-          <StorageTools storage={state.storage} />
+          <StorageTools storage={state.storage} onRetry={() => void load()} />
           <p className="note"><Icon name="info" size={14} />
             <span>{t('settings.tools.report')} <a href={settingsHref('guardrails')}>{t('settings.guardrails')}</a>.</span>
           </p>
@@ -50,6 +49,16 @@ export function ConxistToolsSection() {
       )}
     </SettingsCard>
   );
+}
+
+/** The storage half fails on its own, so the meeting tools still show. */
+async function readStorage(): Promise<Storage> {
+  try {
+    const connection = await api.storage();
+    return connection ? { connection, tools: (await api.agentStorage()).tools } : null;
+  } catch {
+    return 'error';
+  }
 }
 
 function MeetingTools({ tools, uses }: { tools: AgentToolInfo[]; uses: AgentToolUse[] }) {
@@ -80,7 +89,7 @@ function MeetingTool({ tool, uses }: { tool: AgentToolInfo; uses: AgentToolUse[]
     <li className="cx-tool">
       <div className="cx-tool-h">
         <b>{name}</b> <code>{shortName(tool.toolName)}</code>
-        <Kind readOnly={tool.readOnly} />
+        <Kind readOnly={tool.readOnly} changes={t('settings.tools.changesThings')} />
         <span className="cx-tool-state on">{t('settings.tools.always')}</span>
       </div>
       <small>{toolDescription(t, tool.id)}</small>
@@ -101,6 +110,7 @@ function MeetingTool({ tool, uses }: { tool: AgentToolInfo; uses: AgentToolUse[]
           <dt>{t('settings.tools.inputs')}</dt><dd>{t(`settings.tools.inputs.${tool.id}` as MessageKey)}</dd>
           <dt>{t('settings.tools.limits')}</dt>
           <dd>{t('settings.tools.limits.body')} <a href={settingsHref('general')}>{t('settings.general')}</a></dd>
+          <dt>{t('settings.tools.reads')}</dt><dd>{t('settings.tools.reads.body')}</dd>
           <dt>{t('settings.tools.usedBy')}</dt>
           <dd>
             <ul className="cx-tool-where">
@@ -117,9 +127,20 @@ function MeetingTool({ tool, uses }: { tool: AgentToolInfo; uses: AgentToolUse[]
   );
 }
 
-function StorageTools({ storage }: { storage: Storage }) {
+function StorageTools({ storage, onRetry }: { storage: Storage; onRetry: () => void }) {
   const t = useT();
   const heading = useId();
+  if (storage === 'error') {
+    return (
+      <section className="cx-tools" aria-labelledby={heading}>
+        <div className="cx-tools-h"><h3 id={heading}>{t('settings.tools.storage')}</h3></div>
+        <p className="alert error" role="alert">
+          <Icon name="alert" /> <span className="grow">{t('settings.tools.storage.error')}</span>
+          <button type="button" className="link" onClick={onRetry}>{t('settings.retry')}</button>
+        </p>
+      </section>
+    );
+  }
   if (!storage) {
     return (
       <section className="cx-tools" aria-labelledby={heading}>
@@ -135,7 +156,7 @@ function StorageTools({ storage }: { storage: Storage }) {
   return (
     <section className="cx-tools" aria-labelledby={heading}>
       <div className="cx-tools-h">
-        <h3 id={heading}>{t('settings.tools.storage.named', { place: storage.connection.place })}</h3>
+        <h3 id={heading}>{t('settings.tools.storage.named', { name: storage.connection.name, place: storage.connection.place })}</h3>
         <small>{t('settings.tools.storage.lead')} <a href={STORAGE_SETTINGS_HREF}>{t('settings.tools.storage.link')}</a>.</small>
       </div>
       <ul>
@@ -143,7 +164,7 @@ function StorageTools({ storage }: { storage: Storage }) {
           <li key={tool.tool} className="cx-tool">
             <div className="cx-tool-h">
               <b>{t(`storage.tool.${tool.tool}` as MessageKey)}</b> <code>{tool.tool}</code>
-              <Kind readOnly={!tool.changesThings} />
+              <Kind readOnly={!tool.changesThings} changes={t('settings.tools.changesFiles')} />
               <span className={tool.allowed ? 'cx-tool-state on' : 'cx-tool-state'}>
                 {t(tool.allowed ? 'settings.tools.allowed' : 'settings.tools.notAllowed')}
               </span>
@@ -154,7 +175,7 @@ function StorageTools({ storage }: { storage: Storage }) {
                 <>
                   <span className="muted">{t('settings.tools.usedBy')}</span>
                   {Array.from(new Set(tool.usedBy)).map((name) => (
-                    <span key={name} className="cx-tool-user">{name}</span>
+                    <span key={name} className="cx-tool-name">{name}</span>
                   ))}
                 </>
               )}
@@ -166,10 +187,9 @@ function StorageTools({ storage }: { storage: Storage }) {
   );
 }
 
-function Kind({ readOnly }: { readOnly: boolean }) {
+function Kind({ readOnly, changes }: { readOnly: boolean; changes: string }) {
   const t = useT();
-  return readOnly ? <Pill tone="live">{t('settings.tools.readsOnly')}</Pill>
-    : <Pill tone="preview">{t('settings.tools.changesFiles')}</Pill>;
+  return readOnly ? <Pill tone="live">{t('settings.tools.readsOnly')}</Pill> : <Pill tone="preview">{changes}</Pill>;
 }
 
 /** The name after the dot, as people see it in a run: {@code get_transcript}. */

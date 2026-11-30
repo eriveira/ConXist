@@ -392,36 +392,3 @@
 .r2-place-lead { margin: 0; }
 .r2-place { margin: 0; font-family: var(--cx-font-mono); font-size: 14px; background: var(--cx-bg-alt); border-radius: var(--cx-radius-md); padding: 10px 12px; overflow-wrap: anywhere; }
 
-/* Settings › ConXist tools (ADR 0038): ConXist's own tools in groups, each with who uses it and its details. */
-.cx-tools { margin: 0 0 18px; }
-.cx-tools > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.cx-tools-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin: 0 0 8px; }
-.cx-tools-h h3 { margin: 0; font-size: 15px; }
-.cx-tools-h small { color: var(--cx-fg-muted); font-size: 13px; }
-.cx-tool { display: grid; gap: 4px; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); padding: 12px 14px; min-width: 0; }
-.cx-tool > small { color: var(--cx-fg-muted); font-size: 13.5px; }
-.cx-tool-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.cx-tool-h code { font-family: var(--cx-font-mono); font-size: 12.5px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }
-.cx-tool-state { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--cx-fg-muted); white-space: nowrap; }
-.cx-tool-state.on { color: var(--cx-ok-fg); }
-.cx-tool-users { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
-.cx-tool-user {
-  display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; border: 1px solid var(--cx-border);
-  border-radius: var(--cx-radius-pill); font-weight: 600; text-decoration: none; color: var(--cx-fg);
-}
-.settings-card-h:has(#settings-tools) ~ .lead a, .cx-tools a, .cx-tool-details a, .settings-card .note a { color: var(--cx-accent-text); }
-.cx-tool-tuga { background: var(--cx-accent-soft); border-color: transparent; }
-.cx-tool-users .disclosure { margin-left: auto; gap: 4px; }
-.cx-tool-details { border-top: 1px solid var(--cx-border); margin-top: 6px; padding-top: 10px; }
-.cx-tool-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 13.5px; }
-.cx-tool-details dt { color: var(--cx-fg-muted); }
-.cx-tool-details dd { margin: 0; overflow-wrap: anywhere; }
-.cx-tool-details code { font-family: var(--cx-font-mono); font-size: 12.5px; }
-.cx-tool-where { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.cx-tool-where small { color: var(--cx-fg-muted); }
-.cx-tools-empty {
-  display: grid; justify-items: center; gap: 6px; text-align: center; padding: 20px 14px;
-  border: 1px dashed var(--cx-border); border-radius: var(--cx-radius-md); color: var(--cx-fg-muted);
-}
-.cx-tools-empty b { color: var(--cx-fg); }
-@media (max-width: 520px) { .cx-tool-details dl { grid-template-columns: 1fr; } .cx-tool-details dd { margin-bottom: 6px; } }

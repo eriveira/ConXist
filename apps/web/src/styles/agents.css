@@ -173,4 +173,4 @@
 .folder-picks .chip-x { border: 0; background: transparent; color: inherit; cursor: pointer; padding: 2px; border-radius: var(--cx-radius-pill); display: inline-flex; }
 .folder-add { display: flex; gap: 8px; flex-wrap: wrap; }
 .folder-add input { flex: 1 1 200px; min-width: 0; }
-.tool-fold-more { justify-self: start; font-size: 13px; font-weight: 600; }
+.tool-fold-more { justify-self: start; display: inline-flex; align-items: center; min-height: 24px; font-size: 13px; font-weight: 600; }

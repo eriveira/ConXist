@@ -320,8 +320,11 @@ class AgentsTest {
     void conxist_tool_uses_name_draft_live_and_archived_agents() {
         ListToolUses toolUses = new ListToolUses(book);
         AgentView created = ready("Notes");
-        AgentView live = publish.publish(created.id(), created.revision());
-        AgentDefinition d = live.draft();
+        AgentDefinition d = created.draft();
+        AgentView withMeetings = save.save(created.id(), created.revision(), new AgentDefinition(d.name(), d.purpose(),
+                d.instructions(), d.skills(), List.of(AgentTool.GET_TRANSCRIPT, AgentTool.LIST_MEETINGS), d.model(),
+                d.mcpTools()));
+        AgentView live = publish.publish(withMeetings.id(), withMeetings.revision());
         save.save(live.id(), live.revision(), new AgentDefinition(d.name(), d.purpose(), d.instructions(), d.skills(),
                 List.of(AgentTool.GET_TRANSCRIPT, AgentTool.LIST_SOURCES), d.model(), d.mcpTools()));
         AgentView other = ready("Digest");
@@ -334,9 +337,10 @@ class AgentsTest {
         assertThat(toolUses.list()).extracting(ListToolUses.ToolUse::tool, ListToolUses.ToolUse::agentName,
                 ListToolUses.ToolUse::where, ListToolUses.ToolUse::archived)
                 .containsExactlyInAnyOrder(
-                        tuple(AgentTool.GET_TRANSCRIPT, "Notes", "BOTH", false),
-                        tuple(AgentTool.LIST_SOURCES, "Notes", "DRAFT", false),
-                        tuple(AgentTool.LIST_MEETINGS, "Digest", "DRAFT", true));
+                        tuple(AgentTool.GET_TRANSCRIPT, "Notes", ListToolUses.Where.BOTH, false),
+                        tuple(AgentTool.LIST_SOURCES, "Notes", ListToolUses.Where.DRAFT, false),
+                        tuple(AgentTool.LIST_MEETINGS, "Notes", ListToolUses.Where.LIVE, false),
+                        tuple(AgentTool.LIST_MEETINGS, "Digest", ListToolUses.Where.DRAFT, true));
 
         workspace = new FixedWorkspace(UUID.randomUUID());
         assertThat(toolUses.list()).isEmpty();

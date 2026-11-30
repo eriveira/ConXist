@@ -21,11 +21,11 @@ public final class ListToolUses {
         this.book = book;
     }
 
-    /**
-     * @param tool  the tool's id, such as {@code GET_TRANSCRIPT}
-     * @param where DRAFT, LIVE or BOTH
-     */
-    public record ToolUse(AgentTool tool, UUID agentId, String agentName, String where, boolean archived) {
+    /** Whether the agent uses the tool in its draft, its live version or both. */
+    public enum Where { DRAFT, LIVE, BOTH }
+
+    /** @param tool the tool's id, such as {@code GET_TRANSCRIPT} */
+    public record ToolUse(AgentTool tool, UUID agentId, String agentName, Where where, boolean archived) {
     }
 
     public List<ToolUse> list() {
@@ -41,7 +41,7 @@ public final class ListToolUses {
                 boolean inDraft = agent.draft().tools().contains(tool);
                 boolean inLive = live.contains(tool);
                 uses.add(new ToolUse(tool, agent.id(), agent.draft().name(),
-                        inDraft && inLive ? "BOTH" : inDraft ? "DRAFT" : "LIVE",
+                        inDraft && inLive ? Where.BOTH : inDraft ? Where.DRAFT : Where.LIVE,
                         agent.status() == AgentStatus.ARCHIVED));
             }
         }
