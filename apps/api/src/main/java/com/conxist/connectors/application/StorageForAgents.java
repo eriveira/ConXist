@@ -23,6 +23,8 @@ import com.conxist.platform.RuleViolation;
 public final class StorageForAgents implements AgentFiles {
 
     static final String PREFIX = "storage_";
+    /** The workspace's own folder as a whole: every path inside it. */
+    private static final String WHOLE = "";
 
     private final AllowedAgentStorage settings;
     private final AgentStorageRepository folders;
@@ -71,7 +73,10 @@ public final class StorageForAgents implements AgentFiles {
                 .map(StorageForAgents::tool).toList();
     }
 
-    /** Tuga reads where agents may read: every folder the workspace lets agents reach. It never writes. */
+    /**
+     * Tuga reads the whole of the workspace's own folder, as the person in the chat sees it in Sources › In your
+     * storage, except ConXist's own; it never writes.
+     */
     @Override
     public Result callForTuga(String id, Map<String, Object> arguments) {
         UUID workspaceId = workspace.id();
@@ -80,15 +85,19 @@ public final class StorageForAgents implements AgentFiles {
                 || !folders.tugaTools(workspaceId).contains(tool.get())) {
             return refused(Result.NOT_ALLOWED, "This tool is not allowed for Tuga in this workspace.");
         }
-        List<String> reachable = folders.folders(workspaceId).stream().map(AgentFolder::path).toList();
-        return run(workspaceId, tool.get(), arguments, new Reach(reachable, List.of()), new Writes(0, 0));
+        StorageReach everything = new StorageReach(List.of(new AgentFolder(WHOLE, false)), List.of(WHOLE), List.of(),
+                List.of());
+        return run(tool.get(), arguments, everything, new Writes(0, 0), workspaceId);
     }
 
     private Result run(UUID workspaceId, StorageTool tool, Map<String, Object> arguments, Reach reach, Writes writes) {
-        Map<String, Object> input = arguments == null ? Map.of() : arguments;
         List<AgentFolder> allowed = folders.folders(workspaceId);
-        StorageReach can = new StorageReach(allowed, reach.read(), reach.write(),
-                settings.sourceFolders(workspaceId, allowed));
+        return run(tool, arguments, new StorageReach(allowed, reach.read(), reach.write(),
+                settings.sourceFolders(workspaceId, allowed)), writes, workspaceId);
+    }
+
+    private Result run(StorageTool tool, Map<String, Object> arguments, StorageReach can, Writes writes, UUID workspaceId) {
+        Map<String, Object> input = arguments == null ? Map.of() : arguments;
         try {
             return switch (tool) {
                 case LIST_FILES -> list(can, text(input, "folder"), blankless(text(input, "cursor")));
@@ -103,13 +112,15 @@ public final class StorageForAgents implements AgentFiles {
 
     private Result list(StorageReach can, String rawFolder, String cursor) {
         List<String> starts = can.starts();
-        if (rawFolder == null || rawFolder.isBlank()) {
-            return starts.isEmpty() ? refused(Result.OUTSIDE_FOLDERS, "This agent can't reach any folder of the workspace's storage.")
-                    : answer("Folders this agent may read:\n" + String.join("\n", starts));
+        if ((rawFolder == null || rawFolder.isBlank()) && starts.equals(List.of(WHOLE))) {
+            rawFolder = WHOLE;
+        } else if (rawFolder == null || rawFolder.isBlank()) {
+            return starts.isEmpty() ? refused(Result.OUTSIDE_FOLDERS, "No folder of the workspace's storage is open to this run.")
+                    : answer("Folders this run may read:\n" + String.join("\n", starts));
         }
         String folder = StoragePath.folder(rawFolder.strip());
         if (!can.canRead(folder)) {
-            return refused(Result.OUTSIDE_FOLDERS, "Outside this agent's folders. Nothing was listed. Folders it may read: "
+            return refused(Result.OUTSIDE_FOLDERS, "Outside the folders this run may read. Nothing was listed. Folders it may read: "
                     + (starts.isEmpty() ? "none" : String.join(", ", starts)) + ".");
         }
         BrowseStorage.FolderView view = storage.folder(folder, cursor);
@@ -130,7 +141,7 @@ public final class StorageForAgents implements AgentFiles {
     private Result read(StorageReach can, String rawPath) {
         String path = StoragePath.file(required(rawPath, "path"));
         if (!can.canRead(path)) {
-            return refused(Result.OUTSIDE_FOLDERS, "Outside this agent's folders. Nothing was read.");
+            return refused(Result.OUTSIDE_FOLDERS, "Outside the folders this run may read. Nothing was read.");
         }
         BrowseStorage.TextPreview preview = storage.text(path);
         return answer(preview.text() + (preview.cut() ? "\n[The file goes on; only its first 200 KB were read.]" : ""));

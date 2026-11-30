@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tuga's way into the workspace's storage (ADR 0040), the real gate: only the read tools a person switched on for
- * Tuga, only inside the folders agents may reach, never a write, and nothing once the storage is gone.
+ * Tuga, anywhere in the workspace's own folder but ConXist's own, never a write, and nothing once the storage is gone.
  */
 class StorageForTugaTest {
 
@@ -72,14 +72,17 @@ class StorageForTugaTest {
     }
 
     @Test
-    void tuga_reads_only_inside_the_folders_agents_may_reach_and_never_conxists_own() {
+    void tuga_reads_the_whole_workspace_folder_even_with_no_agent_folders_but_never_conxists_own() {
+        settings.folders.clear();
         settings.tuga = List.of(StorageTool.LIST_FILES, StorageTool.READ_FILE);
+        objects.content.put("conxist/" + WORKSPACE + "/.conxist/memory.md", "Kept.".getBytes(StandardCharsets.UTF_8));
 
-        assertRefused(files.callForTuga("read_file", Map.of("path", "private/pay.md")), AgentFiles.Result.OUTSIDE_FOLDERS);
-        assertRefused(files.callForTuga("list_files", Map.of("folder", "private/")), AgentFiles.Result.OUTSIDE_FOLDERS);
-        assertThat(files.callForTuga("read_file", Map.of("path", ".conxist/memory.md")).error()).isTrue();
-        assertThat(files.callForTuga("read_file", Map.of("path", "drafts/../private/pay.md")).text()).doesNotContain("Salaries");
-        assertThat(files.callForTuga("list_files", Map.of()).text()).contains("drafts/").doesNotContain("private/");
+        assertThat(files.callForTuga("list_files", Map.of()).text()).contains("folder drafts/", "folder private/")
+                .doesNotContain(".conxist");
+        assertThat(files.callForTuga("read_file", Map.of("path", "private/pay.md")).text()).isEqualTo("Salaries.");
+        assertRefused(files.callForTuga("read_file", Map.of("path", ".conxist/memory.md")), AgentFiles.Result.OUTSIDE_FOLDERS);
+        assertThat(files.callForTuga("read_file", Map.of("path", "drafts/../private/pay.md")).error()).isTrue();
+        assertThat(objects.content.get("conxist/" + WORKSPACE + "/.conxist/memory.md")).isNotNull();
     }
 
     @Test
