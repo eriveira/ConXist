@@ -50,7 +50,7 @@ describe('The workspace’s storage beside Sources', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'retro-ideas.md' }));
     const file = await screen.findByRole('region', { name: 'retro-ideas.md' });
-    expect(within(file).getAllByText('Only in the bucket').length).toBeGreaterThan(0);
+    expect(within(file).getAllByText('Only kept').length).toBeGreaterThan(0);
     expect(within(file).getByText('Not in any source. Agents don’t read it.')).toBeInTheDocument();
     // Plain text: markup in a file is shown as written, never rendered.
     expect(await within(file).findByText(/<b>Demo Friday<\/b>/)).toBeInTheDocument();
@@ -153,14 +153,14 @@ describe('The workspace’s storage beside Sources', () => {
     const ask = await screen.findByRole('dialog', { name: 'Let agents read contracts?' });
     expect(within(ask).getByText(/never an order/)).toBeInTheDocument();
     await userEvent.click(within(ask).getByRole('button', { name: 'Let agents read' }));
-    expect(await screen.findByText('Agents can read contracts. ConXist read 2 files. 1 it can’t read stays in the bucket as it is.')).toBeInTheDocument();
+    expect(await screen.findByText('Agents can read contracts. ConXist read 2 files. 1 it can’t read stays in your storage as it is.')).toBeInTheDocument();
     expect(await screen.findByRole('switch', { name: 'Agents can read contracts' })).toBeChecked();
 
     await userEvent.click(screen.getByRole('switch', { name: 'Agents can read contracts' }));
     const stop = await screen.findByRole('dialog', { name: 'Stop agents reading contracts?' });
     expect(within(stop).getByText(/including any corrections/)).toBeInTheDocument();
     await userEvent.click(within(stop).getByRole('button', { name: 'Stop reading' }));
-    expect(await screen.findByText('Agents no longer read contracts. Its files stay in the bucket.')).toBeInTheDocument();
+    expect(await screen.findByText('Agents no longer read contracts. Its files stay in your storage.')).toBeInTheDocument();
     const sent = calls.filter((call) => call.key === 'PUT /api/storage/reading').map((call) => JSON.parse(String(call.init?.body)));
     expect(sent).toEqual([{ folder: 'contracts/', on: true }, { folder: 'contracts/', on: false }]);
   });

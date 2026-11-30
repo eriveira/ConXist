@@ -214,9 +214,48 @@ class StorageExplorerIntegrationTest {
     }
 
     @Test
-    void says_there_is_no_storage_when_the_workspace_keeps_files_in_conxist() throws Exception {
-        mvc.perform(get("/api/storage/files")).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("storage.not-found"));
+    void without_a_bucket_the_workspace_browses_uploads_and_reads_folders_in_conxists_own_storage() throws Exception {
+        String sourceId = addSource("Kept here");
+        mvc.perform(multipart("/api/sources/{id}/files", sourceId)
+                .file(new MockMultipartFile("file", "plan.md", "text/markdown", "# Plan".getBytes(StandardCharsets.UTF_8))))
+                .andExpect(status().isCreated());
+        String folder = "contracts-" + UUID.randomUUID().toString().substring(0, 6) + "/";
+
+        mvc.perform(get("/api/storage/files")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.place").value("ConXist"))
+                .andExpect(jsonPath("$.folders[?(@.path == '" + sourceId + "/')].kind").value(org.hamcrest.Matchers.contains("SOURCE")));
+        mvc.perform(get("/api/storage/files").param("path", sourceId + "/"))
+                .andExpect(jsonPath("$.files.length()").value(1))
+                .andExpect(jsonPath("$.files[0].document.title").value("plan.md"));
+
+        mvc.perform(multipart("/api/storage/files").file(new MockMultipartFile("file", "terms.md", "text/markdown",
+                        "# Terms\nPay in 30 days.".getBytes(StandardCharsets.UTF_8))).param("folder", folder))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.path").value(folder + "terms.md"));
+        mvc.perform(get("/api/storage/files").param("path", folder))
+                .andExpect(jsonPath("$.files.length()").value(1))
+                .andExpect(jsonPath("$.files[0].size").value(23))
+                .andExpect(jsonPath("$.reading").value(false));
+        mvc.perform(get("/api/storage/files/text").param("path", folder + "terms.md"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.text").value("# Terms\nPay in 30 days."));
+        mvc.perform(get("/api/storage/files/download").param("path", folder + "terms.md"))
+                .andExpect(status().isOk()).andExpect(content().bytes("# Terms\nPay in 30 days.".getBytes(StandardCharsets.UTF_8)));
+
+        mvc.perform(put("/api/storage/reading").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"folder\":\"" + folder + "\",\"on\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.read").value(1));
+        mvc.perform(get("/api/storage/files").param("path", folder))
+                .andExpect(jsonPath("$.reading").value(true))
+                .andExpect(jsonPath("$.files[0].document").exists());
+
+        String other = JsonMapper.builder().build().readTree(mvc.perform(post("/api/workspaces")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Other " + UUID.randomUUID().toString().substring(0, 6) + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString()).get("id").asString();
+        mvc.perform(get("/api/storage/files").header("X-Workspace-Id", other).param("path", folder))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.files.length()").value(0));
+        mvc.perform(get("/api/storage/files/download").header("X-Workspace-Id", other).param("path", folder + "terms.md"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/storage/files").param("path", "../")).andExpect(status().isUnprocessableContent());
+        mvc.perform(get("/api/storage/files/download").param("path", "../" + other + "/x")).andExpect(status().isUnprocessableContent());
     }
 
     private void connect() throws Exception {

@@ -35,10 +35,12 @@ public final class ManageStorage implements WorkspaceStorage {
     private final CurrentWorkspace workspace;
     private final Clock clock;
     private final AgentBriefs agents;
+    private final StoragePlaces places;
 
     public ManageStorage(StorageRepository connections, ObjectStore objects, CurrentWorkspace workspace, Clock clock,
-            AgentBriefs agents) {
+            AgentBriefs agents, StoragePlaces places) {
         this.agents = agents;
+        this.places = places;
         this.connections = connections;
         this.objects = objects;
         this.workspace = workspace;
@@ -207,24 +209,18 @@ public final class ManageStorage implements WorkspaceStorage {
         if (StoragePath.reserved(folder)) {
             throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
         }
-        Optional<StorageConnection> found = connections.find(workspaceId);
-        if (found.isEmpty()) {
-            return Optional.empty();
-        }
-        StorageConnection connection = found.get();
-        ObjectStore.Bucket bucket = bucket(connection);
-        String prefix = connection.objectKey(workspaceId + "/" + folder);
+        StoragePlaces.Place place = places.of(workspaceId);
+        String prefix = place.key(folder);
         List<StoredFile> files = new ArrayList<>();
         String cursor = null;
         do {
-            ObjectStore.Listing listing = listing(bucket, prefix, cursor, workspaceId);
+            ObjectStore.Listing listing = listing(place, prefix, cursor);
             for (ObjectStore.Entry entry : listing.files()) {
                 String name = entry.key().startsWith(prefix) ? entry.key().substring(prefix.length()) : "";
                 if (name.isEmpty() || name.contains("/") || name.startsWith(StoragePath.CHECK_FILE_PREFIX)) {
                     continue;
                 }
-                files.add(new StoredFile(folder + name, WorkspaceStorage.reference(connection.id(),
-                        workspaceId + "/" + folder + name), entry.size()));
+                files.add(new StoredFile(folder + name, place.reference(folder + name), entry.size()));
                 if (files.size() > max) {
                     return Optional.of(List.copyOf(files));
                 }
@@ -240,20 +236,28 @@ public final class ManageStorage implements WorkspaceStorage {
         if (StoragePath.reserved(path)) {
             throw new InvalidStorage("reserved", "That place is kept for ConXist's memories and knowledge.");
         }
-        Optional<StorageConnection> found = connections.find(workspaceId);
-        if (found.isEmpty()) {
-            return Optional.empty();
-        }
-        StorageConnection connection = found.get();
-        String key = connection.objectKey(workspaceId + "/" + path);
-        return listing(bucket(connection), key, null, workspaceId).files().stream()
+        StoragePlaces.Place place = places.of(workspaceId);
+        String key = place.key(path);
+        return listing(place, key, null).files().stream()
                 .filter(entry -> entry.key().equals(key)).findFirst()
-                .map(entry -> new StoredFile(path, WorkspaceStorage.reference(connection.id(), workspaceId + "/" + path),
-                        entry.size()));
+                .map(entry -> new StoredFile(path, place.reference(path), entry.size()));
     }
 
+    /** A file in the workspace's bucket, by its reference, or one in ConXist's own storage (ADR 0039), by its path. */
     @Override
     public byte[] read(String reference) {
+        if (!WorkspaceStorage.holds(reference)) {
+            UUID workspaceId = ownWorkspace(reference).orElseThrow(() -> new InvalidStorage("no-file",
+                    "That file isn't in this workspace's storage."));
+            StoragePlaces.Place place = places.conxist(workspaceId);
+            try {
+                return place.store().get(place.bucket(), reference);
+            } catch (ObjectStore.Failure failure) {
+                log.info("Reading a file kept in ConXist failed: {}", failure.reason());
+                throw new InvalidStorage(failure.reason() == ObjectStore.Failure.Reason.NO_FILE ? "no-file" : "read-failed",
+                        failure.getMessage());
+            }
+        }
         Target target = target(reference).orElseThrow(() -> new InvalidStorage("r2-no-file",
                 "That file is in storage this workspace no longer has connected."));
         try {
@@ -265,11 +269,25 @@ public final class ManageStorage implements WorkspaceStorage {
         }
     }
 
-    private ObjectStore.Listing listing(ObjectStore.Bucket bucket, String prefix, String cursor, UUID workspaceId) {
+    /** The workspace a path in ConXist's own storage belongs to: its first part, when that is the current one. */
+    private Optional<UUID> ownWorkspace(String path) {
+        int slash = path == null ? -1 : path.indexOf('/');
+        if (slash < 0) {
+            return Optional.empty();
+        }
         try {
-            return objects.list(bucket, prefix, cursor, BrowseStorage.PAGE);
+            UUID workspaceId = UUID.fromString(path.substring(0, slash));
+            return workspaceId.equals(workspace.id()) ? Optional.of(workspaceId) : Optional.empty();
+        } catch (IllegalArgumentException notOurs) {
+            return Optional.empty();
+        }
+    }
+
+    private ObjectStore.Listing listing(StoragePlaces.Place place, String prefix, String cursor) {
+        try {
+            return place.store().list(place.bucket(), prefix, cursor, BrowseStorage.PAGE);
         } catch (ObjectStore.Failure failure) {
-            log.info("Listing storage for workspace {} failed: {}", workspaceId, failure.reason());
+            log.info("Listing storage {} for workspace {} failed: {}", place.name(), place.workspaceId(), failure.reason());
             if (failure.reason() == ObjectStore.Failure.Reason.DENIED) {
                 throw new InvalidStorage("r2-list-denied", "Cloudflare R2 didn't let ConXist list this folder. Give the API "
                         + "token Object Read & Write on the bucket, then Test connection in Settings › Connections.");

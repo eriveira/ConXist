@@ -281,23 +281,11 @@ describe('SourcePage', () => {
     expect(screen.queryByRole('button', { name: /Sync now/ })).not.toBeInTheDocument();
   });
 
-  it('adds files to an upload source from its own page, and lists them after', async () => {
-    let added = false;
-    const SPEC = { id: 'u1', sourceId: 's1', title: 'spec.md', mediaType: 'text/markdown', sizeBytes: 10, origin: 'UPLOAD',
-      textLength: 10, capturedAt: today.toISOString(), recordedAt: null, lengthSeconds: null, speakerCount: null, editedAt: null };
-    const calls = workspace({
-      'GET /api/sources/s1/documents': () => ({ body: added ? [SPEC] : [] }),
-      'POST /api/sources/s1/files': () => { added = true; return { status: 201, body: { id: 'u1' } }; },
-    });
+  it('sends files for an upload source to the storage, where they go up', async () => {
+    workspace({ 'GET /api/sources/s1/documents': () => ({ body: [] }) });
     render(<SourcePage sourceId="s1" />);
     expect(await screen.findByRole('heading', { name: 'No documents yet' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Add files' }));
-    await userEvent.upload(screen.getByTestId('file-input'), new File(['# Spec'], 'spec.md', { type: 'text/markdown' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Done' }));
-    expect(await screen.findByText('spec.md')).toBeInTheDocument();
-    expect(calls.some((call) => call.key === 'POST /api/sources')).toBe(false);
+    expect(screen.getByRole('link', { name: 'Add files in your storage' })).toHaveAttribute('href', '#/sources/storage');
   });
 
   it('says so when the source is gone', async () => {

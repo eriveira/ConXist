@@ -51,9 +51,9 @@ does not show it for now, owner decision 2026-11-17).
 - Capture has file upload and personal Plaud accounts (preview: "Sign in with Plaud" through Plaud's MCP
   OAuth sign-in, waiting on Plaud to confirm outside apps may use it; see
   `docs/adr/0005-plaud-sign-in.md`) in Sources (ADR 0035, back in the menu): what ConXist keeps a copy of, and the
-  connections that play Source, read live, each with its own view beside the list when ConXist has one. The upload
-  dialog says where files are kept: in the workspace's Cloudflare R2 bucket when it connected one (ADR 0033), else in
-  ConXist, encrypted, on its server; the text read from them stays in ConXist, encrypted. Connecting Plaud offers the Plaud accounts the workspace already connected in Settings ›
+  connections that play Source, read live, each with its own view beside the list when ConXist has one. Files go up
+  in Sources › In your storage (ADR 0039): the workspace's Cloudflare R2 bucket when it connected one (ADR 0033), else
+  ConXist's own storage, encrypted, on its server; the text read from folders agents can read stays in ConXist, encrypted. Connecting Plaud offers the Plaud accounts the workspace already connected in Settings ›
   Connections, with no second sign-in (ADR 0034; an account already kept opens its source), or a new sign-in; it lists the
   newest recordings to pick from (up to 500) and can follow new ones. Each source has its own page
   (`#/sources/{id}`): its meetings, each transcript, and an import history kept 90 days; a meeting can be deleted and is then not imported again (ADR 0006, ADR 0008), and corrected in ConXist (title, speaker names, lines) with the original kept to restore (ADR 0009). The Add menu lists only what can be
@@ -147,8 +147,8 @@ does not show it for now, owner decision 2026-11-17).
   connectors API `WorkspaceStorage`; key `r2:{connection}:{workspace}/{source}/{file}`); switching asks first and
   earlier files stay where they are; disconnecting sends new uploads back to ConXist. `mvn spring-boot:test-run` runs
   a fake R2 that checks signatures and logs its account, bucket and keys (one for every bucket, one for `acme-conxist` only).
-- Storage explorer (ADR 0036, owner 2026-11-29): Sources › In your storage (`#/sources/storage`, shown only with storage
-  connected; Open on the storage card too) lists the workspace's own folder in the bucket (`BrowseStorage`, 100 a page,
+- Storage explorer (ADR 0036, owner 2026-11-29): Sources › In your storage (`#/sources/storage`; Open on the storage
+  card too) lists the workspace's own folder in the bucket (`BrowseStorage`, 100 a page,
   `StoragePath` keeps every call inside `{folder}{workspace}/`), with a source's folder named after it and an upload's
   file linked to its document through the port `StoredFileLabels` (Capture answers it). A file shows the text ConXist
   read, or a text file's own first 200 KB, as plain text; any file downloads. Upload puts files into the folder open, as
@@ -156,8 +156,10 @@ does not show it for now, owner decision 2026-11-17).
   the explorer. Each folder below the top has an "Agents can read" switch (ADR 0038, owner 2026-11-30; V36
   `reading_folders`, one upload source per folder, `capture/application/ReadFolders`, `PUT /api/storage/reading` and
   `/reading/file`): on, ConXist reads its files (at most 100 at once) and new uploads there; off, files are only kept.
-  New folders start off; a file in a folder that is on has its own switch (off = keep-out). With storage connected,
-  Sources hides upload sources and Add has no Upload; existing upload sources became folders that are on.
+  New folders start off; a file in a folder that is on has its own switch (off = keep-out). Sources hides upload
+  sources and Add has no Upload; existing upload sources became folders that are on. Without a bucket, the same view
+  shows ConXist's own storage (ADR 0039: `StoragePlaces`, `LocalObjectStore` on `conxist.capture.storage-root`, sealed
+  per key like `LocalFileStore`, so old uploads show in their source's folder); agents' storage tools need a bucket.
 - Storage for agents (ADR 0037, owner 2026-11-29): four storage tools (`StorageTool`: List files and Read a file start
   allowed, Write a file and Delete a file are ticked after a warning) set on the storage card's Agents page
   (`#/settings/mcps/storage`, V35 `storage_agent_tools`), with the folders agents may reach (`storage_agent_folders`, a

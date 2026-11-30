@@ -19,6 +19,8 @@ public final class SecretBox {
     private static final int KEY_BYTES = 32;
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
+    /** How many bytes sealing adds to a value: the nonce and the tag. */
+    public static final int OVERHEAD = NONCE_BYTES + TAG_BITS / 8;
 
     private final SecretKey key;
     private final SecureRandom random = new SecureRandom();

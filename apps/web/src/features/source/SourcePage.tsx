@@ -5,9 +5,8 @@ import { Pill } from '../../components/Pill';
 import type { Source } from '../../domain/model';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { SOURCES_HREF } from '../../navigation';
+import { SOURCES_HREF, STORAGE_HREF } from '../../navigation';
 import { providerName } from '../add-source/providerText';
-import { UploadDialog } from '../add-source/UploadDialog';
 import { checkedText } from '../sources/SourceCard';
 import { useWorkspace } from '../sources/useWorkspace';
 import { HistoryTab } from './HistoryTab';
@@ -26,7 +25,6 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
   const [syncing, setSyncing] = useState(false);
   const [syncProblem, setSyncProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
-  const [adding, setAdding] = useState(false);
   const tabsId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const ready = state.status === 'ready';
@@ -110,9 +108,9 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
         </div>
         {source.provider === 'UPLOAD' && (
           <div className="sactions">
-            <button type="button" className="btn primary" onClick={() => setAdding(true)}>
-              <Icon name="upload" size={16} /> {t('node.addFiles')}
-            </button>
+            <a className="btn primary" href={STORAGE_HREF}>
+              <Icon name="upload" size={16} /> {t('source.addInStorage')}
+            </a>
           </div>
         )}
         {recorder && connection && (
@@ -129,10 +127,6 @@ export function SourcePage({ sourceId }: { sourceId: string }) {
           </div>
         )}
       </header>
-      {adding && (
-        <UploadDialog existing={source} onClose={() => setAdding(false)}
-          onCaptured={() => { setVersion((current) => current + 1); refresh(); }} />
-      )}
       {syncProblem && <p className="alert error" role="alert"><Icon name="alert" size={18} />{syncProblem}</p>}
       {paused && <p className="alert error" role="alert"><Icon name="alert" size={18} />{t(connection?.kind === 'ACCOUNT' ? 'node.signedOut' : 'node.accessLost')}</p>}
       <div className="tabs" role="tablist" aria-label={source.name}>

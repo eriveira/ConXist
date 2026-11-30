@@ -13,10 +13,9 @@ describe('translations', () => {
   });
 
   it('uses the singular wording for one item, in both languages', () => {
-    expect(translator('en')('upload.review.files', { count: 1 })).toBe('1 file');
-    expect(translator('en')('upload.review.files', { count: 2 })).toBe('2 files');
-    expect(translator('es')('upload.review.files', { count: 1 })).toBe('1 archivo');
-    expect(translator('en')('upload.result.lead', { done: 1, total: 1 })).toBe('1 of 1 file is waiting for review.');
+    expect(translator('en')('storage.reading.onDone', { name: 'contracts', count: 1 })).toBe('Agents can read contracts. ConXist read 1 file.');
+    expect(translator('en')('storage.reading.onDone', { name: 'contracts', count: 2 })).toBe('Agents can read contracts. ConXist read 2 files.');
+    expect(translator('es')('storage.reading.onDone', { name: 'contratos', count: 1 })).toBe('Los agentes pueden leer contratos. ConXist leyó 1 archivo.');
   });
 
   it('has a plural form for every singular one', () => {
