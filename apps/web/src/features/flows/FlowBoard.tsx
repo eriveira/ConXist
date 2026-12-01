@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import {
   type Box, type BoxKind, type FlowGraph, type Line, type StartOn, START_ONS, BOX_WIDTH, GRID, MAX_BOXES, addBox, boxOf,
@@ -52,6 +52,7 @@ export function FlowBoard({ graph, context, flagged, selection, onSelect, onChan
   const wrap = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const suppressClick = useRef(false);
+  const keysId = useId();
   const size = canvasSize(graph);
 
   const selectedBox = selection && 'box' in selection ? boxOf(graph, selection.box) : undefined;
@@ -252,7 +253,7 @@ export function FlowBoard({ graph, context, flagged, selection, onSelect, onChan
                 {box.kind !== 'START' && <span className={`port in ${target}`} aria-hidden="true" />}
                 <button type="button" className="fbox-head" aria-pressed={picked}
                   aria-label={t('flows.box.label', { kind: text.kind, title: text.title })}
-                  aria-describedby="flow-board-keys"
+                  aria-describedby={keysId}
                   onPointerDown={(event) => onHeadDown(event, box)} onPointerMove={onHeadMove}
                   onPointerUp={() => onHeadUp(box)} onPointerCancel={() => setDrag(null)}
                   onClick={() => onHeadClick(box)} onKeyDown={(event) => onHeadKey(event, box)}>
@@ -278,7 +279,7 @@ export function FlowBoard({ graph, context, flagged, selection, onSelect, onChan
           </div>
         )}
       </div>
-      <p id="flow-board-keys" className="board-hint">{t('flows.board.hint')}</p>
+      <p id={keysId} className="board-hint">{t('flows.board.hint')}</p>
     </div>
   );
 }

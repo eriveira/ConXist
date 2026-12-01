@@ -106,6 +106,20 @@ describe('FlowPage', () => {
     });
   });
 
+  it('leaves agent boxes to the API when the agents could not load, and says so', async () => {
+    const withAgent: FlowView = { ...EMPTY, draft: { boxes: [
+      { id: 'b1', kind: 'START', x: 40, y: 120, start: { on: 'BY_HAND', sourceId: null, folder: null, schedule: null, until: null }, agent: null, save: null },
+      { id: 'b2', kind: 'AGENT', x: 300, y: 120, start: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    ], lines: [{ from: 'b1', to: 'b2' }] } };
+    stubFlow(withAgent);
+    vi.stubGlobal('fetch', ((original) => async (path: string, init?: RequestInit) => (path === '/api/agents'
+      ? new Response('{}', { status: 500 }) : original(path, init)))(globalThis.fetch as typeof fetch));
+    render(<FlowPage flowId={FLOW_ID} />);
+
+    expect(await screen.findByText(/We couldn’t load your agents/)).toBeInTheDocument();
+    expect(screen.getByText('Ready')).toBeInTheDocument();
+  });
+
   it('says when the flow changed in another tab, and deletes it after asking', async () => {
     stubFlow(EMPTY, () => ({ status: 409, body: { code: 'flow.changed', detail: 'changed' } }));
     render(<FlowPage flowId={FLOW_ID} />);

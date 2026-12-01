@@ -77,7 +77,7 @@ does not show it for now, owner decision 2026-11-17).
   newer one is published.
 - Delete (ADR 0013, owner 2026-11-21): an agent or a skill is deleted for good with all its versions, after a check of what
   uses it. A skill any agent (archived too) follows in its draft or live version is not deleted; the dialog names
-  and links those agents. Nothing uses an agent yet; flows and schedules will plug
+  and links those agents. A flow that runs an agent now keeps it from being deleted (ADR 0043, through the root port `AgentUsers`); schedules will plug
   into the `AgentUses` port.
 - Test run (ADR 0012, step 3): a `runs` module and the Try it panel on an agent's page. It runs the saved draft once on
   pasted text, a text file (read in the browser, up to 150,000 characters) or a picked meeting (ADR 0022), with the agent's model (Claude or OpenAI, each called through Spring AI's chat

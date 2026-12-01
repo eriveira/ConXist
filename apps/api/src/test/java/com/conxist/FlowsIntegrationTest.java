@@ -77,6 +77,9 @@ class FlowsIntegrationTest {
         mvc.perform(get("/api/agents/{id}/uses", agent).header(HEADER, workspace))
                 .andExpect(jsonPath("$[0].kind").value("FLOW"))
                 .andExpect(jsonPath("$[0].name").value("Product meetings"));
+        mvc.perform(delete("/api/agents/{id}", agent).header(HEADER, workspace).param("revision", "1"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("agent.in-use"));
         mvc.perform(get("/api/flows").header(HEADER, workspace))
                 .andExpect(jsonPath("$[0].start").value("SCHEDULE"))
                 .andExpect(jsonPath("$[0].agents").value(1));

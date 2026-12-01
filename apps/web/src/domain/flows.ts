@@ -100,6 +100,7 @@ export interface FlowDraft {
 export const MAX_FLOW_NAME = 60;
 export const MAX_FLOW_DESCRIPTION = 500;
 export const MAX_BOXES = 60;
+export const MAX_LINES = 120;
 export const DEFAULT_FILE_NAME = '{date} {meeting}.md';
 export const MAX_FILE_NAME = 120;
 export const BOX_WIDTH = 200;
@@ -110,7 +111,8 @@ export const MAX_POSITION = 4000;
 /** One step of a box moved with the arrow keys, and the grid boxes snap to. */
 export const GRID = 20;
 
-export type Refusal = 'self' | 'into-start' | 'out-of-save' | 'start-to-save' | 'twice' | 'save-takes-one' | 'loop';
+export type Refusal = 'self' | 'into-start' | 'out-of-save' | 'start-to-save' | 'twice' | 'save-takes-one' | 'loop'
+  | 'too-many' | 'unknown-box';
 
 /** Why a line from `from` to `to` can't be drawn on this canvas, or null when it can. Mirrors the API. */
 export function refusal(graph: FlowGraph, from: Box, to: Box): Refusal | null {
@@ -121,6 +123,7 @@ export function refusal(graph: FlowGraph, from: Box, to: Box): Refusal | null {
   if (graph.lines.some((line) => line.from === from.id && line.to === to.id)) return 'twice';
   if (to.kind === 'SAVE' && graph.lines.some((line) => line.to === to.id)) return 'save-takes-one';
   if (reaches(graph, to.id, from.id)) return 'loop';
+  if (graph.lines.length >= MAX_LINES) return 'too-many';
   return null;
 }
 
@@ -141,7 +144,7 @@ function reaches(graph: FlowGraph, from: string, to: string): boolean {
 export function connect(graph: FlowGraph, fromId: string, toId: string): FlowGraph | Refusal {
   const from = boxOf(graph, fromId);
   const to = boxOf(graph, toId);
-  if (!from || !to) return 'self';
+  if (!from || !to) return 'unknown-box';
   const why = refusal(graph, from, to);
   return why ?? { ...graph, lines: [...graph.lines, { from: fromId, to: toId }] };
 }

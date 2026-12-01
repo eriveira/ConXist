@@ -11,9 +11,4 @@ import java.util.UUID;
 public interface AgentUses {
 
     List<AgentUse> of(UUID workspaceId, UUID agentId);
-
-    /** Nothing uses any agent. */
-    static AgentUses none() {
-        return (workspaceId, agentId) -> List.of();
-    }
 }

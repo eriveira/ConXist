@@ -96,6 +96,8 @@ export const flowEn = {
   'flows.line.twice': 'These two boxes are connected already.',
   'flows.line.save-takes-one': 'Save to a folder keeps one answer. Remove its line first.',
   'flows.line.loop': 'That line would go round in a loop.',
+  'flows.line.too-many': 'A flow holds up to 120 lines.',
+  'flows.line.unknown-box': 'That box is gone. Reload the flow.',
 
   'flows.problem.start-missing': 'Add a start.',
   'flows.problem.start-twice': 'A flow has one start. Remove {box}.',
@@ -154,6 +156,7 @@ export const flowEn = {
   'flow.checks.title_one': '1 thing to fix',
   'flow.checks.show': 'Show',
   'flow.panel': 'Settings',
+  'flow.agentsFailed': 'We couldn’t load your agents, so agent boxes aren’t checked here yet.',
   'flow.details': 'Flow',
   'flow.howTo': 'Pick a box or a line on the canvas to set it up.',
   'flow.delete': 'Delete flow',
@@ -283,6 +286,8 @@ export const flowEs: Record<keyof typeof flowEn, string> = {
   'flows.line.twice': 'Estas dos cajas ya están conectadas.',
   'flows.line.save-takes-one': 'Guardar en una carpeta guarda una respuesta. Quita primero su línea.',
   'flows.line.loop': 'Esa línea daría vueltas en círculo.',
+  'flows.line.too-many': 'Un flujo admite hasta 120 líneas.',
+  'flows.line.unknown-box': 'Esa caja ya no está. Recarga el flujo.',
 
   'flows.problem.start-missing': 'Añade un inicio.',
   'flows.problem.start-twice': 'Un flujo tiene un inicio. Quita {box}.',
@@ -341,6 +346,7 @@ export const flowEs: Record<keyof typeof flowEn, string> = {
   'flow.checks.title_one': '1 cosa por arreglar',
   'flow.checks.show': 'Mostrar',
   'flow.panel': 'Ajustes',
+  'flow.agentsFailed': 'No pudimos cargar tus agentes, así que aquí aún no se revisan las cajas de agente.',
   'flow.details': 'Flujo',
   'flow.howTo': 'Elige una caja o una línea del lienzo para configurarla.',
   'flow.delete': 'Eliminar flujo',

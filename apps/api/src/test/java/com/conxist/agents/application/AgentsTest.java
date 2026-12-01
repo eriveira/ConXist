@@ -247,6 +247,20 @@ class AgentsTest {
     }
 
     @Test
+    void other_modules_list_the_agents_by_name_with_their_newest_version_and_whether_archived() {
+        AgentView zeta = ready("zeta");
+        AgentView alphaDraft = ready("Alpha");
+        AgentView alpha = publish.publish(alphaDraft.id(), alphaDraft.revision());
+        AgentView beta = ready("beta");
+        archive.archive(beta.id(), beta.revision());
+
+        assertThat(new ListAgentCards(book).all()).containsExactly(
+                new com.conxist.agents.AgentCards.AgentCard(alpha.id(), "Alpha", 1, false),
+                new com.conxist.agents.AgentCards.AgentCard(beta.id(), "beta", 0, true),
+                new com.conxist.agents.AgentCards.AgentCard(zeta.id(), "zeta", 0, false));
+    }
+
+    @Test
     void archived_agents_stay_listed_and_can_come_back() {
         AgentView created = ready("Summarizer");
         AgentView archived = archive.archive(created.id(), created.revision());

@@ -34,7 +34,8 @@ const EDITOR = {
   same: sameDraft,
 };
 
-type Workspace = { status: 'loading' } | { status: 'ready'; context: FlowContext; folders: AgentStorageFolder[] | null };
+type Workspace = { status: 'loading' }
+  | { status: 'ready'; context: FlowContext; folders: AgentStorageFolder[] | null; agentsFailed: boolean };
 
 /**
  * One flow's canvas (ADR 0043): the blocks to drag in, the boxes and lines, and the settings of what is picked. The
@@ -51,19 +52,22 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const ids = { name: useId(), nameCount: useId(), description: useId(), descriptionCount: useId() };
   const sayTimer = useRef<number | undefined>(undefined);
 
-  useEffect(() => {
+  const loadWorkspace = useCallback(() => {
     let live = true;
-    // Each list loads on its own terms: without one, the canvas still draws and names what it can.
+    // Each list loads on its own terms: without one, the canvas still draws and names what it can. Without the agents
+    // their check is left to the API, and the page says so.
     Promise.all([
-      api.agents().catch(() => []),
+      api.agents().catch(() => null),
       api.sources().catch(() => []),
       api.storage().then((connection) => (connection ? api.agentStorage().then((settings) => settings.folders) : null))
         .catch(() => null),
     ]).then(([agents, sources, folders]) => {
-      if (live) setWorkspace({ status: 'ready', context: { agents, sources }, folders });
+      if (live) setWorkspace({ status: 'ready', context: { agents: agents ?? [], sources }, folders, agentsFailed: agents === null });
     });
     return () => { live = false; };
   }, []);
+
+  useEffect(() => loadWorkspace(), [loadWorkspace]);
 
   useEffect(() => () => window.clearTimeout(sayTimer.current), []);
 
@@ -75,7 +79,8 @@ export function FlowPage({ flowId }: { flowId: string }) {
 
   const context = workspace.status === 'ready' ? workspace.context : { agents: [], sources: [] };
   const graph = state.status === 'ready' ? state.draft.graph : null;
-  const problems = useMemo(() => (graph ? flowProblems(graph, workspace.status === 'ready' ? context.agents : null) : []),
+  const problems = useMemo(() => (graph
+    ? flowProblems(graph, workspace.status === 'ready' && !workspace.agentsFailed ? context.agents : null) : []),
     // context is rebuilt each render; its agents only change with the workspace.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph, workspace]);
@@ -127,6 +132,13 @@ export function FlowPage({ flowId }: { flowId: string }) {
         </div>
       </div>
       {blocked && save === 'waiting' && <p className="alert info"><Icon name="info" /> {t(blocked as MessageKey)}</p>}
+      {workspace.status === 'ready' && workspace.agentsFailed && (
+        <p className="alert info" role="alert"><Icon name="alert" /> {t('flow.agentsFailed')}
+          <button type="button" className="link" onClick={() => { setWorkspace({ status: 'loading' }); loadWorkspace(); }}>
+            {t('sources.retry')}
+          </button>
+        </p>
+      )}
       {problems.length > 0 && (
         <details className="alert info flow-checks">
           <summary><Icon name="info" /> {t('flow.checks.title', { count: problems.length })}</summary>

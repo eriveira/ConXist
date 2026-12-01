@@ -30,6 +30,9 @@ describe('flows', () => {
     expect(connect(drawn(['b2', 'b3']), 'b2', 'b3')).toBe('twice');
     expect(connect(drawn(['b2', 'b4']), 'b3', 'b4')).toBe('save-takes-one');
     expect(connect(drawn(['b2', 'b3']), 'b3', 'b2')).toBe('loop');
+    expect(connect(graph, 'b1', 'gone')).toBe('unknown-box');
+    const full: FlowGraph = { ...graph, lines: Array.from({ length: 120 }, (_, index) => ({ from: `x${index}`, to: `y${index}` })) };
+    expect(connect(full, 'b1', 'b2')).toBe('too-many');
   });
 
   it('lists what to fix, as the API does', () => {
