@@ -21,6 +21,7 @@ import type { Variable } from '../domain/variables';
 import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentToolUse, AgentVersion, ConxistToolSwitch } from '../domain/agents';
 import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
+import type { FlowDraft, FlowSummary, FlowView } from '../domain/flows';
 
 /** A request the API refused. `detail` is plain language written for the person using the app. */
 export class ApiError extends Error {
@@ -120,6 +121,7 @@ export interface NewAgent {
   name: string;
 }
 
+const flowPath = (flowId: string) => `/api/flows/${encodeURIComponent(flowId)}`;
 const agentPath = (agentId: string) => `/api/agents/${encodeURIComponent(agentId)}`;
 const skillPath = (skillId: string) => `/api/skills/${encodeURIComponent(skillId)}`;
 
@@ -327,6 +329,15 @@ export const api = {
   signInAgain: (sourceId: string, signInId: string) =>
     postJson<RecorderConnection>(`/api/sources/${sourceId}/plaud-account/sign-in`, { signInId }),
   plaudConnections: () => request<RecorderConnection[]>('/api/recorders/plaud/connections'),
+  /** The workspace's flows (ADR 0043). */
+  flows: () => request<FlowSummary[]>('/api/flows'),
+  createFlow: (name: string, description: string) => postJson<FlowView>('/api/flows', { name, description }),
+  flow: (flowId: string) => request<FlowView>(flowPath(flowId)),
+  /** Saves the name, what it does and the drawing, if the flow is still at `revision` (409 flow.changed). */
+  saveFlow: (flowId: string, revision: number, draft: FlowDraft) =>
+    putJson<FlowView>(flowPath(flowId), { revision, name: draft.name, description: draft.description, draft: draft.graph }),
+  deleteFlow: (flowId: string, revision: number) =>
+    request<void>(`${flowPath(flowId)}?revision=${revision}`, { method: 'DELETE' }),
   agents: () => request<AgentSummary[]>('/api/agents'),
   agentTools: () => request<AgentToolInfo[]>('/api/agents/tools'),
   agentToolUses: () => request<AgentToolUse[]>('/api/agents/tools/uses'),

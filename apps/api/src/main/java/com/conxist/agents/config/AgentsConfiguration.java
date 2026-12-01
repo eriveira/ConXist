@@ -1,6 +1,11 @@
 package com.conxist.agents.config;
 
 import java.time.Clock;
+import java.util.List;
+import com.conxist.agents.AgentCards;
+import com.conxist.agents.AgentUsers;
+import com.conxist.agents.application.AgentUse;
+import com.conxist.agents.application.ListAgentCards;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.agents.AgentMcpTools;
 import com.conxist.agents.AgentStorage;
@@ -136,10 +141,18 @@ class AgentsConfiguration {
         return new DeleteSkill(skills, agents);
     }
 
-    /** Nothing uses an agent until flows and schedules exist; they replace this bean with their uses. */
+    /** What uses an agent: each module that does (flows, ADR 0043) answers for its own uses. */
     @Bean
-    AgentUses agentUses() {
-        return AgentUses.none();
+    AgentUses agentUses(List<AgentUsers> users) {
+        return (workspaceId, agentId) -> users.stream()
+                .flatMap(user -> user.using(workspaceId, agentId).stream())
+                .map(use -> new AgentUse(use.kind(), use.id(), use.name(), "DRAFT", false))
+                .toList();
+    }
+
+    @Bean
+    AgentCards agentCards(AgentBook book) {
+        return new ListAgentCards(book);
     }
 
     @Bean

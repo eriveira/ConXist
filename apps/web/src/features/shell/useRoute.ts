@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react';
 
-export const PAGES = ['home', 'sources', 'agents', 'skills'] as const;
+export const PAGES = ['home', 'flows', 'sources', 'agents', 'skills'] as const;
 export type Page = (typeof PAGES)[number];
 /** The pages in the address: the menu's and Settings (opened from the workspace menu). */
 export const ROUTES = [...PAGES, 'settings'] as const;
 export type RoutePage = (typeof ROUTES)[number];
 
-/** The app opens on Agents (owner, 2026-11-27); Home stays empty until Flows (ADR 0035). */
+/** The app opens on Agents (owner, 2026-11-27); Home stays empty (ADR 0035), and flows have their own menu item (ADR 0043). */
 export const START_PAGE: Page = 'agents';
 
 export function pageOf(hash: string): RoutePage {
-  // #/sources/{id} is one source's page, under Sources; #/skills/{id} one skill's, under Skills.
+  // #/sources/{id} is one source's page, under Sources; #/skills/{id} one skill's, under Skills; #/flows/{id} one flow's.
   const name = hash.replace(/^#\/?/, '').split('/')[0];
   return ROUTES.find((page) => page === name) ?? START_PAGE;
 }

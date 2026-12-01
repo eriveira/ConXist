@@ -1,0 +1,186 @@
+package com.conxist.flows.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import com.conxist.agents.AgentCards.AgentCard;
+import com.conxist.flows.domain.AgentStep;
+import com.conxist.flows.domain.Box;
+import com.conxist.flows.domain.Flow;
+import com.conxist.flows.domain.FlowGraph;
+import com.conxist.flows.domain.FlowProblem;
+import com.conxist.flows.domain.Line;
+import com.conxist.flows.domain.SaveSettings;
+import com.conxist.flows.domain.StartOn;
+import com.conxist.flows.domain.StartSettings;
+import com.conxist.platform.Conflict;
+import com.conxist.platform.NotFound;
+import com.conxist.testing.FixedWorkspace;
+import com.conxist.testing.ImmediateUnitOfWork;
+import com.conxist.testing.TestClock;
+import org.junit.jupiter.api.Test;
+
+class FlowsTest {
+
+    private static final UUID SUMMARIZER = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+    private static final UUID ARCHIVED = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
+    private static final UUID DRAFT_ONLY = UUID.fromString("00000000-0000-0000-0000-0000000000a3");
+
+    private final InMemoryFlows repository = new InMemoryFlows();
+    private final TestClock.Moving clock = TestClock.moving();
+    private FixedWorkspace workspace = FixedWorkspace.standard();
+    private final List<AgentCard> cards = new ArrayList<>(List.of(
+            new AgentCard(SUMMARIZER, "Meeting summarizer", 3, false),
+            new AgentCard(ARCHIVED, "Old helper", 2, true),
+            new AgentCard(DRAFT_ONLY, "Spec writer", 0, false)));
+    private final FlowBook book = new FlowBook(repository, () -> workspace.id(), () -> List.copyOf(cards),
+            new ImmediateUnitOfWork(), clock);
+    private final CreateFlow create = new CreateFlow(book);
+    private final ListFlows list = new ListFlows(book);
+    private final ReadFlow read = new ReadFlow(book);
+    private final SaveFlow save = new SaveFlow(book);
+    private final DeleteFlow delete = new DeleteFlow(book);
+    private final FlowsUsingAgents users = new FlowsUsingAgents(repository);
+
+    @Test
+    void a_new_flow_opens_on_an_empty_canvas_that_needs_a_start() {
+        FlowView flow = create.create(" Product meetings ", "Turns meetings into requirements.");
+
+        assertThat(flow.name()).isEqualTo("Product meetings");
+        assertThat(flow.draft().boxes()).isEmpty();
+        assertThat(flow.revision()).isEqualTo(1);
+        assertThat(flow.problems()).extracting(FlowProblem::code).containsExactly("start-missing");
+        assertThatThrownBy(() -> create.create("product MEETINGS", null)).isInstanceOf(Conflict.class)
+                .hasFieldOrPropertyWithValue("code", "flow.name-taken");
+    }
+
+    @Test
+    void the_drawing_is_saved_with_the_revision_it_was_based_on() {
+        FlowView flow = create.create("Product meetings", null);
+        clock.advance(java.time.Duration.ofMinutes(1));
+
+        FlowView saved = save.save(flow.id(), 1, "Product meetings", "", drawing(SUMMARIZER, 3));
+
+        assertThat(saved.revision()).isEqualTo(2);
+        assertThat(saved.problems()).isEmpty();
+        assertThat(read.get(flow.id()).draft()).isEqualTo(drawing(SUMMARIZER, 3));
+        assertThat(save.save(flow.id(), 2, "Product meetings", "", drawing(SUMMARIZER, 3)).revision()).isEqualTo(2);
+        assertThatThrownBy(() -> save.save(flow.id(), 1, "Other", "", FlowGraph.EMPTY))
+                .isInstanceOf(Conflict.class).hasFieldOrPropertyWithValue("code", "flow.changed");
+    }
+
+    @Test
+    void an_agent_box_needs_an_agent_that_is_published_at_its_version_and_not_archived() {
+        FlowView flow = create.create("Checks", null);
+
+        for (AgentStep step : List.of(new AgentStep(SUMMARIZER, 4), new AgentStep(ARCHIVED, 1),
+                new AgentStep(DRAFT_ONLY, 1), new AgentStep(UUID.randomUUID(), 1))) {
+            FlowView saved = save.save(flow.id(), read.get(flow.id()).revision(), "Checks", "",
+                    drawing(step.agentId(), step.version()));
+            assertThat(saved.problems()).extracting(FlowProblem::code, FlowProblem::boxId)
+                    .containsExactly(tuple("agent-unavailable", "agent"));
+        }
+    }
+
+    @Test
+    void the_list_says_how_each_flow_starts_and_what_is_left_to_fix() {
+        FlowView first = create.create("First", null);
+        save.save(first.id(), 1, "First", "", drawing(SUMMARIZER, 3));
+        clock.advance(java.time.Duration.ofMinutes(1));
+        create.create("Second", null);
+
+        assertThat(list.list()).extracting(FlowSummary::name, FlowSummary::start, FlowSummary::agents,
+                FlowSummary::problems).containsExactly(
+                tuple("Second", null, 0, 1),
+                tuple("First", StartOn.MEETING_KEPT, 1, 0));
+    }
+
+    @Test
+    void a_flow_that_runs_an_agent_keeps_it_from_being_deleted_until_the_flow_goes() {
+        FlowView flow = create.create("Product meetings", null);
+        FlowView saved = save.save(flow.id(), 1, "Product meetings", "", drawing(SUMMARIZER, 3));
+
+        assertThat(users.using(workspace.id(), SUMMARIZER)).extracting(u -> u.kind(), u -> u.name())
+                .containsExactly(tuple("FLOW", "Product meetings"));
+        assertThat(users.using(workspace.id(), ARCHIVED)).isEmpty();
+
+        assertThatThrownBy(() -> delete.delete(flow.id(), 1)).isInstanceOf(Conflict.class);
+        delete.delete(flow.id(), saved.revision());
+
+        assertThat(users.using(workspace.id(), SUMMARIZER)).isEmpty();
+        assertThatThrownBy(() -> read.get(flow.id())).isInstanceOf(NotFound.class);
+    }
+
+    @Test
+    void each_workspace_sees_only_its_own_flows() {
+        FlowView flow = create.create("Product meetings", null);
+        workspace = new FixedWorkspace(UUID.randomUUID());
+
+        assertThat(list.list()).isEmpty();
+        assertThatThrownBy(() -> read.get(flow.id())).isInstanceOf(NotFound.class);
+        assertThat(create.create("Product meetings", null).name()).isEqualTo("Product meetings");
+    }
+
+    private static FlowGraph drawing(UUID agentId, int version) {
+        return new FlowGraph(List.of(
+                Box.start("start", 20, 100, StartSettings.of(StartOn.MEETING_KEPT)),
+                Box.agent("agent", 260, 100, new AgentStep(agentId, version)),
+                Box.save("save", 500, 100, new SaveSettings("requirements/", null, null))),
+                List.of(new Line("start", "agent"), new Line("agent", "save")));
+    }
+
+    private static final class InMemoryFlows implements FlowRepository {
+
+        private final Map<UUID, Flow> flows = new HashMap<>();
+
+        @Override
+        public boolean insertIfNameFree(Flow flow) {
+            if (nameTaken(flow.workspaceId(), flow.name(), flow.id())) {
+                return false;
+            }
+            flows.put(flow.id(), flow);
+            return true;
+        }
+
+        @Override
+        public boolean update(Flow flow, long expectedRevision) {
+            Flow now = flows.get(flow.id());
+            if (now == null || now.revision() != expectedRevision) {
+                return false;
+            }
+            flows.put(flow.id(), flow);
+            return true;
+        }
+
+        @Override
+        public Optional<Flow> find(UUID workspaceId, UUID flowId) {
+            return Optional.ofNullable(flows.get(flowId)).filter(flow -> flow.workspaceId().equals(workspaceId));
+        }
+
+        @Override
+        public List<Flow> findAll(UUID workspaceId) {
+            return flows.values().stream().filter(flow -> flow.workspaceId().equals(workspaceId))
+                    .sorted(Comparator.comparing(Flow::updatedAt).reversed()).toList();
+        }
+
+        @Override
+        public boolean nameTaken(UUID workspaceId, String name, UUID except) {
+            return flows.values().stream().anyMatch(flow -> flow.workspaceId().equals(workspaceId)
+                    && flow.name().equalsIgnoreCase(name) && !flow.id().equals(except));
+        }
+
+        @Override
+        public boolean delete(UUID workspaceId, UUID flowId, long expectedRevision) {
+            return find(workspaceId, flowId).filter(flow -> flow.revision() == expectedRevision)
+                    .map(flow -> flows.remove(flowId) != null).orElse(false);
+        }
+    }
+}

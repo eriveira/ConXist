@@ -8,6 +8,8 @@ import { SkillsPage } from './features/skills/SkillsPage';
 import type { Workspace } from './domain/workspaces';
 import { AppHeader } from './features/shell/AppHeader';
 import { THEMES, type Theme } from './features/shell/AccountMenu';
+import { FlowPage } from './features/flows/FlowPage';
+import { FlowsPage } from './features/flows/FlowsPage';
 import { HomePage } from './features/home/HomePage';
 import { SourcesPage } from './features/sources/SourcesPage';
 import { useRoute } from './features/shell/useRoute';
@@ -19,7 +21,7 @@ import { NewWorkspaceDialog } from './features/workspaces/NewWorkspaceDialog';
 import { useWorkspaces } from './features/workspaces/useWorkspaces';
 import { I18nProvider, translator } from './i18n/i18n';
 import { LANGUAGES, type Language } from './i18n/messages';
-import { type AgentsRoute, exploreHref, useAgentsRoute, useRoute as useSourceRoute } from './navigation';
+import { type AgentsRoute, exploreHref, useAgentsRoute, useFlowId, useRoute as useSourceRoute } from './navigation';
 import { readPreference, savePreference } from './preferences';
 
 export function App() {
@@ -57,6 +59,7 @@ function Workspaces(settings: SettingsProps) {
   const [page, go] = useRoute();
   const sourceRoute = useSourceRoute();
   const agentsRoute = useAgentsRoute();
+  const flowId = useFlowId();
   // A source's view had its address under Home (ADR 0032); it opens in Sources now, with Sources marked in the menu.
   const oldView = page === 'home' && sourceRoute.page === 'explore' ? sourceRoute.serverId : null;
   useEffect(() => { if (oldView) window.location.replace(exploreHref(oldView)); }, [oldView]);
@@ -94,8 +97,9 @@ function Workspaces(settings: SettingsProps) {
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
       {/* A new key on switching remounts the page, so nothing from the previous workspace stays on screen. */}
       <main className="stage" key={state.current.id}>
-        {/* Home stays empty until Flows (ADR 0035). */}
+        {/* Home stays empty (ADR 0035); flows have their own menu item (ADR 0043). */}
         {page === 'home' && !oldView && <HomePage />}
+        {page === 'flows' && (flowId ? <FlowPage key={flowId} flowId={flowId} /> : <FlowsPage />)}
         {page === 'sources' && (sourceRoute.page === 'source'
           ? <SourcePage key={sourceRoute.sourceId} sourceId={sourceRoute.sourceId} />
           : <SourcesPage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null}

@@ -5,10 +5,10 @@ import type { MessageKey } from '../../i18n/messages';
 import { hrefOf, PAGES, type Page, type RoutePage } from './useRoute';
 
 const ICONS: Record<Page, IconName> = {
-  home: 'home', sources: 'sources', agents: 'agents', skills: 'skill',
+  home: 'home', flows: 'flow', sources: 'sources', agents: 'agents', skills: 'skill',
 };
 
-/** Home, Sources, Agents, Skills. The current page is underlined; a source's page and view are under Sources. */
+/** Home, Flows, Sources, Agents, Skills. The current page is underlined; a source's page and view are under Sources. */
 export function MainNav({ page }: { page: RoutePage }) {
   const t = useT();
   const navRef = useRef<HTMLElement>(null);
