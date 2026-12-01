@@ -98,11 +98,12 @@ class FlowGraphTest {
     @Test
     void folders_and_file_names_stay_inside_the_workspace_storage() {
         assertThat(new SaveSettings("requirements", "{date}.md", null).folder()).isEqualTo("requirements/");
-        for (String folder : List.of("../secrets/", "/abs/", "a/../b/", ".conxist/", "a//b/", "a\\b/")) {
+        for (String folder : List.of("../secrets/", "/abs/", "a/../b/", ".conxist/", ".ConXist/x/", "a//b/", "a\\b/", "./a/",
+                "re\u200Bquirements/", "a\u202Eb/", "a\u0085b/", "x".repeat(256) + "/")) {
             assertThatThrownBy(() -> new SaveSettings(folder, null, null))
                     .hasFieldOrPropertyWithValue("code", "flow.folder-invalid");
         }
-        for (String name : List.of("a/b.md", ".hidden", "x".repeat(121))) {
+        for (String name : List.of("a/b.md", ".hidden", "x".repeat(121), "report\u202Egpj.md", "a\u200Bb.md", "a\\b.md")) {
             assertThatThrownBy(() -> new SaveSettings("notes/", name, null))
                     .hasFieldOrPropertyWithValue("code", "flow.file-name-invalid");
         }

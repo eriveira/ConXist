@@ -72,6 +72,7 @@ describe('flows', () => {
     expect(fileNameProblem('{date} notes.md')).toBeNull();
     expect(fileNameProblem('a/b.md')).toBe('invalid');
     expect(fileNameProblem('.hidden')).toBe('invalid');
+    expect(fileNameProblem('report\u202Egpj.md')).toBe('invalid');
     expect(fileNameProblem('x'.repeat(121))).toBe('too-long');
     const badSave = addBox(graph, newBox('b8', 'SAVE', 0, 0, { save: { folder: 'out/', fileName: 'a\\b', ifTaken: 'KEEP_BOTH' } }));
     expect(draftBlockedBy({ ...draft, graph: badSave })).toBe('flows.fileName.fix');

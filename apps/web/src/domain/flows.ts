@@ -298,7 +298,7 @@ export function fileNameProblem(fileName: string): 'required' | 'too-long' | 'in
   const name = fileName.trim();
   if (!name) return 'required';
   if (name.length > MAX_FILE_NAME) return 'too-long';
-  if (/[/\\]/.test(name) || name.startsWith('.') || /\p{Cc}/u.test(name)) return 'invalid';
+  if (/[/\\]/.test(name) || name.startsWith('.') || /[\p{Cc}\p{Cf}]/u.test(name)) return 'invalid';
   return null;
 }
 

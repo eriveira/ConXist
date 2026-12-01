@@ -83,8 +83,19 @@ class FlowsIntegrationTest {
         mvc.perform(get("/api/flows").header(HEADER, workspace))
                 .andExpect(jsonPath("$[0].start").value("SCHEDULE"))
                 .andExpect(jsonPath("$[0].agents").value(1));
-        mvc.perform(get("/api/flows/{id}", flow).header(HEADER, workspace("Other")))
+        String other = workspace("Other");
+        mvc.perform(get("/api/flows/{id}", flow).header(HEADER, other))
                 .andExpect(status().isNotFound());
+        mvc.perform(put("/api/flows/{id}", flow).header(HEADER, other).contentType(MediaType.APPLICATION_JSON)
+                        .content(save(2, agent, "")))
+                .andExpect(status().isNotFound());
+        mvc.perform(delete("/api/flows/{id}", flow).header(HEADER, other).param("revision", "2"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/flows").header(HEADER, other))
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/flows/{id}", flow).header(HEADER, workspace))
+                .andExpect(jsonPath("$.revision").value(2))
+                .andExpect(jsonPath("$.name").value("Product meetings"));
 
         mvc.perform(delete("/api/flows/{id}", flow).header(HEADER, workspace).param("revision", "2"))
                 .andExpect(status().isNoContent());

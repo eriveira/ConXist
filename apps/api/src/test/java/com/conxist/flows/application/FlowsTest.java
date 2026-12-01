@@ -82,6 +82,7 @@ class FlowsTest {
         FlowView flow = create.create("Checks", null);
 
         for (AgentStep step : List.of(new AgentStep(SUMMARIZER, 4), new AgentStep(ARCHIVED, 1),
+                // An id this workspace has no agent for, such as another workspace's agent, is never resolved.
                 new AgentStep(DRAFT_ONLY, 1), new AgentStep(UUID.randomUUID(), 1))) {
             FlowView saved = save.save(flow.id(), read.get(flow.id()).revision(), "Checks", "",
                     drawing(step.agentId(), step.version()));
