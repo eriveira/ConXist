@@ -1,13 +1,11 @@
 package com.conxist.agents.application;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import com.conxist.agents.AgentBrief;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.agents.domain.Agent;
@@ -17,7 +15,6 @@ import com.conxist.agents.domain.AgentStatus;
 import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.McpToolPick;
 import com.conxist.agents.domain.StorageAccess;
-import com.conxist.agents.domain.Skill;
 
 /**
  * An agent's draft for a run. Each skill is read again at its pinned version, in this workspace only (ADR 0011); a
@@ -46,20 +43,6 @@ public final class ReadAgentBriefs implements AgentBriefs {
                         && agent.draft().model().model().equals(model))
                 .map(agent -> agent.draft().name())
                 .sorted(String.CASE_INSENSITIVE_ORDER)
-                .toList();
-    }
-
-    @Override
-    public List<SkillChoice> skillChoices() {
-        UUID workspaceId = book.workspaceId();
-        Set<UUID> open = skills.skills().findAll(workspaceId).stream()
-                .filter(skill -> skill.status() != AgentStatus.ARCHIVED).map(Skill::id)
-                .collect(Collectors.toSet());
-        return skills.skills().newestVersions(workspaceId).stream()
-                .filter(version -> open.contains(version.skillId()))
-                .map(version -> new SkillChoice(version.skillId(), version.definition().name(),
-                        version.definition().description(), version.number()))
-                .sorted(Comparator.comparing(SkillChoice::name, String.CASE_INSENSITIVE_ORDER))
                 .toList();
     }
 

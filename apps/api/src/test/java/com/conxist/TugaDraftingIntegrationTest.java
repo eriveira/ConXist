@@ -45,32 +45,21 @@ class TugaDraftingIntegrationTest {
     FakeClaudeServer claude;
 
     @Test
-    void tuga_drafts_an_agent_from_the_workspaces_published_skills_and_creates_nothing() throws Exception {
+    void tuga_drafts_an_agents_purpose_and_instructions_and_creates_nothing() throws Exception {
         String workspace = workspace("Drafting");
-        String skillId = publishedSkill(workspace, "Bug triage");
-        String archived = publishedSkill(workspace, "Old triage");
-        String revision = mvc.perform(get("/api/skills/{id}", archived).header(HEADER, workspace))
-                .andReturn().getResponse().getContentAsString();
-        mvc.perform(post("/api/skills/{id}/archive", archived).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"revision\":" + JsonPath.read(revision, "$.revision") + "}"))
-                .andExpect(status().isOk());
-        mvc.perform(post("/api/skills").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"Never published\"}")).andExpect(status().isCreated());
+        publishedSkill(workspace, "Bug triage");
 
         mvc.perform(post("/api/tuga/drafting/agent").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Bug drafter\",\"brief\":\"Turn bugs from meetings into bug reports.\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.purpose").value("Turns problems people describe in meetings into bug reports."))
-                .andExpect(jsonPath("$.skills[0].id").value(skillId))
-                .andExpect(jsonPath("$.skills[0].name").value("Bug triage"))
-                .andExpect(jsonPath("$.skills[0].version").value(1))
-                .andExpect(jsonPath("$.missingSkills[0].name").value("Find duplicate issues"));
+                .andExpect(jsonPath("$.instructions").value(org.hamcrest.Matchers.startsWith("1. Find each place")))
+                .andExpect(jsonPath("$.skills").doesNotExist())
+                .andExpect(jsonPath("$.missingSkills").doesNotExist());
         tools.jackson.databind.JsonNode request = claude.requests().getLast();
+        // Tuga picks no skills (owner, 2026-12-01): the workspace's skills are not sent to the model.
         org.assertj.core.api.Assertions.assertThat(request.toString()).contains("<writing-guide>")
-                .contains("- id " + skillId + ", \\\"Bug triage\\\" v1")
-                // Only skills an agent can follow are offered: not archived, and published.
-                .doesNotContain("Old triage").doesNotContain("Never published");
+                .doesNotContain("Bug triage");
         mvc.perform(get("/api/agents").header(HEADER, workspace)).andExpect(jsonPath("$").isEmpty());
 
         mvc.perform(post("/api/tuga/drafting/skill").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)

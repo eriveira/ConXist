@@ -104,10 +104,10 @@ class RunsConfiguration {
     }
 
     @Bean
-    TugaDrafts tugaDrafts(DraftingSettingsRepository settings, Tuga tuga, LlmProviders providers, AgentBriefs agents,
+    TugaDrafts tugaDrafts(DraftingSettingsRepository settings, Tuga tuga, LlmProviders providers,
             WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
             WorkspaceVariables variables, Clock clock) {
-        return new TugaDrafts(settings, tuga, providers, agents, limits, guardrails, workspace, variables, clock);
+        return new TugaDrafts(settings, tuga, providers, limits, guardrails, workspace, variables, clock);
     }
 
     @Bean

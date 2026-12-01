@@ -2,12 +2,13 @@ import { useId, useState } from 'react';
 import { api } from '../../api/client';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
-import { MAX_NAME_LENGTH } from '../../domain/agents';
-import { type AgentDraft, draftedAgent, draftedSkill } from '../../domain/drafting';
-import { characterCount, limitCharacters } from '../../domain/workspaces';
+import { MAX_INSTRUCTIONS_LENGTH, MAX_NAME_LENGTH, MAX_PURPOSE_LENGTH } from '../../domain/agents';
+import { type AgentDraft, draftedAgent } from '../../domain/drafting';
+import { characterCount } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { BriefField, DraftedBy, DraftingNote, useDrafting, useDraftRequest } from '../tuga/DraftParts';
+import { Counter, FieldError } from './FormParts';
 
 /** Room to paste a longer name and shorten it; the 60-character rule is what counts. */
 const NAME_INPUT_LIMIT = MAX_NAME_LENGTH * 2;
@@ -20,14 +21,14 @@ interface NewAgentDialogProps {
 type Step =
   | { kind: 'brief' }
   | { kind: 'drafting' }
-    /** `missing` holds the missing skills the person ticked, each with the brief they checked or rewrote. */
-  | { kind: 'preview'; draft: AgentDraft; skills: Set<string>; missing: Map<string, string> }
-  /** The agent exists, but part of the draft or a missing skill didn't make it; the person opens it from here. */
-  | { kind: 'partly'; agentId: string; problems: string[] };
+  /** Tuga's draft as the person has changed it so far; the name is the dialog's own. */
+  | { kind: 'preview'; draft: AgentDraft }
+  /** The agent exists, but its drafted purpose and instructions weren't saved; the person opens it from here. */
+  | { kind: 'partly'; agentId: string; problem: string };
 
 /**
- * Name the agent and, when the workspace lets Tuga draft (ADR 0029), say what it should do: Tuga drafts its purpose,
- * instructions and skills, shown here before anything exists. "Start empty" opens an empty draft as before.
+ * Name the agent and, when the workspace lets Tuga draft (ADR 0029), say what it should do: Tuga drafts its purpose and
+ * instructions, which the person can change here before anything exists. "Start empty" opens an empty draft as before.
  */
 export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   const t = useT();
@@ -38,14 +39,12 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   const [step, setStep] = useState<Step>({ kind: 'brief' });
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
   const nameId = useId();
   const hintId = useId();
   const errorId = useId();
   const trimmed = name.trim();
   const tooLong = characterCount(trimmed) > MAX_NAME_LENGTH;
   const canDraft = drafting?.agentsReady === true;
-  const canDraftSkills = drafting?.skillsReady === true;
   const nameReady = trimmed !== '' && !tooLong;
 
   async function startEmpty() {
@@ -65,7 +64,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
     setStep({ kind: 'drafting' });
     try {
       const answer = await api.draftAgent(trimmed, brief.trim(), signal);
-      setStep({ kind: 'preview', draft: answer, skills: new Set(answer.skills.map((skill) => skill.id)), missing: new Map() });
+      setStep({ kind: 'preview', draft: { purpose: answer.purpose, instructions: answer.instructions } });
     } catch (error) {
       if (signal.aborted) return;
       setProblem(problemMessage(error, t));
@@ -85,44 +84,23 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
     else if (nameReady && brief.trim() !== '') void draft();
   }
 
-  async function createDraft(preview: Extract<Step, { kind: 'preview' }>) {
+  async function createDraft(draft: AgentDraft) {
     setBusy(true);
     setProblem(null);
     let agentId: string | null = null;
     try {
       const agent = await api.createAgent({ name: trimmed });
       agentId = agent.id;
-      await api.saveAgentDraft(agent.id, agent.revision, draftedAgent(agent.draft, preview.draft, preview.skills));
+      await api.saveAgentDraft(agent.id, agent.revision, draftedAgent(agent.draft, draft));
+      onCreated(agent.id);
     } catch (error) {
       if (agentId === null) {
         setProblem(problemMessage(error, t));
-        setBusy(false);
-        return;
+      } else {
+        setStep({ kind: 'partly', agentId, problem: t('drafting.agent.notSaved', { problem: problemMessage(error, t) }) });
       }
-      setStep({ kind: 'partly', agentId, problems: [t('drafting.agent.notSaved', { problem: problemMessage(error, t) })] });
       setBusy(false);
-      return;
     }
-    const problems: string[] = [];
-    const ticked = [...preview.missing];
-    for (const [index, [name, brief]] of ticked.entries()) {
-      setProgress(t('drafting.agent.progress', { n: index + 1, total: ticked.length, name }));
-      try {
-        // Created first, so a name the workspace already has costs no model call.
-        const skill = await api.createSkill(name);
-        const skillDraft = await api.draftSkill(name, brief.trim());
-        await api.saveSkillDraft(skill.id, skill.revision, draftedSkill(skill.draft, skillDraft));
-      } catch (error) {
-        problems.push(t('drafting.agent.skillFailed', { name, problem: problemMessage(error, t) }));
-      }
-    }
-    setProgress(null);
-    if (problems.length === 0) {
-      onCreated(agentId);
-      return;
-    }
-    setStep({ kind: 'partly', agentId, problems });
-    setBusy(false);
   }
 
   const alert = problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>;
@@ -147,18 +125,13 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   }
 
   if (step.kind === 'preview') {
-    const toggle = (set: Set<string>, key: string) => {
-      const next = new Set(set);
-      if (!next.delete(key)) next.add(key);
-      return next;
-    };
-    const tickMissing = (name: string, brief: string | null) => {
-      const next = new Map(step.missing);
-      if (brief === null) next.delete(name); else next.set(name, brief);
-      setStep({ ...step, missing: next });
-    };
+    const edited = step.draft;
+    const change = (part: Partial<AgentDraft>) => setStep({ kind: 'preview', draft: { ...edited, ...part } });
+    const fits = nameReady && characterCount(edited.purpose.trim()) <= MAX_PURPOSE_LENGTH
+      && characterCount(edited.instructions.trimEnd()) <= MAX_INSTRUCTIONS_LENGTH;
     return (
       <Dialog {...common} subtitle={t('drafting.agent.previewSubtitle')} onClose={onClose} step="preview" wide
+        focusFirst="textarea"
         footer={(
           <>
             <button type="button" className="btn ghost" onClick={() => setStep({ kind: 'brief' })} disabled={busy}>
@@ -166,65 +139,19 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
             </button>
             <span className="grow" />
             <button type="button" className="btn" onClick={() => void draft()} disabled={busy}>{t('drafting.again')}</button>
-            <button type="button" className="btn primary" onClick={() => void createDraft(step)}
-              disabled={busy || [...step.missing.values()].some((brief) => brief.trim() === '')}>
+            <button type="submit" form="new-agent-draft" className="btn primary" disabled={busy || !fits}>
               {busy ? <><span className="spin" aria-hidden="true" /> {t('agents.creating')}</> : t('drafting.create')}
             </button>
           </>
         )}>
-        <div className="m-body draft-preview">
+        <form id="new-agent-draft" className="m-body draft-preview"
+          onSubmit={(event) => { event.preventDefault(); if (fits) void createDraft(edited); }}>
           {alert}
-          {progress && <p className="draft-wait" role="status"><span className="spin" aria-hidden="true" /> {progress}</p>}
           <DraftedBy label={t('drafting.agent.by')} />
-          <h3>{trimmed}</h3>
-          <p className="draft-label">{t('agent.purpose')}</p>
-          <p className="draft-text">{step.draft.purpose}</p>
-          <p className="draft-label">{t('drafting.instructions')}</p>
-          <div className="draft-box" tabIndex={0} role="region" aria-label={t('drafting.instructions')}>
-            {step.draft.instructions}
-          </div>
-          {step.draft.skills.length > 0 && (
-            <fieldset className="draft-picks">
-              <legend className="draft-label">{t('drafting.agent.skills')}</legend>
-              {step.draft.skills.map((skill) => (
-                <label key={skill.id} className="draft-pick">
-                  <input type="checkbox" checked={step.skills.has(skill.id)} disabled={busy}
-                    onChange={() => setStep({ ...step, skills: toggle(step.skills, skill.id) })} />
-                  <span>
-                    <strong>{skill.name}</strong> <span className="pill">v{skill.version}</span>
-                    {skill.why && <><br /><span className="hint">{skill.why}</span></>}
-                  </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {canDraftSkills && step.draft.missingSkills.length > 0 && (
-            <fieldset className="draft-picks">
-              <legend className="draft-label">{t('drafting.agent.missing')}</legend>
-              {step.draft.missingSkills.map((skill) => {
-                const brief = step.missing.get(skill.name);
-                return (
-                  <div key={skill.name} className="draft-missing">
-                    <label className="draft-pick">
-                      <input type="checkbox" checked={brief !== undefined} disabled={busy}
-                        onChange={() => tickMissing(skill.name, brief === undefined ? skill.brief : null)} />
-                      <span>
-                        <strong>{skill.name}</strong> <span className="pill">{t('drafting.agent.new')}</span>
-                        {brief === undefined && <><br /><span className="hint">{skill.brief}</span></>}
-                      </span>
-                    </label>
-                    {brief !== undefined && (
-                      <MissingBrief name={skill.name} value={brief} busy={busy} max={drafting?.maxBrief ?? 1000}
-                        onChange={(next) => tickMissing(skill.name, next)} />
-                    )}
-                  </div>
-                );
-              })}
-              <p className="hint">{t('drafting.agent.missingHint')}</p>
-            </fieldset>
-          )}
+          <DraftFields name={name} purpose={edited.purpose} instructions={edited.instructions} busy={busy}
+            onName={setName} onChange={change} />
           <p className="hint">{t('drafting.agent.after')}</p>
-        </div>
+        </form>
       </Dialog>
     );
   }
@@ -243,7 +170,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
         )}>
         <div className="m-body">
           <p className="alert error" role="alert"><Icon name="alert" /> {t('drafting.agent.partly')}</p>
-          <ul className="warn-list">{step.problems.map((text) => <li key={text}>{text}</li>)}</ul>
+          <ul className="warn-list"><li>{step.problem}</li></ul>
         </div>
       </Dialog>
     );
@@ -294,21 +221,53 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   );
 }
 
-/** The brief Tuga drafts a missing skill from: its suggestion, which the person checks or rewrites first. */
-function MissingBrief({ name, value, busy, max, onChange }: {
-  name: string; value: string; busy: boolean; max: number; onChange: (next: string) => void;
+/** Tuga's draft as fields the person can change before creating it, with the agent page's limits (ADR 0010). */
+function DraftFields({ name, purpose, instructions, busy, onName, onChange }: {
+  name: string; purpose: string; instructions: string; busy: boolean;
+  onName: (next: string) => void; onChange: (part: Partial<AgentDraft>) => void;
 }) {
   const t = useT();
-  const id = useId();
-  const errorId = useId();
-  const blank = characterCount(value.trim()) === 0;
+  const ids = {
+    name: useId(), nameError: useId(), nameCount: useId(), purpose: useId(), purposeError: useId(),
+    purposeCount: useId(), instructions: useId(), instructionsError: useId(), instructionsCount: useId(), hint: useId(),
+  };
+  const nameLength = characterCount(name.trim());
+  const nameError = name.trim() === '' ? t('agent.problem.name-required')
+    : nameLength > MAX_NAME_LENGTH ? t('api.agent.name-too-long') : null;
+  const purposeLength = characterCount(purpose.trim());
+  const purposeOver = purposeLength > MAX_PURPOSE_LENGTH;
+  const instructionsLength = characterCount(instructions.trimEnd());
+  const instructionsOver = instructionsLength > MAX_INSTRUCTIONS_LENGTH;
   return (
-    <div className="field draft-missing-brief">
-      <label htmlFor={id}>{t('drafting.agent.missingBrief', { name })}</label>
-      <textarea id={id} rows={2} value={value} readOnly={busy}
-        aria-invalid={blank || undefined} aria-describedby={blank ? errorId : undefined}
-        onChange={(event) => onChange(limitCharacters(event.target.value, max))} />
-      {blank && <span id={errorId} className="hint error-text">{t('drafting.agent.missingEmpty')}</span>}
-    </div>
+    <>
+      <div className="field">
+        <label htmlFor={ids.name}>{t('agent.name')}</label>
+        <input id={ids.name} type="text" value={name} maxLength={NAME_INPUT_LIMIT} readOnly={busy}
+          aria-invalid={nameError !== null || undefined}
+          aria-describedby={`${nameError ? ids.nameError : ''} ${ids.nameCount}`.trim()}
+          onChange={(event) => onName(event.target.value)} />
+        {nameError && <FieldError id={ids.nameError}>{nameError}</FieldError>}
+        <Counter id={ids.nameCount} count={nameLength} max={MAX_NAME_LENGTH} />
+      </div>
+      <div className="field">
+        <label htmlFor={ids.purpose}>{t('agent.purpose')}</label>
+        <textarea id={ids.purpose} rows={3} value={purpose} readOnly={busy}
+          aria-invalid={purposeOver || undefined}
+          aria-describedby={`${purposeOver ? ids.purposeError : ''} ${ids.purposeCount}`.trim()}
+          onChange={(event) => onChange({ purpose: event.target.value })} />
+        {purposeOver && <FieldError id={ids.purposeError}>{t('api.agent.purpose-too-long')}</FieldError>}
+        <Counter id={ids.purposeCount} count={purposeLength} max={MAX_PURPOSE_LENGTH} />
+      </div>
+      <div className="field">
+        <label htmlFor={ids.instructions}>{t('drafting.instructions')}</label>
+        <textarea id={ids.instructions} className="instructions" rows={12} value={instructions} readOnly={busy}
+          aria-invalid={instructionsOver || undefined}
+          aria-describedby={`${instructionsOver ? ids.instructionsError : ''} ${ids.hint} ${ids.instructionsCount}`.trim()}
+          onChange={(event) => onChange({ instructions: event.target.value })} />
+        {instructionsOver && <FieldError id={ids.instructionsError}>{t('api.agent.instructions-too-long')}</FieldError>}
+        <span id={ids.hint} className="hint"><Icon name="lock" size={14} /> {t('agent.instructions.safety')}</span>
+        <Counter id={ids.instructionsCount} count={instructionsLength} max={MAX_INSTRUCTIONS_LENGTH} />
+      </div>
+    </>
   );
 }

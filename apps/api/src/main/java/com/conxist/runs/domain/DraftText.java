@@ -1,9 +1,6 @@
 package com.conxist.runs.domain;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.regex.Pattern;
 
 /** Reading the fields of a drafted answer: text as people will see it, within the limits a draft must keep. */
@@ -38,29 +35,5 @@ final class DraftText {
             return "";
         }
         return HIDDEN.matcher(text.replace("\0", "").replace("\r\n", "\n")).replaceAll("").strip();
-    }
-
-    /** The objects of a list field, leaving out anything else; a missing field is an empty list. */
-    @SuppressWarnings("unchecked")
-    static List<Map<String, Object>> objects(Map<String, Object> input, String field) {
-        List<Map<String, Object>> objects = new ArrayList<>();
-        if (input.get(field) instanceof List<?> list) {
-            list.stream().filter(Map.class::isInstance).forEach(item -> objects.add((Map<String, Object>) item));
-        }
-        return objects;
-    }
-
-    /** The value as an id, or null when it is not one. */
-    static UUID uuid(Object value) {
-        try {
-            return UUID.fromString(text(value));
-        } catch (IllegalArgumentException notAnId) {
-            return null;
-        }
-    }
-
-    /** The text cut to {@code max} characters as people count them. */
-    static String cut(String text, int max) {
-        return text.codePointCount(0, text.length()) <= max ? text : text.substring(0, text.offsetByCodePoints(0, max));
     }
 }

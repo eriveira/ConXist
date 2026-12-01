@@ -102,12 +102,8 @@
   border-radius: var(--cx-radius-sm); background: var(--cx-surface); white-space: pre-wrap; overflow-wrap: anywhere;
   font-size: 14px; line-height: 1.5; }
 .draft-box.mono { font-family: var(--cx-font-mono); font-size: 13px; }
-.draft-picks { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 4px; }
-.draft-pick { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; min-height: 44px;
-  border-radius: var(--cx-radius-sm); cursor: pointer; overflow-wrap: anywhere; }
-.draft-pick:hover { background: var(--cx-surface); }
-.draft-pick input { flex: none; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--cx-action); }
 .draft-preview > .hint:last-child { margin: 14px 0 0; }
+.draft-preview .draft-by + .field { margin-top: 12px; }
 .drafting-form { display: grid; gap: 14px; }
 .drafting-switch { display: flex; gap: 12px; align-items: flex-start; padding: 12px; cursor: pointer;
   border: 1px solid var(--cx-border); border-radius: var(--cx-radius-sm); }
@@ -119,9 +115,6 @@
 .drafting-choices { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .drafting-choices label { display: inline-flex; gap: 8px; align-items: center; min-height: 44px; cursor: pointer; }
 .drafting-form .tuga-before { margin: 0; }
-.draft-missing { display: grid; gap: 4px; }
-.draft-missing-brief { margin: 0 0 8px 38px; }
-@media (max-width: 560px) { .draft-missing-brief { margin-left: 0; } }
 .field .hint.draft-hint { display: block; }
 
 /* A file change Tuga proposes (ADR 0041): nothing changes until the person presses. */

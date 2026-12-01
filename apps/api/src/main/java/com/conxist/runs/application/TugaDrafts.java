@@ -6,7 +6,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import com.conxist.agents.AgentBriefs;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.RuleViolation;
@@ -37,20 +36,18 @@ public final class TugaDrafts {
     private final DraftingSettingsRepository settings;
     private final Tuga tuga;
     private final LlmProviders providers;
-    private final AgentBriefs agents;
     private final WorkspaceRunLimits limits;
     private final WorkspaceGuardrails guardrails;
     private final CurrentWorkspace workspace;
     private final WorkspaceVariables variables;
     private final Clock clock;
 
-    public TugaDrafts(DraftingSettingsRepository settings, Tuga tuga, LlmProviders providers, AgentBriefs agents,
+    public TugaDrafts(DraftingSettingsRepository settings, Tuga tuga, LlmProviders providers,
             WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
             WorkspaceVariables variables, Clock clock) {
         this.settings = settings;
         this.tuga = tuga;
         this.providers = providers;
-        this.agents = agents;
         this.limits = limits;
         this.guardrails = guardrails;
         this.workspace = workspace;
@@ -106,23 +103,17 @@ public final class TugaDrafts {
         return new DraftingSettingsRepository.Saved(saved, revision + 1);
     }
 
-    /** Tuga drafts an agent: its purpose, instructions, the workspace's skills that fit, and skills it lacks. */
+    /** Tuga drafts an agent: its purpose and instructions, nothing else (owner, 2026-12-01). */
     public AgentDraft draftAgent(String name, String brief) {
-        List<DraftPrompt.SkillOption> skills = agents.skillChoices().stream()
-                .map(skill -> new DraftPrompt.SkillOption(skill.id(), skill.name(), skill.description(), skill.version()))
-                .toList();
-        AgentDraft draft = draft(DraftKind.AGENT, name, brief, skills, input -> AgentDraft.read(input, skills));
-        // Missing skills are offered only where Tuga may draft them too.
-        return saved().settings().allows(DraftKind.SKILL) ? draft : draft.withoutMissingSkills();
+        return draft(DraftKind.AGENT, name, brief, AgentDraft::read);
     }
 
     /** Tuga drafts a skill: when to use it, and its instructions. */
     public SkillDraft draftSkill(String name, String brief) {
-        return draft(DraftKind.SKILL, name, brief, List.of(), SkillDraft::read);
+        return draft(DraftKind.SKILL, name, brief, SkillDraft::read);
     }
 
-    private <T> T draft(DraftKind kind, String name, String brief, List<DraftPrompt.SkillOption> skills,
-            Reader<T> reader) {
+    private <T> T draft(DraftKind kind, String name, String brief, Reader<T> reader) {
         // Pasted text can carry characters that don't show but the model reads; the person must see all of it.
         String trimmedName = DraftPrompt.plain(name);
         String trimmedBrief = DraftPrompt.plain(brief);
@@ -140,7 +131,7 @@ public final class TugaDrafts {
         LlmProviders.Call call = providers.callFor(modelOf(current), "Tuga drafting " + kind.name().toLowerCase())
                 .orElseThrow(() -> new RuleViolation("drafting.model-unavailable",
                         "The model Tuga drafts on can't be used now. Pick another in Settings, Tuga."));
-        String system = DraftPrompt.system(kind, current, guardrails.current(), variables.of(workspace.id()), skills);
+        String system = DraftPrompt.system(kind, current, guardrails.current(), variables.of(workspace.id()));
         String message = DraftPrompt.brief(kind, trimmedName, trimmedBrief);
         ModelPort.ToolSpec tool = kind == DraftKind.AGENT ? AGENT_TOOL : SKILL_TOOL;
         Duration limit = Duration.ofSeconds(limits.current().timeoutSeconds());
@@ -233,16 +224,8 @@ public final class TugaDrafts {
 
     /** The agent's draft, in a schema every provider's strict mode takes: every field required, nothing else. */
     static final ModelPort.ToolSpec AGENT_TOOL = new ModelPort.ToolSpec(DraftPrompt.DRAFT_TOOL,
-            "Give the agent's draft. Call it once, with the whole draft.", Map.of(
-                    "type", "object",
-                    "properties", Map.of(
-                            "purpose", TEXT,
-                            "instructions", TEXT,
-                            "skills", Map.of("type", "array", "items", object(Map.of("id", TEXT, "why", TEXT))),
-                            "missing_skills", Map.of("type", "array",
-                                    "items", object(Map.of("name", TEXT, "brief", TEXT)))),
-                    "required", List.of("purpose", "instructions", "skills", "missing_skills"),
-                    "additionalProperties", false));
+            "Give the agent's draft. Call it once, with the whole draft.",
+            object(Map.of("purpose", TEXT, "instructions", TEXT)));
 
     /** The skill's draft. */
     static final ModelPort.ToolSpec SKILL_TOOL = new ModelPort.ToolSpec(DraftPrompt.DRAFT_TOOL,

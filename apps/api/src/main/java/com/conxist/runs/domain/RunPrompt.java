@@ -20,7 +20,7 @@ import com.conxist.platform.WorkspaceVariables;
  */
 public final class RunPrompt {
 
-    public static final String VERSION = "2026-11-29.1";
+    public static final String VERSION = "2026-12-01.1";
 
     /** ConXist's own tool for reporting a request found in the data, which every run offers (ADR 0025). */
     public static final String REPORT_TOOL = "report_request";

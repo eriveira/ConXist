@@ -67,27 +67,19 @@ describe('AgentsPage', () => {
     expect(name).toHaveValue('Requirements analyst');
   });
 
-  it('has Tuga draft the agent, then creates it with the ticked skills and drafts a missing skill too', async () => {
+  it('has Tuga draft the name, purpose and instructions, which the person edits before creating the agent', async () => {
     const created = {
       id: LIVE.id, revision: 1,
-      draft: { name: 'Bug drafter', purpose: '', instructions: '', skills: [], tools: ['GET_TRANSCRIPT'], mcpTools: [], model: LIVE.model },
+      draft: { name: 'Bug reports', purpose: '', instructions: '', skills: [], tools: ['GET_TRANSCRIPT'], mcpTools: [], model: LIVE.model },
     };
     const calls = stubApi({
       'GET /api/agents': () => ({ body: [] }),
       'GET /api/tuga/drafting': () => ({ body: DRAFTING_ON }),
       'POST /api/tuga/drafting/agent': () => ({
-        body: {
-          purpose: 'Turns bugs from meetings into bug reports.', instructions: '1. Find each bug.\n2. Write it up.',
-          skills: [{ id: 's1', name: 'Bug triage', version: 3, why: 'Spots bug reports.' },
-            { id: 's2', name: 'Jira style', version: 1, why: '' }],
-          missingSkills: [{ name: 'Find duplicate issues', brief: 'Searches for the same bug first.' }],
-        },
+        body: { purpose: 'Turns bugs from meetings into bug reports.', instructions: '1. Find each bug.\n2. Write it up.' },
       }),
       'POST /api/agents': () => ({ status: 201, body: created }),
       [`PUT /api/agents/${LIVE.id}/draft`]: () => ({ body: created }),
-      'POST /api/tuga/drafting/skill': () => ({ body: { description: 'Use before filing a bug.', instructions: '1. Search.' } }),
-      'POST /api/skills': () => ({ status: 201, body: { id: 'k1', revision: 1, draft: { name: 'Find duplicate issues', description: '', instructions: '', needs: [] } } }),
-      'PUT /api/skills/k1/draft': () => ({ body: {} }),
     });
     render(<AgentsPage />);
 
@@ -102,34 +94,29 @@ describe('AgentsPage', () => {
     await userEvent.click(draft);
 
     const preview = await screen.findByRole('dialog', { name: 'New agent' });
-    expect(await within(preview).findByText('Turns bugs from meetings into bug reports.')).toBeVisible();
-    expect(within(preview).getByRole('checkbox', { name: /Bug triage/ })).toBeChecked();
-    expect(within(preview).getByRole('checkbox', { name: /Find duplicate issues/ })).not.toBeChecked();
+    const instructions = await within(preview).findByLabelText('Instructions');
+    expect(instructions).toHaveValue('1. Find each bug.\n2. Write it up.');
+    expect(within(preview).getByLabelText('Purpose')).toHaveValue('Turns bugs from meetings into bug reports.');
+    // Tuga drafts only these fields: no skills to pick and none it says are missing (owner, 2026-12-01).
+    expect(within(preview).queryByRole('checkbox')).toBeNull();
     expect(calls.some((call) => call.key === 'POST /api/agents')).toBe(false);
     expect(await accessibilityViolations(preview)).toEqual([]);
-    await userEvent.click(within(preview).getByRole('checkbox', { name: /Jira style/ }));
-    await userEvent.click(within(preview).getByRole('checkbox', { name: /Find duplicate issues/ }));
-    // Tuga's brief for the missing skill is the person's to check before it becomes the order.
-    const missingBrief = within(preview).getByLabelText(/What should “Find duplicate issues” teach/);
-    expect(missingBrief).toHaveValue('Searches for the same bug first.');
-    await userEvent.clear(missingBrief);
+
+    const name = within(preview).getByLabelText('Name');
+    await userEvent.clear(name);
     expect(within(preview).getByRole('button', { name: 'Create draft' })).toBeDisabled();
-    await userEvent.type(missingBrief, 'Search open issues first.');
+    await userEvent.type(name, 'Bug reports');
+    await userEvent.type(instructions, '\n3. Say who raised it.');
     await userEvent.click(within(preview).getByRole('button', { name: 'Create draft' }));
 
     await waitFor(() => expect(window.location.hash).toBe(`#/agents/${LIVE.id}`));
     const body = (key: string) => JSON.parse(String(calls.find((call) => call.key === key)?.init?.body));
     expect(body('POST /api/tuga/drafting/agent')).toEqual({ name: 'Bug drafter', brief: 'Turn bugs from meetings into reports.' });
+    expect(body('POST /api/agents')).toEqual({ name: 'Bug reports' });
     expect(body(`PUT /api/agents/${LIVE.id}/draft`)).toEqual({
       revision: 1,
       draft: { ...created.draft, purpose: 'Turns bugs from meetings into bug reports.',
-        instructions: '1. Find each bug.\n2. Write it up.', skills: [{ skillId: 's1', version: 3 }] },
-    });
-    expect(body('POST /api/tuga/drafting/skill')).toEqual({ name: 'Find duplicate issues', brief: 'Search open issues first.' });
-    const order = calls.map((call) => call.key);
-    expect(order.indexOf('POST /api/skills')).toBeLessThan(order.indexOf('POST /api/tuga/drafting/skill'));
-    expect(body('PUT /api/skills/k1/draft')).toEqual({
-      revision: 1, draft: { name: 'Find duplicate issues', description: 'Use before filing a bug.', instructions: '1. Search.', needs: [] },
+        instructions: '1. Find each bug.\n2. Write it up.\n3. Say who raised it.' },
     });
   });
 

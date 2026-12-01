@@ -68,26 +68,10 @@ export function unchangedDrafting(saved: DraftingSettings): DraftingChange {
   };
 }
 
-/** A skill of the workspace that Tuga picked for the agent, at its newest published version. */
-export interface PickedSkill {
-  id: string;
-  name: string;
-  version: number;
-  why: string;
-}
-
-/** A skill the workspace lacks, which Tuga can draft too when the person ticks it. */
-export interface MissingSkill {
-  name: string;
-  brief: string;
-}
-
-/** Tuga's draft of an agent. Nothing exists until the person presses Create draft. */
+/** Tuga's draft of an agent: only its purpose and instructions. Nothing exists until the person presses Create draft. */
 export interface AgentDraft {
   purpose: string;
   instructions: string;
-  skills: PickedSkill[];
-  missingSkills: MissingSkill[];
 }
 
 /** Tuga's draft of a skill. */
@@ -97,16 +81,11 @@ export interface SkillDraft {
 }
 
 /**
- * The agent's draft once Tuga's draft is accepted: its purpose, instructions and the ticked skills, keeping the
- * name, model and tools the new agent was created with.
+ * The agent's draft once Tuga's draft is accepted, as the person changed it: its purpose and instructions, keeping the
+ * name, model, skills and tools the new agent was created with.
  */
-export function draftedAgent(created: AgentDefinition, draft: AgentDraft, ticked: ReadonlySet<string>): AgentDefinition {
-  return {
-    ...created,
-    purpose: draft.purpose,
-    instructions: draft.instructions,
-    skills: draft.skills.filter((skill) => ticked.has(skill.id)).map((skill) => ({ skillId: skill.id, version: skill.version })),
-  };
+export function draftedAgent(created: AgentDefinition, draft: AgentDraft): AgentDefinition {
+  return { ...created, purpose: draft.purpose.trim(), instructions: draft.instructions.trimEnd() };
 }
 
 /** The skill's draft once Tuga's draft is accepted, keeping the name and needs it was created with. */

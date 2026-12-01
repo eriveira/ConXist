@@ -38,10 +38,6 @@ class AllowModelTest {
             return users.getOrDefault(provider + "/" + model, List.of());
         }
 
-        @Override
-        public List<SkillChoice> skillChoices() {
-            return List.of();
-        }
 
         @Override
         public List<McpToolUse> mcpToolUses() {
