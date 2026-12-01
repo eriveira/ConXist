@@ -47,6 +47,12 @@ class JdbcReadingFolders implements ReadingFolderRepository {
     }
 
     @Override
+    public List<Folder> reading(UUID workspaceId) {
+        return jdbc.sql("select " + COLUMNS + " from reading_folders where workspace_id = :workspaceId and reading order by folder")
+                .param("workspaceId", workspaceId).query(JdbcReadingFolders::toFolder).list();
+    }
+
+    @Override
     public void save(Folder folder, Instant at) {
         jdbc.sql("""
                 insert into reading_folders (source_id, workspace_id, folder, reading, changed_at)

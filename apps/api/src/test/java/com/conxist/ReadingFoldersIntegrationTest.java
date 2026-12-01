@@ -89,8 +89,12 @@ class ReadingFoldersIntegrationTest {
         assertThat(documents(sourceId)).isZero();
         assertThat(r2.objects()).containsKey(FakeR2Server.BUCKET + "/" + base + "terms.md");
         mvc.perform(get("/api/storage/files").param("path", folder)).andExpect(jsonPath("$.reading").value(false));
+        mvc.perform(get("/api/storage/reading"))
+                .andExpect(jsonPath("$[?(@.folder == '" + folder + "')]").isEmpty());
 
         turn(folder, true).andExpect(jsonPath("$.read").value(1));
+        mvc.perform(get("/api/storage/reading"))
+                .andExpect(jsonPath("$[?(@.folder == '" + folder + "')]").isNotEmpty());
         assertThat(jdbc.sql("select count(*) from reading_folders where folder = :folder").param("folder", folder)
                 .query(Integer.class).single()).isEqualTo(1);
         assertThat(documents(sourceId)).isEqualTo(1);

@@ -27,11 +27,20 @@ export interface FlowRuns {
   until: string | null;
 }
 
-/** What a source box reads: one source ConXist keeps, or one folder of the workspace's storage. */
+/**
+ * What a source box reads, one of three (ADR 0045): a source ConXist keeps, a connection that plays Source and is read
+ * live (such as Plaud), or a folder of the workspace's storage that agents can read.
+ */
 export interface SourceSettings {
   sourceId: string | null;
   /** A folder of the workspace's storage, ending in "/". */
   folder: string | null;
+  connectionId?: string | null;
+}
+
+/** What a source box reads, as one key: a source's or a connection's id, or a folder's path. */
+export function sourceKey(source: SourceSettings): string {
+  return source.sourceId ?? source.connectionId ?? source.folder ?? '';
 }
 
 export interface AgentStep {
@@ -283,15 +292,17 @@ export interface AgentCard {
 
 /**
  * What to fix before the flow can run, as the API lists it (`FlowGraph.problems` and `FlowBook.problems`), so the
- * page says it at once while the person draws. Without the agents, or the sources flows can read (`readable`, upload
- * sources left out), their check is left to the API.
+ * page says it at once while the person draws. Without the agents, or what flows can read (`readable`: the kept sources
+ * but uploads, the connections that play Source and the folders agents can read, by `sourceKey`), their check is left
+ * to the API.
  */
 export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null, readable: string[] | null = null): FlowProblem[] {
   const problems: FlowProblem[] = [];
   if (!graph.boxes.some((box) => box.kind === 'SOURCE')) problems.push({ code: 'source-missing', boxId: null });
   for (const box of graph.boxes) {
-    const sourceId = box.source?.sourceId;
-    if (sourceId && readable && !readable.includes(sourceId)) problems.push({ code: 'source-unavailable', boxId: box.id });
+    if (box.source && readable && !readable.includes(sourceKey(box.source))) {
+      problems.push({ code: 'source-unavailable', boxId: box.id });
+    }
     if (box.kind !== 'SOURCE' && !graph.lines.some((line) => line.to === box.id)) {
       problems.push({ code: 'nothing-in', boxId: box.id });
     }

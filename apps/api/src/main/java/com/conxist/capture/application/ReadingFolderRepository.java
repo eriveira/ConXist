@@ -22,6 +22,9 @@ public interface ReadingFolderRepository {
 
     List<Folder> byFolders(UUID workspaceId, Collection<String> folders);
 
+    /** The workspace's folders that are on, by folder. */
+    List<Folder> reading(UUID workspaceId);
+
     /** Saves the folder by its source, turning it on or off. */
     void save(Folder folder, Instant at);
 

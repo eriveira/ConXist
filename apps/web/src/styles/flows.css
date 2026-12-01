@@ -89,7 +89,7 @@
 .fbox.save .fbox-head { border-left-color: var(--cx-edge); }
 .fbox.on .fbox-head { border-color: var(--cx-accent); border-left-color: var(--cx-accent); box-shadow: 0 0 0 2px var(--cx-accent-soft), var(--cx-shadow-card); }
 .fbox.flagged .fbox-head { border-style: dashed; }
-.fbox-flag { position: absolute; top: 6px; right: 8px; color: var(--cx-warn-fg); pointer-events: none; }
+.fbox-flag { position: absolute; top: 6px; right: 18px; color: var(--cx-warn-fg); pointer-events: none; }
 
 .port {
   position: absolute; top: 38px; width: 16px; height: 16px; margin-top: -8px; padding: 0; border-radius: 50%;
@@ -175,3 +175,22 @@
 }
 /* --cx-bg-alt has no dark value, so the ⋯ button uses the surface tokens instead. */
 .flow-more .icon-btn:hover, .flow-more .icon-btn[aria-expanded="true"] { background: var(--cx-surface); color: var(--cx-fg); }
+
+/* A box's remove button (owner, 2026-12-01): on its corner, shown on hover, focus or when picked; always on touch. */
+.fbox-remove {
+  position: absolute; top: -11px; right: -11px; width: 24px; height: 24px; display: grid; place-items: center;
+  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-pill); background: var(--cx-surface);
+  color: var(--cx-fg-muted); cursor: pointer; opacity: 0; transition: opacity .12s; box-shadow: var(--cx-shadow-card);
+}
+.fbox-remove::before { content: ""; position: absolute; inset: -6px; }
+.fbox:hover .fbox-remove, .fbox:focus-within .fbox-remove, .fbox.on .fbox-remove { opacity: 1; }
+.fbox-remove:hover, .fbox-remove:focus-visible { color: var(--cx-err-fg); border-color: var(--cx-err-fg); }
+@media (hover: none) { .fbox-remove { opacity: 1; } .fbox-remove::before { inset: -10px; } }
+@media (prefers-reduced-motion: reduce) { .fbox-remove { transition: none; } }
+.fbox-confirm { z-index: 8; }
+.fbox-confirm h2 { font-size: 15px; margin: 0 0 6px; overflow-wrap: anywhere; }
+.fbox-confirm p { margin: 0 0 12px; }
+
+/* The "to fix" count opens the list under the head. */
+.flow-fix { border: 0; padding: 0; background: none; cursor: pointer; border-radius: var(--cx-radius-pill); }
+.flow-fix:hover .pill { filter: brightness(.97); text-decoration: underline; }

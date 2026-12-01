@@ -3,6 +3,8 @@ package com.conxist.flows.config;
 import java.time.Clock;
 import com.conxist.agents.AgentCards;
 import com.conxist.agents.AgentUsers;
+import com.conxist.connectors.PlaudAccess;
+import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.application.CreateFlow;
 import com.conxist.flows.application.DeleteFlow;
 import com.conxist.flows.application.FlowBook;
@@ -23,8 +25,8 @@ class FlowsConfiguration {
 
     @Bean
     FlowBook flowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, SourceCatalog sources,
-            UnitOfWork unitOfWork, Clock clock) {
-        return new FlowBook(flows, workspace, agents, sources, unitOfWork, clock);
+            PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
+        return new FlowBook(flows, workspace, agents, sources, connections, folders, unitOfWork, clock);
     }
 
     @Bean

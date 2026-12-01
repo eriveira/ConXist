@@ -243,6 +243,12 @@ final class CaptureFakes {
         }
 
         @Override
+        public List<Folder> reading(UUID workspaceId) {
+            return saved.stream().filter(f -> f.workspaceId().equals(workspaceId) && f.reading())
+                    .sorted(java.util.Comparator.comparing(Folder::folder)).toList();
+        }
+
+        @Override
         public void save(Folder folder, Instant at) {
             saved.removeIf(f -> f.sourceId().equals(folder.sourceId()));
             saved.add(folder);

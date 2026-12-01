@@ -70,7 +70,8 @@ final class JsonFlowGraphs {
 
     private static StoredBox stored(Box box) {
         return new StoredBox(box.id(), box.kind().name(), box.x(), box.y(),
-                box.source() == null ? null : new StoredSource(box.source().sourceId(), box.source().folder()),
+                box.source() == null ? null : new StoredSource(box.source().sourceId(), box.source().folder(),
+                        box.source().connectionId()),
                 box.agent() == null ? null : new StoredAgent(box.agent().agentId(), box.agent().version()),
                 box.save() == null ? null
                         : new StoredSave(box.save().folder(), box.save().fileName(), box.save().ifTaken().name()));
@@ -78,7 +79,8 @@ final class JsonFlowGraphs {
 
     private static Box box(StoredBox stored) {
         return new Box(stored.id(), BoxKind.valueOf(stored.kind()), stored.x(), stored.y(),
-                stored.source() == null ? null : new SourceSettings(stored.source().sourceId(), stored.source().folder()),
+                stored.source() == null ? null : new SourceSettings(stored.source().sourceId(),
+                        stored.source().folder(), stored.source().connectionId()),
                 agent(stored.agent()), save(stored.save()));
     }
 
@@ -144,7 +146,8 @@ final class JsonFlowGraphs {
     record StoredBox(String id, String kind, int x, int y, StoredSource source, StoredAgent agent, StoredSave save) {
     }
 
-    record StoredSource(UUID sourceId, String folder) {
+    /** {@code connectionId} is new in ADR 0045; drawings saved before have none. */
+    record StoredSource(UUID sourceId, String folder, UUID connectionId) {
     }
 
     record StoredAgent(UUID agentId, int version) {

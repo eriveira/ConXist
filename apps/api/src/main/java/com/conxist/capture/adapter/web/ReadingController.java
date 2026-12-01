@@ -3,10 +3,13 @@ package com.conxist.capture.adapter.web;
 import com.conxist.capture.application.ReadFolders;
 import com.conxist.capture.application.ReadFolders.FileReading;
 import com.conxist.capture.application.ReadFolders.FolderReading;
+import com.conxist.capture.application.ReadFolders.ReadingFolder;
+import java.util.List;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -27,6 +30,11 @@ class ReadingController {
     }
 
     record FileSwitch(@NotBlank @Size(max = 900) String path, @NotNull Boolean on) {
+    }
+
+    @GetMapping
+    List<ReadingFolder> reading() {
+        return readFolders.reading();
     }
 
     @PutMapping

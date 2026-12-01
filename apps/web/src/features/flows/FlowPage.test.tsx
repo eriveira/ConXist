@@ -30,6 +30,11 @@ function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>)
     },
     'GET /api/agents': () => ({ body: [ANALYST, DRAFTY] }),
     'GET /api/sources': () => ({ body: [PLAUD, UPLOADS] }),
+    'GET /api/mcps': () => ({ body: [
+      { id: '88888888-8888-8888-8888-888888888888', name: 'Plaud recorder', roles: ['SOURCE', 'TOOL'] },
+      { id: '99999999-9999-9999-9999-999999999999', name: 'Linear', roles: ['TOOL'] },
+    ] }),
+    'GET /api/storage/reading': () => ({ body: [{ folder: 'contracts/' }] }),
     'GET /api/storage': () => ({ body: { id: 's1' } }),
     'GET /api/storage/agents': () => ({
       body: { tools: [], folders: [
@@ -53,11 +58,13 @@ describe('FlowPage', () => {
     expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Add/ }));
 
-    // Sources by type, published agents and Save the answer; upload sources and a source's own folder stay out.
+    // Every source the Sources page lists: kept, read live and the folders agents can read; upload sources (read as their
+    // folders), connections that only serve agents and folders agents can't read stay out.
     const menu = screen.getByRole('dialog', { name: 'Add' });
-    expect(within(menu).getByRole('group', { name: 'Sources' })).toHaveTextContent(/Plaud \(Alex\).*requirements\//);
+    expect(within(menu).getByRole('group', { name: 'Sources' })).toHaveTextContent(/Plaud \(Alex\).*Plaud recorder.*Read live.*contracts\//);
     expect(within(menu).queryByText('Old uploads')).not.toBeInTheDocument();
-    expect(within(menu).queryByText('meetings/')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Linear')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('requirements/')).not.toBeInTheDocument();
     expect(within(menu).queryByText('Not yet')).not.toBeInTheDocument();
     expect(within(menu).getByText('1 agent isn’t published yet.')).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
@@ -129,9 +136,45 @@ describe('FlowPage', () => {
     expect(sent.draft.runs).toEqual({ on: 'SCHEDULE', schedule: { repeats: 'DAILY', at: '09:00' }, until: '2027-03-31' });
     expect(sent.draft.boxes[0]).toMatchObject({ x: 60, y: 140 });
 
-    // Removing the only box leaves the blank canvas, with focus on its Add.
+    // Delete, or the box's remove button, asks first; Keep it changes nothing.
     await userEvent.keyboard('{Delete}');
+    const ask = screen.getByRole('alertdialog', { name: 'Remove “requirements/” from this flow?' });
+    expect(ask).toHaveTextContent('The source itself stays in Sources.');
+    expect(within(ask).getByRole('button', { name: 'Keep it' })).toHaveFocus();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(head).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Remove requirements/ from the flow' }));
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Remove' }));
+
+    // Removing the only box leaves the blank canvas, with focus on its Add.
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Add/ })).toHaveFocus();
+  });
+
+  it('reads a connection live, opens the list from the count to fix, and asks before an agent leaves the flow', async () => {
+    const drawn: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: null, connectionId: '88888888-8888-8888-8888-888888888888' }, agent: null, save: null },
+      { id: 'b2', kind: 'SOURCE', x: 40, y: 300, source: { sourceId: null, folder: 'old/' }, agent: null, save: null },
+      { id: 'b3', kind: 'AGENT', x: 300, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    ], lines: [{ from: 'b1', to: 'b3' }, { from: 'b2', to: 'b3' }] } };
+    stubFlow(drawn);
+    render(<FlowPage flowId={FLOW_ID} />);
+
+    expect(await screen.findByRole('button', { name: 'Source: Plaud recorder' })).toBeInTheDocument();
+    // "old/" is not a folder agents can read.
+    await userEvent.click(await screen.findByRole('button', { name: '1 to fix' }));
+    expect(screen.getByText('1 thing to fix').closest('details')).toHaveAttribute('open');
+    expect(screen.getByText(/old\//, { selector: 'li' })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /^Agent.*: Requirements analyst$/ }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Requirements analyst' })).getByRole('button', { name: 'Remove' }));
+    const ask = screen.getByRole('alertdialog', { name: 'Remove “Requirements analyst” from this flow?' });
+    expect(ask).toHaveTextContent('The agent itself stays in Agents. Its 2 lines go with it.');
+    await userEvent.click(within(ask).getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Requirements analyst removed.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Agent.*: Requirements analyst$/ })).not.toBeInTheDocument();
   });
 
   it('leaves agent boxes to the API when the agents could not load, and says so', async () => {
@@ -146,6 +189,31 @@ describe('FlowPage', () => {
 
     expect(await screen.findByText(/We couldn’t load your agents/)).toBeInTheDocument();
     expect(screen.getByText('Nothing to fix')).toBeInTheDocument();
+  });
+
+  it('does not call a live connection or a folder gone when they could not load', async () => {
+    const drawn: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: null, connectionId: '88888888-8888-8888-8888-888888888888' }, agent: null, save: null },
+      { id: 'b2', kind: 'SOURCE', x: 40, y: 300, source: { sourceId: null, folder: 'old/' }, agent: null, save: null },
+    ], lines: [] } };
+    stubFlow(drawn);
+    vi.stubGlobal('fetch', ((original) => async (path: string, init?: RequestInit) => (path === '/api/mcps' || path === '/api/storage/reading'
+      ? new Response('{}', { status: 500 }) : original(path, init)))(globalThis.fetch as typeof fetch));
+    render(<FlowPage flowId={FLOW_ID} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Source: A connection read live' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Each new meeting of this connection goes in');
+    await userEvent.click(screen.getByRole('button', { name: 'Source: old/' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Each new file in old/ goes in.');
+    expect(screen.queryByText(/to fix/)).toBeInTheDocument();
+    expect(screen.queryByText(/old\//, { selector: 'li' })).not.toBeInTheDocument();
+
+    // A click elsewhere keeps the box.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove old/ from the flow' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('heading', { level: 1 }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Source: old/' })).toBeInTheDocument();
   });
 
   it('says when the flow changed in another tab, and reloads it', async () => {

@@ -3,6 +3,7 @@ package com.conxist.flows.application;
 import java.util.List;
 import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
+import com.conxist.flows.domain.Flow;
 
 /** The workspace's flows, the most recently changed first. */
 public final class ListFlows {
@@ -14,8 +15,9 @@ public final class ListFlows {
     }
 
     public List<FlowSummary> list() {
-        FlowBook.Uses uses = book.uses();
-        return book.flows().findAll(book.workspaceId()).stream()
+        List<Flow> flows = book.flows().findAll(book.workspaceId());
+        FlowBook.Uses uses = book.uses(flows);
+        return flows.stream()
                 .map(flow -> new FlowSummary(flow.id(), flow.name(), flow.description(),
                         flow.draft().runs().on(), count(flow.draft().boxes(), BoxKind.SOURCE),
                         count(flow.draft().boxes(), BoxKind.AGENT),
