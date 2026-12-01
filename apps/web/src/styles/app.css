@@ -36,13 +36,17 @@ button { cursor: pointer; }
 :root[data-theme="dark"] .logo-l, :root[data-theme="dark"] .em-l { display: none !important; }
 :root[data-theme="dark"] .logo-d, :root[data-theme="dark"] .em-d { display: block !important; }
 .divider { width: 1px; height: 28px; background: var(--cx-border); margin: 0 4px; flex: none; }
-/* dotted canvas behind every page, as in the agreed mock (the old canvas drew 22 px dots) */
-:root { --canvas-dot-gap: 22px; --canvas-dot-size: 1.2px; }
+/* One dotted pattern for the whole app: behind every page and on the Flows canvas, whose boxes snap to the same
+   20 px grid. Use --canvas-dots and --canvas-dot-gap instead of drawing dots again. */
+:root {
+  --canvas-dot-gap: 20px; --canvas-dot-size: 1.2px;
+  --canvas-dots: radial-gradient(circle, var(--cx-canvas-dot) var(--canvas-dot-size), transparent calc(var(--canvas-dot-size) + .4px));
+}
 .stage {
   position: relative; min-height: 0; overflow: auto;
   /* room under the last control for the Ask ConXist button (56 px, 24 px from the bottom) */
   padding-bottom: 104px;
-  background-image: radial-gradient(circle, var(--cx-canvas-dot) var(--canvas-dot-size), transparent calc(var(--canvas-dot-size) + .4px));
+  background-image: var(--canvas-dots);
   background-size: var(--canvas-dot-gap) var(--canvas-dot-gap);
 }
 
