@@ -7,7 +7,8 @@ import java.util.UUID;
 /**
  * What a module that keeps files in a workspace's storage knows of them, so the storage explorer (ADR 0036) can name a
  * source's folder after the source and link a file to its document. Capture answers it; with nothing to say, the
- * explorer shows the raw names.
+ * explorer shows the raw names. Flows read {@link #readingFolders} to check that agents can read a folder a flow reads
+ * (ADR 0045).
  */
 public interface StoredFileLabels {
 

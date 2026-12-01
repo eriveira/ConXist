@@ -41,6 +41,8 @@ type Adding = { from: 'center' } | { from: 'corner' } | { from: 'box'; after: st
 /** The "+" after a box, and the card beside it, sit this far right of the box. */
 const PLUS_GAP = 22;
 const CARD_GAP = 76;
+/** The remove confirmation opens under its box: the box's height and a small gap. */
+const CONFIRM_TOP = 92;
 /** Where focus goes after a removal: the Add button, in the corner or in the middle of an empty canvas. */
 const ADD = '';
 
@@ -60,6 +62,8 @@ export function FlowBoard(props: FlowBoardProps) {
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The box whose removal is being asked about. */
   const [removing, setRemoving] = useState<string | null>(null);
+  // While the draft can't save, nothing is removed: an open confirmation closes.
+  useEffect(() => { if (disabled) setRemoving(null); }, [disabled]);
   const opener = useRef<HTMLElement | null>(null);
   const focusNext = useRef<string | null>(null);
   const suppressClick = useRef(false);
@@ -134,9 +138,9 @@ export function FlowBoard(props: FlowBoardProps) {
     focusNext.current = ADD;
   }
 
-  const keep = useCallback(() => {
+  const keep = useCallback((stay = false) => {
     setRemoving((id) => {
-      if (id !== null) focusNext.current = id;
+      if (id !== null && !stay) focusNext.current = id;
       return null;
     });
   }, []);
@@ -328,7 +332,7 @@ export function FlowBoard(props: FlowBoardProps) {
                 onRemove={askRemove} />
             )}
             {leaving && (
-              <RemoveBoxConfirm name={name(leaving)} kind={leaving.kind} style={{ left: leaving.x, top: leaving.y + 92 }}
+              <RemoveBoxConfirm name={name(leaving)} kind={leaving.kind} style={{ left: leaving.x, top: leaving.y + CONFIRM_TOP }}
                 lines={graph.lines.filter((each) => each.from === leaving.id || each.to === leaving.id).length}
                 onRemove={() => remove(leaving)} onKeep={keep} />
             )}

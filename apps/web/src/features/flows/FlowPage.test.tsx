@@ -191,6 +191,31 @@ describe('FlowPage', () => {
     expect(screen.getByText('Nothing to fix')).toBeInTheDocument();
   });
 
+  it('does not call a live connection or a folder gone when they could not load', async () => {
+    const drawn: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: null, connectionId: '88888888-8888-8888-8888-888888888888' }, agent: null, save: null },
+      { id: 'b2', kind: 'SOURCE', x: 40, y: 300, source: { sourceId: null, folder: 'old/' }, agent: null, save: null },
+    ], lines: [] } };
+    stubFlow(drawn);
+    vi.stubGlobal('fetch', ((original) => async (path: string, init?: RequestInit) => (path === '/api/mcps' || path === '/api/storage/reading'
+      ? new Response('{}', { status: 500 }) : original(path, init)))(globalThis.fetch as typeof fetch));
+    render(<FlowPage flowId={FLOW_ID} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Source: A connection read live' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Each new meeting of this connection goes in');
+    await userEvent.click(screen.getByRole('button', { name: 'Source: old/' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Each new file in old/ goes in.');
+    expect(screen.queryByText(/to fix/)).toBeInTheDocument();
+    expect(screen.queryByText(/old\//, { selector: 'li' })).not.toBeInTheDocument();
+
+    // A click elsewhere keeps the box.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove old/ from the flow' }));
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('heading', { level: 1 }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Source: old/' })).toBeInTheDocument();
+  });
+
   it('says when the flow changed in another tab, and reloads it', async () => {
     stubFlow(EMPTY, () => ({ status: 409, body: { code: 'flow.changed', detail: 'changed' } }));
     render(<FlowPage flowId={FLOW_ID} />);

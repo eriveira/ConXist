@@ -55,6 +55,10 @@ class FlowGraphTest {
         assertRefused(boxes, List.of(new Line("start", "nowhere")), "flow.line-unknown-box");
         assertThatThrownBy(() -> new FlowGraph(List.of(start, Box.source("again", 0, 200, SourceSettings.source(SOURCE))),
                 List.of())).hasFieldOrPropertyWithValue("code", "flow.source-twice");
+        UUID live = UUID.randomUUID();
+        assertThatThrownBy(() -> new FlowGraph(List.of(Box.source("a", 0, 0, SourceSettings.connection(live)),
+                Box.source("b", 0, 200, SourceSettings.connection(live))), List.of()))
+                .hasFieldOrPropertyWithValue("code", "flow.source-twice");
     }
 
     @Test

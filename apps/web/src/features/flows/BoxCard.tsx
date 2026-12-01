@@ -168,12 +168,13 @@ function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
   const source = box.source;
   if (!source) return null;
   if (source.folder) {
-    return context.readingFolders.includes(source.folder)
+    // While the folders could not load, the card says what the box reads, not that agents can't read it.
+    return (context.readingFolders?.includes(source.folder) ?? true)
       ? <p className="muted">{t('flows.panel.readsFolder', { folder: source.folder })}</p>
       : <p className="alert info"><Icon name="info" /> {t('flows.panel.folderOff', { folder: source.folder })}</p>;
   }
   if (source.connectionId) {
-    return context.connections.some((each) => each.id === source.connectionId)
+    return (context.connections?.some((each) => each.id === source.connectionId) ?? true)
       ? <p className="muted">{t('flows.panel.readsLive')}</p>
       : <p className="alert info"><Icon name="info" /> {t('flows.panel.connectionGone')}</p>;
   }

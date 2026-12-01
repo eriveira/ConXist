@@ -66,7 +66,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
       if (!live) return;
       const kept = sources && sources.filter((source) => source.provider !== 'UPLOAD').map((source) => source.id);
       setWorkspace({ status: 'ready', folders, agentsFailed: agents === null,
-        context: { agents: agents ?? [], sources: sources ?? [], connections: connections ?? [], readingFolders: readingFolders ?? [] },
+        context: { agents: agents ?? [], sources: sources ?? [], connections, readingFolders },
         readable: kept && connections && readingFolders ? [...kept, ...connections.map((each) => each.id), ...readingFolders] : null });
     });
     return () => { live = false; };

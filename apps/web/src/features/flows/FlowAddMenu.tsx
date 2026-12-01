@@ -37,11 +37,11 @@ export function addChoices(graph: FlowGraph, context: FlowContext, after: Box | 
       choices.push({ kind: 'SOURCE', key: `s:${source.id}`, source: { sourceId: source.id, folder: null }, name: source.name,
         sub: t('flows.add.sourceSub') });
     });
-    context.connections.filter((connection) => !onCanvas.includes(connection.id)).forEach((connection) => {
+    (context.connections ?? []).filter((connection) => !onCanvas.includes(connection.id)).forEach((connection) => {
       choices.push({ kind: 'SOURCE', key: `c:${connection.id}`, source: { sourceId: null, folder: null, connectionId: connection.id },
         name: connection.name, sub: t('flows.add.liveSub') });
     });
-    context.readingFolders.filter((folder) => !onCanvas.includes(folder)).forEach((folder) => {
+    (context.readingFolders ?? []).filter((folder) => !onCanvas.includes(folder)).forEach((folder) => {
       choices.push({ kind: 'SOURCE', key: `f:${folder}`, source: { sourceId: null, folder }, name: folder,
         sub: t('flows.add.folderSub') });
     });

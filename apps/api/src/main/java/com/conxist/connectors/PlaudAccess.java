@@ -16,7 +16,7 @@ public interface PlaudAccess {
     /** The only tools a meeting recorder calls. */
     Set<String> TOOLS = Set.of("get_current_user", "list_files", "get_transcript", "get_note");
 
-    /** The workspace's Plaud connections, oldest first, whatever their state. */
+    /** The workspace's Plaud connections that play Source, oldest first, signed in or not. */
     List<PlaudConnection> connections(UUID workspaceId);
 
     /**
