@@ -51,15 +51,16 @@ class FlowsIntegrationTest {
                         .content("{\"name\":\"Product meetings\",\"description\":\"Meetings to requirements\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.revision").value(1))
-                .andExpect(jsonPath("$.problems[0].code").value("start-missing"))
+                .andExpect(jsonPath("$.problems[0].code").value("source-missing"))
                 .andReturn().getResponse().getContentAsString(), "$.id");
 
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content(save(1, agent, "{\"from\":\"start\",\"to\":\"agent\"},{\"from\":\"agent\",\"to\":\"save\"}")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.revision").value(2))
-                .andExpect(jsonPath("$.draft.boxes[0].start.on").value("SCHEDULE"))
-                .andExpect(jsonPath("$.draft.boxes[0].start.until").value("2027-03-31"))
+                .andExpect(jsonPath("$.draft.runs.on").value("SCHEDULE"))
+                .andExpect(jsonPath("$.draft.runs.until").value("2027-03-31"))
+                .andExpect(jsonPath("$.draft.boxes[0].source.folder").value("inbox/"))
                 .andExpect(jsonPath("$.draft.boxes[2].save.folder").value("requirements/"))
                 // The agent was never published, so the box can't run it yet.
                 .andExpect(jsonPath("$.problems[0].code").value("agent-unavailable"))
@@ -68,7 +69,7 @@ class FlowsIntegrationTest {
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content(save(2, agent, "{\"from\":\"start\",\"to\":\"save\"}")))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("flow.line.start-to-save"));
+                .andExpect(jsonPath("$.code").value("flow.line.source-to-save"));
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content(save(1, agent, "")))
                 .andExpect(status().isConflict())
@@ -81,7 +82,8 @@ class FlowsIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("agent.in-use"));
         mvc.perform(get("/api/flows").header(HEADER, workspace))
-                .andExpect(jsonPath("$[0].start").value("SCHEDULE"))
+                .andExpect(jsonPath("$[0].runs").value("SCHEDULE"))
+                .andExpect(jsonPath("$[0].sources").value(1))
                 .andExpect(jsonPath("$[0].agents").value(1));
         String other = workspace("Other");
         mvc.perform(get("/api/flows/{id}", flow).header(HEADER, other))
@@ -105,9 +107,9 @@ class FlowsIntegrationTest {
 
     private static String save(int revision, String agent, String lines) {
         return """
-                {"revision":%d,"name":"Product meetings","description":"","draft":{"boxes":[
-                {"id":"start","kind":"START","x":20,"y":100,"start":{"on":"SCHEDULE",
-                 "schedule":{"repeats":"WEEKDAYS","at":"09:00"},"until":"2027-03-31"}},
+                {"revision":%d,"name":"Product meetings","description":"","draft":{"runs":{"on":"SCHEDULE",
+                 "schedule":{"repeats":"WEEKDAYS","at":"09:00"},"until":"2027-03-31"},"boxes":[
+                {"id":"start","kind":"SOURCE","x":20,"y":100,"source":{"folder":"inbox"}},
                 {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
                 {"id":"save","kind":"SAVE","x":500,"y":100,"save":{"folder":"requirements","fileName":"{date}.md"}}],
                 "lines":[%s]}}

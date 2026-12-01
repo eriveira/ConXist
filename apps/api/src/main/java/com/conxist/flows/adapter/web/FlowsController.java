@@ -15,11 +15,11 @@ import com.conxist.flows.domain.AgentStep;
 import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.FlowGraph;
+import com.conxist.flows.domain.FlowRuns;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
-import com.conxist.flows.domain.StartOn;
-import com.conxist.flows.domain.StartSettings;
+import com.conxist.flows.domain.SourceSettings;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -96,33 +96,34 @@ class FlowsController {
             @Size(max = MAX_TEXT_INPUT) String description, @NotNull @Valid DraftBody draft) {
     }
 
-    record DraftBody(@Size(max = FlowGraph.MAX_BOXES) List<@NotNull @Valid BoxBody> boxes,
+    record DraftBody(@Valid RunsBody runs, @Size(max = FlowGraph.MAX_BOXES) List<@NotNull @Valid BoxBody> boxes,
             @Size(max = FlowGraph.MAX_LINES) List<@NotNull @Valid LineBody> lines) {
 
         FlowGraph toGraph() {
-            return new FlowGraph(boxes == null ? List.of() : boxes.stream().map(BoxBody::toBox).toList(),
+            return new FlowGraph(runs == null ? null : runs.toRuns(), boxes == null ? List.of() : boxes.stream().map(BoxBody::toBox).toList(),
                     lines == null ? List.of() : lines.stream().map(line -> new Line(line.from(), line.to())).toList());
         }
     }
 
-    record BoxBody(@Size(max = MAX_ID_INPUT) String id, @NotNull BoxKind kind, int x, int y, @Valid StartBody start,
+    record RunsBody(FlowRuns.On on, @Valid ScheduleBody schedule, LocalDate until) {
+
+        FlowRuns toRuns() {
+            return new FlowRuns(on, schedule == null || schedule.repeats() == null ? null
+                    : new Schedule(schedule.repeats(), schedule.at()), until);
+        }
+    }
+
+    record BoxBody(@Size(max = MAX_ID_INPUT) String id, @NotNull BoxKind kind, int x, int y, @Valid SourceBody source,
             @Valid AgentBody agent, @Valid SaveBody save) {
 
         Box toBox() {
-            return new Box(id, kind, x, y, start == null ? null : start.toSettings(),
+            return new Box(id, kind, x, y, source == null ? null : new SourceSettings(source.sourceId(), source.folder()),
                     agent == null ? null : new AgentStep(agent.agentId(), agent.version()),
                     save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken()));
         }
     }
 
-    record StartBody(StartOn on, UUID sourceId, @Size(max = MAX_LINE_INPUT) String folder, @Valid ScheduleBody schedule,
-            LocalDate until) {
-
-        StartSettings toSettings() {
-            return new StartSettings(on, sourceId, folder,
-                    schedule == null || schedule.repeats() == null ? null
-                            : new Schedule(schedule.repeats(), schedule.at()), until);
-        }
+    record SourceBody(UUID sourceId, @Size(max = MAX_LINE_INPUT) String folder) {
     }
 
     record ScheduleBody(Schedule.Repeats repeats, LocalTime at) {

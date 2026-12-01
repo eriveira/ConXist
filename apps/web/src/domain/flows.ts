@@ -1,17 +1,17 @@
 /**
- * A flow (ADR 0043): boxes on a canvas joined by lines. One start says when it runs, agent boxes run a published
- * version of an agent, and Save to a folder keeps an answer as a file. Agents give back plain text (ADR 0023), so a
- * line always carries text and only its two ends are checked; {@link refusal} mirrors the API's check, so the canvas
- * explains a line at once, and the API checks again.
+ * A flow (ADR 0043, simplified in ADR 0044): boxes on a canvas joined by lines. Source boxes say what it reads, agent
+ * boxes run a published version of an agent, and Save to a folder keeps an answer as a file. When it runs is set once,
+ * on the flow. Agents give back plain text (ADR 0023), so a line always carries text and only its two ends are
+ * checked; {@link refusal} mirrors the API's check, so the canvas explains a line at once, and the API checks again.
  */
 
-export const START_ONS = ['MEETING_KEPT', 'FILE_LANDS', 'SCHEDULE', 'BY_HAND'] as const;
-export type StartOn = (typeof START_ONS)[number];
+export const RUN_ONS = ['NEW_ITEMS', 'SCHEDULE', 'BY_HAND'] as const;
+export type RunOn = (typeof RUN_ONS)[number];
 export const REPEATS = ['HOURLY', 'WEEKDAYS', 'DAILY', 'WEEKLY', 'MONTHLY'] as const;
 export type Repeats = (typeof REPEATS)[number];
 export const IF_TAKEN = ['KEEP_BOTH', 'REPLACE'] as const;
 export type IfTaken = (typeof IF_TAKEN)[number];
-export type BoxKind = 'START' | 'AGENT' | 'SAVE';
+export type BoxKind = 'SOURCE' | 'AGENT' | 'SAVE';
 
 export interface Schedule {
   repeats: Repeats;
@@ -19,15 +19,19 @@ export interface Schedule {
   at: string;
 }
 
-export interface StartSettings {
-  on: StartOn;
-  /** MEETING_KEPT: one source, or null for any source. */
-  sourceId: string | null;
-  /** FILE_LANDS: a folder of the workspace's storage, ending in "/". */
-  folder: string | null;
+/** When the whole flow runs: on each new meeting or file of its sources, on a schedule, or when someone presses Run. */
+export interface FlowRuns {
+  on: RunOn;
   schedule: Schedule | null;
   /** The last day it runs, "2027-03-31", or null for no end. */
   until: string | null;
+}
+
+/** What a source box reads: one source ConXist keeps, or one folder of the workspace's storage. */
+export interface SourceSettings {
+  sourceId: string | null;
+  /** A folder of the workspace's storage, ending in "/". */
+  folder: string | null;
 }
 
 export interface AgentStep {
@@ -46,7 +50,7 @@ export interface Box {
   kind: BoxKind;
   x: number;
   y: number;
-  start: StartSettings | null;
+  source: SourceSettings | null;
   agent: AgentStep | null;
   save: SaveSettings | null;
 }
@@ -57,6 +61,7 @@ export interface Line {
 }
 
 export interface FlowGraph {
+  runs: FlowRuns;
   boxes: Box[];
   lines: Line[];
 }
@@ -83,7 +88,8 @@ export interface FlowSummary {
   id: string;
   name: string;
   description: string;
-  start: StartOn | null;
+  runs: RunOn;
+  sources: number;
   agents: number;
   problems: number;
   revision: number;
@@ -111,15 +117,15 @@ export const MAX_POSITION = 4000;
 /** One step of a box moved with the arrow keys, and the grid boxes snap to. */
 export const GRID = 20;
 
-export type Refusal = 'self' | 'into-start' | 'out-of-save' | 'start-to-save' | 'twice' | 'save-takes-one' | 'loop'
+export type Refusal = 'self' | 'into-source' | 'out-of-save' | 'source-to-save' | 'twice' | 'save-takes-one' | 'loop'
   | 'too-many' | 'unknown-box';
 
 /** Why a line from `from` to `to` can't be drawn on this canvas, or null when it can. Mirrors the API. */
 export function refusal(graph: FlowGraph, from: Box, to: Box): Refusal | null {
   if (from.id === to.id) return 'self';
-  if (to.kind === 'START') return 'into-start';
+  if (to.kind === 'SOURCE') return 'into-source';
   if (from.kind === 'SAVE') return 'out-of-save';
-  if (from.kind === 'START' && to.kind === 'SAVE') return 'start-to-save';
+  if (from.kind === 'SOURCE' && to.kind === 'SAVE') return 'source-to-save';
   if (graph.lines.some((line) => line.from === from.id && line.to === to.id)) return 'twice';
   if (to.kind === 'SAVE' && graph.lines.some((line) => line.to === to.id)) return 'save-takes-one';
   if (reaches(graph, to.id, from.id)) return 'loop';
@@ -161,17 +167,19 @@ export function boxOf(graph: FlowGraph, id: string): Box | undefined {
 export function newBox(id: string, kind: BoxKind, x: number, y: number, settings: Partial<Box> = {}): Box {
   return {
     id, kind, x: placed(x), y: placed(y),
-    start: kind === 'START' ? startSettings('BY_HAND') : null,
+    source: null,
     agent: kind === 'AGENT' ? { agentId: null, version: 0 } : null,
     save: kind === 'SAVE' ? { folder: null, fileName: DEFAULT_FILE_NAME, ifTaken: 'KEEP_BOTH' } : null,
     ...settings,
   };
 }
 
-/** A start of this kind with nothing picked yet: weekdays at 9 for a schedule. */
-export function startSettings(on: StartOn, until: string | null = null): StartSettings {
-  return { on, sourceId: null, folder: null, schedule: on === 'SCHEDULE' ? { repeats: 'WEEKDAYS', at: '09:00' } : null, until };
+/** When a flow runs, set to `on` with nothing else picked yet: weekdays at 9 for a schedule. */
+export function runsOf(on: RunOn, until: string | null = null): FlowRuns {
+  return { on, schedule: on === 'SCHEDULE' ? { repeats: 'WEEKDAYS', at: '09:00' } : null, until };
 }
+
+export const NEW_FLOW_RUNS: FlowRuns = runsOf('NEW_ITEMS');
 
 /** Snapped to the grid and kept on the canvas. */
 export function placed(value: number): number {
@@ -196,23 +204,35 @@ export function changeBox(graph: FlowGraph, id: string, change: Partial<Box>): F
 /** The graph without the box and its lines. */
 export function removeBox(graph: FlowGraph, id: string): FlowGraph {
   return {
+    ...graph,
     boxes: graph.boxes.filter((box) => box.id !== id),
     lines: graph.lines.filter((line) => line.from !== id && line.to !== id),
   };
 }
 
 /**
- * Where a box added with a click or Enter goes: to the right of the selected box, else after the right-most box, in
- * the first free row.
+ * Where a new box goes: to the right of `after` when it follows one, else after the right-most box, in the first free
+ * row; the first box goes near the top left.
  */
 export function freeSpot(graph: FlowGraph, after: Box | undefined): { x: number; y: number } {
   const anchor = after ?? [...graph.boxes].sort((a, b) => b.x - a.x)[0];
-  const x = anchor ? anchor.x + BOX_WIDTH + 60 : 40;
+  const x = anchor ? anchor.x + BOX_WIDTH + 100 : 80;
   let y = anchor ? anchor.y : 120;
   while (graph.boxes.some((box) => Math.abs(box.x - x) < BOX_WIDTH && Math.abs(box.y - y) < BOX_HEIGHT + 20)) {
     y += BOX_HEIGHT + 40;
   }
   return { x: placed(x), y: placed(y) };
+}
+
+/**
+ * The graph with `box` added after the box `afterId`, connected to it; with no `afterId`, or a line that can't be
+ * drawn, it is only added.
+ */
+export function addAfter(graph: FlowGraph, box: Box, afterId?: string): { graph: FlowGraph; connected: boolean } {
+  const added = addBox(graph, box);
+  if (!afterId) return { graph: added, connected: false };
+  const next = connect(added, afterId, box.id);
+  return typeof next === 'string' ? { graph: added, connected: false } : { graph: next, connected: true };
 }
 
 /** A smooth line from a box's right dot to another's left dot, as an SVG path. */
@@ -243,16 +263,15 @@ export function draftOf(view: FlowView): FlowDraft {
     name: view.name,
     description: view.description,
     graph: {
-      boxes: view.draft.boxes.map((box) => ({
-        ...box,
-        start: box.start && {
-          ...box.start,
-          schedule: box.start.schedule && { ...box.start.schedule, at: box.start.schedule.at.slice(0, 5) },
-        },
-      })),
+      runs: runsWithTime(view.draft.runs ?? NEW_FLOW_RUNS),
+      boxes: view.draft.boxes,
       lines: view.draft.lines,
     },
   };
+}
+
+function runsWithTime(runs: FlowRuns): FlowRuns {
+  return { ...runs, schedule: runs.schedule && { ...runs.schedule, at: runs.schedule.at.slice(0, 5) } };
 }
 
 /** What a box's agent must be for the flow to use it: still there, not archived, the version published. */
@@ -264,15 +283,16 @@ export interface AgentCard {
 
 /**
  * What to fix before the flow can run, as the API lists it (`FlowGraph.problems` and `FlowBook.problems`), so the
- * page says it at once while the person draws. Without the agents, their check is left to the API.
+ * page says it at once while the person draws. Without the agents, or the sources flows can read (`readable`, upload
+ * sources left out), their check is left to the API.
  */
-export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null): FlowProblem[] {
+export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null, readable: string[] | null = null): FlowProblem[] {
   const problems: FlowProblem[] = [];
-  const starts = graph.boxes.filter((box) => box.kind === 'START');
-  if (starts.length === 0) problems.push({ code: 'start-missing', boxId: null });
-  starts.slice(1).forEach((box) => problems.push({ code: 'start-twice', boxId: box.id }));
+  if (!graph.boxes.some((box) => box.kind === 'SOURCE')) problems.push({ code: 'source-missing', boxId: null });
   for (const box of graph.boxes) {
-    if (box.kind !== 'START' && !graph.lines.some((line) => line.to === box.id)) {
+    const sourceId = box.source?.sourceId;
+    if (sourceId && readable && !readable.includes(sourceId)) problems.push({ code: 'source-unavailable', boxId: box.id });
+    if (box.kind !== 'SOURCE' && !graph.lines.some((line) => line.to === box.id)) {
       problems.push({ code: 'nothing-in', boxId: box.id });
     }
     if (box.kind === 'AGENT') {
@@ -286,7 +306,7 @@ export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null): Flow
         }
       }
     }
-    if ((box.kind === 'SAVE' && !box.save?.folder) || (box.start?.on === 'FILE_LANDS' && !box.start.folder)) {
+    if (box.kind === 'SAVE' && !box.save?.folder) {
       problems.push({ code: 'folder-not-picked', boxId: box.id });
     }
   }

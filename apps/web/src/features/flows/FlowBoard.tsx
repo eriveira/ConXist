@@ -1,29 +1,29 @@
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import {
-  type Box, type BoxKind, type FlowGraph, type Line, type StartOn, START_ONS, BOX_WIDTH, GRID, MAX_BOXES, addBox, boxOf,
-  canvasSize, changeBox, connect, curve, freeSpot, inPort, newBox, nextBoxId, outPort, placed, refusal, removeBox,
-  startSettings,
+  type Box, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, PORT_Y, addAfter, boxOf, canvasSize, changeBox, connect,
+  curve, freeSpot, inPort, newBox, nextBoxId, outPort, placed, refusal, removeBox,
 } from '../../domain/flows';
+import type { AgentStorageFolder } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
+import { BoxCard } from './BoxCard';
+import { type AddChoice, FlowAddMenu, addChoices } from './FlowAddMenu';
 import { boxName, boxText, type FlowContext } from './flowText';
 
-/** What is picked on the canvas: a box, a line, or nothing (the flow's own details show then). */
+/** What is picked on the canvas: a box or a line, whose card is open, or nothing. */
 export type Selection = { box: string } | { line: Line } | null;
-
-/** A block in the palette: what kind of box it adds and how it starts. */
-export type PaletteItem =
-  | { kind: 'START'; on: StartOn }
-  | { kind: 'AGENT'; agentId: string; version: number; name: string }
-  | { kind: 'SAVE' };
 
 interface FlowBoardProps {
   graph: FlowGraph;
   context: FlowContext;
+  /** The folders agents may reach in the workspace's storage, or null without storage (or when it could not load). */
+  folders: AgentStorageFolder[] | null;
   /** Boxes with something to fix, outlined on the canvas. */
   flagged: ReadonlySet<string>;
   selection: Selection;
+  /** While the draft can't save, such as after another tab changed it: nothing on the canvas changes. */
+  disabled: boolean;
   onSelect: (selection: Selection) => void;
   onChange: (graph: FlowGraph, notice?: string) => void;
   /** A line or a box the canvas refused, said in the person's language. */
@@ -32,50 +32,90 @@ interface FlowBoardProps {
 
 type Drag =
   | { kind: 'move'; id: string; offsetX: number; offsetY: number; x: number; y: number; moved: boolean }
-  | { kind: 'connect'; from: string; x: number; y: number }
-  | { kind: 'palette'; item: PaletteItem; startX: number; startY: number; clientX: number; clientY: number; moved: boolean };
+  | { kind: 'connect'; from: string; x: number; y: number };
 
-/** How far the pointer must go before a press becomes a drag. */
-const DRAG_START = 5;
-/** Where a box dragged in lands, from the pointer: a little in, so the pointer stays on its head. */
-const DROP_OFFSET = { x: 24, y: 20 };
+/** Where the Add menu opened: in the middle of an empty canvas, from the corner, or after a box. */
+type Adding = { from: 'center' } | { from: 'corner' } | { from: 'box'; after: string };
+
+/** The "+" after a box, and the card beside it, sit this far right of the box. */
+const PLUS_GAP = 22;
+const CARD_GAP = 76;
+/** Where focus goes after a removal: the Add button, in the corner or in the middle of an empty canvas. */
+const ADD = '';
 
 /**
- * The canvas (ADR 0043, as planned in November): blocks on the left are dragged onto it, or added with Enter; a box's
- * right dot is dragged to another box's left dot to connect them; a box or a line is clicked to set it up. A line that
- * can't work is refused with the reason. From a keyboard, a box moves with the arrow keys, Delete removes it, and the
- * panel connects it.
+ * The canvas (ADR 0044, mock v4): an empty flow shows one Add in the middle; then Add sits in the corner and each box
+ * that leads nowhere yet has a "+" to add the next piece already connected. A box's right dot is dragged to another
+ * box's left dot to connect them, and a line that can't work is refused with the reason. A box or a line opens a small
+ * card beside it. From a keyboard, a box moves with the arrow keys, Delete removes it, and its card connects it.
  */
-export function FlowBoard({ graph, context, flagged, selection, onSelect, onChange, onRefused }: FlowBoardProps) {
+export function FlowBoard(props: FlowBoardProps) {
+  const { graph, context, folders, flagged, selection, disabled, onSelect, onChange, onRefused } = props;
   const t = useT();
+  const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
-  const wrap = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const focusNext = useRef<string | null>(null);
   const suppressClick = useRef(false);
   const keysId = useId();
   const size = canvasSize(graph);
 
-  const selectedBox = selection && 'box' in selection ? boxOf(graph, selection.box) : undefined;
   const shown = drag?.kind === 'move' && drag.moved ? changeBox(graph, drag.id, { x: drag.x, y: drag.y }) : graph;
+  const name = (box: Box | undefined) => boxName(box, context, t);
+
+  // A box just added, or whose card just closed, takes focus once it is drawn; after a removal, Add does.
+  useEffect(() => {
+    if (focusNext.current === null) return;
+    const target = focusNext.current === ADD
+      ? root.current?.querySelector<HTMLElement>('[data-add-opener]')
+      : board.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(focusNext.current)}"] .fbox-head`);
+    focusNext.current = null;
+    target?.focus();
+  });
 
   function point(event: { clientX: number; clientY: number }) {
     const rect = board.current?.getBoundingClientRect();
     return { x: event.clientX - (rect?.left ?? 0), y: event.clientY - (rect?.top ?? 0) };
   }
 
-  function add(item: PaletteItem, at?: { x: number; y: number }) {
+  function openAdd(where: Adding) {
+    opener.current = document.activeElement as HTMLElement | null;
+    onSelect(null);
+    setAdding(where);
+  }
+
+  const closeAdd = useCallback(() => {
+    setAdding(null);
+    opener.current?.focus();
+  }, []);
+
+  function pick(choice: AddChoice) {
     if (graph.boxes.length >= MAX_BOXES) {
       onRefused(t('flows.refused.tooMany', { count: MAX_BOXES }));
       return;
     }
-    const spot = at ?? freeSpot(graph, selectedBox);
+    const after = adding?.from === 'box' ? boxOf(graph, adding.after) : undefined;
+    const spot = freeSpot(graph, after);
     const id = nextBoxId(graph);
-    const box = item.kind === 'START' ? newBox(id, 'START', spot.x, spot.y, { start: startSettings(item.on) })
-      : item.kind === 'AGENT' ? newBox(id, 'AGENT', spot.x, spot.y, { agent: { agentId: item.agentId, version: item.version } })
+    const box = choice.kind === 'SOURCE' ? newBox(id, 'SOURCE', spot.x, spot.y, { source: choice.source })
+      : choice.kind === 'AGENT' ? newBox(id, 'AGENT', spot.x, spot.y, { agent: { agentId: choice.agentId, version: choice.version } })
         : newBox(id, 'SAVE', spot.x, spot.y);
-    const next = addBox(graph, box);
-    onChange(next, t('flows.added', { box: boxName(box, context, t) }));
-    onSelect({ box: id });
+    const added = addAfter(graph, box, after?.id);
+    onChange(added.graph, added.connected ? t('flows.addedAfter', { box: name(box), after: name(after) })
+      : t('flows.added', { box: name(box) }));
+    setAdding(null);
+    // Save to a folder needs its folder, so its card opens; anything else is ready, and takes focus.
+    if (box.kind === 'SAVE') onSelect({ box: id });
+    else focusNext.current = id;
+  }
+
+  function closeCard(removed = false) {
+    if (removed) focusNext.current = ADD;
+    else if (selection && 'box' in selection) focusNext.current = selection.box;
+    else if (selection && 'line' in selection) focusNext.current = selection.line.from;
+    onSelect(null);
   }
 
   function line(from: string, to: string) {
@@ -84,14 +124,12 @@ export function FlowBoard({ graph, context, flagged, selection, onSelect, onChan
       onRefused(t(`flows.line.${next}` as MessageKey));
       return;
     }
-    onChange(next, t('flows.connected', {
-      from: boxName(boxOf(graph, from), context, t), to: boxName(boxOf(graph, to), context, t),
-    }));
+    onChange(next, t('flows.connected', { from: name(boxOf(graph, from)), to: name(boxOf(graph, to)) }));
   }
 
   // Moving a box by its head.
   function onHeadDown(event: ReactPointerEvent<HTMLButtonElement>, box: Box) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || disabled) return;
     const at = point(event);
     event.currentTarget.setPointerCapture?.(event.pointerId);
     setDrag({ kind: 'move', id: box.id, offsetX: at.x - box.x, offsetY: at.y - box.y, x: box.x, y: box.y, moved: false });
@@ -120,10 +158,12 @@ export function FlowBoard({ graph, context, flagged, selection, onSelect, onChan
       suppressClick.current = false;
       return;
     }
-    onSelect({ box: box.id });
+    const picked = selection !== null && 'box' in selection && selection.box === box.id;
+    onSelect(picked ? null : { box: box.id });
   }
 
   function onHeadKey(event: KeyboardEvent<HTMLButtonElement>, box: Box) {
+    if (disabled) return;
     const steps: Record<string, [number, number]> = {
       ArrowLeft: [-GRID, 0], ArrowRight: [GRID, 0], ArrowUp: [0, -GRID], ArrowDown: [0, GRID],
     };
@@ -133,14 +173,15 @@ export function FlowBoard({ graph, context, flagged, selection, onSelect, onChan
       onChange(changeBox(graph, box.id, { x: placed(box.x + step[0]), y: placed(box.y + step[1]) }));
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      onChange(removeBox(graph, box.id), t('flows.removed', { box: boxName(box, context, t) }));
+      onChange(removeBox(graph, box.id), t('flows.removed', { box: name(box) }));
+      focusNext.current = ADD;
       onSelect(null);
     }
   }
 
   // Drawing a line from a right dot.
   function onPortDown(event: ReactPointerEvent<HTMLButtonElement>, box: Box) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || disabled) return;
     event.stopPropagation();
     event.currentTarget.setPointerCapture?.(event.pointerId);
     const at = point(event);
@@ -161,125 +202,121 @@ export function FlowBoard({ graph, context, flagged, selection, onSelect, onChan
     if (target?.dataset.box) line(from, target.dataset.box);
   }
 
-  // Dragging a block in from the palette.
-  function onPaletteDown(event: ReactPointerEvent<HTMLButtonElement>, item: PaletteItem) {
-    if (event.button !== 0) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
-    setDrag({ kind: 'palette', item, startX: event.clientX, startY: event.clientY, clientX: event.clientX, clientY: event.clientY, moved: false });
-  }
-
-  function onPaletteMove(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (drag?.kind !== 'palette') return;
-    const moved = drag.moved || Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY) > DRAG_START;
-    setDrag({ ...drag, clientX: event.clientX, clientY: event.clientY, moved });
-  }
-
-  function onPaletteUp(event: ReactPointerEvent<HTMLButtonElement>) {
-    if (drag?.kind !== 'palette') return;
-    const { item, moved } = drag;
-    setDrag(null);
-    if (!moved) return;
-    suppressClick.current = true;
-    const area = wrap.current?.getBoundingClientRect();
-    if (area && event.clientX >= area.left && event.clientX <= area.right && event.clientY >= area.top && event.clientY <= area.bottom) {
-      const at = point(event);
-      add(item, { x: placed(at.x - DROP_OFFSET.x), y: placed(at.y - DROP_OFFSET.y) });
-    }
-  }
-
-  function onPaletteClick(item: PaletteItem) {
-    if (suppressClick.current) {
-      suppressClick.current = false;
-      return;
-    }
-    add(item);
-  }
-
-  const agents = context.agents.filter((agent) => agent.status === 'ACTIVE' && agent.publishedVersion > 0);
-  const unpublished = context.agents.filter((agent) => agent.status === 'ACTIVE' && agent.publishedVersion === 0).length;
-  const paletteButton = (item: PaletteItem, key: string, title: string, sub: string, tone: BoxKind) => (
-    <button key={key} type="button" className={`pal ${tone.toLowerCase()}`}
-      onPointerDown={(event) => onPaletteDown(event, item)} onPointerMove={onPaletteMove} onPointerUp={onPaletteUp}
-      onPointerCancel={() => setDrag(null)} onClick={() => onPaletteClick(item)}>
-      <b>{title}</b><span>{sub}</span>
-    </button>
-  );
-
   const connecting = drag?.kind === 'connect' ? boxOf(graph, drag.from) : undefined;
   const isSelectedLine = (each: Line) => selection !== null && 'line' in selection
     && selection.line.from === each.from && selection.line.to === each.to;
+  const pickedBox = selection && 'box' in selection ? boxOf(shown, selection.box) : undefined;
+  const pickedLine = selection && 'line' in selection ? selection.line : undefined;
+  const after = adding?.from === 'box' ? boxOf(graph, adding.after) : undefined;
+  const menu = adding && addChoices(graph, context, folders, after, t);
+  const menuLabel = after ? t('flows.add.after', { box: name(after) }) : t('flows.add');
+  const empty = graph.boxes.length === 0;
+
+  function cardStyle() {
+    if (pickedBox) return { left: pickedBox.x + BOX_WIDTH + CARD_GAP, top: Math.max(8, pickedBox.y - 24) };
+    const from = pickedLine && boxOf(shown, pickedLine.from);
+    const to = pickedLine && boxOf(shown, pickedLine.to);
+    if (!from || !to) return {};
+    return { left: (outPort(from).x + inPort(to).x) / 2 - 40, top: (outPort(from).y + inPort(to).y) / 2 + 16 };
+  }
 
   return (
-    <div className="flow-build">
-      <aside className="palette" aria-label={t('flows.palette')}>
-        <h2>{t('flows.palette.starts')}</h2>
-        {START_ONS.map((on) => paletteButton({ kind: 'START', on }, on, t(`flows.start.${on}` as MessageKey),
-          t(`flows.palette.sub.${on}` as MessageKey), 'START'))}
-        <h2>{t('flows.palette.agents')}</h2>
-        {agents.map((agent) => paletteButton({ kind: 'AGENT', agentId: agent.id, version: agent.publishedVersion, name: agent.name },
-          agent.id, agent.name, t('flows.palette.live', { version: agent.publishedVersion }), 'AGENT'))}
-        {agents.length === 0 && <p className="pal-note">{t('flows.palette.noAgents')}</p>}
-        {unpublished > 0 && <p className="pal-note">{t('flows.palette.unpublished', { count: unpublished })}</p>}
-        <h2>{t('flows.palette.ends')}</h2>
-        {paletteButton({ kind: 'SAVE' }, 'save', t('flows.box.saveTitle'), t('flows.palette.saveSub'), 'SAVE')}
-      </aside>
-      <div ref={wrap} className="board-wrap" tabIndex={-1}>
-        <div ref={board} className="board" style={{ width: size.width, height: size.height }}
-          onPointerDown={(event) => { if (event.target === event.currentTarget) onSelect(null); }}>
-          <svg className="board-lines" width={size.width} height={size.height} aria-hidden="true">
-            {shown.lines.map((each) => {
-              const from = boxOf(shown, each.from);
-              const to = boxOf(shown, each.to);
-              if (!from || !to) return null;
-              const d = curve(outPort(from), inPort(to));
+    <div ref={root} className="flow-build">
+      <div className="board-area">
+        {!empty && (
+          <div className="board-corner">
+            <button type="button" className="btn" data-add-opener aria-haspopup="dialog" aria-expanded={adding?.from === 'corner'}
+              disabled={disabled} onClick={() => (adding ? closeAdd() : openAdd({ from: 'corner' }))}>
+              <Icon name="plus" size={18} /> {t('flows.add')}
+            </button>
+            {menu && adding?.from === 'corner' && (
+              <FlowAddMenu {...menu} label={menuLabel} onPick={pick} onClose={closeAdd} />
+            )}
+          </div>
+        )}
+        <div className="board-wrap">
+          <div ref={board} className="board" style={{ width: size.width, height: size.height }}
+            onPointerDown={(event) => { if (event.target === event.currentTarget) onSelect(null); }}>
+            <svg className="board-lines" width={size.width} height={size.height} aria-hidden="true">
+              {shown.lines.map((each) => {
+                const from = boxOf(shown, each.from);
+                const to = boxOf(shown, each.to);
+                if (!from || !to) return null;
+                const d = curve(outPort(from), inPort(to));
+                return (
+                  <g key={`${each.from}>${each.to}`} onClick={() => onSelect({ line: each })}>
+                    <path className="line-hit" d={d} />
+                    <path className={isSelectedLine(each) ? 'line on' : 'line'} d={d} />
+                  </g>
+                );
+              })}
+              {drag?.kind === 'connect' && connecting && <path className="line drawing" d={curve(outPort(connecting), drag)} />}
+            </svg>
+            {shown.boxes.map((box) => {
+              const text = boxText(box, context, t);
+              const target = connecting && box.kind !== 'SOURCE' ? (refusal(graph, connecting, box) ? 'no' : 'ok') : '';
+              const picked = pickedBox?.id === box.id;
+              const leadsNowhere = box.kind !== 'SAVE' && !graph.lines.some((each) => each.from === box.id);
               return (
-                <g key={`${each.from}>${each.to}`} onClick={() => onSelect({ line: each })}>
-                  <path className="line-hit" d={d} />
-                  <path className={isSelectedLine(each) ? 'line on' : 'line'} d={d} />
-                </g>
+                <div key={box.id} data-box={box.id}
+                  className={`fbox ${box.kind.toLowerCase()}${picked ? ' on' : ''}${flagged.has(box.id) ? ' flagged' : ''}`}
+                  style={{ left: box.x, top: box.y, width: BOX_WIDTH }}>
+                  {box.kind !== 'SOURCE' && <span className={`port in ${target}`} aria-hidden="true" />}
+                  <button type="button" className="fbox-head" aria-expanded={picked} aria-haspopup="dialog"
+                    aria-label={t('flows.box.label', { kind: text.kind, title: text.title })}
+                    aria-describedby={keysId}
+                    onPointerDown={(event) => onHeadDown(event, box)} onPointerMove={onHeadMove}
+                    onPointerUp={() => onHeadUp(box)} onPointerCancel={() => setDrag(null)}
+                    onClick={() => onHeadClick(box)} onKeyDown={(event) => onHeadKey(event, box)}>
+                    <span className="k">{text.kind}</span>
+                    <b>{text.title}</b>
+                    <small>{text.sub || ' '}</small>
+                  </button>
+                  {flagged.has(box.id) && <span className="fbox-flag"><Icon name="alert" size={14} /></span>}
+                  {box.kind !== 'SAVE' && (
+                    <button type="button" className="port out" tabIndex={-1}
+                      aria-label={t('flows.box.dot', { box: text.title })}
+                      onPointerDown={(event) => onPortDown(event, box)} onPointerMove={onPortMove} onPointerUp={onPortUp}
+                      onPointerCancel={() => setDrag(null)} />
+                  )}
+                  {(leadsNowhere || picked) && box.kind !== 'SAVE' && !disabled && (
+                    <button type="button" className="fbox-plus" style={{ left: BOX_WIDTH + PLUS_GAP, top: PORT_Y - 18 }}
+                      data-add-opener aria-haspopup="dialog" aria-expanded={adding?.from === 'box' && adding.after === box.id}
+                      aria-label={t('flows.add.after', { box: name(box) })}
+                      onClick={() => (adding ? closeAdd() : openAdd({ from: 'box', after: box.id }))}>
+                      <Icon name="plus" size={18} />
+                    </button>
+                  )}
+                </div>
               );
             })}
-            {drag?.kind === 'connect' && connecting && <path className="line drawing" d={curve(outPort(connecting), drag)} />}
-          </svg>
-          {shown.boxes.map((box) => {
-            const text = boxText(box, context, t);
-            const target = connecting && box.kind !== 'START'
-              ? (refusal(graph, connecting, box) ? 'no' : 'ok') : '';
-            const picked = selection !== null && 'box' in selection && selection.box === box.id;
-            return (
-              <div key={box.id} data-box={box.id}
-                className={`fbox ${box.kind.toLowerCase()}${picked ? ' on' : ''}${flagged.has(box.id) ? ' flagged' : ''}`}
-                style={{ left: box.x, top: box.y, width: BOX_WIDTH }}>
-                {box.kind !== 'START' && <span className={`port in ${target}`} aria-hidden="true" />}
-                <button type="button" className="fbox-head" aria-pressed={picked}
-                  aria-label={t('flows.box.label', { kind: text.kind, title: text.title })}
-                  aria-describedby={keysId}
-                  onPointerDown={(event) => onHeadDown(event, box)} onPointerMove={onHeadMove}
-                  onPointerUp={() => onHeadUp(box)} onPointerCancel={() => setDrag(null)}
-                  onClick={() => onHeadClick(box)} onKeyDown={(event) => onHeadKey(event, box)}>
-                  <span className="k">{text.kind}</span>
-                  <b>{text.title}</b>
-                  <small>{text.sub || ' '}</small>
-                </button>
-                {flagged.has(box.id) && <span className="fbox-flag"><Icon name="alert" size={14} /></span>}
-                {box.kind !== 'SAVE' && (
-                  <button type="button" className="port out" tabIndex={-1}
-                    aria-label={t('flows.box.dot', { box: text.title })}
-                    onPointerDown={(event) => onPortDown(event, box)} onPointerMove={onPortMove} onPointerUp={onPortUp}
-                    onPointerCancel={() => setDrag(null)} />
-                )}
-              </div>
-            );
-          })}
-          {graph.boxes.length === 0 && <p className="board-empty">{t('flows.board.empty')}</p>}
+            {menu && after && (
+              <FlowAddMenu {...menu} label={menuLabel} onPick={pick} onClose={closeAdd}
+                style={{ left: after.x + BOX_WIDTH + PLUS_GAP, top: after.y + PORT_Y + 26 }} />
+            )}
+            {selection && (
+              <BoxCard graph={graph} selection={selection} context={context} folders={folders} disabled={disabled}
+                style={cardStyle()} onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard} />
+            )}
+          </div>
         </div>
-        {drag?.kind === 'palette' && drag.moved && (
-          <div className="pal-ghost" style={{ left: drag.clientX - DROP_OFFSET.x, top: drag.clientY - DROP_OFFSET.y }} aria-hidden="true">
-            {drag.item.kind === 'AGENT' ? drag.item.name : drag.item.kind === 'START' ? t(`flows.start.${drag.item.on}` as MessageKey) : t('flows.box.saveTitle')}
+        {empty && (
+          <div className="board-center">
+            <div className="board-center-add">
+              <button type="button" className="big-add" data-add-opener aria-haspopup="dialog" aria-expanded={adding?.from === 'center'}
+                disabled={disabled} onClick={() => (adding ? closeAdd() : openAdd({ from: 'center' }))}>
+                <span className="big-add-plus" aria-hidden="true"><Icon name="plus" size={34} /></span>
+                <b>{t('flows.add')}</b>
+                <span>{t('flows.board.empty')}</span>
+              </button>
+              {menu && adding?.from === 'center' && (
+                <FlowAddMenu {...menu} label={menuLabel} onPick={pick} onClose={closeAdd} />
+              )}
+            </div>
           </div>
         )}
       </div>
-      <p id={keysId} className="board-hint">{t('flows.board.hint')}</p>
+      {!empty && <p id={keysId} className="board-hint">{t('flows.board.hint')}</p>}
     </div>
   );
 }

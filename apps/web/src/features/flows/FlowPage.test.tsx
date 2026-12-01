@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { AgentSummary } from '../../domain/agents';
-import type { FlowView } from '../../domain/flows';
+import { type FlowView, NEW_FLOW_RUNS } from '../../domain/flows';
 import { stubApi } from '../../testing';
 import { FlowPage } from './FlowPage';
 
@@ -12,9 +12,11 @@ const ANALYST: AgentSummary = {
   status: 'ACTIVE', publishedVersion: 2, draftPublished: true, model: null, skills: [], updatedAt: '2026-11-20T10:00:00Z',
 };
 const DRAFTY: AgentSummary = { ...ANALYST, id: '22222222-2222-2222-2222-222222222222', name: 'Not yet', publishedVersion: 0 };
+const PLAUD = { id: '66666666-6666-6666-6666-666666666666', category: 'CAPTURE', provider: 'PLAUD', name: 'Plaud (Alex)', accountLabel: 'alex@acme.test', addedAt: '2026-11-17T10:00:00Z' };
+const UPLOADS = { ...PLAUD, id: '77777777-7777-7777-7777-777777777777', provider: 'UPLOAD', name: 'Old uploads' };
 const EMPTY: FlowView = {
-  id: FLOW_ID, name: 'Client requirements', description: '', draft: { boxes: [], lines: [] }, revision: 1,
-  problems: [{ code: 'start-missing', boxId: null }], createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
+  id: FLOW_ID, name: 'Client requirements', description: '', draft: { runs: NEW_FLOW_RUNS, boxes: [], lines: [] }, revision: 1,
+  problems: [{ code: 'source-missing', boxId: null }], createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
 };
 
 function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>) => { status?: number; body: unknown }) {
@@ -26,9 +28,8 @@ function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>)
         body: { ...view, name: body.name, description: body.description, draft: body.draft, revision: Number(body.revision) + 1, problems: [] },
       };
     },
-    [`DELETE /api/flows/${FLOW_ID}?revision=1`]: () => ({ status: 204, body: null }),
     'GET /api/agents': () => ({ body: [ANALYST, DRAFTY] }),
-    'GET /api/sources': () => ({ body: [] }),
+    'GET /api/sources': () => ({ body: [PLAUD, UPLOADS] }),
     'GET /api/storage': () => ({ body: { id: 's1' } }),
     'GET /api/storage/agents': () => ({
       body: { tools: [], folders: [
@@ -42,74 +43,101 @@ function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>)
 describe('FlowPage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('builds a flow from the blocks, connects the boxes and saves the drawing on its own', async () => {
+  it('starts on a blank canvas with Add, adds pieces already connected and saves the drawing on its own', async () => {
     const calls = stubFlow();
     const { container } = render(<FlowPage flowId={FLOW_ID} />);
 
     expect(await screen.findByRole('heading', { name: 'Client requirements', level: 1 })).toBeInTheDocument();
-    expect(screen.getByText('1 thing to fix')).toBeInTheDocument();
-    const blocks = screen.getByRole('complementary', { name: 'Blocks' });
-    expect(within(blocks).queryByRole('button', { name: /Not yet/ })).not.toBeInTheDocument();
-    expect(within(blocks).getByText('1 agent isn’t published yet.')).toBeInTheDocument();
+    expect(screen.getByText('1 to fix')).toBeInTheDocument();
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^Add/ }));
 
-    await userEvent.click(within(blocks).getByRole('button', { name: /I press Run/ }));
-    expect(await screen.findByText('I press Run added.')).toBeInTheDocument();
-    await userEvent.click(within(blocks).getByRole('button', { name: /Requirements analyst/ }));
-    await userEvent.click(within(blocks).getByRole('button', { name: /Save to a folder/ }));
+    // Sources by type, published agents and Save the answer; upload sources and a source's own folder stay out.
+    const menu = screen.getByRole('dialog', { name: 'Add' });
+    expect(within(menu).getByRole('group', { name: 'Sources' })).toHaveTextContent(/Plaud \(Alex\).*requirements\//);
+    expect(within(menu).queryByText('Old uploads')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('meetings/')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Not yet')).not.toBeInTheDocument();
+    expect(within(menu).getByText('1 agent isn’t published yet.')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.type(within(menu).getByLabelText('Find a source or an agent'), 'plaud');
+    expect(within(menu).queryByRole('group', { name: 'Agents' })).not.toBeInTheDocument();
+    await userEvent.click(within(menu).getByRole('button', { name: /Plaud \(Alex\)/ }));
+    expect(await screen.findByText('Plaud (Alex) added.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Source: Plaud (Alex)' })).toHaveFocus();
 
-    // The save box is picked: it takes a folder agents may write to, never a source's.
-    const panel = screen.getByRole('complementary', { name: 'Settings' });
-    const folder = within(panel).getByLabelText('Folder');
+    // After a source, only what can follow it.
+    await userEvent.click(screen.getByRole('button', { name: 'Add after Plaud (Alex)' }));
+    const after = screen.getByRole('dialog', { name: 'Add after Plaud (Alex)' });
+    expect(within(after).queryByRole('group', { name: 'Sources' })).not.toBeInTheDocument();
+    expect(within(after).queryByRole('group', { name: 'Save the answer' })).not.toBeInTheDocument();
+    await userEvent.click(within(after).getByRole('button', { name: /Requirements analyst/ }));
+    expect(await screen.findByText('Requirements analyst added after Plaud (Alex).')).toBeInTheDocument();
+
+    // Save to a folder opens its card: it takes a folder agents may write to, never a source's.
+    await userEvent.click(screen.getByRole('button', { name: 'Add after Requirements analyst' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Add after Requirements analyst' })).getByRole('button', { name: /Save to a folder/ }));
+    const card = screen.getByRole('dialog', { name: 'Pick a folder' });
+    const folder = within(card).getByLabelText('Folder');
     expect(within(folder).queryByRole('option', { name: 'meetings/' })).not.toBeInTheDocument();
     await userEvent.selectOptions(folder, 'requirements/');
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'requirements/' })).getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'End: requirements/' })).toHaveFocus();
 
-    // Connect from the keyboard: pick the start, then connect it in its settings.
-    await userEvent.click(screen.getByRole('button', { name: 'Start: I press Run' }));
-    await userEvent.selectOptions(within(panel).getByLabelText('Connect to'), 'Save to requirements/');
-    expect(await screen.findByText(/Put an agent between the start and Save to a folder/)).toBeInTheDocument();
-    await userEvent.selectOptions(within(panel).getByLabelText('Connect to'), 'Requirements analyst');
-    expect(await screen.findByText('I press Run now goes to Requirements analyst.')).toBeInTheDocument();
-    await userEvent.click(within(panel).getByRole('button', { name: 'Requirements analyst' }));
-    await userEvent.selectOptions(within(panel).getByLabelText('Connect to'), 'Save to requirements/');
+    // From a keyboard, a source's card connects it, and a line that can't work says why.
+    await userEvent.click(screen.getByRole('button', { name: 'Source: Plaud (Alex)' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByText('Lines (1)'));
+    await userEvent.selectOptions(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByLabelText('Connect to'), 'Save to requirements/');
+    expect(await screen.findByText(/Put an agent between the source and Save to a folder/)).toBeInTheDocument();
 
     await waitFor(() => expect(screen.getByText('Nothing to fix')).toBeInTheDocument());
-    await waitFor(() => expect(calls.some((call) => call.key === `PUT /api/flows/${FLOW_ID}`)).toBe(true));
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument());
     const sent = JSON.parse(String(calls.filter((call) => call.key.startsWith('PUT')).at(-1)?.init?.body));
-    expect(sent.revision).toBeGreaterThanOrEqual(1);
     expect(sent.draft.lines).toEqual([{ from: 'b1', to: 'b2' }, { from: 'b2', to: 'b3' }]);
-    expect(sent.draft.boxes.map((box: { kind: string }) => box.kind)).toEqual(['START', 'AGENT', 'SAVE']);
+    expect(sent.draft.boxes.map((box: { kind: string }) => box.kind)).toEqual(['SOURCE', 'AGENT', 'SAVE']);
+    expect(sent.draft.boxes[0].source).toEqual({ sourceId: PLAUD.id, folder: null });
     expect(sent.draft.boxes[1].agent).toEqual({ agentId: ANALYST.id, version: 2 });
     expect(sent.draft.boxes[2].save).toEqual({ folder: 'requirements/', fileName: '{date} {meeting}.md', ifTaken: 'KEEP_BOTH' });
-    expect(await accessibilityViolations(container)).toEqual([]);
+    expect(sent.draft.runs).toEqual({ on: 'NEW_ITEMS', schedule: null, until: null });
   });
 
-  it('sets a start on a schedule with an end date, and moves a box with the arrow keys', async () => {
-    const calls = stubFlow();
-    render(<FlowPage flowId={FLOW_ID} />);
-    const blocks = await screen.findByRole('complementary', { name: 'Blocks' });
-    await userEvent.click(within(blocks).getByRole('button', { name: /On a schedule/ }));
-    const panel = screen.getByRole('complementary', { name: 'Settings' });
-    await userEvent.selectOptions(within(panel).getByLabelText('Repeats'), 'DAILY');
-    const until = within(panel).getByLabelText('Runs until');
-    await userEvent.type(until, '2027-03-31');
-    expect(screen.getByRole('button', { name: 'Start: On a schedule' })).toHaveTextContent('Every day at 09:00 · until 2027-03-31');
+  it('sets when the flow runs next to its name, and moves a box with the arrow keys', async () => {
+    const withSource: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: 'requirements/' }, agent: null, save: null },
+    ], lines: [] } };
+    const calls = stubFlow(withSource);
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+    await userEvent.click(await screen.findByRole('button', { name: /Runs: Each new meeting or file/ }));
+    const card = screen.getByRole('dialog', { name: 'When it runs' });
+    expect(within(card).getByLabelText('On each new meeting or file from its sources')).toHaveFocus();
+    await userEvent.click(within(card).getByLabelText('On a schedule'));
+    await userEvent.selectOptions(within(card).getByLabelText('Repeats'), 'DAILY');
+    await userEvent.type(within(card).getByLabelText('Runs until'), '2027-03-31');
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(within(card).getByRole('button', { name: 'Done' }));
+    const button = screen.getByRole('button', { name: 'Runs: Every day at 09:00, until 2027-03-31' });
+    expect(button).toHaveFocus();
 
-    const head = screen.getByRole('button', { name: 'Start: On a schedule' });
+    const head = screen.getByRole('button', { name: 'Source: requirements/' });
     head.focus();
     await userEvent.keyboard('{ArrowRight}{ArrowDown}');
-    await waitFor(() => expect(calls.some((call) => call.key.startsWith('PUT'))).toBe(true));
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument());
     const sent = JSON.parse(String(calls.filter((call) => call.key.startsWith('PUT')).at(-1)?.init?.body));
-    expect(sent.draft.boxes[0]).toMatchObject({
-      x: 60, y: 140, start: { on: 'SCHEDULE', schedule: { repeats: 'DAILY', at: '09:00' }, until: '2027-03-31' },
-    });
+    expect(sent.draft.runs).toEqual({ on: 'SCHEDULE', schedule: { repeats: 'DAILY', at: '09:00' }, until: '2027-03-31' });
+    expect(sent.draft.boxes[0]).toMatchObject({ x: 60, y: 140 });
+
+    // Removing the only box leaves the blank canvas, with focus on its Add.
+    await userEvent.keyboard('{Delete}');
+    expect(screen.getByRole('button', { name: /^Add/ })).toHaveFocus();
   });
 
   it('leaves agent boxes to the API when the agents could not load, and says so', async () => {
-    const withAgent: FlowView = { ...EMPTY, draft: { boxes: [
-      { id: 'b1', kind: 'START', x: 40, y: 120, start: { on: 'BY_HAND', sourceId: null, folder: null, schedule: null, until: null }, agent: null, save: null },
-      { id: 'b2', kind: 'AGENT', x: 300, y: 120, start: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    const withAgent: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      { id: 'b2', kind: 'AGENT', x: 300, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
     ], lines: [{ from: 'b1', to: 'b2' }] } };
     stubFlow(withAgent);
     vi.stubGlobal('fetch', ((original) => async (path: string, init?: RequestInit) => (path === '/api/agents'
@@ -120,18 +148,15 @@ describe('FlowPage', () => {
     expect(screen.getByText('Nothing to fix')).toBeInTheDocument();
   });
 
-  it('says when the flow changed in another tab, and deletes it after asking', async () => {
+  it('says when the flow changed in another tab, and reloads it', async () => {
     stubFlow(EMPTY, () => ({ status: 409, body: { code: 'flow.changed', detail: 'changed' } }));
     render(<FlowPage flowId={FLOW_ID} />);
-    const blocks = await screen.findByRole('complementary', { name: 'Blocks' });
-    await userEvent.click(within(blocks).getByRole('button', { name: /I press Run/ }));
+    await userEvent.click(await screen.findByRole('button', { name: /^Add/ }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: /Requirements analyst/ }));
     expect(await screen.findByRole('button', { name: 'Reload' })).toBeInTheDocument();
 
     stubFlow();
     await userEvent.click(screen.getByRole('button', { name: 'Reload' }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Delete flow' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete Client requirements?' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(window.location.hash).toBe('#/flows'));
+    expect(await screen.findByRole('button', { name: /^Add/ })).toBeEnabled();
   });
 });

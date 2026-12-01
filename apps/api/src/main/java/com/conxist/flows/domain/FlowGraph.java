@@ -11,15 +11,17 @@ import java.util.Set;
 /**
  * A flow as drawn: its boxes and the lines between them. Every line must be one that can work (see
  * {@link #refusal(Box, Box)}); a drawing that is not finished yet is fine, and {@link #problems()} says what is missing.
- * Agents give back plain text (ADR 0023), so a line always carries text and only its two ends are checked.
+ * Agents give back plain text (ADR 0023), so a line always carries text and only its two ends are checked. When the
+ * flow runs is set once for the whole flow ({@link FlowRuns}).
  */
-public record FlowGraph(List<Box> boxes, List<Line> lines) {
+public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
 
     public static final int MAX_BOXES = 60;
     public static final int MAX_LINES = 120;
-    public static final FlowGraph EMPTY = new FlowGraph(List.of(), List.of());
+    public static final FlowGraph EMPTY = new FlowGraph(FlowRuns.NEW_ITEMS, List.of(), List.of());
 
     public FlowGraph {
+        runs = runs == null ? FlowRuns.NEW_ITEMS : runs;
         boxes = List.copyOf(boxes == null ? List.of() : boxes);
         lines = List.copyOf(lines == null ? List.of() : lines);
         if (boxes.size() > MAX_BOXES) {
@@ -29,9 +31,13 @@ public record FlowGraph(List<Box> boxes, List<Line> lines) {
             throw new InvalidFlow("too-many-lines", "A flow can have up to " + MAX_LINES + " lines.");
         }
         Map<String, Box> byId = new HashMap<>();
+        Set<SourceSettings> read = new HashSet<>();
         for (Box box : boxes) {
             if (byId.putIfAbsent(box.id(), box) != null) {
                 throw new InvalidFlow("box-twice", "Two boxes on the canvas have the same id.");
+            }
+            if (box.kind() == BoxKind.SOURCE && !read.add(box.source())) {
+                throw new InvalidFlow("source-twice", "This source is on the canvas already.");
             }
         }
         // Each line is checked against the lines before it, as if the person drew them in this order.
@@ -50,6 +56,11 @@ public record FlowGraph(List<Box> boxes, List<Line> lines) {
         }
     }
 
+    /** A drawing that runs on each new meeting or file, the default. */
+    public FlowGraph(List<Box> boxes, List<Line> lines) {
+        this(FlowRuns.NEW_ITEMS, boxes, lines);
+    }
+
     /** Why a line from {@code from} to {@code to} can't be drawn on this canvas, or empty when it can. */
     public Optional<String> refusal(Box from, Box to) {
         return refusal(lines, from, to);
@@ -59,14 +70,14 @@ public record FlowGraph(List<Box> boxes, List<Line> lines) {
         if (from.id().equals(to.id())) {
             return Optional.of("self");
         }
-        if (to.kind() == BoxKind.START) {
-            return Optional.of("into-start");
+        if (to.kind() == BoxKind.SOURCE) {
+            return Optional.of("into-source");
         }
         if (from.kind() == BoxKind.SAVE) {
             return Optional.of("out-of-save");
         }
-        if (from.kind() == BoxKind.START && to.kind() == BoxKind.SAVE) {
-            return Optional.of("start-to-save");
+        if (from.kind() == BoxKind.SOURCE && to.kind() == BoxKind.SAVE) {
+            return Optional.of("source-to-save");
         }
         if (lines.contains(new Line(from.id(), to.id()))) {
             return Optional.of("twice");
@@ -98,9 +109,9 @@ public record FlowGraph(List<Box> boxes, List<Line> lines) {
     static String message(String refusal) {
         return switch (refusal) {
             case "self" -> "A box can't connect to itself.";
-            case "into-start" -> "A start begins the flow, so nothing connects into it.";
+            case "into-source" -> "A source is where the flow reads from, so nothing connects into it.";
             case "out-of-save" -> "Save to a folder ends the flow. Nothing goes out of it.";
-            case "start-to-save" -> "Save to a folder saves what an agent gave back. Put an agent between them.";
+            case "source-to-save" -> "Save to a folder saves what an agent gave back. Put an agent between them.";
             case "twice" -> "These boxes are already connected.";
             case "save-takes-one" -> "Save to a folder takes one agent's answer. Add another Save to a folder.";
             case "loop" -> "That would loop back. A flow only goes forward.";
@@ -111,21 +122,17 @@ public record FlowGraph(List<Box> boxes, List<Line> lines) {
     /** What to fix before the flow can run, in the order of the boxes. Agents are checked by the caller. */
     public List<FlowProblem> problems() {
         List<FlowProblem> problems = new ArrayList<>();
-        List<Box> starts = boxes.stream().filter(box -> box.kind() == BoxKind.START).toList();
-        if (starts.isEmpty()) {
-            problems.add(new FlowProblem(FlowProblem.START_MISSING, null));
+        if (boxes.stream().noneMatch(box -> box.kind() == BoxKind.SOURCE)) {
+            problems.add(new FlowProblem(FlowProblem.SOURCE_MISSING, null));
         }
-        starts.stream().skip(1).forEach(box -> problems.add(new FlowProblem(FlowProblem.START_TWICE, box.id())));
         for (Box box : boxes) {
-            if (box.kind() != BoxKind.START && lines.stream().noneMatch(line -> line.to().equals(box.id()))) {
+            if (box.kind() != BoxKind.SOURCE && lines.stream().noneMatch(line -> line.to().equals(box.id()))) {
                 problems.add(new FlowProblem(FlowProblem.NOTHING_IN, box.id()));
             }
             if (box.kind() == BoxKind.AGENT && box.agent().agentId() == null) {
                 problems.add(new FlowProblem(FlowProblem.AGENT_NOT_PICKED, box.id()));
             }
-            boolean noFolder = box.kind() == BoxKind.SAVE ? box.save().folder() == null
-                    : box.kind() == BoxKind.START && box.start().on() == StartOn.FILE_LANDS && box.start().folder() == null;
-            if (noFolder) {
+            if (box.kind() == BoxKind.SAVE && box.save().folder() == null) {
                 problems.add(new FlowProblem(FlowProblem.FOLDER_NOT_PICKED, box.id()));
             }
         }

@@ -6,6 +6,7 @@
 - Date: 2026-12-01
 - Deciders: owner, Claude
 - Changes: ADR 0035 (Home stays empty; flows no longer go on Home)
+- Changed by: ADR 0044 (blank canvas with Add, source boxes, when it runs on the flow, delete from the list)
 
 ## Context
 

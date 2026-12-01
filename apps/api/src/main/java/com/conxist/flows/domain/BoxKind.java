@@ -1,6 +1,6 @@
 package com.conxist.flows.domain;
 
-/** What a box on the canvas does: starts the flow, runs an agent, or saves an answer as a file. */
+/** What a box on the canvas is: a source the flow reads, an agent it runs, or where it saves an answer as a file. */
 public enum BoxKind {
-    START, AGENT, SAVE
+    SOURCE, AGENT, SAVE
 }

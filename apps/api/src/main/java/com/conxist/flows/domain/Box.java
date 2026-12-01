@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
  * @param x  from the canvas's left edge, in canvas units
  * @param y  from the canvas's top edge
  */
-public record Box(String id, BoxKind kind, int x, int y, StartSettings start, AgentStep agent, SaveSettings save) {
+public record Box(String id, BoxKind kind, int x, int y, SourceSettings source, AgentStep agent, SaveSettings save) {
 
     public static final int MAX_POSITION = 4_000;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9-]{1,40}");
@@ -22,13 +22,16 @@ public record Box(String id, BoxKind kind, int x, int y, StartSettings start, Ag
         Objects.requireNonNull(kind, "kind");
         x = Math.clamp(x, 0, MAX_POSITION);
         y = Math.clamp(y, 0, MAX_POSITION);
-        start = kind == BoxKind.START ? (start == null ? StartSettings.BY_HAND : start) : null;
+        if (kind == BoxKind.SOURCE && source == null) {
+            throw new InvalidFlow("source-invalid", "A source box reads one source or one folder.");
+        }
+        source = kind == BoxKind.SOURCE ? source : null;
         agent = kind == BoxKind.AGENT ? (agent == null ? AgentStep.NONE : agent) : null;
         save = kind == BoxKind.SAVE ? (save == null ? SaveSettings.EMPTY : save) : null;
     }
 
-    public static Box start(String id, int x, int y, StartSettings start) {
-        return new Box(id, BoxKind.START, x, y, start, null, null);
+    public static Box source(String id, int x, int y, SourceSettings source) {
+        return new Box(id, BoxKind.SOURCE, x, y, source, null, null);
     }
 
     public static Box agent(String id, int x, int y, AgentStep agent) {

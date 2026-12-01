@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -19,9 +20,13 @@ import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowProblem;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.SaveSettings;
-import com.conxist.flows.domain.StartOn;
-import com.conxist.flows.domain.StartSettings;
+import com.conxist.flows.domain.FlowRuns;
+import com.conxist.flows.domain.SourceSettings;
 import com.conxist.platform.Conflict;
+import com.conxist.sources.Provider;
+import com.conxist.sources.SourceCatalog;
+import com.conxist.sources.SourceCategory;
+import com.conxist.sources.SourceSummary;
 import com.conxist.platform.NotFound;
 import com.conxist.testing.FixedWorkspace;
 import com.conxist.testing.ImmediateUnitOfWork;
@@ -32,6 +37,8 @@ class FlowsTest {
 
     private static final UUID SUMMARIZER = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
     private static final UUID ARCHIVED = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
+    private static final UUID PLAUD = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
+    private static final UUID UPLOADS = UUID.fromString("00000000-0000-0000-0000-0000000000b2");
     private static final UUID DRAFT_ONLY = UUID.fromString("00000000-0000-0000-0000-0000000000a3");
 
     private final InMemoryFlows repository = new InMemoryFlows();
@@ -41,8 +48,21 @@ class FlowsTest {
             new AgentCard(SUMMARIZER, "Meeting summarizer", 3, false),
             new AgentCard(ARCHIVED, "Old helper", 2, true),
             new AgentCard(DRAFT_ONLY, "Spec writer", 0, false)));
+    private final List<SourceSummary> sources = new ArrayList<>(List.of(
+            new SourceSummary(PLAUD, SourceCategory.CAPTURE, Provider.PLAUD, "Plaud (Alex)", "alex", Instant.EPOCH),
+            new SourceSummary(UPLOADS, SourceCategory.CAPTURE, Provider.UPLOAD, "Uploads", "", Instant.EPOCH)));
     private final FlowBook book = new FlowBook(repository, () -> workspace.id(), () -> List.copyOf(cards),
-            new ImmediateUnitOfWork(), clock);
+            new SourceCatalog() {
+                @Override
+                public List<SourceSummary> list() {
+                    return List.copyOf(sources);
+                }
+
+                @Override
+                public Optional<SourceSummary> find(UUID sourceId) {
+                    return sources.stream().filter(source -> source.id().equals(sourceId)).findFirst();
+                }
+            }, new ImmediateUnitOfWork(), clock);
     private final CreateFlow create = new CreateFlow(book);
     private final ListFlows list = new ListFlows(book);
     private final ReadFlow read = new ReadFlow(book);
@@ -51,13 +71,13 @@ class FlowsTest {
     private final FlowsUsingAgents users = new FlowsUsingAgents(repository);
 
     @Test
-    void a_new_flow_opens_on_an_empty_canvas_that_needs_a_start() {
+    void a_new_flow_opens_on_an_empty_canvas_that_needs_a_source() {
         FlowView flow = create.create(" Product meetings ", "Turns meetings into requirements.");
 
         assertThat(flow.name()).isEqualTo("Product meetings");
         assertThat(flow.draft().boxes()).isEmpty();
         assertThat(flow.revision()).isEqualTo(1);
-        assertThat(flow.problems()).extracting(FlowProblem::code).containsExactly("start-missing");
+        assertThat(flow.problems()).extracting(FlowProblem::code).containsExactly("source-missing");
         assertThatThrownBy(() -> create.create("product MEETINGS", null)).isInstanceOf(Conflict.class)
                 .hasFieldOrPropertyWithValue("code", "flow.name-taken");
     }
@@ -92,16 +112,16 @@ class FlowsTest {
     }
 
     @Test
-    void the_list_says_how_each_flow_starts_and_what_is_left_to_fix() {
+    void the_list_says_when_each_flow_runs_what_it_holds_and_what_is_left_to_fix() {
         FlowView first = create.create("First", null);
         save.save(first.id(), 1, "First", "", drawing(SUMMARIZER, 3));
         clock.advance(java.time.Duration.ofMinutes(1));
         create.create("Second", null);
 
-        assertThat(list.list()).extracting(FlowSummary::name, FlowSummary::start, FlowSummary::agents,
-                FlowSummary::problems).containsExactly(
-                tuple("Second", null, 0, 1),
-                tuple("First", StartOn.MEETING_KEPT, 1, 0));
+        assertThat(list.list()).extracting(FlowSummary::name, FlowSummary::runs, FlowSummary::sources,
+                FlowSummary::agents, FlowSummary::problems).containsExactly(
+                tuple("Second", FlowRuns.On.NEW_ITEMS, 0, 0, 1),
+                tuple("First", FlowRuns.On.NEW_ITEMS, 1, 1, 0));
     }
 
     @Test
@@ -121,6 +141,24 @@ class FlowsTest {
     }
 
     @Test
+    void a_source_that_is_gone_or_only_holds_uploads_is_listed_to_fix() {
+        FlowView flow = create.create("Product meetings", null);
+        FlowView uploads = save.save(flow.id(), 1, "Product meetings", "", drawing(UPLOADS, SUMMARIZER, 3));
+
+        assertThat(uploads.problems()).extracting(FlowProblem::code, FlowProblem::boxId)
+                .containsExactly(tuple("source-unavailable", "start"));
+        sources.removeFirst();
+        FlowView gone = save.save(flow.id(), uploads.revision(), "Product meetings", "", drawing(PLAUD, SUMMARIZER, 3));
+        assertThat(gone.problems()).extracting(FlowProblem::code).containsExactly("source-unavailable");
+        assertThat(list.list()).extracting(FlowSummary::problems).containsExactly(1);
+
+        // Another workspace's source id reads as unavailable here, saying nothing about where it exists.
+        FlowView foreign = save.save(flow.id(), gone.revision(), "Product meetings", "",
+                drawing(UUID.randomUUID(), SUMMARIZER, 3));
+        assertThat(foreign.problems()).extracting(FlowProblem::code).containsExactly("source-unavailable");
+    }
+
+    @Test
     void each_workspace_sees_only_its_own_flows() {
         FlowView flow = create.create("Product meetings", null);
         workspace = new FixedWorkspace(UUID.randomUUID());
@@ -131,8 +169,12 @@ class FlowsTest {
     }
 
     private static FlowGraph drawing(UUID agentId, int version) {
+        return drawing(PLAUD, agentId, version);
+    }
+
+    private static FlowGraph drawing(UUID sourceId, UUID agentId, int version) {
         return new FlowGraph(List.of(
-                Box.start("start", 20, 100, StartSettings.of(StartOn.MEETING_KEPT)),
+                Box.source("start", 20, 100, SourceSettings.source(sourceId)),
                 Box.agent("agent", 260, 100, new AgentStep(agentId, version)),
                 Box.save("save", 500, 100, new SaveSettings("requirements/", null, null))),
                 List.of(new Line("start", "agent"), new Line("agent", "save")));

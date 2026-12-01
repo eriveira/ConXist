@@ -13,6 +13,7 @@ import com.conxist.flows.application.ReadFlow;
 import com.conxist.flows.application.SaveFlow;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.UnitOfWork;
+import com.conxist.sources.SourceCatalog;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -21,9 +22,9 @@ import org.springframework.context.annotation.Configuration;
 class FlowsConfiguration {
 
     @Bean
-    FlowBook flowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, UnitOfWork unitOfWork,
-            Clock clock) {
-        return new FlowBook(flows, workspace, agents, unitOfWork, clock);
+    FlowBook flowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, SourceCatalog sources,
+            UnitOfWork unitOfWork, Clock clock) {
+        return new FlowBook(flows, workspace, agents, sources, unitOfWork, clock);
     }
 
     @Bean
