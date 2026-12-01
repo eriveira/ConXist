@@ -60,7 +60,8 @@ export interface Agent {
  * version follow it.
  */
 export interface AgentUse {
-  kind: 'AGENT';
+  /** An agent that hands work to it, or a flow with a box that runs it (ADR 0043). */
+  kind: 'AGENT' | 'FLOW';
   id: string;
   name: string;
   where: 'DRAFT' | 'LIVE' | 'BOTH';

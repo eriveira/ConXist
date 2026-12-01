@@ -33,6 +33,30 @@ export const SOURCES_HREF = '#/sources';
 export const STORAGE_HREF = '#/sources/storage';
 export const AGENTS_HREF = '#/agents';
 
+/** Flows (ADR 0043): the list at #/flows, one flow's canvas at #/flows/{id}. */
+export const FLOWS_HREF = '#/flows';
+const FLOW = /^#\/flows\/([0-9a-fA-F-]{36})$/;
+
+export function flowHref(flowId: string): string {
+  return `#/flows/${flowId}`;
+}
+
+/** The flow the address opens, or null for the list. */
+export function flowIdOf(hash: string): string | null {
+  return FLOW.exec(hash)?.[1] ?? null;
+}
+
+/** The flow in the address, following the back button and links. */
+export function useFlowId(): string | null {
+  const [id, setId] = useState(() => flowIdOf(window.location.hash));
+  useEffect(() => {
+    const onChange = () => setId(flowIdOf(window.location.hash));
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
+  return id;
+}
+
 export const SKILLS_HREF = '#/skills';
 /** Opens the Skills page with the New skill dialog. */
 export const NEW_SKILL_HREF = '#/skills/new';

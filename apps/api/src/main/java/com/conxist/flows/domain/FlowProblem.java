@@ -1,0 +1,17 @@
+package com.conxist.flows.domain;
+
+/**
+ * Something to fix before the flow can run. The flow is still saved as it is: a draft may be unfinished.
+ *
+ * @param code  stable, so the app words it in the person's language
+ * @param boxId the box to fix, or null when it is about the whole flow
+ */
+public record FlowProblem(String code, String boxId) {
+
+    public static final String START_MISSING = "start-missing";
+    public static final String START_TWICE = "start-twice";
+    public static final String NOTHING_IN = "nothing-in";
+    public static final String AGENT_NOT_PICKED = "agent-not-picked";
+    public static final String AGENT_UNAVAILABLE = "agent-unavailable";
+    public static final String FOLDER_NOT_PICKED = "folder-not-picked";
+}

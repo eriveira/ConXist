@@ -6,7 +6,7 @@ import { Pill } from '../../components/Pill';
 import type { AgentUse } from '../../domain/agents';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { agentHref } from '../../navigation';
+import { agentHref, flowHref } from '../../navigation';
 
 type Step =
   | { kind: 'checking' }
@@ -98,9 +98,10 @@ export function DeleteDialog({ what, name, versions, archived, loadUses, remove,
             <ul className="delete-uses">
               {step.uses.map((use) => (
                 <li key={use.id}>
-                  <a href={agentHref(use.id)} onClick={onClose}>{use.name}</a>
+                  <a href={use.kind === 'FLOW' ? flowHref(use.id) : agentHref(use.id)} onClick={onClose}>{use.name}</a>
                   <Pill tone="soon">
-                    {t(`delete.where.${use.where}`)}{use.archived && ` · ${t('delete.archived')}`}
+                    {use.kind === 'FLOW' ? t('delete.where.FLOW')
+                      : <>{t(`delete.where.${use.where}`)}{use.archived && ` · ${t('delete.archived')}`}</>}
                   </Pill>
                 </li>
               ))}

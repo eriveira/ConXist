@@ -1,0 +1,313 @@
+/**
+ * A flow (ADR 0043): boxes on a canvas joined by lines. One start says when it runs, agent boxes run a published
+ * version of an agent, and Save to a folder keeps an answer as a file. Agents give back plain text (ADR 0023), so a
+ * line always carries text and only its two ends are checked; {@link refusal} mirrors the API's check, so the canvas
+ * explains a line at once, and the API checks again.
+ */
+
+export const START_ONS = ['MEETING_KEPT', 'FILE_LANDS', 'SCHEDULE', 'BY_HAND'] as const;
+export type StartOn = (typeof START_ONS)[number];
+export const REPEATS = ['HOURLY', 'WEEKDAYS', 'DAILY', 'WEEKLY', 'MONTHLY'] as const;
+export type Repeats = (typeof REPEATS)[number];
+export const IF_TAKEN = ['KEEP_BOTH', 'REPLACE'] as const;
+export type IfTaken = (typeof IF_TAKEN)[number];
+export type BoxKind = 'START' | 'AGENT' | 'SAVE';
+
+export interface Schedule {
+  repeats: Repeats;
+  /** "09:00", in the workspace's time zone. */
+  at: string;
+}
+
+export interface StartSettings {
+  on: StartOn;
+  /** MEETING_KEPT: one source, or null for any source. */
+  sourceId: string | null;
+  /** FILE_LANDS: a folder of the workspace's storage, ending in "/". */
+  folder: string | null;
+  schedule: Schedule | null;
+  /** The last day it runs, "2027-03-31", or null for no end. */
+  until: string | null;
+}
+
+export interface AgentStep {
+  agentId: string | null;
+  version: number;
+}
+
+export interface SaveSettings {
+  folder: string | null;
+  fileName: string;
+  ifTaken: IfTaken;
+}
+
+export interface Box {
+  id: string;
+  kind: BoxKind;
+  x: number;
+  y: number;
+  start: StartSettings | null;
+  agent: AgentStep | null;
+  save: SaveSettings | null;
+}
+
+export interface Line {
+  from: string;
+  to: string;
+}
+
+export interface FlowGraph {
+  boxes: Box[];
+  lines: Line[];
+}
+
+export interface FlowProblem {
+  code: string;
+  boxId: string | null;
+}
+
+/** A flow as its page shows it. */
+export interface FlowView {
+  id: string;
+  name: string;
+  description: string;
+  draft: FlowGraph;
+  revision: number;
+  problems: FlowProblem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** A flow as the list shows it. */
+export interface FlowSummary {
+  id: string;
+  name: string;
+  description: string;
+  start: StartOn | null;
+  agents: number;
+  problems: number;
+  revision: number;
+  updatedAt: string;
+}
+
+/** What the flow page edits and saves on its own: the name, what it does and the drawing. */
+export interface FlowDraft {
+  name: string;
+  description: string;
+  graph: FlowGraph;
+}
+
+export const MAX_FLOW_NAME = 60;
+export const MAX_FLOW_DESCRIPTION = 500;
+export const MAX_BOXES = 60;
+export const MAX_LINES = 120;
+export const DEFAULT_FILE_NAME = '{date} {meeting}.md';
+export const MAX_FILE_NAME = 120;
+export const BOX_WIDTH = 200;
+export const BOX_HEIGHT = 76;
+/** How far down a box its dots are: the middle of its fixed height. */
+export const PORT_Y = BOX_HEIGHT / 2;
+export const MAX_POSITION = 4000;
+/** One step of a box moved with the arrow keys, and the grid boxes snap to. */
+export const GRID = 20;
+
+export type Refusal = 'self' | 'into-start' | 'out-of-save' | 'start-to-save' | 'twice' | 'save-takes-one' | 'loop'
+  | 'too-many' | 'unknown-box';
+
+/** Why a line from `from` to `to` can't be drawn on this canvas, or null when it can. Mirrors the API. */
+export function refusal(graph: FlowGraph, from: Box, to: Box): Refusal | null {
+  if (from.id === to.id) return 'self';
+  if (to.kind === 'START') return 'into-start';
+  if (from.kind === 'SAVE') return 'out-of-save';
+  if (from.kind === 'START' && to.kind === 'SAVE') return 'start-to-save';
+  if (graph.lines.some((line) => line.from === from.id && line.to === to.id)) return 'twice';
+  if (to.kind === 'SAVE' && graph.lines.some((line) => line.to === to.id)) return 'save-takes-one';
+  if (reaches(graph, to.id, from.id)) return 'loop';
+  if (graph.lines.length >= MAX_LINES) return 'too-many';
+  return null;
+}
+
+function reaches(graph: FlowGraph, from: string, to: string): boolean {
+  const seen = new Set<string>();
+  const next = [from];
+  while (next.length > 0) {
+    const id = next.pop() as string;
+    if (id === to) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    graph.lines.filter((line) => line.from === id).forEach((line) => next.push(line.to));
+  }
+  return false;
+}
+
+/** The graph with a line from `from` to `to`, or the reason it can't be drawn. */
+export function connect(graph: FlowGraph, fromId: string, toId: string): FlowGraph | Refusal {
+  const from = boxOf(graph, fromId);
+  const to = boxOf(graph, toId);
+  if (!from || !to) return 'unknown-box';
+  const why = refusal(graph, from, to);
+  return why ?? { ...graph, lines: [...graph.lines, { from: fromId, to: toId }] };
+}
+
+export function disconnect(graph: FlowGraph, line: Line): FlowGraph {
+  return { ...graph, lines: graph.lines.filter((each) => each.from !== line.from || each.to !== line.to) };
+}
+
+export function boxOf(graph: FlowGraph, id: string): Box | undefined {
+  return graph.boxes.find((box) => box.id === id);
+}
+
+/** A new box's settings, as the API starts them. */
+export function newBox(id: string, kind: BoxKind, x: number, y: number, settings: Partial<Box> = {}): Box {
+  return {
+    id, kind, x: placed(x), y: placed(y),
+    start: kind === 'START' ? startSettings('BY_HAND') : null,
+    agent: kind === 'AGENT' ? { agentId: null, version: 0 } : null,
+    save: kind === 'SAVE' ? { folder: null, fileName: DEFAULT_FILE_NAME, ifTaken: 'KEEP_BOTH' } : null,
+    ...settings,
+  };
+}
+
+/** A start of this kind with nothing picked yet: weekdays at 9 for a schedule. */
+export function startSettings(on: StartOn, until: string | null = null): StartSettings {
+  return { on, sourceId: null, folder: null, schedule: on === 'SCHEDULE' ? { repeats: 'WEEKDAYS', at: '09:00' } : null, until };
+}
+
+/** Snapped to the grid and kept on the canvas. */
+export function placed(value: number): number {
+  return Math.min(MAX_POSITION, Math.max(0, Math.round(value / GRID) * GRID));
+}
+
+/** An id no box of the graph has: b1, b2… */
+export function nextBoxId(graph: FlowGraph): string {
+  let number = graph.boxes.length + 1;
+  while (graph.boxes.some((box) => box.id === `b${number}`)) number += 1;
+  return `b${number}`;
+}
+
+export function addBox(graph: FlowGraph, box: Box): FlowGraph {
+  return { ...graph, boxes: [...graph.boxes, box] };
+}
+
+export function changeBox(graph: FlowGraph, id: string, change: Partial<Box>): FlowGraph {
+  return { ...graph, boxes: graph.boxes.map((box) => box.id === id ? { ...box, ...change } : box) };
+}
+
+/** The graph without the box and its lines. */
+export function removeBox(graph: FlowGraph, id: string): FlowGraph {
+  return {
+    boxes: graph.boxes.filter((box) => box.id !== id),
+    lines: graph.lines.filter((line) => line.from !== id && line.to !== id),
+  };
+}
+
+/**
+ * Where a box added with a click or Enter goes: to the right of the selected box, else after the right-most box, in
+ * the first free row.
+ */
+export function freeSpot(graph: FlowGraph, after: Box | undefined): { x: number; y: number } {
+  const anchor = after ?? [...graph.boxes].sort((a, b) => b.x - a.x)[0];
+  const x = anchor ? anchor.x + BOX_WIDTH + 60 : 40;
+  let y = anchor ? anchor.y : 120;
+  while (graph.boxes.some((box) => Math.abs(box.x - x) < BOX_WIDTH && Math.abs(box.y - y) < BOX_HEIGHT + 20)) {
+    y += BOX_HEIGHT + 40;
+  }
+  return { x: placed(x), y: placed(y) };
+}
+
+/** A smooth line from a box's right dot to another's left dot, as an SVG path. */
+export function curve(from: { x: number; y: number }, to: { x: number; y: number }): string {
+  const dx = Math.max(40, Math.abs(to.x - from.x) / 2);
+  return `M${from.x} ${from.y} C${from.x + dx} ${from.y} ${to.x - dx} ${to.y} ${to.x} ${to.y}`;
+}
+
+export const outPort = (box: Box) => ({ x: box.x + BOX_WIDTH, y: box.y + PORT_Y });
+export const inPort = (box: Box) => ({ x: box.x, y: box.y + PORT_Y });
+
+/** How big the canvas must be to hold every box with room to add more. */
+export function canvasSize(graph: FlowGraph): { width: number; height: number } {
+  const right = Math.max(0, ...graph.boxes.map((box) => box.x + BOX_WIDTH));
+  const bottom = Math.max(0, ...graph.boxes.map((box) => box.y + BOX_HEIGHT));
+  return { width: Math.max(1200, right + 400), height: Math.max(640, bottom + 300) };
+}
+
+/** Whether two drafts are the same as the API keeps them. */
+export function sameDraft(a: FlowDraft, b: FlowDraft): boolean {
+  return a.name.trim() === b.name.trim() && a.description.trim() === b.description.trim()
+    && JSON.stringify(a.graph) === JSON.stringify(b.graph);
+}
+
+/** The draft as the API answered, with times as "09:00" whatever precision it sends. */
+export function draftOf(view: FlowView): FlowDraft {
+  return {
+    name: view.name,
+    description: view.description,
+    graph: {
+      boxes: view.draft.boxes.map((box) => ({
+        ...box,
+        start: box.start && {
+          ...box.start,
+          schedule: box.start.schedule && { ...box.start.schedule, at: box.start.schedule.at.slice(0, 5) },
+        },
+      })),
+      lines: view.draft.lines,
+    },
+  };
+}
+
+/** What a box's agent must be for the flow to use it: still there, not archived, the version published. */
+export interface AgentCard {
+  id: string;
+  status: 'ACTIVE' | 'ARCHIVED';
+  publishedVersion: number;
+}
+
+/**
+ * What to fix before the flow can run, as the API lists it (`FlowGraph.problems` and `FlowBook.problems`), so the
+ * page says it at once while the person draws. Without the agents, their check is left to the API.
+ */
+export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null): FlowProblem[] {
+  const problems: FlowProblem[] = [];
+  const starts = graph.boxes.filter((box) => box.kind === 'START');
+  if (starts.length === 0) problems.push({ code: 'start-missing', boxId: null });
+  starts.slice(1).forEach((box) => problems.push({ code: 'start-twice', boxId: box.id }));
+  for (const box of graph.boxes) {
+    if (box.kind !== 'START' && !graph.lines.some((line) => line.to === box.id)) {
+      problems.push({ code: 'nothing-in', boxId: box.id });
+    }
+    if (box.kind === 'AGENT') {
+      const step = box.agent;
+      if (!step?.agentId) {
+        problems.push({ code: 'agent-not-picked', boxId: box.id });
+      } else if (agents) {
+        const agent = agents.find((each) => each.id === step.agentId);
+        if (!agent || agent.status === 'ARCHIVED' || step.version > agent.publishedVersion) {
+          problems.push({ code: 'agent-unavailable', boxId: box.id });
+        }
+      }
+    }
+    if ((box.kind === 'SAVE' && !box.save?.folder) || (box.start?.on === 'FILE_LANDS' && !box.start.folder)) {
+      problems.push({ code: 'folder-not-picked', boxId: box.id });
+    }
+  }
+  return problems;
+}
+
+/** Why a file name can't be kept, as the API says it, or null. "{date}" and "{meeting}" fill in when it saves. */
+export function fileNameProblem(fileName: string): 'required' | 'too-long' | 'invalid' | null {
+  const name = fileName.trim();
+  if (!name) return 'required';
+  if (name.length > MAX_FILE_NAME) return 'too-long';
+  if (/[/\\]/.test(name) || name.startsWith('.') || /[\p{Cc}\p{Cf}]/u.test(name)) return 'invalid';
+  return null;
+}
+
+/** A field the API would refuse, so the draft waits on screen until it is fixed: its message key, or null. */
+export function draftBlockedBy(draft: FlowDraft): string | null {
+  const name = [...draft.name.trim()].length;
+  if (name === 0) return 'flows.name.required';
+  if (name > MAX_FLOW_NAME) return 'flows.name.tooLong';
+  if ([...draft.description.trim()].length > MAX_FLOW_DESCRIPTION) return 'flows.description.tooLong';
+  if (draft.graph.boxes.some((box) => box.save && fileNameProblem(box.save.fileName))) return 'flows.fileName.fix';
+  return null;
+}

@@ -38,13 +38,13 @@ does not show it for now, owner decision 2026-11-17).
   shared standards.
 
 - `apps/api/`: the API. Spring Boot with Spring Modulith; each top-level package
-  is a module (`platform`, `sources`, `capture`, `hub`, `workspaces`, `agents`, `runs`, `connectors`) with `domain`,
+  is a module (`platform`, `sources`, `capture`, `hub`, `workspaces`, `agents`, `runs`, `connectors`, `flows`) with `domain`,
   `application`, `adapter` and `config` inside. Modules talk through their root
   package (API) and events. See `docs/adr/0002-stack.md` (accepted).
-- `apps/web/`: the web app (the Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
+- `apps/web/`: the web app (the Flows, Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
   free of React; screens live in `features`.
 
-## Current state (2026-11-30)
+## Current state (2026-12-01)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -62,9 +62,9 @@ does not show it for now, owner decision 2026-11-17).
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
-  Home, Sources, Agents, Skills; the app opens on Agents. Home is empty, only its title, until Flows (ADR 0035, owner
-  2026-11-29); wiring sources, storage and agents into workflows comes there later. Flow, Knowledge and Memories
-  come back when they work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
+  Home, Flows, Sources, Agents, Skills; the app opens on Agents. Home is empty, only its title (ADR 0035, owner
+  2026-11-29); flows have their own menu item (ADR 0043, owner 2026-12-01). Knowledge and Memories come back when they
+  work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
   deletes its rows through the platform port `WorkspaceData`, in one transaction).
 - Agents (ADR 0010, step 1 of 4 the owner set: Agents, Skills, Test run, Schedules): an `agents` module and the
@@ -77,7 +77,7 @@ does not show it for now, owner decision 2026-11-17).
   newer one is published.
 - Delete (ADR 0013, owner 2026-11-21): an agent or a skill is deleted for good with all its versions, after a check of what
   uses it. A skill any agent (archived too) follows in its draft or live version is not deleted; the dialog names
-  and links those agents. Nothing uses an agent yet; flows and schedules will plug
+  and links those agents. A flow that runs an agent now keeps it from being deleted (ADR 0043, through the root port `AgentUsers`); schedules will plug
   into the `AgentUses` port.
 - Test run (ADR 0012, step 3): a `runs` module and the Try it panel on an agent's page. It runs the saved draft once on
   pasted text, a text file (read in the browser, up to 150,000 characters) or a picked meeting (ADR 0022), with the agent's model (Claude or OpenAI, each called through Spring AI's chat
@@ -188,6 +188,20 @@ does not show it for now, owner decision 2026-11-17).
   the exact change, 2 hours; switch, folder, not a source's or an upload source's reading folder, not `.conxist/`, the
   file not changed since; largest file, at most 1 MB for Tuga). Proposals count against the run limits' files per
   run.
+- Flows (ADR 0043, owner 2026-12-01; step 1: the screen): a `flows` module (V39 `flows`, the draft as jsonb with a
+  revision) and the Flows pages (`#/flows`, `#/flows/{id}`). A flow is a canvas, drawn by hand in React (no canvas
+  library): a palette of blocks (Starts: a meeting is kept, a file lands in a folder, on a schedule, I press Run;
+  published active agents; Ends: Save to a folder), boxes dragged by their head (arrow keys from a keyboard), and lines
+  drawn from a box's right dot to another's left dot. A line carries the answer as plain text (ADR 0023), so only its
+  ends are checked: `FlowGraph` refuses a line into a start, out of a save, from a start straight to a save, twice, a
+  second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts` mirrors it so the canvas says why at once.
+  The panel sets up the picked box or line, and connects and removes from a keyboard; every start has "Runs until" (no
+  end or a date) and a schedule repeats at a time. Problems (`start-missing`, `start-twice`, `nothing-in`,
+  `agent-not-picked`, `agent-unavailable`, `folder-not-picked`) are listed and outlined, not refused: a draft saves on
+  its own (`useDraftEditor`, 409 `flow.changed`). An agent box pins a published version ("vN is published", Use vN),
+  read through the root port `AgentCards`; flows answer the root port `AgentUsers`, so an agent a flow uses can't be
+  deleted (its Delete dialog links the flow). Running, publishing flow versions, Runs and the "Changes in flows" agent
+  setting come in the next steps (mock: `App/mocks/flows-v2/`).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
