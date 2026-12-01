@@ -56,15 +56,13 @@
 .flow-add .menu-foot p { margin: 0; }
 .flow-add .menu-foot p + p { margin-top: 4px; }
 
-.board-wrap {
-  position: relative; overflow: auto; height: max(520px, calc(100vh - 260px));
-  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md);
-  /* The app's own dots, over the whole visible area, scrolling with the boxes and centred on their 20 px grid. */
-  background-color: var(--cx-surface); background-image: var(--canvas-dots);
-  background-size: var(--canvas-dot-gap) var(--canvas-dot-gap); background-position: -10px -10px; background-attachment: local;
-}
+/* The canvas is the page itself (owner, 2026-12-01: no panel inside the page): no frame and no scroll of its own. It
+   fills the window under the flow's name and grows with the drawing; the page scrolls when the drawing is bigger. */
+.board-wrap { position: relative; }
 .board-wrap:focus { outline: none; }
-.board { position: relative; }
+.board { position: relative; min-width: 100%; min-height: max(var(--board-height, 0px), 480px, calc(100vh - 300px)); }
+/* The page's dots scroll with the drawing, so the boxes stay on them. */
+.stage:has(.flow-page) { background-attachment: local; }
 .board-lines { position: absolute; inset: 0; overflow: visible; }
 .board-lines .line { fill: none; stroke: var(--cx-edge); stroke-width: 2; pointer-events: none; }
 .board-lines .line.on { stroke: var(--cx-accent); stroke-width: 3; }
@@ -168,7 +166,8 @@
   .flow-card, .flow-more-menu, .big-add-plus { animation: none; transition: none; }
 }
 @media (max-width: 720px) {
-  .board-wrap { height: 70vh; min-height: 420px; }
+  /* On a phone the drawing scrolls sideways inside the canvas, never the page. */
+  .board-wrap { overflow-x: auto; margin-inline: calc(-1 * var(--page-gutter)); padding-inline: var(--page-gutter); }
   /* Short enough that Tuga's button in the corner never covers its last rows. */
   .menu.flow-add { max-height: min(360px, calc(100vh - 220px)); }
   .flow-head h1 { font-size: 22px; }

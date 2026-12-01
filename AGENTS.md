@@ -205,7 +205,7 @@ does not show it for now, owner decision 2026-11-17).
   `agent-unavailable`, `folder-not-picked`) are listed and outlined, not refused: a draft saves on its own
   (`useDraftEditor`, 409 `flow.changed`). A box's corner remove button, its card's Remove and the Delete key ask before it leaves the
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
-  page has no Delete and no side panel. An agent box pins a published version ("vN is published", Use vN), read
+  page has no Delete and no side panel, and its canvas is the page itself: no frame, no scroll of its own (owner, 2026-12-01). An agent box pins a published version ("vN is published", Use vN), read
   through the root port `AgentCards`; flows answer the root port `AgentUsers`, so an agent a flow uses can't be
   deleted (its Delete dialog links the flow). Running, publishing flow versions, Runs and the "Changes in flows" agent
   setting come in the next steps (mock: `App/mocks/flows-v2/`).

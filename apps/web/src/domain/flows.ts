@@ -257,7 +257,8 @@ export const inPort = (box: Box) => ({ x: box.x, y: box.y + PORT_Y });
 export function canvasSize(graph: FlowGraph): { width: number; height: number } {
   const right = Math.max(0, ...graph.boxes.map((box) => box.x + BOX_WIDTH));
   const bottom = Math.max(0, ...graph.boxes.map((box) => box.y + BOX_HEIGHT));
-  return { width: Math.max(1200, right + 400), height: Math.max(640, bottom + 300) };
+  // Room after the last box for its "+" and card; the canvas also fills the window (flows.css).
+  return { width: right + 400, height: bottom + 300 };
 }
 
 /** Whether two drafts are the same as the API keeps them. */
