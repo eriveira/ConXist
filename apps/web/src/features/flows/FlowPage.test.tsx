@@ -72,7 +72,7 @@ describe('FlowPage', () => {
     await userEvent.click(within(panel).getByRole('button', { name: 'Requirements analyst' }));
     await userEvent.selectOptions(within(panel).getByLabelText('Connect to'), 'Save to requirements/');
 
-    await waitFor(() => expect(screen.getByText('Ready')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Nothing to fix')).toBeInTheDocument());
     await waitFor(() => expect(calls.some((call) => call.key === `PUT /api/flows/${FLOW_ID}`)).toBe(true));
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument());
     const sent = JSON.parse(String(calls.filter((call) => call.key.startsWith('PUT')).at(-1)?.init?.body));
@@ -117,7 +117,7 @@ describe('FlowPage', () => {
     render(<FlowPage flowId={FLOW_ID} />);
 
     expect(await screen.findByText(/We couldn’t load your agents/)).toBeInTheDocument();
-    expect(screen.getByText('Ready')).toBeInTheDocument();
+    expect(screen.getByText('Nothing to fix')).toBeInTheDocument();
   });
 
   it('says when the flow changed in another tab, and deletes it after asking', async () => {

@@ -77,6 +77,14 @@ export function FlowPage({ flowId }: { flowId: string }) {
     sayTimer.current = window.setTimeout(() => setSaid(null), refused ? 8000 : 4000);
   }, []);
 
+  /** Picks a box and brings it into view, with focus on it, wherever the canvas is scrolled. */
+  const show = useCallback((boxId: string) => {
+    setSelection({ box: boxId });
+    const head = document.querySelector<HTMLElement>(`[data-box="${CSS.escape(boxId)}"] .fbox-head`);
+    head?.scrollIntoView?.({ block: 'center', inline: 'center' });
+    head?.focus({ preventScroll: true });
+  }, []);
+
   const context = workspace.status === 'ready' ? workspace.context : { agents: [], sources: [] };
   const graph = state.status === 'ready' ? state.draft.graph : null;
   const problems = useMemo(() => (graph
@@ -133,7 +141,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
       </div>
       {blocked && save === 'waiting' && <p className="alert info"><Icon name="info" /> {t(blocked as MessageKey)}</p>}
       {workspace.status === 'ready' && workspace.agentsFailed && (
-        <p className="alert info" role="alert"><Icon name="alert" /> {t('flow.agentsFailed')}
+        <p className="alert info" role="status"><Icon name="info" /> {t('flow.agentsFailed')}
           <button type="button" className="link" onClick={() => { setWorkspace({ status: 'loading' }); loadWorkspace(); }}>
             {t('sources.retry')}
           </button>
@@ -147,7 +155,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
               <li key={`${each.code}-${each.boxId ?? index}`}>
                 {problemLine(each, each.boxId ? boxOf(draft.graph, each.boxId) : undefined, context, t)}
                 {each.boxId && (
-                  <button type="button" className="link" onClick={() => setSelection({ box: each.boxId as string })}>
+                  <button type="button" className="link" onClick={() => show(each.boxId as string)}>
                     {t('flow.checks.show')}
                   </button>
                 )}

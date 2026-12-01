@@ -23,7 +23,7 @@ describe('FlowsPage', () => {
     expect(card).toHaveAttribute('href', `#/flows/${FLOW.id}`);
     expect(card).toHaveTextContent('1 to fix');
     expect(card).toHaveTextContent('Starts when a meeting is kept · 2 agents');
-    expect(screen.getByRole('link', { name: /Weekly digest/ })).toHaveTextContent('ReadyFrom');
+    expect(screen.getByRole('link', { name: /Weekly digest/ })).toHaveTextContent('Nothing to fix');
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
