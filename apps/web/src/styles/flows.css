@@ -58,10 +58,13 @@
 
 .board-wrap {
   position: relative; overflow: auto; height: max(520px, calc(100vh - 260px));
-  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); background: var(--cx-surface);
+  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md);
+  /* The app's own dots, over the whole visible area, scrolling with the boxes and centred on their 20 px grid. */
+  background-color: var(--cx-surface); background-image: var(--canvas-dots);
+  background-size: var(--canvas-dot-gap) var(--canvas-dot-gap); background-position: -10px -10px; background-attachment: local;
 }
 .board-wrap:focus { outline: none; }
-.board { position: relative; background-image: radial-gradient(var(--cx-canvas-dot) 1px, transparent 1px); background-size: 20px 20px; }
+.board { position: relative; }
 .board-lines { position: absolute; inset: 0; overflow: visible; }
 .board-lines .line { fill: none; stroke: var(--cx-edge); stroke-width: 2; pointer-events: none; }
 .board-lines .line.on { stroke: var(--cx-accent); stroke-width: 3; }
