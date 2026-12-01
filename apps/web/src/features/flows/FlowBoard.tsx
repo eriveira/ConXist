@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import {
   type Box, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, PORT_Y, addAfter, boxOf, canvasSize, changeBox, connect,
@@ -261,9 +261,9 @@ export function FlowBoard(props: FlowBoardProps) {
           </div>
         )}
         <div className="board-wrap">
-          <div ref={board} className="board" style={{ width: size.width, height: size.height }}
+          <div ref={board} className="board" style={{ width: size.width, '--board-height': `${size.height}px` } as CSSProperties}
             onPointerDown={(event) => { if (event.target === event.currentTarget) onSelect(null); }}>
-            <svg className="board-lines" width={size.width} height={size.height} aria-hidden="true">
+            <svg className="board-lines" width="100%" height="100%" aria-hidden="true">
               {shown.lines.map((each) => {
                 const from = boxOf(shown, each.from);
                 const to = boxOf(shown, each.to);
