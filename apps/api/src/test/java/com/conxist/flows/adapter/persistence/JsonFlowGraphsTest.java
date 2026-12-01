@@ -32,9 +32,11 @@ class JsonFlowGraphsTest {
                         LocalDate.of(2027, 3, 31)),
                 List.of(Box.source("meetings", 20, 100, SourceSettings.source(SOURCE)),
                         Box.source("files", 20, 260, SourceSettings.folder("inbox/")),
+                        Box.source("live", 20, 420, SourceSettings.connection(AGENT)),
                         Box.agent("agent", 260, 100, new AgentStep(AGENT, 2)),
                         Box.save("save", 500, 100, new SaveSettings("requirements/", "{date}.md", null))),
-                List.of(new Line("meetings", "agent"), new Line("files", "agent"), new Line("agent", "save")));
+                List.of(new Line("meetings", "agent"), new Line("files", "agent"), new Line("live", "agent"),
+                        new Line("agent", "save")));
 
         assertThat(graphs.read(graphs.write(graph))).isEqualTo(graph);
     }

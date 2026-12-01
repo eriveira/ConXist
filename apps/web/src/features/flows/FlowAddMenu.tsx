@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
-import type { Box, FlowGraph, SourceSettings } from '../../domain/flows';
-import type { AgentStorageFolder } from '../../domain/storage';
+import { type Box, type FlowGraph, type SourceSettings, sourceKey } from '../../domain/flows';
 import { type Translate, useT } from '../../i18n/i18n';
 import type { FlowContext } from './flowText';
 
@@ -24,22 +23,26 @@ const GROUPS = [
 ] as const satisfies readonly { kind: AddChoice['kind']; heading: string; icon: IconName }[];
 
 /**
- * What can be added, grouped as the menu shows it (owner, 2026-12-01; skills stay out): the sources ConXist keeps and
- * the storage folders agents may read, each once; published active agents; and Save to a folder. After a box, only
- * what can follow it: no source, and Save to a folder only after an agent.
+ * What can be added, grouped as the menu shows it (owner, 2026-12-01; skills stay out): every source the Sources page
+ * lists (ADR 0045), each once: the sources ConXist keeps, the connections read live and the folders of the storage
+ * agents can read; published active agents; and Save to a folder. After a box, only what can follow it: no source,
+ * and Save to a folder only after an agent.
  */
-export function addChoices(graph: FlowGraph, context: FlowContext, folders: AgentStorageFolder[] | null,
-  after: Box | undefined, t: Translate): AddChoices {
+export function addChoices(graph: FlowGraph, context: FlowContext, after: Box | undefined, t: Translate): AddChoices {
   const choices: AddChoice[] = [];
   const notes: string[] = [];
   if (!after) {
-    const onCanvas = graph.boxes.flatMap((box) => (box.source ? [box.source.sourceId ?? box.source.folder] : []));
+    const onCanvas = graph.boxes.flatMap((box) => (box.source ? [sourceKey(box.source)] : []));
     context.sources.filter((source) => source.provider !== 'UPLOAD' && !onCanvas.includes(source.id)).forEach((source) => {
       choices.push({ kind: 'SOURCE', key: `s:${source.id}`, source: { sourceId: source.id, folder: null }, name: source.name,
         sub: t('flows.add.sourceSub') });
     });
-    (folders ?? []).filter((folder) => !folder.source && !onCanvas.includes(folder.path)).forEach((folder) => {
-      choices.push({ kind: 'SOURCE', key: `f:${folder.path}`, source: { sourceId: null, folder: folder.path }, name: folder.path,
+    context.connections.filter((connection) => !onCanvas.includes(connection.id)).forEach((connection) => {
+      choices.push({ kind: 'SOURCE', key: `c:${connection.id}`, source: { sourceId: null, folder: null, connectionId: connection.id },
+        name: connection.name, sub: t('flows.add.liveSub') });
+    });
+    context.readingFolders.filter((folder) => !onCanvas.includes(folder)).forEach((folder) => {
+      choices.push({ kind: 'SOURCE', key: `f:${folder}`, source: { sourceId: null, folder }, name: folder,
         sub: t('flows.add.folderSub') });
     });
   }

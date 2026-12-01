@@ -2,6 +2,7 @@ package com.conxist.flows.application;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,10 +12,13 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import com.conxist.agents.AgentCards;
 import com.conxist.agents.AgentCards.AgentCard;
+import com.conxist.connectors.PlaudAccess;
+import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowProblem;
+import com.conxist.flows.domain.SourceSettings;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -30,15 +34,19 @@ public final class FlowBook {
     private final CurrentWorkspace workspace;
     private final AgentCards agents;
     private final SourceCatalog sources;
+    private final PlaudAccess connections;
+    private final StoredFileLabels folders;
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
     public FlowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, SourceCatalog sources,
-            UnitOfWork unitOfWork, Clock clock) {
+            PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
         this.flows = flows;
         this.workspace = workspace;
         this.agents = agents;
         this.sources = sources;
+        this.connections = connections;
+        this.folders = folders;
         this.unitOfWork = unitOfWork;
         this.clock = clock;
     }
@@ -88,28 +96,51 @@ public final class FlowBook {
 
     FlowView view(Flow flow) {
         return new FlowView(flow.id(), flow.name(), flow.description(), flow.draft(), flow.revision(),
-                problems(flow, uses()), flow.createdAt(), flow.updatedAt());
-    }
-
-    /** What the workspace's flows may use now: its agents, and the sources a flow can read (not upload sources). */
-    Uses uses() {
-        return new Uses(agents.all().stream().collect(Collectors.toMap(AgentCard::id, Function.identity(), (a, b) -> a)),
-                sources.list().stream().filter(source -> source.provider() != Provider.UPLOAD).map(SourceSummary::id)
-                        .collect(Collectors.toUnmodifiableSet()));
-    }
-
-    record Uses(Map<UUID, AgentCard> agents, Set<UUID> sources) {
+                problems(flow, uses(List.of(flow))), flow.createdAt(), flow.updatedAt());
     }
 
     /**
-     * The drawing's own problems, then each source box whose source is gone or can't be read by a flow, and each agent
+     * What these flows of the workspace may use now (ADR 0045): its agents, the sources a flow can read (not upload
+     * sources, which are read as their folders), the connections that play Source, and which of the folders the flows
+     * read agents can read.
+     */
+    Uses uses(Collection<Flow> read) {
+        UUID workspaceId = workspace.id();
+        List<String> paths = read.stream().flatMap(flow -> flow.draft().boxes().stream())
+                .filter(box -> box.kind() == BoxKind.SOURCE && box.source().folder() != null)
+                .map(box -> box.source().folder()).distinct().toList();
+        return new Uses(agents.all().stream().collect(Collectors.toMap(AgentCard::id, Function.identity(), (a, b) -> a)),
+                sources.list().stream().filter(source -> source.provider() != Provider.UPLOAD).map(SourceSummary::id)
+                        .collect(Collectors.toUnmodifiableSet()),
+                connections.connections(workspaceId).stream().map(PlaudAccess.PlaudConnection::id)
+                        .collect(Collectors.toUnmodifiableSet()),
+                folders.readingFolders(workspaceId, paths).values().stream()
+                        .filter(StoredFileLabels.ReadingFolder::reading).map(StoredFileLabels.ReadingFolder::folder)
+                        .collect(Collectors.toUnmodifiableSet()));
+    }
+
+    record Uses(Map<UUID, AgentCard> agents, Set<UUID> sources, Set<UUID> connections, Set<String> folders) {
+
+        boolean reads(SourceSettings source) {
+            if (source.sourceId() != null) {
+                return sources.contains(source.sourceId());
+            }
+            if (source.connectionId() != null) {
+                return connections.contains(source.connectionId());
+            }
+            return folders.contains(source.folder());
+        }
+    }
+
+    /**
+     * The drawing's own problems, then each source box whose source, connection or folder is gone or can't be read by a
+     * flow, and each agent
      * box whose agent is gone, archived, or not published at the version it stays on.
      */
     static List<FlowProblem> problems(Flow flow, Uses uses) {
         List<FlowProblem> problems = new ArrayList<>(flow.draft().problems());
         for (Box box : flow.draft().boxes()) {
-            if (box.kind() == BoxKind.SOURCE && box.source().sourceId() != null
-                    && !uses.sources().contains(box.source().sourceId())) {
+            if (box.kind() == BoxKind.SOURCE && !uses.reads(box.source())) {
                 problems.add(new FlowProblem(FlowProblem.SOURCE_UNAVAILABLE, box.id()));
             }
             if (box.kind() == BoxKind.AGENT && box.agent().agentId() != null) {

@@ -85,10 +85,13 @@ class FlowGraphTest {
     }
 
     @Test
-    void a_source_reads_one_source_or_one_folder() {
-        assertThatThrownBy(() -> new SourceSettings(null, null)).hasFieldOrPropertyWithValue("code", "flow.source-invalid");
-        assertThatThrownBy(() -> new SourceSettings(SOURCE, "inbox/"))
+    void a_source_reads_one_source_one_connection_or_one_folder() {
+        assertThatThrownBy(() -> new SourceSettings(null, null, null)).hasFieldOrPropertyWithValue("code", "flow.source-invalid");
+        assertThatThrownBy(() -> new SourceSettings(SOURCE, "inbox/", null))
                 .hasFieldOrPropertyWithValue("code", "flow.source-invalid");
+        assertThatThrownBy(() -> new SourceSettings(SOURCE, null, SOURCE))
+                .hasFieldOrPropertyWithValue("code", "flow.source-invalid");
+        assertThat(SourceSettings.connection(SOURCE).connectionId()).isEqualTo(SOURCE);
         assertThatThrownBy(() -> SourceSettings.folder("../x/")).hasFieldOrPropertyWithValue("code", "flow.folder-invalid");
         assertThatThrownBy(() -> new Box("s", BoxKind.SOURCE, 0, 0, null, null, null))
                 .hasFieldOrPropertyWithValue("code", "flow.source-invalid");

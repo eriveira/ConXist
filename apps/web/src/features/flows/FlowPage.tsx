@@ -32,7 +32,7 @@ const EDITOR = {
 
 type Workspace = { status: 'loading' }
   | { status: 'ready'; context: FlowContext; folders: AgentStorageFolder[] | null; agentsFailed: boolean;
-    /** The sources flows can read, or null when they could not load (the API checks them then). */
+    /** What flows can read, by `sourceKey`, or null when part of it could not load (the API checks them then). */
     readable: string[] | null };
 
 /**
@@ -48,6 +48,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const [selection, setSelection] = useState<Selection>(null);
   const [said, setSaid] = useState<{ text: string; refused: boolean } | null>(null);
   const sayTimer = useRef<number | undefined>(undefined);
+  const checks = useRef<HTMLDetailsElement>(null);
 
   const loadWorkspace = useCallback(() => {
     let live = true;
@@ -56,11 +57,17 @@ export function FlowPage({ flowId }: { flowId: string }) {
     Promise.all([
       api.agents().catch(() => null),
       api.sources().catch(() => null),
+      api.mcps().then((servers) => servers.filter((server) => server.roles.includes('SOURCE'))
+        .map(({ id, name }) => ({ id, name }))).catch(() => null),
+      api.readingFolders().then((found) => found.map((each) => each.folder)).catch(() => null),
       api.storage().then((connection) => (connection ? api.agentStorage().then((settings) => settings.folders) : null))
         .catch(() => null),
-    ]).then(([agents, sources, folders]) => {
-      if (live) setWorkspace({ status: 'ready', context: { agents: agents ?? [], sources: sources ?? [] }, folders, agentsFailed: agents === null,
-        readable: sources && sources.filter((source) => source.provider !== 'UPLOAD').map((source) => source.id) });
+    ]).then(([agents, sources, connections, readingFolders, folders]) => {
+      if (!live) return;
+      const kept = sources && sources.filter((source) => source.provider !== 'UPLOAD').map((source) => source.id);
+      setWorkspace({ status: 'ready', folders, agentsFailed: agents === null,
+        context: { agents: agents ?? [], sources: sources ?? [], connections: connections ?? [], readingFolders: readingFolders ?? [] },
+        readable: kept && connections && readingFolders ? [...kept, ...connections.map((each) => each.id), ...readingFolders] : null });
     });
     return () => { live = false; };
   }, []);
@@ -83,7 +90,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
     head?.focus({ preventScroll: true });
   }, []);
 
-  const context = workspace.status === 'ready' ? workspace.context : { agents: [], sources: [] };
+  const context = workspace.status === 'ready' ? workspace.context : { agents: [], sources: [], connections: [], readingFolders: [] };
   const graph = state.status === 'ready' ? state.draft.graph : null;
   const problems = useMemo(() => (graph
     ? flowProblems(graph, workspace.status === 'ready' && !workspace.agentsFailed ? context.agents : null,
@@ -128,7 +135,17 @@ export function FlowPage({ flowId }: { flowId: string }) {
         <h1 id="flow-title">{draft.name.trim() || item.view.name}</h1>
         <RunsControl runs={draft.graph.runs} disabled={locked} onChange={(runs) => change({ ...draft.graph, runs })} />
         <div className="flow-head-meta">
-          {problems.length ? <Pill tone="soon">{t('flows.toFix', { count: problems.length })}</Pill>
+          {problems.length && draft.graph.boxes.length ? (
+            // The count opens the list of what to fix under the head.
+            <button type="button" className="flow-fix" aria-controls="flow-checks"
+              onClick={() => {
+                if (!checks.current) return;
+                checks.current.open = true;
+                checks.current.querySelector<HTMLElement>('summary')?.focus();
+              }}>
+              <Pill tone="soon">{t('flows.toFix', { count: problems.length })}</Pill>
+            </button>
+          ) : problems.length ? <Pill tone="soon">{t('flows.toFix', { count: problems.length })}</Pill>
             : <Pill tone="live">{t('flows.ready')}</Pill>}
           <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
             onReload={() => void editor.reload()} />
@@ -144,7 +161,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
         </p>
       )}
       {problems.length > 0 && draft.graph.boxes.length > 0 && (
-        <details className="alert info flow-checks">
+        <details ref={checks} id="flow-checks" className="alert info flow-checks">
           <summary><Icon name="info" /> {t('flow.checks.title', { count: problems.length })}</summary>
           <ul>
             {problems.map((each, index) => (

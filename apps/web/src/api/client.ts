@@ -223,6 +223,8 @@ export const api = {
     putJson<AgentStorageSettings>('/api/storage/agents/tuga-folders', { path, on }),
   removeAgentStorageFolder: (path: string) =>
     request<AgentStorageSettings>(`/api/storage/agents/folders?${new URLSearchParams({ path }).toString()}`, { method: 'DELETE' }),
+  /** The folders of the workspace's storage agents can read (ADR 0038), such as to pick one in a flow (ADR 0045). */
+  readingFolders: () => request<{ folder: string }[]>('/api/storage/reading'),
   /** "Agents can read" for a folder of the workspace's storage (ADR 0038). */
   setFolderReading: (folder: string, on: boolean) => putJson<FolderReading>('/api/storage/reading', { folder, on }),
   setFileReading: (path: string, on: boolean) => putJson<FileReading>('/api/storage/reading/file', { path, on }),

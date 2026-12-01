@@ -61,6 +61,16 @@ public final class ReadFolders {
     public record FileReading(String path, boolean reading, UUID documentId) {
     }
 
+    /** A folder agents can read: its path, relative to the workspace's own folder and ending in {@code /}. */
+    public record ReadingFolder(String folder) {
+    }
+
+    /** The folders agents can read, by path, for example to pick one as what a flow reads (ADR 0045). */
+    public List<ReadingFolder> reading() {
+        return folders.reading(context.workspace().id()).stream()
+                .map(folder -> new ReadingFolder(folder.folder())).toList();
+    }
+
     public FolderReading turnOn(String rawFolder) {
         String folder = folderOf(rawFolder);
         UUID workspaceId = context.workspace().id();

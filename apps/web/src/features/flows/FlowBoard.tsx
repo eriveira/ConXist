@@ -10,6 +10,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { BoxCard } from './BoxCard';
 import { type AddChoice, FlowAddMenu, addChoices } from './FlowAddMenu';
 import { boxName, boxText, type FlowContext } from './flowText';
+import { RemoveBoxConfirm } from './RemoveBoxConfirm';
 
 /** What is picked on the canvas: a box or a line, whose card is open, or nothing. */
 export type Selection = { box: string } | { line: Line } | null;
@@ -47,7 +48,8 @@ const ADD = '';
  * The canvas (ADR 0044, mock v4): an empty flow shows one Add in the middle; then Add sits in the corner and each box
  * that leads nowhere yet has a "+" to add the next piece already connected. A box's right dot is dragged to another
  * box's left dot to connect them, and a line that can't work is refused with the reason. A box or a line opens a small
- * card beside it. From a keyboard, a box moves with the arrow keys, Delete removes it, and its card connects it.
+ * card beside it. A box's remove button, its card or the Delete key asks before it leaves the flow. From a keyboard, a
+ * box moves with the arrow keys and its card connects it.
  */
 export function FlowBoard(props: FlowBoardProps) {
   const { graph, context, folders, flagged, selection, disabled, onSelect, onChange, onRefused } = props;
@@ -56,6 +58,8 @@ export function FlowBoard(props: FlowBoardProps) {
   const board = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [adding, setAdding] = useState<Adding | null>(null);
+  /** The box whose removal is being asked about. */
+  const [removing, setRemoving] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const focusNext = useRef<string | null>(null);
   const suppressClick = useRef(false);
@@ -118,6 +122,25 @@ export function FlowBoard(props: FlowBoardProps) {
     onSelect(null);
   }
 
+  function askRemove(id: string) {
+    setAdding(null);
+    onSelect(null);
+    setRemoving(id);
+  }
+
+  function remove(box: Box) {
+    onChange(removeBox(graph, box.id), t('flows.removed', { box: name(box) }));
+    setRemoving(null);
+    focusNext.current = ADD;
+  }
+
+  const keep = useCallback(() => {
+    setRemoving((id) => {
+      if (id !== null) focusNext.current = id;
+      return null;
+    });
+  }, []);
+
   function line(from: string, to: string) {
     const next = connect(graph, from, to);
     if (typeof next === 'string') {
@@ -173,9 +196,7 @@ export function FlowBoard(props: FlowBoardProps) {
       onChange(changeBox(graph, box.id, { x: placed(box.x + step[0]), y: placed(box.y + step[1]) }));
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
-      onChange(removeBox(graph, box.id), t('flows.removed', { box: name(box) }));
-      focusNext.current = ADD;
-      onSelect(null);
+      askRemove(box.id);
     }
   }
 
@@ -207,8 +228,9 @@ export function FlowBoard(props: FlowBoardProps) {
     && selection.line.from === each.from && selection.line.to === each.to;
   const pickedBox = selection && 'box' in selection ? boxOf(shown, selection.box) : undefined;
   const pickedLine = selection && 'line' in selection ? selection.line : undefined;
+  const leaving = removing !== null ? boxOf(shown, removing) : undefined;
   const after = adding?.from === 'box' ? boxOf(graph, adding.after) : undefined;
-  const menu = adding && addChoices(graph, context, folders, after, t);
+  const menu = adding && addChoices(graph, context, after, t);
   const menuLabel = after ? t('flows.add.after', { box: name(after) }) : t('flows.add');
   const empty = graph.boxes.length === 0;
 
@@ -273,6 +295,12 @@ export function FlowBoard(props: FlowBoardProps) {
                     <small>{text.sub || ' '}</small>
                   </button>
                   {flagged.has(box.id) && <span className="fbox-flag"><Icon name="alert" size={14} /></span>}
+                  {!disabled && (
+                    <button type="button" className="fbox-remove" aria-label={t('flows.remove.button', { box: name(box) })}
+                      title={t('flows.remove.button', { box: name(box) })} onClick={() => askRemove(box.id)}>
+                      <Icon name="trash" size={14} />
+                    </button>
+                  )}
                   {box.kind !== 'SAVE' && (
                     <button type="button" className="port out" tabIndex={-1}
                       aria-label={t('flows.box.dot', { box: text.title })}
@@ -296,7 +324,13 @@ export function FlowBoard(props: FlowBoardProps) {
             )}
             {selection && (
               <BoxCard graph={graph} selection={selection} context={context} folders={folders} disabled={disabled}
-                style={cardStyle()} onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard} />
+                style={cardStyle()} onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard}
+                onRemove={askRemove} />
+            )}
+            {leaving && (
+              <RemoveBoxConfirm name={name(leaving)} kind={leaving.kind} style={{ left: leaving.x, top: leaving.y + 92 }}
+                lines={graph.lines.filter((each) => each.from === leaving.id || each.to === leaving.id).length}
+                onRemove={() => remove(leaving)} onKeep={keep} />
             )}
           </div>
         </div>

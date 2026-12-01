@@ -117,13 +117,14 @@ class FlowsController {
             @Valid AgentBody agent, @Valid SaveBody save) {
 
         Box toBox() {
-            return new Box(id, kind, x, y, source == null ? null : new SourceSettings(source.sourceId(), source.folder()),
+            return new Box(id, kind, x, y, source == null ? null : new SourceSettings(source.sourceId(),
+                    source.folder(), source.connectionId()),
                     agent == null ? null : new AgentStep(agent.agentId(), agent.version()),
                     save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken()));
         }
     }
 
-    record SourceBody(UUID sourceId, @Size(max = MAX_LINE_INPUT) String folder) {
+    record SourceBody(UUID sourceId, @Size(max = MAX_LINE_INPUT) String folder, UUID connectionId) {
     }
 
     record ScheduleBody(Schedule.Repeats repeats, LocalTime at) {

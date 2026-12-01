@@ -53,6 +53,12 @@ describe('flows', () => {
     // Two sources are fine: each reads its own, and their lines meet at an agent.
     const twoSources = addBox(drawnOnce, newBox('b9', 'SOURCE', 0, 400, { source: { sourceId: null, folder: 'inbox/' } }));
     expect(flowProblems(twoSources, agents).map((problem) => problem.boxId)).not.toContain('b9');
+    // A folder or a live connection is checked by its key like a kept source.
+    const live = addBox(twoSources, newBox('b10', 'SOURCE', 0, 600, { source: { sourceId: null, folder: null, connectionId: 'c1' } }));
+    const unavailable = (readable: string[]) => flowProblems(live, agents, readable)
+      .filter((problem) => problem.code === 'source-unavailable').map((problem) => problem.boxId);
+    expect(unavailable(['s1', 'inbox/', 'c1'])).toEqual([]);
+    expect(unavailable(['s1'])).toEqual(['b9', 'b10']);
   });
 
   it('removes a box with its lines', () => {

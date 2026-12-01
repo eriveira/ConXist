@@ -7,7 +7,12 @@ import type { MessageKey } from '../../i18n/messages';
 /** What the canvas knows about the workspace to name what each box points at. */
 export interface FlowContext {
   agents: AgentSummary[];
+  /** The sources ConXist keeps (upload sources are read as their folders). */
   sources: Source[];
+  /** The connections that play Source, read live (ADR 0045), such as a Plaud connection. */
+  connections: { id: string; name: string }[];
+  /** The folders of the workspace's storage agents can read, each ending in "/". */
+  readingFolders: string[];
 }
 
 /** A box's three lines on the canvas: what kind it is, what it does, and a detail. */
@@ -19,8 +24,12 @@ export interface BoxText {
 
 export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
   if (box.kind === 'SOURCE' && box.source) {
-    const { sourceId, folder } = box.source;
+    const { sourceId, folder, connectionId } = box.source;
     if (folder) return { kind: t('flows.box.source'), title: folder, sub: t('flows.box.files') };
+    if (connectionId) {
+      const connection = context.connections.find((each) => each.id === connectionId);
+      return { kind: t('flows.box.source'), title: connection?.name ?? t('flows.box.sourceGone'), sub: t('flows.box.live') };
+    }
     const source = context.sources.find((each) => each.id === sourceId);
     return { kind: t('flows.box.source'), title: source?.name ?? t('flows.box.sourceGone'), sub: t('flows.box.meetings') };
   }

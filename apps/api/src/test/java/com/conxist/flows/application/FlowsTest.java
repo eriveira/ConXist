@@ -13,6 +13,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import com.conxist.agents.AgentCards.AgentCard;
+import com.conxist.connectors.PlaudAccess;
+import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.domain.AgentStep;
 import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.Flow;
@@ -39,6 +41,7 @@ class FlowsTest {
     private static final UUID ARCHIVED = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
     private static final UUID PLAUD = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     private static final UUID UPLOADS = UUID.fromString("00000000-0000-0000-0000-0000000000b2");
+    private static final UUID PLAUD_LIVE = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
     private static final UUID DRAFT_ONLY = UUID.fromString("00000000-0000-0000-0000-0000000000a3");
 
     private final InMemoryFlows repository = new InMemoryFlows();
@@ -51,6 +54,8 @@ class FlowsTest {
     private final List<SourceSummary> sources = new ArrayList<>(List.of(
             new SourceSummary(PLAUD, SourceCategory.CAPTURE, Provider.PLAUD, "Plaud (Alex)", "alex", Instant.EPOCH),
             new SourceSummary(UPLOADS, SourceCategory.CAPTURE, Provider.UPLOAD, "Uploads", "", Instant.EPOCH)));
+    private final List<UUID> connections = new ArrayList<>(List.of(PLAUD_LIVE));
+    private final Map<String, Boolean> reading = new HashMap<>(Map.of("contracts/", true, "old/", false));
     private final FlowBook book = new FlowBook(repository, () -> workspace.id(), () -> List.copyOf(cards),
             new SourceCatalog() {
                 @Override
@@ -61,6 +66,34 @@ class FlowsTest {
                 @Override
                 public Optional<SourceSummary> find(UUID sourceId) {
                     return sources.stream().filter(source -> source.id().equals(sourceId)).findFirst();
+                }
+            }, new PlaudAccess() {
+                @Override
+                public List<PlaudConnection> connections(UUID workspaceId) {
+                    return connections.stream().map(id -> new PlaudConnection(id, "Plaud", false)).toList();
+                }
+
+                @Override
+                public String call(UUID workspaceId, UUID connectionId, String tool, Map<String, Object> arguments) {
+                    throw new UnsupportedOperationException();
+                }
+            }, new StoredFileLabels() {
+                @Override
+                public Map<String, ReadingFolder> readingFolders(UUID workspaceId, java.util.Collection<String> folders) {
+                    Map<String, ReadingFolder> found = new HashMap<>();
+                    folders.stream().filter(reading::containsKey)
+                            .forEach(folder -> found.put(folder, new ReadingFolder(folder, UPLOADS, "Uploads", reading.get(folder))));
+                    return found;
+                }
+
+                @Override
+                public Map<UUID, String> sourceNames(UUID workspaceId, java.util.Collection<UUID> sourceIds) {
+                    return Map.of();
+                }
+
+                @Override
+                public Map<String, Document> documents(UUID workspaceId, java.util.Collection<String> references) {
+                    return Map.of();
                 }
             }, new ImmediateUnitOfWork(), clock);
     private final CreateFlow create = new CreateFlow(book);
@@ -159,6 +192,31 @@ class FlowsTest {
     }
 
     @Test
+    void a_flow_reads_a_connection_that_plays_source_or_a_folder_agents_can_read() {
+        FlowView flow = create.create("Product meetings", null);
+        FlowView live = save.save(flow.id(), 1, "Product meetings", "",
+                drawing(SourceSettings.connection(PLAUD_LIVE), SUMMARIZER, 3));
+        assertThat(live.problems()).isEmpty();
+        FlowView folder = save.save(flow.id(), live.revision(), "Product meetings", "",
+                drawing(SourceSettings.folder("contracts/"), SUMMARIZER, 3));
+        assertThat(folder.problems()).isEmpty();
+
+        // A connection removed or no longer Source, a folder turned off or never on: each listed to fix.
+        connections.clear();
+        assertThat(read.get(flow.id()).problems()).isEmpty();
+        assertThat(save.save(flow.id(), folder.revision(), "Product meetings", "",
+                drawing(SourceSettings.connection(PLAUD_LIVE), SUMMARIZER, 3)).problems())
+                .extracting(FlowProblem::code).containsExactly("source-unavailable");
+        for (String off : List.of("old/", "never/")) {
+            FlowView now = read.get(flow.id());
+            assertThat(save.save(flow.id(), now.revision(), "Product meetings", "",
+                    drawing(SourceSettings.folder(off), SUMMARIZER, 3)).problems())
+                    .extracting(FlowProblem::code).containsExactly("source-unavailable");
+        }
+        assertThat(list.list()).extracting(FlowSummary::problems).containsExactly(1);
+    }
+
+    @Test
     void each_workspace_sees_only_its_own_flows() {
         FlowView flow = create.create("Product meetings", null);
         workspace = new FixedWorkspace(UUID.randomUUID());
@@ -173,8 +231,12 @@ class FlowsTest {
     }
 
     private static FlowGraph drawing(UUID sourceId, UUID agentId, int version) {
+        return drawing(SourceSettings.source(sourceId), agentId, version);
+    }
+
+    private static FlowGraph drawing(SourceSettings source, UUID agentId, int version) {
         return new FlowGraph(List.of(
-                Box.source("start", 20, 100, SourceSettings.source(sourceId)),
+                Box.source("start", 20, 100, source),
                 Box.agent("agent", 260, 100, new AgentStep(agentId, version)),
                 Box.save("save", 500, 100, new SaveSettings("requirements/", null, null))),
                 List.of(new Line("start", "agent"), new Line("agent", "save")));

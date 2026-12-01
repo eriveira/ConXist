@@ -3,7 +3,7 @@ import { Icon } from '../../components/Icon';
 import type { AgentStorageFolder } from '../../domain/storage';
 import {
   type Box, type FlowGraph, type IfTaken, type Line, IF_TAKEN, MAX_FILE_NAME, boxOf, changeBox, connect, disconnect,
-  fileNameProblem, removeBox,
+  fileNameProblem,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -26,6 +26,8 @@ interface BoxCardProps {
   onRefused: (message: string) => void;
   /** Done, Escape or a removal (`removed`): the card closes and focus goes back to the canvas. */
   onClose: (removed?: boolean) => void;
+  /** Asks before the box leaves the flow. */
+  onRemove: (boxId: string) => void;
 }
 
 /**
@@ -88,7 +90,7 @@ function LineCard({ graph, context, line, disabled, style, onChange, onClose }: 
 }
 
 function BoxSettings(props: BoxCardProps & { box: Box }) {
-  const { graph, box, context, disabled, style, onSelect, onChange, onRefused, onClose } = props;
+  const { graph, box, context, disabled, style, onSelect, onChange, onRefused, onClose, onRemove } = props;
   const t = useT();
   const connectId = useId();
   const text = boxText(box, context, t);
@@ -120,7 +122,7 @@ function BoxSettings(props: BoxCardProps & { box: Box }) {
       footer={(
         <>
           <button type="button" className="btn ghost danger-text" disabled={disabled}
-            onClick={() => { onChange(removeBox(graph, box.id), t('flows.removed', { box: name(box.id) })); onClose(true); }}>
+            onClick={() => onRemove(box.id)}>
             <Icon name="trash" size={16} /> {t('flows.panel.remove')}
           </button>
           <button type="button" className="btn primary" onClick={() => onClose()}>{t('flows.panel.done')}</button>
@@ -165,7 +167,16 @@ function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
   const t = useT();
   const source = box.source;
   if (!source) return null;
-  if (source.folder) return <p className="muted">{t('flows.panel.readsFolder', { folder: source.folder })}</p>;
+  if (source.folder) {
+    return context.readingFolders.includes(source.folder)
+      ? <p className="muted">{t('flows.panel.readsFolder', { folder: source.folder })}</p>
+      : <p className="alert info"><Icon name="info" /> {t('flows.panel.folderOff', { folder: source.folder })}</p>;
+  }
+  if (source.connectionId) {
+    return context.connections.some((each) => each.id === source.connectionId)
+      ? <p className="muted">{t('flows.panel.readsLive')}</p>
+      : <p className="alert info"><Icon name="info" /> {t('flows.panel.connectionGone')}</p>;
+  }
   const gone = !context.sources.some((each) => each.id === source.sourceId);
   return gone ? <p className="alert info"><Icon name="info" /> {t('flows.panel.sourceGone')}</p>
     : <p className="muted">{t('flows.panel.readsSource')}</p>;
