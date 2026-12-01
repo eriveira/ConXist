@@ -12,13 +12,15 @@ class FlowGraphTest {
 
     private static final UUID AGENT = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
 
-    private final Box start = Box.start("start", 0, 0, StartSettings.of(StartOn.MEETING_KEPT));
+    private static final UUID SOURCE = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
+
+    private final Box start = Box.source("start", 0, 0, SourceSettings.source(SOURCE));
     private final Box summarizer = Box.agent("summarizer", 200, 0, new AgentStep(AGENT, 3));
     private final Box writer = Box.agent("writer", 400, 0, new AgentStep(AGENT, 2));
     private final Box save = Box.save("save", 600, 0, new SaveSettings("requirements/", null, null));
 
     @Test
-    void a_start_agents_and_a_save_connected_forward_have_no_problems() {
+    void a_source_agents_and_a_save_connected_forward_have_no_problems() {
         FlowGraph graph = new FlowGraph(List.of(start, summarizer, writer, save), List.of(
                 new Line("start", "summarizer"), new Line("summarizer", "writer"), new Line("writer", "save")));
 
@@ -41,16 +43,18 @@ class FlowGraphTest {
     void lines_that_cannot_work_are_refused_with_the_reason() {
         List<Box> boxes = List.of(start, summarizer, writer, save);
         assertRefused(boxes, List.of(new Line("summarizer", "summarizer")), "flow.line.self");
-        assertRefused(boxes, List.of(new Line("summarizer", "start")), "flow.line.into-start");
+        assertRefused(boxes, List.of(new Line("summarizer", "start")), "flow.line.into-source");
         assertRefused(boxes, List.of(new Line("writer", "save"), new Line("save", "summarizer")),
                 "flow.line.out-of-save");
-        assertRefused(boxes, List.of(new Line("start", "save")), "flow.line.start-to-save");
+        assertRefused(boxes, List.of(new Line("start", "save")), "flow.line.source-to-save");
         assertRefused(boxes, List.of(new Line("start", "writer"), new Line("start", "writer")), "flow.line.twice");
         assertRefused(boxes, List.of(new Line("writer", "save"), new Line("summarizer", "save")),
                 "flow.line.save-takes-one");
         assertRefused(boxes, List.of(new Line("summarizer", "writer"), new Line("writer", "summarizer")),
                 "flow.line.loop");
         assertRefused(boxes, List.of(new Line("start", "nowhere")), "flow.line-unknown-box");
+        assertThatThrownBy(() -> new FlowGraph(List.of(start, Box.source("again", 0, 200, SourceSettings.source(SOURCE))),
+                List.of())).hasFieldOrPropertyWithValue("code", "flow.source-twice");
     }
 
     @Test
@@ -64,35 +68,49 @@ class FlowGraphTest {
 
     @Test
     void an_unfinished_drawing_is_kept_and_says_what_is_missing() {
-        Box secondStart = Box.start("again", 0, 200, StartSettings.of(StartOn.FILE_LANDS));
+        Box files = Box.source("files", 0, 200, SourceSettings.folder("inbox"));
         Box empty = Box.agent("empty", 200, 200, AgentStep.NONE);
         Box noFolder = Box.save("nofolder", 400, 200, SaveSettings.EMPTY);
 
-        FlowGraph graph = new FlowGraph(List.of(secondStart, start, empty, noFolder),
-                List.of(new Line("again", "empty")));
+        FlowGraph graph = new FlowGraph(List.of(files, start, empty, noFolder), List.of(new Line("files", "empty")));
 
+        assertThat(files.source().folder()).isEqualTo("inbox/");
         assertThat(graph.problems()).extracting(FlowProblem::code, FlowProblem::boxId).containsExactly(
-                tuple("start-twice", "start"),
-                tuple("folder-not-picked", "again"),
                 tuple("agent-not-picked", "empty"),
                 tuple("nothing-in", "nofolder"),
                 tuple("folder-not-picked", "nofolder"));
-        assertThat(FlowGraph.EMPTY.problems()).extracting(FlowProblem::code).containsExactly("start-missing");
+        assertThat(FlowGraph.EMPTY.problems()).extracting(FlowProblem::code).containsExactly("source-missing");
+        assertThat(new FlowGraph(List.of(empty), List.of()).problems()).extracting(FlowProblem::code)
+                .containsExactly("source-missing", "nothing-in", "agent-not-picked");
+    }
+
+    @Test
+    void a_source_reads_one_source_or_one_folder() {
+        assertThatThrownBy(() -> new SourceSettings(null, null)).hasFieldOrPropertyWithValue("code", "flow.source-invalid");
+        assertThatThrownBy(() -> new SourceSettings(SOURCE, "inbox/"))
+                .hasFieldOrPropertyWithValue("code", "flow.source-invalid");
+        assertThatThrownBy(() -> SourceSettings.folder("../x/")).hasFieldOrPropertyWithValue("code", "flow.folder-invalid");
+        assertThatThrownBy(() -> new Box("s", BoxKind.SOURCE, 0, 0, null, null, null))
+                .hasFieldOrPropertyWithValue("code", "flow.source-invalid");
     }
 
     @Test
     void a_box_keeps_only_the_settings_of_its_kind_and_stays_on_the_canvas() {
-        Box box = new Box("b1", BoxKind.AGENT, -50, 9_000, StartSettings.BY_HAND, new AgentStep(AGENT, 1),
+        Box box = new Box("b1", BoxKind.AGENT, -50, 9_000, SourceSettings.source(SOURCE), new AgentStep(AGENT, 1),
                 SaveSettings.EMPTY);
 
-        assertThat(box.start()).isNull();
+        assertThat(box.source()).isNull();
         assertThat(box.save()).isNull();
         assertThat(box.x()).isZero();
         assertThat(box.y()).isEqualTo(Box.MAX_POSITION);
-        StartSettings schedule = new StartSettings(StartOn.SCHEDULE, AGENT, "notes/", null, null);
-        assertThat(schedule.sourceId()).isNull();
-        assertThat(schedule.folder()).isNull();
-        assertThat(schedule.schedule()).isEqualTo(Schedule.WEEKDAYS_AT_NINE);
+    }
+
+    @Test
+    void a_flow_runs_on_new_items_unless_set_and_keeps_a_schedule_only_when_scheduled() {
+        assertThat(new FlowRuns(null, null, null)).isEqualTo(FlowRuns.NEW_ITEMS);
+        assertThat(new FlowRuns(FlowRuns.On.SCHEDULE, null, null).schedule()).isEqualTo(Schedule.WEEKDAYS_AT_NINE);
+        assertThat(new FlowRuns(FlowRuns.On.BY_HAND, Schedule.WEEKDAYS_AT_NINE, null).schedule()).isNull();
+        assertThat(new FlowGraph(null, null, null).runs()).isEqualTo(FlowRuns.NEW_ITEMS);
     }
 
     @Test

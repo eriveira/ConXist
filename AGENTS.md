@@ -188,18 +188,23 @@ does not show it for now, owner decision 2026-11-17).
   the exact change, 2 hours; switch, folder, not a source's or an upload source's reading folder, not `.conxist/`, the
   file not changed since; largest file, at most 1 MB for Tuga). Proposals count against the run limits' files per
   run.
-- Flows (ADR 0043, owner 2026-12-01; step 1: the screen): a `flows` module (V39 `flows`, the draft as jsonb with a
-  revision) and the Flows pages (`#/flows`, `#/flows/{id}`). A flow is a canvas, drawn by hand in React (no canvas
-  library): a palette of blocks (Starts: a meeting is kept, a file lands in a folder, on a schedule, I press Run;
-  published active agents; Ends: Save to a folder), boxes dragged by their head (arrow keys from a keyboard), and lines
-  drawn from a box's right dot to another's left dot. A line carries the answer as plain text (ADR 0023), so only its
-  ends are checked: `FlowGraph` refuses a line into a start, out of a save, from a start straight to a save, twice, a
-  second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts` mirrors it so the canvas says why at once.
-  The panel sets up the picked box or line, and connects and removes from a keyboard; every start has "Runs until" (no
-  end or a date) and a schedule repeats at a time. Problems (`start-missing`, `start-twice`, `nothing-in`,
-  `agent-not-picked`, `agent-unavailable`, `folder-not-picked`) are listed and outlined, not refused: a draft saves on
-  its own (`useDraftEditor`, 409 `flow.changed`). An agent box pins a published version ("vN is published", Use vN),
-  read through the root port `AgentCards`; flows answer the root port `AgentUsers`, so an agent a flow uses can't be
+- Flows (ADR 0043, owner 2026-12-01; step 1: the screen; simplified in ADR 0044 after mock v4): a `flows` module (V39
+  `flows`, the draft as jsonb with a revision, stored shape 2; shape 1 drafts still read) and the Flows pages
+  (`#/flows`, `#/flows/{id}`). A flow is a canvas, drawn by hand in React (no canvas library): a new flow opens blank
+  with one Add in the middle; then Add sits in the corner and a box that leads nowhere has a "+" that adds the next
+  piece already connected. The Add menu (with a filter) lists Sources (kept sources but uploads, and storage folders
+  agents may read that are no source's, each once), published active agents and Save to a folder; skills stay out. A
+  source box reads one source or one folder, each once per flow (`flow.source-twice`); when the flow runs is on the flow, next to its name (`FlowRuns`: each
+  new meeting or file, a schedule that repeats at a time, or by hand, and Runs until). Boxes are dragged by their head
+  (arrow keys from a keyboard) and lines drawn from a box's right dot to another's left dot. A line carries the answer
+  as plain text (ADR 0023), so only its ends are checked: `FlowGraph` refuses a line into a source, out of a save, from
+  a source straight to a save, twice, a second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts`
+  mirrors it so the canvas says why at once. A box or line opens a small card beside it (version, folder, file name,
+  its lines with Connect to, Remove, Done). Problems (`source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
+  `agent-unavailable`, `folder-not-picked`) are listed and outlined, not refused: a draft saves on its own
+  (`useDraftEditor`, 409 `flow.changed`). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
+  page has no Delete and no side panel. An agent box pins a published version ("vN is published", Use vN), read
+  through the root port `AgentCards`; flows answer the root port `AgentUsers`, so an agent a flow uses can't be
   deleted (its Delete dialog links the flow). Running, publishing flow versions, Runs and the "Changes in flows" agent
   setting come in the next steps (mock: `App/mocks/flows-v2/`).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the

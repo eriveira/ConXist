@@ -8,8 +8,8 @@ package com.conxist.flows.domain;
  */
 public record FlowProblem(String code, String boxId) {
 
-    public static final String START_MISSING = "start-missing";
-    public static final String START_TWICE = "start-twice";
+    public static final String SOURCE_MISSING = "source-missing";
+    public static final String SOURCE_UNAVAILABLE = "source-unavailable";
     public static final String NOTHING_IN = "nothing-in";
     public static final String AGENT_NOT_PICKED = "agent-not-picked";
     public static final String AGENT_UNAVAILABLE = "agent-unavailable";

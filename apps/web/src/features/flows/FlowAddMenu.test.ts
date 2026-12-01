@@ -1,0 +1,46 @@
+import type { AgentSummary } from '../../domain/agents';
+import { type FlowGraph, NEW_FLOW_RUNS, newBox } from '../../domain/flows';
+import type { Source } from '../../domain/model';
+import { translator } from '../../i18n/i18n';
+import { addChoices } from './FlowAddMenu';
+
+const t = translator('en');
+const agent = (id: string, publishedVersion: number, status: AgentSummary['status'] = 'ACTIVE'): AgentSummary => ({
+  id, name: `Agent ${id}`, purpose: '', status, publishedVersion, draftPublished: true, model: null, skills: [], updatedAt: '',
+});
+const source = (id: string, provider: Source['provider']): Source => ({
+  id, category: 'CAPTURE', provider, name: `Source ${id}`, accountLabel: '', addedAt: '',
+});
+const context = {
+  agents: [agent('a1', 2), agent('a2', 0), agent('a3', 4, 'ARCHIVED')],
+  sources: [source('s1', 'PLAUD'), source('s2', 'UPLOAD')],
+};
+const folders = [
+  { path: 'inbox/', writable: false, source: null, usedBy: [], tuga: false },
+  { path: 'plaud/', writable: false, source: 'Source s1', usedBy: [], tuga: false },
+];
+const empty: FlowGraph = { runs: NEW_FLOW_RUNS, boxes: [], lines: [] };
+const keys = (graph: FlowGraph, after?: ReturnType<typeof newBox>) =>
+  addChoices(graph, context, folders, after, t).choices.map((choice) => choice.key);
+
+describe('addChoices', () => {
+  it('offers readable sources and folders once, published active agents and Save, and says what is left out', () => {
+    expect(keys(empty)).toEqual(['s:s1', 'f:inbox/', 'a:a1', 'save']);
+    expect(addChoices(empty, context, folders, undefined, t).notes).toEqual(['1 agent isn’t published yet.']);
+    const withSource = { ...empty, boxes: [newBox('b1', 'SOURCE', 0, 0, { source: { sourceId: 's1', folder: null } })] };
+    expect(keys(withSource)).toEqual(['f:inbox/', 'a:a1', 'save']);
+  });
+
+  it('after a box offers only what can follow it', () => {
+    const src = newBox('b1', 'SOURCE', 0, 0, { source: { sourceId: 's1', folder: null } });
+    const step = newBox('b2', 'AGENT', 0, 0, { agent: { agentId: 'a1', version: 2 } });
+    expect(keys(empty, src)).toEqual(['a:a1']);
+    expect(keys(empty, step)).toEqual(['a:a1', 'save']);
+  });
+
+  it('says how to get something to add when there is none', () => {
+    const bare = addChoices(empty, { agents: [], sources: [] }, null, undefined, t);
+    expect(bare.choices.map((choice) => choice.kind)).toEqual(['SAVE']);
+    expect(bare.notes).toEqual(['Publish an agent to add it here.', expect.stringMatching(/^Connect a source/)]);
+  });
+});

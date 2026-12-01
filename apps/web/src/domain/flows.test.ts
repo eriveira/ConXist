@@ -1,13 +1,14 @@
 import {
-  type FlowGraph, addBox, connect, draftBlockedBy, fileNameProblem, flowProblems, freeSpot, newBox, placed, removeBox,
-  startSettings,
+  type FlowGraph, NEW_FLOW_RUNS, addAfter, addBox, connect, draftBlockedBy, draftOf, fileNameProblem, flowProblems,
+  freeSpot, newBox, placed, removeBox, runsOf,
 } from './flows';
 
-const start = newBox('b1', 'START', 40, 120, { start: startSettings('BY_HAND') });
+const start = newBox('b1', 'SOURCE', 40, 120, { source: { sourceId: 's1', folder: null } });
 const agent = newBox('b2', 'AGENT', 300, 120, { agent: { agentId: 'a1', version: 2 } });
 const other = newBox('b3', 'AGENT', 560, 120, { agent: { agentId: 'a1', version: 1 } });
 const save = newBox('b4', 'SAVE', 820, 120);
-const graph: FlowGraph = { boxes: [start, agent, other, save], lines: [] };
+const graph: FlowGraph = { runs: NEW_FLOW_RUNS, boxes: [start, agent, other, save], lines: [] };
+const EMPTY: FlowGraph = { runs: NEW_FLOW_RUNS, boxes: [], lines: [] };
 
 function drawn(...pairs: [string, string][]): FlowGraph {
   return pairs.reduce<FlowGraph>((each, [from, to]) => {
@@ -18,15 +19,15 @@ function drawn(...pairs: [string, string][]): FlowGraph {
 }
 
 describe('flows', () => {
-  it('connects a start to agents and an agent to a save', () => {
+  it('connects a source to agents and an agent to a save', () => {
     expect(drawn(['b1', 'b2'], ['b2', 'b3'], ['b3', 'b4']).lines).toHaveLength(3);
   });
 
   it('refuses the lines the API refuses, with the reason', () => {
     expect(connect(graph, 'b2', 'b2')).toBe('self');
-    expect(connect(graph, 'b2', 'b1')).toBe('into-start');
+    expect(connect(graph, 'b2', 'b1')).toBe('into-source');
     expect(connect(graph, 'b4', 'b2')).toBe('out-of-save');
-    expect(connect(graph, 'b1', 'b4')).toBe('start-to-save');
+    expect(connect(graph, 'b1', 'b4')).toBe('source-to-save');
     expect(connect(drawn(['b2', 'b3']), 'b2', 'b3')).toBe('twice');
     expect(connect(drawn(['b2', 'b4']), 'b3', 'b4')).toBe('save-takes-one');
     expect(connect(drawn(['b2', 'b3']), 'b3', 'b2')).toBe('loop');
@@ -37,7 +38,7 @@ describe('flows', () => {
 
   it('lists what to fix, as the API does', () => {
     const agents = [{ id: 'a1', status: 'ACTIVE' as const, publishedVersion: 1 }];
-    expect(flowProblems({ boxes: [], lines: [] }, agents)).toEqual([{ code: 'start-missing', boxId: null }]);
+    expect(flowProblems(EMPTY, agents)).toEqual([{ code: 'source-missing', boxId: null }]);
     const drawnOnce = drawn(['b1', 'b2'], ['b2', 'b4']);
     expect(flowProblems(drawnOnce, agents)).toEqual([
       { code: 'agent-unavailable', boxId: 'b2' },
@@ -46,22 +47,44 @@ describe('flows', () => {
     ]);
     // Without the agents, their check is the API's.
     expect(flowProblems(drawnOnce, null).map((problem) => problem.code)).not.toContain('agent-unavailable');
-    const twoStarts = addBox(graph, newBox('b9', 'START', 0, 400, { start: startSettings('FILE_LANDS') }));
-    expect(flowProblems(twoStarts, agents)).toEqual(expect.arrayContaining([
-      { code: 'start-twice', boxId: 'b9' }, { code: 'folder-not-picked', boxId: 'b9' },
-    ]));
+    // A source flows can't read (gone, or only uploads) is to fix; without the list it is the API's to check.
+    expect(flowProblems(drawnOnce, agents, ['s2']).map((problem) => problem.code)).toContain('source-unavailable');
+    expect(flowProblems(drawnOnce, agents, ['s1']).map((problem) => problem.code)).not.toContain('source-unavailable');
+    // Two sources are fine: each reads its own, and their lines meet at an agent.
+    const twoSources = addBox(drawnOnce, newBox('b9', 'SOURCE', 0, 400, { source: { sourceId: null, folder: 'inbox/' } }));
+    expect(flowProblems(twoSources, agents).map((problem) => problem.boxId)).not.toContain('b9');
   });
 
   it('removes a box with its lines', () => {
-    expect(removeBox(drawn(['b1', 'b2'], ['b2', 'b3']), 'b2')).toEqual({ boxes: [start, other, save], lines: [] });
+    expect(removeBox(drawn(['b1', 'b2'], ['b2', 'b3']), 'b2')).toEqual({ runs: NEW_FLOW_RUNS, boxes: [start, other, save], lines: [] });
   });
 
   it('snaps boxes to the grid on the canvas and finds room for a new one', () => {
     expect(placed(-30)).toBe(0);
     expect(placed(51)).toBe(60);
     expect(placed(99999)).toBe(4000);
-    expect(freeSpot({ boxes: [], lines: [] }, undefined)).toEqual({ x: 40, y: 120 });
-    expect(freeSpot(graph, start)).toEqual({ x: 300, y: 240 });
+    expect(freeSpot(EMPTY, undefined)).toEqual({ x: 80, y: 120 });
+    expect(freeSpot(graph, start)).toEqual({ x: 340, y: 240 });
+  });
+
+  it('adds a box after another, connected when the line can work', () => {
+    const next = newBox('b5', 'AGENT', 0, 0, { agent: { agentId: 'a1', version: 1 } });
+    expect(addAfter(graph, next, 'b1')).toEqual({
+      graph: { ...graph, boxes: [...graph.boxes, next], lines: [{ from: 'b1', to: 'b5' }] }, connected: true,
+    });
+    const saveNext = newBox('b5', 'SAVE', 0, 0);
+    expect(addAfter(graph, saveNext, 'b1').connected).toBe(false);
+    expect(addAfter(graph, saveNext).graph.boxes).toHaveLength(5);
+  });
+
+  it('keeps when the flow runs, with a schedule only when it runs on one', () => {
+    expect(runsOf('SCHEDULE', '2027-03-31')).toEqual({ on: 'SCHEDULE', schedule: { repeats: 'WEEKDAYS', at: '09:00' }, until: '2027-03-31' });
+    expect(runsOf('BY_HAND')).toEqual({ on: 'BY_HAND', schedule: null, until: null });
+    const view = {
+      id: 'f1', name: 'F', description: '', revision: 1, problems: [], createdAt: '', updatedAt: '',
+      draft: { ...EMPTY, runs: { on: 'SCHEDULE' as const, schedule: { repeats: 'DAILY' as const, at: '08:30:00' }, until: null } },
+    };
+    expect(draftOf(view).graph.runs.schedule).toEqual({ repeats: 'DAILY', at: '08:30' });
   });
 
   it('holds a draft the API would refuse, saying why', () => {

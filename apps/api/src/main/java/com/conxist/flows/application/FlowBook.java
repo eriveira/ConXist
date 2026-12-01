@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -18,6 +19,9 @@ import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.UnitOfWork;
+import com.conxist.sources.Provider;
+import com.conxist.sources.SourceCatalog;
+import com.conxist.sources.SourceSummary;
 
 /** What every flow use case shares: finding a flow of the current workspace, saving it safely, and its view. */
 public final class FlowBook {
@@ -25,14 +29,16 @@ public final class FlowBook {
     private final FlowRepository flows;
     private final CurrentWorkspace workspace;
     private final AgentCards agents;
+    private final SourceCatalog sources;
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
-    public FlowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, UnitOfWork unitOfWork,
-            Clock clock) {
+    public FlowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, SourceCatalog sources,
+            UnitOfWork unitOfWork, Clock clock) {
         this.flows = flows;
         this.workspace = workspace;
         this.agents = agents;
+        this.sources = sources;
         this.unitOfWork = unitOfWork;
         this.clock = clock;
     }
@@ -82,22 +88,32 @@ public final class FlowBook {
 
     FlowView view(Flow flow) {
         return new FlowView(flow.id(), flow.name(), flow.description(), flow.draft(), flow.revision(),
-                problems(flow, cards()), flow.createdAt(), flow.updatedAt());
+                problems(flow, uses()), flow.createdAt(), flow.updatedAt());
     }
 
-    Map<UUID, AgentCard> cards() {
-        return agents.all().stream().collect(Collectors.toMap(AgentCard::id, Function.identity(), (a, b) -> a));
+    /** What the workspace's flows may use now: its agents, and the sources a flow can read (not upload sources). */
+    Uses uses() {
+        return new Uses(agents.all().stream().collect(Collectors.toMap(AgentCard::id, Function.identity(), (a, b) -> a)),
+                sources.list().stream().filter(source -> source.provider() != Provider.UPLOAD).map(SourceSummary::id)
+                        .collect(Collectors.toUnmodifiableSet()));
+    }
+
+    record Uses(Map<UUID, AgentCard> agents, Set<UUID> sources) {
     }
 
     /**
-     * The drawing's own problems, then each agent box whose agent is gone, archived, or not published at the version
-     * it stays on.
+     * The drawing's own problems, then each source box whose source is gone or can't be read by a flow, and each agent
+     * box whose agent is gone, archived, or not published at the version it stays on.
      */
-    static List<FlowProblem> problems(Flow flow, Map<UUID, AgentCard> cards) {
+    static List<FlowProblem> problems(Flow flow, Uses uses) {
         List<FlowProblem> problems = new ArrayList<>(flow.draft().problems());
         for (Box box : flow.draft().boxes()) {
+            if (box.kind() == BoxKind.SOURCE && box.source().sourceId() != null
+                    && !uses.sources().contains(box.source().sourceId())) {
+                problems.add(new FlowProblem(FlowProblem.SOURCE_UNAVAILABLE, box.id()));
+            }
             if (box.kind() == BoxKind.AGENT && box.agent().agentId() != null) {
-                AgentCard card = cards.get(box.agent().agentId());
+                AgentCard card = uses.agents().get(box.agent().agentId());
                 if (card == null || card.archived() || box.agent().version() > card.publishedVersion()) {
                     problems.add(new FlowProblem(FlowProblem.AGENT_UNAVAILABLE, box.id()));
                 }

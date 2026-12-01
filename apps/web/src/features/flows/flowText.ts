@@ -1,5 +1,5 @@
 import type { AgentSummary } from '../../domain/agents';
-import type { Box, FlowProblem } from '../../domain/flows';
+import type { Box, FlowProblem, FlowRuns } from '../../domain/flows';
 import type { Source } from '../../domain/model';
 import type { Translate } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -18,19 +18,11 @@ export interface BoxText {
 }
 
 export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
-  if (box.kind === 'START' && box.start) {
-    const start = box.start;
-    let sub = '';
-    if (start.on === 'MEETING_KEPT') {
-      sub = start.sourceId ? context.sources.find((source) => source.id === start.sourceId)?.name ?? t('flows.box.sourceGone')
-        : t('flows.box.anySource');
-    } else if (start.on === 'FILE_LANDS') {
-      sub = start.folder ?? t('flows.box.pickFolder');
-    } else if (start.on === 'SCHEDULE' && start.schedule) {
-      sub = t(`flows.repeats.short.${start.schedule.repeats}` as MessageKey, { at: start.schedule.at });
-    }
-    if (start.until) sub = sub ? `${sub} · ${t('flows.box.until', { date: start.until })}` : t('flows.box.until', { date: start.until });
-    return { kind: t('flows.box.start'), title: t(`flows.start.${start.on}` as MessageKey), sub };
+  if (box.kind === 'SOURCE' && box.source) {
+    const { sourceId, folder } = box.source;
+    if (folder) return { kind: t('flows.box.source'), title: folder, sub: t('flows.box.files') };
+    const source = context.sources.find((each) => each.id === sourceId);
+    return { kind: t('flows.box.source'), title: source?.name ?? t('flows.box.sourceGone'), sub: t('flows.box.meetings') };
   }
   if (box.kind === 'AGENT' && box.agent) {
     const step = box.agent;
@@ -57,4 +49,12 @@ export function boxName(box: Box | undefined, context: FlowContext, t: Translate
 /** A problem in the person's language, naming its box. */
 export function problemLine(problem: FlowProblem, box: Box | undefined, context: FlowContext, t: Translate): string {
   return t(`flows.problem.${problem.code}` as MessageKey, { box: boxName(box, context, t) });
+}
+
+/** When the flow runs, in a few words, as the button next to its name and the list say it. */
+export function runsText(runs: FlowRuns, t: Translate): string {
+  const when = runs.on === 'SCHEDULE' && runs.schedule
+    ? t(`flows.repeats.short.${runs.schedule.repeats}` as MessageKey, { at: runs.schedule.at })
+    : t(`flows.runs.${runs.on}` as MessageKey);
+  return runs.until ? t('flows.runs.until', { when, date: runs.until }) : when;
 }
