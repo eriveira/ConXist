@@ -204,13 +204,13 @@ does not show it for now, owner decision 2026-11-17).
   `POST /api/tuga/drafting/agent|skill`, answered through a strict `give_draft` tool and checked in
   `runs/domain/AgentDraft` and `SkillDraft`, asked once more if unusable) returns a draft the dialog shows; nothing is
   kept, and the app creates it with the agents' own endpoints only when the person presses Create draft. An agent
-  draft picks among the workspace's published skills (`AgentBriefs.skillChoices`) and may name up to 3 missing skills,
-  which Tuga drafts too when ticked. Skill drafts suggest no tools yet. Settings › Tuga › Assisted creation (V30
+  draft is only its purpose and instructions, shown with the name as editable fields (ADR 0042, owner 2026-12-01: no
+  skills picked, none named missing). Skill drafts suggest no tools yet. Settings › Tuga › Assisted creation (V30
   `tuga_drafting`, revision, 409 `drafting.changed`): on or off, Tuga's model or one of its own, may draft agents and
   skills, the workspace's writing rules (2,000; they start on ConXist's suggestions like the Guardrails rules, ADR
   0031), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
-  after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order and the
-  workspace's skills are data; the Guardrails come next. Improve from a run and drafting from the chat come later.
+  after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order; the
+  Guardrails come next. Improve from a run and drafting from the chat come later.
 - No sign-in yet: any workspace on the machine can be named, and the API listens on 127.0.0.1 only.
   Nothing is deployed. Hosting is not decided.
 

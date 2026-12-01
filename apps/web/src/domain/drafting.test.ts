@@ -32,15 +32,11 @@ describe('draftedAgent', () => {
     name: 'Bug drafter', purpose: '', instructions: '', skills: [], tools: ['GET_TRANSCRIPT'], mcpTools: [],
     model: { provider: 'anthropic', model: 'claude-sonnet-5-5', effort: 'MEDIUM' },
   };
-  const draft: AgentDraft = {
-    purpose: 'Turns bugs into reports.', instructions: '1. Find bugs.',
-    skills: [{ id: 's1', name: 'Bug triage', version: 3, why: 'Spots bugs.' }, { id: 's2', name: 'Style', version: 1, why: '' }],
-    missingSkills: [],
-  };
+  const draft: AgentDraft = { purpose: ' Turns bugs into reports. ', instructions: '1. Find bugs.\n\n' };
 
-  it('takes the purpose, instructions and only the ticked skills, and keeps the rest as created', () => {
-    expect(draftedAgent(created, draft, new Set(['s1']))).toEqual({
-      ...created, purpose: 'Turns bugs into reports.', instructions: '1. Find bugs.', skills: [{ skillId: 's1', version: 3 }],
+  it('takes the purpose and instructions as the person left them, and keeps the rest as created', () => {
+    expect(draftedAgent(created, draft)).toEqual({
+      ...created, purpose: 'Turns bugs into reports.', instructions: '1. Find bugs.',
     });
   });
 });

@@ -14,10 +14,10 @@ class SuggestedRulesTest {
     void the_starter_sets_change_only_with_the_prompt_versions() {
         assertThat(RunPrompt.shortHash(SuggestedRules.guardrails() + "\n\n" + SuggestedRules.writing()))
                 .as("SuggestedRules changed: bump RunPrompt, TugaPrompt and DraftPrompt VERSION, then pin this")
-                .isEqualTo("b368c4b1");
-        assertThat(RunPrompt.VERSION).isEqualTo("2026-11-29.1");
-        assertThat(TugaPrompt.VERSION).isEqualTo("2026-11-30.1");
-        assertThat(DraftPrompt.VERSION).isEqualTo("2026-11-29.2");
+                .isEqualTo("4c331f16");
+        assertThat(RunPrompt.VERSION).isEqualTo("2026-12-01.1");
+        assertThat(TugaPrompt.VERSION).isEqualTo("2026-12-01.1");
+        assertThat(DraftPrompt.VERSION).isEqualTo("2026-12-01.1");
     }
 
     @Test

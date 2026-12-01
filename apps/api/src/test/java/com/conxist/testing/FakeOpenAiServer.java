@@ -149,7 +149,7 @@ public final class FakeOpenAiServer implements AutoCloseable {
             if ("give_draft".equals(tool.path("function").path("name").asString())) {
                 // Tuga drafting (ADR 0029): the fake model answers with a fixed draft through the draft tool.
                 String arguments = json.writeValueAsString(FakeDrafts.input(
-                        tool.path("function").path("description").asString(), request.path("messages").toString()));
+                        tool.path("function").path("description").asString()));
                 send(exchange, 200, completion(model, message(null, null, List.of(Map.of("id", "call_fake_draft",
                         "type", "function", "function", Map.of("name", "give_draft", "arguments", arguments)))),
                         "tool_calls"));

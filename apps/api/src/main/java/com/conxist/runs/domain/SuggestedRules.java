@@ -17,12 +17,10 @@ public final class SuggestedRules {
 
     /** The writing rules a workspace starts with: how Tuga drafts agents and skills well. */
     public static final List<String> WRITING = List.of(
-            "Give each agent one job. When the brief asks for two, draft the main one and name the other as a missing "
-                    + "skill.",
+            "Give each agent one job. When the brief asks for two, draft the main one.",
             "Name agents for what they give back, like \"Meeting summary\" or \"Requirements from calls\".",
             "Say in the instructions what the answer looks like: headings, a list or a table, and about how long.",
             "Tell the agent to say where each point came from: the meeting or document, its date and who said it.",
-            "Pick tools that only read, unless the brief asks the agent to change something.",
             "Keep each skill to one way of working that other agents could reuse, with one short example.");
 
     /** More writing rules a person may add. */
