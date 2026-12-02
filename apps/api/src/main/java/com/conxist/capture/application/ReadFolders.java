@@ -61,14 +61,20 @@ public final class ReadFolders {
     public record FileReading(String path, boolean reading, UUID documentId) {
     }
 
-    /** A folder agents can read: its path, relative to the workspace's own folder and ending in {@code /}. */
-    public record ReadingFolder(String folder) {
+    /**
+     * A folder agents can read: its path, relative to the workspace's own folder and ending in {@code /}, and the name
+     * people know it by, its source's (an old upload source's folder is named by the source's id).
+     */
+    public record ReadingFolder(String folder, String name) {
     }
 
-    /** The folders agents can read, by path, for example to pick one as what a flow reads (ADR 0045). */
+    /** The folders agents can read, by path, for example to pick one as what a flow reads (ADR 0045, ADR 0046). */
     public List<ReadingFolder> reading() {
+        java.util.Map<UUID, String> names = new java.util.HashMap<>();
+        catalog.list().forEach(source -> names.put(source.id(), source.name()));
         return folders.reading(context.workspace().id()).stream()
-                .map(folder -> new ReadingFolder(folder.folder())).toList();
+                .map(folder -> new ReadingFolder(folder.folder(), names.getOrDefault(folder.sourceId(), folder.folder())))
+                .toList();
     }
 
     public FolderReading turnOn(String rawFolder) {

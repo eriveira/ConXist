@@ -194,14 +194,16 @@ does not show it for now, owner decision 2026-11-17).
   with one Add in the middle; then Add sits in the corner and a box that leads nowhere has a "+" that adds the next
   piece already connected. The Add menu (with a filter) lists Sources (every source the Sources page lists, ADR 0045:
   kept sources but uploads, connections that play Source read live, and folders with "Agents can read" on,
-  `GET /api/storage/reading`, each once), published active agents and Save to a folder; skills stay out. A source box
+  `GET /api/storage/reading` with each folder's name, each once, with the marks the Sources page shows, ADR 0046),
+  published active agents and Save to a folder (any folder of the workspace's own storage, or a new one, never a
+  source's or `.conxist/`; files named by ConXist after the meeting and date, ADR 0046); skills stay out. A source box
   reads one source, one connection or one folder, each once per flow (`flow.source-twice`); when the flow runs is on the flow, next to its name (`FlowRuns`: each
   new meeting or file, a schedule that repeats at a time, or by hand, and Runs until). Boxes are dragged by their head
   (arrow keys from a keyboard) and lines drawn from a box's right dot to another's left dot. A line carries the answer
   as plain text (ADR 0023), so only its ends are checked: `FlowGraph` refuses a line into a source, out of a save, from
   a source straight to a save, twice, a second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts`
   mirrors it so the canvas says why at once. A box or line opens a small card beside it (version, folder, file name,
-  its lines with Connect to, Remove, Done). Problems (`source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
+  its lines with Connect to, Remove, Done). Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
   `agent-unavailable`, `folder-not-picked`) are listed and outlined, not refused: a draft saves on its own
   (`useDraftEditor`, 409 `flow.changed`). A box's corner remove button, its card's Remove and the Delete key ask before it leaves the
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow

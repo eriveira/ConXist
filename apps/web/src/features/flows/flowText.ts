@@ -9,10 +9,12 @@ export interface FlowContext {
   agents: AgentSummary[];
   /** The sources ConXist keeps (upload sources are read as their folders). */
   sources: Source[];
-  /** The connections that play Source, read live (ADR 0045), such as a Plaud connection; null when they could not load. */
-  connections: { id: string; name: string }[] | null;
-  /** The folders of the workspace's storage agents can read, each ending in "/"; null when they could not load. */
-  readingFolders: string[] | null;
+  /** The connections that play Source, read live (ADR 0045), such as a Plaud connection, with their logo; null when
+   * they could not load. */
+  connections: { id: string; name: string; icon: string | null }[] | null;
+  /** The folders of the workspace's storage agents can read, each ending in "/", with the name people know them by
+   * (ADR 0046); null when they could not load. */
+  readingFolders: { folder: string; name: string }[] | null;
 }
 
 /** A box's three lines on the canvas: what kind it is, what it does, and a detail. */
@@ -25,7 +27,10 @@ export interface BoxText {
 export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
   if (box.kind === 'SOURCE' && box.source) {
     const { sourceId, folder, connectionId } = box.source;
-    if (folder) return { kind: t('flows.box.source'), title: folder, sub: t('flows.box.files') };
+    if (folder) {
+      const named = context.readingFolders?.find((each) => each.folder === folder);
+      return { kind: t('flows.box.source'), title: named?.name ?? folder, sub: t('flows.box.files') };
+    }
     if (connectionId) {
       // Unknown while the connections could not load: not called gone.
       const connection = context.connections?.find((each) => each.id === connectionId);
@@ -47,14 +52,16 @@ export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
     };
   }
   const save = box.save;
-  return { kind: t('flows.box.save'), title: save?.folder ?? t('flows.box.pickFolder'), sub: save?.fileName ?? '' };
+  // The file name is ConXist's (ADR 0046), so the box says what it keeps rather than a pattern.
+  return { kind: t('flows.box.save'), title: save?.folder ?? t('flows.box.pickFolder'), sub: t('flows.box.saveSub') };
 }
 
 /** A box's name in sentences, such as in "Meeting summarizer has nothing coming in". */
 export function boxName(box: Box | undefined, context: FlowContext, t: Translate): string {
   if (!box) return '';
   const text = boxText(box, context, t);
-  return box.kind === 'SAVE' ? t('flows.box.saveNamed', { folder: text.title }) : text.title;
+  if (box.kind !== 'SAVE') return text.title;
+  return box.save?.folder ? t('flows.box.saveNamed', { folder: box.save.folder }) : t('flows.box.saveTitle');
 }
 
 /** A problem in the person's language, naming its box. */

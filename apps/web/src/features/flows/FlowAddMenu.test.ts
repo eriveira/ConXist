@@ -14,8 +14,8 @@ const source = (id: string, provider: Source['provider']): Source => ({
 const context = {
   agents: [agent('a1', 2), agent('a2', 0), agent('a3', 4, 'ARCHIVED')],
   sources: [source('s1', 'PLAUD'), source('s2', 'UPLOAD')],
-  connections: [{ id: 'c1', name: 'Plaud (live)' }],
-  readingFolders: ['inbox/'],
+  connections: [{ id: 'c1', name: 'Plaud (live)', icon: null }],
+  readingFolders: [{ folder: 'inbox/', name: 'Inbox' }, { folder: '0b6f…/', name: 'Old uploads' }],
 };
 const empty: FlowGraph = { runs: NEW_FLOW_RUNS, boxes: [], lines: [] };
 const keys = (graph: FlowGraph, after?: ReturnType<typeof newBox>) =>
@@ -23,12 +23,15 @@ const keys = (graph: FlowGraph, after?: ReturnType<typeof newBox>) =>
 
 describe('addChoices', () => {
   it('offers every source once (kept, read live, folders agents can read), published active agents and Save', () => {
-    expect(keys(empty)).toEqual(['s:s1', 'c:c1', 'f:inbox/', 'a:a1', 'save']);
+    expect(keys(empty)).toEqual(['s:s1', 'c:c1', 'f:inbox/', 'f:0b6f…/', 'a:a1', 'save']);
+    // A folder shows by the name people know it by, with the same mark as on the Sources page.
+    const folder = addChoices(empty, context, undefined, t).choices.find((choice) => choice.key === 'f:0b6f…/');
+    expect(folder).toMatchObject({ name: 'Old uploads', mark: { icon: 'storage' } });
     expect(addChoices(empty, context, undefined, t).notes).toEqual(['1 agent isn’t published yet.']);
     const withSources = { ...empty, boxes: [
       newBox('b1', 'SOURCE', 0, 0, { source: { sourceId: 's1', folder: null } }),
       newBox('b2', 'SOURCE', 0, 200, { source: { sourceId: null, folder: null, connectionId: 'c1' } })] };
-    expect(keys(withSources)).toEqual(['f:inbox/', 'a:a1', 'save']);
+    expect(keys(withSources)).toEqual(['f:inbox/', 'f:0b6f…/', 'a:a1', 'save']);
   });
 
   it('after a box offers only what can follow it', () => {

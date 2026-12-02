@@ -1,9 +1,8 @@
-import { useEffect, useId, useRef, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
-import type { AgentStorageFolder } from '../../domain/storage';
+import { type StorageFolderEntry, folderPath } from '../../domain/storage';
 import {
-  type Box, type FlowGraph, type IfTaken, type Line, IF_TAKEN, MAX_FILE_NAME, boxOf, changeBox, connect, disconnect,
-  fileNameProblem,
+  type Box, type FlowGraph, type Line, boxOf, changeBox, connect, disconnect, saveFolderProblem,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -12,12 +11,23 @@ import { FieldError } from '../agents/FormParts';
 import type { Selection } from './FlowBoard';
 import { boxName, boxText, type FlowContext } from './flowText';
 
+/**
+ * Where Save to a folder saves (ADR 0046): the workspace's own storage, its R2 bucket and folder (`place`) or, with
+ * none, ConXist's storage (`place` null); and its top folders, or null when they could not load.
+ */
+export interface SaveStorage {
+  place: string | null;
+  folders: StorageFolderEntry[] | null;
+}
+
+export const NO_SAVE_STORAGE: SaveStorage = { place: null, folders: null };
+
 interface BoxCardProps {
   graph: FlowGraph;
   selection: Exclude<Selection, null>;
   context: FlowContext;
-  /** The folders agents may reach in the workspace's storage, or null without storage (or when it could not load). */
-  folders: AgentStorageFolder[] | null;
+  /** Where Save to a folder boxes save. */
+  storage: SaveStorage;
   disabled: boolean;
   /** Where the card sits on the canvas, beside its box or on its line. */
   style: CSSProperties;
@@ -169,7 +179,7 @@ function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
   if (!source) return null;
   if (source.folder) {
     // While the folders could not load, the card says what the box reads, not that agents can't read it.
-    return (context.readingFolders?.includes(source.folder) ?? true)
+    return (context.readingFolders?.some((each) => each.folder === source.folder) ?? true)
       ? <p className="muted">{t('flows.panel.readsFolder', { folder: source.folder })}</p>
       : <p className="alert info"><Icon name="info" /> {t('flows.panel.folderOff', { folder: source.folder })}</p>;
   }
@@ -219,64 +229,37 @@ function AgentFields({ graph, box, context, onChange }: BoxCardProps & { box: Bo
   );
 }
 
-function SaveFields({ graph, box, folders, onChange }: BoxCardProps & { box: Box }) {
+function SaveFields({ graph, box, storage, onChange }: BoxCardProps & { box: Box }) {
   const t = useT();
-  const ids = { folder: useId(), file: useId(), fileHint: useId(), fileError: useId(), taken: useId() };
+  const ids = { folder: useId(), list: useId(), hint: useId(), error: useId() };
   const save = box.save;
+  const [typed, setTyped] = useState(save?.folder ?? '');
+  useEffect(() => setTyped(save?.folder ?? ''), [save?.folder]);
   if (!save) return null;
-  const set = (change: Partial<typeof save>) => onChange(changeBox(graph, box.id, { save: { ...save, ...change } }));
-  // Only folders agents may write to that are no source's: a source's folder is read only (ADR 0037).
-  const paths = folders?.filter((folder) => folder.writable && !folder.source).map((folder) => folder.path) ?? [];
-  if (save.folder && !paths.includes(save.folder)) paths.unshift(save.folder);
-  const fileProblem = fileNameProblem(save.fileName);
+  // Any folder of the workspace's own, or a new one; never a source's folder or ConXist's own (ADR 0046).
+  const own = storage.folders?.filter((folder) => folder.kind === 'OWN').map((folder) => folder.path) ?? [];
+  const closed = storage.folders?.filter((folder) => folder.kind !== 'OWN').map((folder) => folder.path) ?? [];
+  const problem = saveFolderProblem(typed, closed);
+  const commit = () => {
+    const path = folderPath(typed);
+    if (problem || path === (save.folder ?? '')) return;
+    onChange(changeBox(graph, box.id, { save: { ...save, folder: path || null } }));
+  };
   return (
     <>
-      <FolderField id={ids.folder} label={t('flows.panel.saveFolder')} value={save.folder} paths={paths}
-        none={folders === null ? t('flows.panel.noStorage') : t('flows.panel.noWritable')}
-        onPick={(folder) => set({ folder })} />
+      <p className="muted">{storage.place ? t('flows.save.where', { place: storage.place }) : t('flows.save.whereConxist')}</p>
       <div className="field">
-        <label htmlFor={ids.file}>{t('flows.panel.fileName')}</label>
-        <input id={ids.file} type="text" value={save.fileName} maxLength={MAX_FILE_NAME + 20} spellCheck={false}
-          aria-invalid={fileProblem !== null}
-          aria-describedby={fileProblem ? `${ids.fileError} ${ids.fileHint}` : ids.fileHint}
-          onChange={(event) => set({ fileName: event.target.value })} />
-        {fileProblem && <FieldError id={ids.fileError}>{t(`flows.fileName.${fileProblem}` as MessageKey, { max: MAX_FILE_NAME })}</FieldError>}
-        <span id={ids.fileHint} className="hint">{t('flows.panel.fileNameHint')}</span>
+        <label htmlFor={ids.folder}>{t('flows.panel.saveFolder')}</label>
+        <input id={ids.folder} type="text" list={ids.list} value={typed} placeholder={t('flows.save.folderExample')}
+          spellCheck={false} autoComplete="off" maxLength={300} aria-invalid={problem !== null}
+          aria-describedby={problem ? `${ids.error} ${ids.hint}` : ids.hint}
+          onChange={(event) => setTyped(event.target.value)} onBlur={commit}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
+        <datalist id={ids.list}>{own.map((path) => <option key={path} value={path} />)}</datalist>
+        {problem && <FieldError id={ids.error}>{t(`flows.save.folder.${problem}` as MessageKey)}</FieldError>}
+        <span id={ids.hint} className="hint">{t('flows.save.folderHint')}</span>
       </div>
-      <fieldset className="field radio-group">
-        <legend>{t('flows.panel.ifTaken')}</legend>
-        {IF_TAKEN.map((each) => (
-          <label key={each} className="radio">
-            <input type="radio" name={ids.taken} value={each} checked={save.ifTaken === each}
-              onChange={() => set({ ifTaken: each as IfTaken })} />
-            {t(`flows.ifTaken.${each}` as MessageKey)}
-          </label>
-        ))}
-      </fieldset>
+      <p className="hint">{t('flows.save.naming')}</p>
     </>
-  );
-}
-
-interface FolderFieldProps {
-  id: string;
-  label: string;
-  value: string | null;
-  paths: string[];
-  /** Why there is nothing to pick. */
-  none: string;
-  onPick: (folder: string | null) => void;
-}
-
-function FolderField({ id, label, value, paths, none, onPick }: FolderFieldProps) {
-  const t = useT();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
-      <select id={id} value={value ?? ''} disabled={paths.length === 0} onChange={(event) => onPick(event.target.value || null)}>
-        <option value="">{paths.length ? t('flows.panel.folderPick') : none}</option>
-        {paths.map((path) => <option key={path} value={path}>{path}</option>)}
-      </select>
-      {paths.length === 0 && <span className="hint">{t('flows.panel.foldersWhere')}</span>}
-    </div>
   );
 }
