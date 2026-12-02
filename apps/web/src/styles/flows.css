@@ -1,6 +1,7 @@
 /* Flows (ADR 0043, ADR 0044): the list reuses the agent cards; a flow is its name, when it runs, and the canvas. */
 .flow-page { max-width: none; }
-.flow-checks summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 700; min-height: 32px; }
+.flow-checks { display: block; }
+.flow-checks h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: inherit; font-weight: 700; min-height: 32px; }
 .flow-checks ul { margin: 6px 0 0; padding-left: 26px; }
 .flow-checks li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin: 2px 0; }
 .flow-said { min-height: 24px; margin: 4px 0 8px; display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--cx-ok-fg); }
@@ -191,5 +192,3 @@
 .fbox-confirm p { margin: 0 0 12px; }
 
 /* The "to fix" count opens the list under the head. */
-.flow-fix { border: 0; padding: 0; background: none; cursor: pointer; border-radius: var(--cx-radius-pill); }
-.flow-fix:hover .pill { filter: brightness(.97); text-decoration: underline; }

@@ -48,7 +48,6 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const [selection, setSelection] = useState<Selection>(null);
   const [said, setSaid] = useState<{ text: string; refused: boolean } | null>(null);
   const sayTimer = useRef<number | undefined>(undefined);
-  const checks = useRef<HTMLDetailsElement>(null);
 
   const loadWorkspace = useCallback(() => {
     let live = true;
@@ -137,18 +136,8 @@ export function FlowPage({ flowId }: { flowId: string }) {
         <h1 id="flow-title">{draft.name.trim() || item.view.name}</h1>
         <RunsControl runs={draft.graph.runs} disabled={locked} onChange={(runs) => change({ ...draft.graph, runs })} />
         <div className="flow-head-meta">
-          {/* An empty flow has nothing to fix yet (owner, 2026-12-01): the canvas says to start with Add. */}
-          {draft.graph.boxes.length === 0 ? null : problems.length ? (
-            // The count opens the list of what to fix under the head.
-            <button type="button" className="flow-fix" aria-controls="flow-checks"
-              onClick={() => {
-                if (!checks.current) return;
-                checks.current.open = true;
-                checks.current.querySelector<HTMLElement>('summary')?.focus();
-              }}>
-              <Pill tone="soon">{t('flows.toFix', { count: problems.length })}</Pill>
-            </button>
-          ) : <Pill tone="live">{t('flows.ready')}</Pill>}
+          {/* What is left to fix is named in the list below, not counted here (owner, 2026-12-01). */}
+          {draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="live">{t('flows.ready')}</Pill>}
           <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
             onReload={() => void editor.reload()} />
         </div>
@@ -163,8 +152,8 @@ export function FlowPage({ flowId }: { flowId: string }) {
         </p>
       )}
       {problems.length > 0 && draft.graph.boxes.length > 0 && (
-        <details ref={checks} id="flow-checks" className="alert info flow-checks">
-          <summary><Icon name="info" /> {t('flow.checks.title', { count: problems.length })}</summary>
+        <section className="alert info flow-checks" aria-labelledby="flow-checks-title">
+          <h2 id="flow-checks-title"><Icon name="info" /> {t('flow.checks.title')}</h2>
           <ul>
             {problems.map((each, index) => (
               <li key={`${each.code}-${each.boxId ?? index}`}>
@@ -177,7 +166,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
               </li>
             ))}
           </ul>
-        </details>
+        </section>
       )}
       <p className={said?.refused ? 'flow-said refused' : 'flow-said'} role="status" aria-live="polite">
         {said && <><Icon name={said.refused ? 'alert' : 'check'} size={16} /> {said.text}</>}

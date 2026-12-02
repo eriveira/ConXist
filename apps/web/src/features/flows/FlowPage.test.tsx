@@ -54,7 +54,7 @@ describe('FlowPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Client requirements', level: 1 })).toBeInTheDocument();
     // An empty flow has nothing to fix yet.
-    expect(screen.queryByText(/to fix/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Before this flow can run' })).not.toBeInTheDocument();
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Add/ }));
@@ -158,7 +158,7 @@ describe('FlowPage', () => {
     expect(screen.getByRole('button', { name: /^Add/ })).toHaveFocus();
   });
 
-  it('reads a connection live, opens the list from the count to fix, and asks before an agent leaves the flow', async () => {
+  it('reads a connection live, names what is left to fix, and asks before an agent leaves the flow', async () => {
     const drawn: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
       { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: null, connectionId: '88888888-8888-8888-8888-888888888888' }, agent: null, save: null },
       { id: 'b2', kind: 'SOURCE', x: 40, y: 300, source: { sourceId: null, folder: 'old/' }, agent: null, save: null },
@@ -169,8 +169,9 @@ describe('FlowPage', () => {
 
     expect(await screen.findByRole('button', { name: 'Source: Plaud recorder' })).toBeInTheDocument();
     // "old/" is not a folder agents can read.
-    await userEvent.click(await screen.findByRole('button', { name: '1 to fix' }));
-    expect(screen.getByText('1 thing to fix').closest('details')).toHaveAttribute('open');
+    // The list names the problem; no bare count stands for it (owner, 2026-12-01).
+    expect(await screen.findByRole('heading', { name: 'Before this flow can run' })).toBeInTheDocument();
+    expect(screen.queryByText(/to fix/)).not.toBeInTheDocument();
     expect(screen.getByText(/old\//, { selector: 'li' })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: /^Agent.*: Requirements analyst$/ }));
@@ -210,7 +211,7 @@ describe('FlowPage', () => {
     expect(screen.getByRole('dialog')).toHaveTextContent('Each new meeting of this connection goes in');
     await userEvent.click(screen.getByRole('button', { name: 'Source: old/' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Each new file in old/ goes in.');
-    expect(screen.queryByText(/to fix/)).toBeInTheDocument();
+    expect(screen.getByText('Nothing to fix')).toBeInTheDocument();
     expect(screen.queryByText(/old\//, { selector: 'li' })).not.toBeInTheDocument();
 
     // A click elsewhere keeps the box.
