@@ -4,10 +4,9 @@ import {
   type Box, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, PORT_Y, addAfter, boxOf, canvasSize, changeBox, connect,
   curve, freeSpot, inPort, newBox, nextBoxId, outPort, placed, refusal, removeBox,
 } from '../../domain/flows';
-import type { AgentStorageFolder } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
-import { BoxCard } from './BoxCard';
+import { BoxCard, type SaveStorage } from './BoxCard';
 import { type AddChoice, FlowAddMenu, addChoices } from './FlowAddMenu';
 import { boxName, boxText, type FlowContext } from './flowText';
 import { RemoveBoxConfirm } from './RemoveBoxConfirm';
@@ -18,8 +17,8 @@ export type Selection = { box: string } | { line: Line } | null;
 interface FlowBoardProps {
   graph: FlowGraph;
   context: FlowContext;
-  /** The folders agents may reach in the workspace's storage, or null without storage (or when it could not load). */
-  folders: AgentStorageFolder[] | null;
+  /** Where Save to a folder boxes save: the workspace's storage and its folders. */
+  storage: SaveStorage;
   /** Boxes with something to fix, outlined on the canvas. */
   flagged: ReadonlySet<string>;
   selection: Selection;
@@ -54,7 +53,7 @@ const ADD = '';
  * box moves with the arrow keys and its card connects it.
  */
 export function FlowBoard(props: FlowBoardProps) {
-  const { graph, context, folders, flagged, selection, disabled, onSelect, onChange, onRefused } = props;
+  const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused } = props;
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -327,7 +326,7 @@ export function FlowBoard(props: FlowBoardProps) {
                 style={{ left: after.x + BOX_WIDTH + PLUS_GAP, top: after.y + PORT_Y + 26 }} />
             )}
             {selection && (
-              <BoxCard graph={graph} selection={selection} context={context} folders={folders} disabled={disabled}
+              <BoxCard graph={graph} selection={selection} context={context} storage={storage} disabled={disabled}
                 style={cardStyle()} onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard}
                 onRemove={askRemove} />
             )}

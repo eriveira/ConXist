@@ -5,12 +5,12 @@ import { Pill } from '../../components/Pill';
 import {
   type FlowDraft, type FlowGraph, type FlowView, boxOf, draftBlockedBy, draftOf, flowProblems, sameDraft,
 } from '../../domain/flows';
-import type { AgentStorageFolder } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { FLOWS_HREF } from '../../navigation';
 import { SaveStatus } from '../agents/SaveStatus';
 import { useDraftEditor } from '../agents/useDraftEditor';
+import { type SaveStorage, NO_SAVE_STORAGE } from './BoxCard';
 import { FlowBoard, type Selection } from './FlowBoard';
 import { RunsControl } from './RunsControl';
 import { type FlowContext, problemLine } from './flowText';
@@ -31,7 +31,7 @@ const EDITOR = {
 };
 
 type Workspace = { status: 'loading' }
-  | { status: 'ready'; context: FlowContext; folders: AgentStorageFolder[] | null; agentsFailed: boolean;
+  | { status: 'ready'; context: FlowContext; storage: SaveStorage; agentsFailed: boolean;
     /** What flows can read, by `sourceKey`, or null when part of it could not load (the API checks them then). */
     readable: string[] | null };
 
@@ -58,16 +58,18 @@ export function FlowPage({ flowId }: { flowId: string }) {
       api.agents().catch(() => null),
       api.sources().catch(() => null),
       api.mcps().then((servers) => servers.filter((server) => server.roles.includes('SOURCE'))
-        .map(({ id, name }) => ({ id, name }))).catch(() => null),
-      api.readingFolders().then((found) => found.map((each) => each.folder)).catch(() => null),
-      api.storage().then((connection) => (connection ? api.agentStorage().then((settings) => settings.folders) : null))
-        .catch(() => null),
-    ]).then(([agents, sources, connections, readingFolders, folders]) => {
+        .map(({ id, name, icon }) => ({ id, name, icon }))).catch(() => null),
+      api.readingFolders().catch(() => null),
+      api.storage().catch(() => null),
+      api.storageFolder('', null).then((top) => top.folders).catch(() => null),
+    ]).then(([agents, sources, connections, readingFolders, connection, topFolders]) => {
       if (!live) return;
       const kept = sources && sources.filter((source) => source.provider !== 'UPLOAD').map((source) => source.id);
-      setWorkspace({ status: 'ready', folders, agentsFailed: agents === null,
+      setWorkspace({ status: 'ready', agentsFailed: agents === null,
+        storage: { place: connection ? connection.place : null, folders: topFolders },
         context: { agents: agents ?? [], sources: sources ?? [], connections, readingFolders },
-        readable: kept && connections && readingFolders ? [...kept, ...connections.map((each) => each.id), ...readingFolders] : null });
+        readable: kept && connections && readingFolders
+          ? [...kept, ...connections.map((each) => each.id), ...readingFolders.map((each) => each.folder)] : null });
     });
     return () => { live = false; };
   }, []);
@@ -135,7 +137,8 @@ export function FlowPage({ flowId }: { flowId: string }) {
         <h1 id="flow-title">{draft.name.trim() || item.view.name}</h1>
         <RunsControl runs={draft.graph.runs} disabled={locked} onChange={(runs) => change({ ...draft.graph, runs })} />
         <div className="flow-head-meta">
-          {problems.length && draft.graph.boxes.length ? (
+          {/* An empty flow has nothing to fix yet (owner, 2026-12-01): the canvas says to start with Add. */}
+          {draft.graph.boxes.length === 0 ? null : problems.length ? (
             // The count opens the list of what to fix under the head.
             <button type="button" className="flow-fix" aria-controls="flow-checks"
               onClick={() => {
@@ -145,8 +148,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
               }}>
               <Pill tone="soon">{t('flows.toFix', { count: problems.length })}</Pill>
             </button>
-          ) : problems.length ? <Pill tone="soon">{t('flows.toFix', { count: problems.length })}</Pill>
-            : <Pill tone="live">{t('flows.ready')}</Pill>}
+          ) : <Pill tone="live">{t('flows.ready')}</Pill>}
           <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
             onReload={() => void editor.reload()} />
         </div>
@@ -180,7 +182,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
       <p className={said?.refused ? 'flow-said refused' : 'flow-said'} role="status" aria-live="polite">
         {said && <><Icon name={said.refused ? 'alert' : 'check'} size={16} /> {said.text}</>}
       </p>
-      <FlowBoard graph={draft.graph} context={context} folders={workspace.status === 'ready' ? workspace.folders : null}
+      <FlowBoard graph={draft.graph} context={context} storage={workspace.status === 'ready' ? workspace.storage : NO_SAVE_STORAGE}
         flagged={flagged} selection={picked} disabled={locked} onSelect={setSelection}
         onChange={locked ? () => undefined : change} onRefused={(message) => say(message, true)} />
     </section>

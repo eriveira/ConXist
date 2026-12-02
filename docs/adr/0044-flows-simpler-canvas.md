@@ -7,6 +7,7 @@
 - Deciders: owner, Claude
 - Changes: ADR 0043 (points 2, 3, 5 and 7)
 - Changed by: ADR 0045 (points 2 and 3: every source the Sources page lists; removing a box asks first)
+- Changed by: ADR 0046 (Save to a folder takes any folder of the workspace's own; no file name field)
 
 ## Context
 

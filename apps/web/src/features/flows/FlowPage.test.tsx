@@ -34,12 +34,12 @@ function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>)
       { id: '88888888-8888-8888-8888-888888888888', name: 'Plaud recorder', roles: ['SOURCE', 'TOOL'] },
       { id: '99999999-9999-9999-9999-999999999999', name: 'Linear', roles: ['TOOL'] },
     ] }),
-    'GET /api/storage/reading': () => ({ body: [{ folder: 'contracts/' }] }),
-    'GET /api/storage': () => ({ body: { id: 's1' } }),
-    'GET /api/storage/agents': () => ({
-      body: { tools: [], folders: [
-        { path: 'requirements/', writable: true, source: null, usedBy: [], tuga: false },
-        { path: 'meetings/', writable: false, source: 'Plaud', usedBy: [], tuga: false },
+    'GET /api/storage/reading': () => ({ body: [{ folder: 'contracts/', name: 'contracts/' }] }),
+    'GET /api/storage': () => ({ body: { id: 's1', place: 'acme-conxist/uploads/' } }),
+    'GET /api/storage/files?path=': () => ({
+      body: { path: '', place: 'acme-conxist/uploads/', source: null, writable: true, reading: false, next: null, files: [], folders: [
+        { name: 'requirements', path: 'requirements/', kind: 'OWN', sourceId: null, label: null, reading: false },
+        { name: 'meetings', path: 'meetings/', kind: 'SOURCE', sourceId: PLAUD.id, label: 'Plaud (Alex)', reading: false },
       ] },
     }),
   });
@@ -53,7 +53,8 @@ describe('FlowPage', () => {
     const { container } = render(<FlowPage flowId={FLOW_ID} />);
 
     expect(await screen.findByRole('heading', { name: 'Client requirements', level: 1 })).toBeInTheDocument();
-    expect(screen.getByText('1 to fix')).toBeInTheDocument();
+    // An empty flow has nothing to fix yet.
+    expect(screen.queryByText(/to fix/)).not.toBeInTheDocument();
     expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Delete/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Add/ }));
@@ -82,13 +83,17 @@ describe('FlowPage', () => {
     await userEvent.click(within(after).getByRole('button', { name: /Requirements analyst/ }));
     expect(await screen.findByText('Requirements analyst added after Plaud (Alex).')).toBeInTheDocument();
 
-    // Save to a folder opens its card: it takes a folder agents may write to, never a source's.
+    // Save to a folder opens its card: it says where it saves, and takes any folder of the storage but a source's.
     await userEvent.click(screen.getByRole('button', { name: 'Add after Requirements analyst' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add after Requirements analyst' })).getByRole('button', { name: /Save to a folder/ }));
     const card = screen.getByRole('dialog', { name: 'Pick a folder' });
+    expect(card).toHaveTextContent('saved as a file in your storage, acme-conxist/uploads/. Nothing is saved on your computer.');
+    expect(within(card).queryByLabelText('File name')).not.toBeInTheDocument();
     const folder = within(card).getByLabelText('Folder');
-    expect(within(folder).queryByRole('option', { name: 'meetings/' })).not.toBeInTheDocument();
-    await userEvent.selectOptions(folder, 'requirements/');
+    await userEvent.type(folder, 'meetings/notes{Enter}');
+    expect(within(card).getByText('That folder belongs to a source or to ConXist. Pick another one.')).toBeInTheDocument();
+    await userEvent.clear(folder);
+    await userEvent.type(folder, 'requirements{Enter}');
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'requirements/' })).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

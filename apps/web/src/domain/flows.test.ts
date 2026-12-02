@@ -1,6 +1,6 @@
 import {
   type FlowGraph, NEW_FLOW_RUNS, addAfter, addBox, connect, draftBlockedBy, draftOf, fileNameProblem, flowProblems,
-  freeSpot, newBox, placed, removeBox, runsOf,
+  freeSpot, newBox, placed, removeBox, runsOf, saveFolderProblem,
 } from './flows';
 
 const start = newBox('b1', 'SOURCE', 40, 120, { source: { sourceId: 's1', folder: null } });
@@ -105,5 +105,18 @@ describe('flows', () => {
     expect(fileNameProblem('x'.repeat(121))).toBe('too-long');
     const badSave = addBox(graph, newBox('b8', 'SAVE', 0, 0, { save: { folder: 'out/', fileName: 'a\\b', ifTaken: 'KEEP_BOTH' } }));
     expect(draftBlockedBy({ ...draft, graph: badSave })).toBe('flows.fileName.fix');
+  });
+});
+
+describe('saveFolderProblem', () => {
+  it('takes any folder of the storage or a new one, but not a source’s, ConXist’s or a path that climbs out', () => {
+    const closed = ['meetings/', '.conxist/'];
+    expect(saveFolderProblem('', closed)).toBeNull();
+    expect(saveFolderProblem(' answers ', closed)).toBeNull();
+    expect(saveFolderProblem('answers/weekly/', closed)).toBeNull();
+    expect(saveFolderProblem('meetings/notes', closed)).toBe('closed');
+    expect(saveFolderProblem('../elsewhere', closed)).toBe('invalid');
+    expect(saveFolderProblem('.ConXist/memories', [])).toBe('invalid');
+    expect(saveFolderProblem(`${'a'.repeat(301)}`, [])).toBe('invalid');
   });
 });

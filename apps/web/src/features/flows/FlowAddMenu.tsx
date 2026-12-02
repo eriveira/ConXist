@@ -2,11 +2,15 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEv
 import { Icon, type IconName } from '../../components/Icon';
 import { type Box, type FlowGraph, type SourceSettings, sourceKey } from '../../domain/flows';
 import { type Translate, useT } from '../../i18n/i18n';
+import { McpLogo } from '../mcps/McpParts';
 import type { FlowContext } from './flowText';
 
 /** One thing the Add menu can put on the canvas. */
+/** What a choice shows beside its name: the same mark as on the Sources page (ADR 0046). */
+export type ChoiceMark = { icon: IconName } | { logo: string | null };
+
 export type AddChoice =
-  | { kind: 'SOURCE'; key: string; source: SourceSettings; name: string; sub: string }
+  | { kind: 'SOURCE'; key: string; source: SourceSettings; name: string; sub: string; mark: ChoiceMark }
   | { kind: 'AGENT'; key: string; agentId: string; version: number; name: string; sub: string }
   | { kind: 'SAVE'; key: string; name: string; sub: string };
 
@@ -35,15 +39,15 @@ export function addChoices(graph: FlowGraph, context: FlowContext, after: Box | 
     const onCanvas = graph.boxes.flatMap((box) => (box.source ? [sourceKey(box.source)] : []));
     context.sources.filter((source) => source.provider !== 'UPLOAD' && !onCanvas.includes(source.id)).forEach((source) => {
       choices.push({ kind: 'SOURCE', key: `s:${source.id}`, source: { sourceId: source.id, folder: null }, name: source.name,
-        sub: t('flows.add.sourceSub') });
+        sub: t('flows.add.sourceSub'), mark: { icon: 'mic' } });
     });
     (context.connections ?? []).filter((connection) => !onCanvas.includes(connection.id)).forEach((connection) => {
       choices.push({ kind: 'SOURCE', key: `c:${connection.id}`, source: { sourceId: null, folder: null, connectionId: connection.id },
-        name: connection.name, sub: t('flows.add.liveSub') });
+        name: connection.name, sub: t('flows.add.liveSub'), mark: { logo: connection.icon } });
     });
-    (context.readingFolders ?? []).filter((folder) => !onCanvas.includes(folder)).forEach((folder) => {
-      choices.push({ kind: 'SOURCE', key: `f:${folder}`, source: { sourceId: null, folder }, name: folder,
-        sub: t('flows.add.folderSub') });
+    (context.readingFolders ?? []).filter(({ folder }) => !onCanvas.includes(folder)).forEach(({ folder, name }) => {
+      choices.push({ kind: 'SOURCE', key: `f:${folder}`, source: { sourceId: null, folder }, name,
+        sub: t('flows.add.folderSub'), mark: { icon: 'storage' } });
     });
   }
   const agents = context.agents.filter((agent) => agent.status === 'ACTIVE');
@@ -124,7 +128,13 @@ export function FlowAddMenu({ choices, notes, label, style, onPick, onClose }: F
             <div id={headingId} className="menu-h">{t(group.heading)}</div>
             {items.map((choice) => (
               <button key={choice.key} type="button" className={`mitem ${choice.kind.toLowerCase()}`} onClick={() => onPick(choice)}>
-                <span className="flow-add-ic" aria-hidden="true"><Icon name={group.icon} size={16} /></span>
+                {choice.kind === 'SOURCE' && 'logo' in choice.mark
+                  ? <McpLogo name={choice.name} icon={choice.mark.logo} size="sm" />
+                  : (
+                    <span className="flow-add-ic" aria-hidden="true">
+                      <Icon name={choice.kind === 'SOURCE' && 'icon' in choice.mark ? choice.mark.icon : group.icon} size={16} />
+                    </span>
+                  )}
                 <span className="mtext"><span className="mname">{choice.name}</span><span className="mdesc">{choice.sub}</span></span>
               </button>
             ))}

@@ -5,6 +5,7 @@
 - Date: 2026-12-01
 - Deciders: owner, Claude
 - Changes: ADR 0044 (points 2 and 3)
+- Changed by: ADR 0046 (folder names and marks in the Add menu)
 
 ## Context
 
