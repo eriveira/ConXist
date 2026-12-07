@@ -23,7 +23,7 @@ The owner tried the flow builder and found:
 1. **An empty flow has nothing to fix, and what is left is named, not counted.** The list shows once a box is on the
    canvas; the empty canvas already says to start with Add. The API still reports `source-missing` for it. The flow
    page has no "N to fix" pill: the list under the head, "Before this flow can run", stays open and says each problem
-   with Show (owner, 2026-12-01, "what is this 1 to fix"). The flows list keeps its count on each card.
+   with Show (owner, 2026-12-01, "what is this 1 to fix"). The flows list shows no count either: a card shows a small warning mark and "Needs attention" when its flow has a problem, and nothing when it has none (owner, 2026-12-07).
 2. **Sources look as they do in Sources.** In the Add menu a kept recorder shows the recorder mark, a connection read
    live shows its logo (as on its Sources card) and a storage folder shows the storage mark. A folder is named after
    its source, as the storage explorer names it: `GET /api/storage/reading` returns `{folder, name}`, and the canvas

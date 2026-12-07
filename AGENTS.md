@@ -208,7 +208,7 @@ does not show it for now, owner decision 2026-11-17).
   a source straight to a save, twice, a second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts`
   mirrors it so the canvas says why at once. A box or line opens a small card beside it (version, folder, file name,
   its lines with Connect to, Remove, Done). Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
-  `agent-unavailable`, `folder-not-picked`) are listed and outlined, not refused: a draft saves on its own
+  `agent-unavailable`, `folder-not-picked`) are listed by name and outlined, not refused, and a flow with any shows "Needs attention" in the list (no counts): a draft saves on its own
   (`useDraftEditor`, 409 `flow.changed`). A box's corner remove button, its card's Remove and the Delete key ask before it leaves the
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
   page has no Delete and no side panel, and its canvas is the page itself: no frame, no scroll of its own (owner, 2026-12-01). An agent box pins a published version ("vN is published", Use vN), read
