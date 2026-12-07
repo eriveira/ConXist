@@ -88,6 +88,7 @@
 .fbox.save .fbox-head { border-left-color: var(--cx-edge); }
 .fbox.on .fbox-head { border-color: var(--cx-accent); border-left-color: var(--cx-accent); box-shadow: 0 0 0 2px var(--cx-accent-soft), var(--cx-shadow-card); }
 .fbox.flagged .fbox-head { border-style: dashed; }
+.flow-attention { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--cx-warn-fg); }
 .fbox-flag { position: absolute; top: 6px; right: 18px; color: var(--cx-warn-fg); pointer-events: none; }
 
 .port {

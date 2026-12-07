@@ -24,15 +24,16 @@ describe('FlowsPage', () => {
   beforeEach(() => { window.location.hash = '#/flows'; });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lists the flows with when each runs, what it holds and what is left to fix', async () => {
+  it('lists the flows with when each runs, what it holds and which needs attention', async () => {
     stubApi({ 'GET /api/flows': () => ({ body: [FLOW, { ...FLOW, id: '44444444-4444-4444-4444-444444444444', name: 'Weekly digest', runs: 'SCHEDULE', sources: 0, agents: 1, problems: 0 }] }) });
     const { container } = render(<FlowsPage />);
 
     const card = await screen.findByRole('link', { name: /Client requirements/ });
     expect(card).toHaveAttribute('href', `#/flows/${FLOW.id}`);
-    expect(card).toHaveTextContent('1 to fix');
+    expect(card).toHaveTextContent('Needs attention');
+    expect(card).not.toHaveTextContent(/to fix/);
     expect(card).toHaveTextContent('Each new meeting or file · 1 source · 2 agents');
-    expect(screen.getByRole('link', { name: /Weekly digest/ })).toHaveTextContent('Nothing to fix');
+    expect(screen.getByRole('link', { name: /Weekly digest/ })).not.toHaveTextContent(/attention|to fix/);
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 

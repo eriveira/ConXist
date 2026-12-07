@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ApiError, api } from '../../api/client';
 import { Icon } from '../../components/Icon';
-import { Pill } from '../../components/Pill';
 import { type FlowSummary, MAX_FLOW_NAME, draftOf } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -101,9 +100,10 @@ export function FlowsPage() {
                 <span className="agent-card-text">
                   <span className="agent-card-top">
                     <b>{flow.name}</b>
-                    {flow.problems > 0
-                      ? <Pill tone="soon">{t('flows.toFix', { count: flow.problems })}</Pill>
-                      : <Pill tone="live">{t('flows.ready')}</Pill>}
+                    {/* A small mark says a flow needs attention; its page names what (owner, 2026-12-07). */}
+                    {flow.problems > 0 && (
+                      <span className="flow-attention"><Icon name="alert" size={16} /> {t('flows.attention')}</span>
+                    )}
                   </span>
                   {flow.description && <span className="agent-card-purpose">{flow.description}</span>}
                   <span className="agent-card-meta">
