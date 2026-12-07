@@ -5,6 +5,7 @@
 - Deciders: owner, Claude
 - Changes: ADR 0002 (the stack adds Spring AI for model calls, not only for the MCP server), ADR 0012 and ADR 0014
   (Claude and OpenAI are called through Spring AI's chat models)
+- Changed by: ADR 0047 (Spring AI's tool runner drives the turns; ConXist's checks stay ConXist's)
 
 ## Context
 
@@ -19,7 +20,8 @@ and a tool call that ConXist decides on all work.
 - **Model calls use Spring AI 2.1.0** (`spring-ai-bom`, `spring-ai-anthropic`, `spring-ai-openai`; no starters, so no
   key is configured globally). `ClaudeModel` and `OpenAiModel` keep the `ModelPort` they implement, so the run, its
   limits, Settings and Try it do not change; each now calls `AnthropicChatModel` or `OpenAiChatModel`.
-- **ConXist's run loop stays ConXist's.** A Spring AI chat model makes one call per turn and runs no tool. The tools
+- **ConXist's run loop stays ConXist's** (changed by ADR 0047: Spring AI's tool runner now drives the turns, and
+  ConXist's checks run at each one). A Spring AI chat model makes one call per turn and runs no tool. The tools
   ConXist hands it (`SpringAiTurns`) only describe each tool and refuse to be run, so every call still goes through
   `RunTools` with its checks, and later through the guardrail gate.
 - **Neither a key nor an address comes from the environment.** Spring AI falls back to `ANTHROPIC_API_KEY`,

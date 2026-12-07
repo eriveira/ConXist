@@ -33,7 +33,6 @@ import com.conxist.runs.application.WorkspaceRunLimits;
 import com.conxist.runs.application.GuardrailsRepository;
 import com.conxist.runs.application.WorkspaceGuardrails;
 import com.conxist.sources.SourceCatalog;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -94,17 +93,12 @@ class RunsConfiguration {
     }
 
     /**
-     * What drives a run's turns: ConXist's own loop ({@code conxist}, the default) or, for the trial of 2026-12-07,
-     * Spring AI's tool runner with ConXist's checks plugged in ({@code spring-ai}). The checks are the same either way.
+     * What drives a run's turns: Spring AI's tool runner with ConXist's checks plugged in (ADR 0047). The API does not
+     * start unless each provider's chat model takes tool options.
      */
     @Bean
-    ToolRunner toolRunner(@Value("${conxist.runs.tool-runner:conxist}") String runner, List<ModelPort> ports) {
-        return switch (runner) {
-            case "conxist" -> ToolRunner.CONXIST;
-            case "spring-ai" -> SpringAiToolRunner.checked(ports);
-            default -> throw new IllegalStateException(
-                    "conxist.runs.tool-runner must be conxist or spring-ai, not " + runner);
-        };
+    ToolRunner toolRunner(List<ModelPort> ports) {
+        return SpringAiToolRunner.checked(ports);
     }
 
     @Bean

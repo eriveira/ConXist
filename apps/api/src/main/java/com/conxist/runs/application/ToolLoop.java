@@ -70,10 +70,6 @@ final class ToolLoop {
     private long inputTokens;
     private long outputTokens;
 
-    ToolLoop(Setup setup, RunTools tools, Clock clock) {
-        this(setup, tools, clock, ToolRunner.CONXIST);
-    }
-
     ToolLoop(Setup setup, RunTools tools, Clock clock, ToolRunner runner) {
         this.setup = setup;
         this.runner = runner;
@@ -116,7 +112,7 @@ final class ToolLoop {
         return ended;
     }
 
-    /** ConXist's checks on each turn and call, whichever runner drives the turns (ToolRunner.Gate). */
+    /** ConXist's checks on each turn and call of the runner that drives the turns (ToolRunner.Gate). */
     private final class Checks implements ToolRunner.Gate {
 
         private Instant asked;

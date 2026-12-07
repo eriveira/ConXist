@@ -116,7 +116,7 @@ class OpenAiModelTest {
         assertThat(second.get(3).path("content").asString()).contains("none");
     }
 
-    /** As on ConXist's own loop: a reply with no choice is a failed call through Spring AI's runner, never an answer. */
+    /** A reply with no choice is a failed call through Spring AI's runner, never an empty answer. */
     @Test
     void through_spring_ais_tool_runner_a_reply_with_no_choice_is_a_failure_not_an_empty_answer() {
         server.noChoices();

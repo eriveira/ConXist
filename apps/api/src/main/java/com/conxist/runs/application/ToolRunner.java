@@ -4,15 +4,11 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * What drives a run's turns: asks the model, hands each tool call to ConXist's checks, and asks again (ADR 0024). Two
- * runners exist: ConXist's own loop ({@link #CONXIST}), and Spring AI's tool runner with ConXist's checks plugged in
- * (the trial of 2026-12-07). Either way, the {@link Gate} decides every turn and every call: the runner only carries
- * them.
+ * What drives a run's turns: asks the model, hands each tool call to ConXist's checks, and asks again. Spring AI's tool
+ * runner does it, with ConXist's checks plugged in (ADR 0047; the adapter's {@code SpringAiToolRunner}). The
+ * {@link Gate} decides every turn and every call: the runner only carries them.
  */
 public interface ToolRunner {
-
-    /** ConXist's own loop, the one every run used before the trial. */
-    ToolRunner CONXIST = new ConxistToolRunner();
 
     /**
      * Runs turns until the gate ends the run by throwing {@link Stop}. A model's {@link ModelPort.Timeout} and

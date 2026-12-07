@@ -26,10 +26,10 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.core.Ordered;
 
 /**
- * The trial of 2026-12-07: Spring AI's own tool runner drives the turns (ChatClient and its {@link ToolCallingAdvisor}),
- * with ConXist's checks plugged in at its two hooks. {@link TurnChecks} wraps every model call of the loop with the
- * checks before and after a turn; {@link CheckedTools} is the {@link ToolCallingManager} that hands each turn's calls to
- * ConXist's checks instead of running them. Spring AI never runs a tool itself: the tools it is handed still refuse to.
+ * What drives every run's turns (ADR 0047): Spring AI's own tool runner (ChatClient and its
+ * {@link ToolCallingAdvisor}), with ConXist's checks plugged in at its two hooks. {@link TurnChecks} wraps every model
+ * call of the loop with the checks before and after a turn; {@link CheckedTools} is the {@link ToolCallingManager} that
+ * hands each turn's calls to ConXist's checks instead of running them. Spring AI never runs a tool itself: the tools it is handed still refuse to.
  *
  * <p>Spring AI ends its loop without a word when it can't read a call's options as tool options: it returns the turn
  * that asked for tools as if it were the answer. The checks already passed that turn, so the runner recovers: it hands
@@ -67,7 +67,8 @@ public final class SpringAiToolRunner implements ToolRunner {
             }
             ChatOptions defaults = provider.defaultOptions();
             // ChatClient starts every call from the chat model's options, mutated: Spring AI loops only on tool options.
-            if (!(defaults instanceof ToolCallingChatOptions) || !(defaults.mutate() instanceof ToolCallingChatOptions.Builder)) {
+            if (!(defaults instanceof ToolCallingChatOptions)
+                    || !(defaults.mutate() instanceof ToolCallingChatOptions.Builder)) {
                 throw new IllegalStateException(port.provider() + "'s chat options don't carry tools ("
                         + defaults.getClass().getSimpleName() + "): Spring AI would skip its tool loop");
             }
@@ -118,7 +119,8 @@ public final class SpringAiToolRunner implements ToolRunner {
     }
 
     /** What was sent, the turn, and its results: the conversation Spring AI's loop would have gone on with. */
-    private static List<Message> continued(List<Message> sent, ModelPort.Turn turn, List<ModelPort.ToolResult> results) {
+    private static List<Message> continued(List<Message> sent, ModelPort.Turn turn,
+            List<ModelPort.ToolResult> results) {
         List<Message> history = new ArrayList<>(sent);
         history.add((Message) turn.providerState());
         history.add(SpringAiTurns.results(turn, results));
@@ -153,7 +155,7 @@ public final class SpringAiToolRunner implements ToolRunner {
         @Override
         public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
             Duration left = gate.beforeTurn();
-            // Each call gets the time the run has left, as in ConXist's own loop.
+            // Each call gets the time the run has left.
             ToolCallingChatOptions options = provider.toolOptions(new ModelPort.Request(first.model(), first.system(),
                     first.history(), first.firstMessage(), List.of(), first.tools(), left));
             ChatClientRequest timed = request.mutate()
@@ -170,7 +172,7 @@ public final class SpringAiToolRunner implements ToolRunner {
             } catch (Stop ended) {
                 throw ended;
             } catch (RuntimeException failure) {
-                // As on ConXist's own loop: an answer that can't be read is a failed call the person can read.
+                // An answer that can't be read is a failed call the person can read, never an empty answer.
                 throw provider.modelFailure(failure);
             }
             gate.afterTurn(turn);

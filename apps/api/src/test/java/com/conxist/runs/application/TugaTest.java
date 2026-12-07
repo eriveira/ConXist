@@ -31,6 +31,7 @@ import com.conxist.sources.Provider;
 import com.conxist.sources.SourceCatalog;
 import com.conxist.sources.SourceCategory;
 import com.conxist.sources.SourceSummary;
+import com.conxist.runs.adapter.model.SpringAiToolRunner;
 import com.conxist.testing.FixedWorkspace;
 import com.conxist.testing.TestClock;
 import org.junit.jupiter.api.Test;
@@ -141,8 +142,11 @@ class TugaTest {
         }
     }, FixedWorkspace.standard(), TestClock.fixed());
 
+    /** What drives Tuga's turns: Spring AI's tool runner, the scripted model answering through it. */
+    private static final ToolRunner RUNNER = new SpringAiToolRunner(PortAsSpringAi::new);
+
     private final Tuga tuga = new Tuga(settings, new RunTools(catalog, library, mcp), providers, limits, guardrails,
-            FixedWorkspace.standard(), workspaceId -> Map.of("product", "Acme Cloud"), TestClock.moving());
+            FixedWorkspace.standard(), workspaceId -> Map.of("product", "Acme Cloud"), TestClock.moving(), RUNNER);
 
     @Test
     void tuga_answers_the_last_message_with_the_chat_so_far_and_every_read_tool() {
@@ -202,7 +206,7 @@ class TugaTest {
         };
         Tuga switched = new Tuga(settings, new RunTools(catalog, library, mcp, files,
                 () -> List.of("conxist.list_sources", "conxist.list_meetings")), providers, limits, guardrails,
-                FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.moving());
+                FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.moving(), RUNNER);
         model.then(request -> tools(call("storage_read_file", Map.of("path", "plans/q3.md"))));
         model.then(request -> tools(call("storage_write_file", Map.of("path", "drafts/plan.md", "text", "The plan."))));
         model.then(request -> answer("Here is the plan to write; press Write it.\nFrom: plans/q3.md"));
@@ -275,7 +279,7 @@ class TugaTest {
             }
         }, FixedWorkspace.standard(), TestClock.fixed());
         Tuga reading = new Tuga(settings, new RunTools(catalog, library, mcp, files, ConxistTools.all()), providers,
-                oneFile, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.moving());
+                oneFile, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.moving(), RUNNER);
         // A model the file fooled: it reads, then tries two deletes the person never asked for.
         model.then(request -> tools(call("storage_read_file", Map.of("path", "drafts/note.md"))));
         model.then(request -> tools(call("storage_delete_file", Map.of("path", "drafts/contract.md"))));
@@ -321,7 +325,7 @@ class TugaTest {
             }
         };
         Tuga reading = new Tuga(settings, new RunTools(catalog, library, mcp, files, ConxistTools.all()), providers, limits,
-                guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.moving());
+                guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.moving(), RUNNER);
         model.then(request -> tools(call("storage_read_file", Map.of("path", "drafts/note.md"))));
         model.then(request -> tools(call("storage_write_file", Map.of("path", "drafts/out.md", "text", "Hi"))));
         model.then(request -> tools(call("linear__search", Map.of("query", file.substring(file.indexOf("the customer"))))));
