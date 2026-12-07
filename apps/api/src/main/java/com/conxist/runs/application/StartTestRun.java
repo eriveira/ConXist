@@ -32,10 +32,20 @@ public final class StartTestRun {
     private final CurrentWorkspace workspace;
     private final WorkspaceVariables variables;
     private final Clock clock;
+    private final ToolRunner runner;
 
     public StartTestRun(AgentBriefs agents, MeetingLibrary library, RunTools tools, LlmProviders providers,
             WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
             WorkspaceVariables variables, Clock clock) {
+        this(agents, library, tools, providers, limits, guardrails, workspace, variables, clock, ToolRunner.CONXIST);
+    }
+
+    /** @param runner what drives the run's turns: ConXist's own loop, or Spring AI's with ConXist's checks */
+    public StartTestRun(AgentBriefs agents, MeetingLibrary library, RunTools tools, LlmProviders providers,
+            WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
+            WorkspaceVariables variables, Clock clock,
+            ToolRunner runner) {
+        this.runner = runner;
         this.guardrails = guardrails;
         this.variables = variables;
         this.agents = agents;
@@ -127,7 +137,7 @@ public final class StartTestRun {
         ToolLoop.Ended ended = new ToolLoop(new ToolLoop.Setup("agent " + agent.id(), "meeting " + meeting.id(),
                 workspace.id(), call, runLimits, rules, scope, system, List.of(),
                 RunPrompt.firstMessage(meeting.title(), meeting.text()), meeting.text(), List.of(),
-                RunPrompt.version(rules)), tools, clock).run();
+                RunPrompt.version(rules)), tools, clock, runner).run();
         return new TestRunResult(agent.id(), ended.outcome(), call.choice().effort().name(), call.choice().id(),
                 ended.answer(), ended.steps(), ended.requestsFound(), ended.toolCalls(), ended.inputTokens(),
                 ended.outputTokens(), ended.millis());

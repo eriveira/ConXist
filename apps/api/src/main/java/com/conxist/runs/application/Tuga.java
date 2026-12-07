@@ -37,9 +37,18 @@ public final class Tuga {
     private final CurrentWorkspace workspace;
     private final WorkspaceVariables variables;
     private final Clock clock;
+    private final ToolRunner runner;
 
     public Tuga(TugaSettingsRepository settings, RunTools tools, LlmProviders providers, WorkspaceRunLimits limits,
             WorkspaceGuardrails guardrails, CurrentWorkspace workspace, WorkspaceVariables variables, Clock clock) {
+        this(settings, tools, providers, limits, guardrails, workspace, variables, clock, ToolRunner.CONXIST);
+    }
+
+    /** @param runner what drives the run's turns: ConXist's own loop, or Spring AI's with ConXist's checks */
+    public Tuga(TugaSettingsRepository settings, RunTools tools, LlmProviders providers, WorkspaceRunLimits limits,
+            WorkspaceGuardrails guardrails, CurrentWorkspace workspace, WorkspaceVariables variables, Clock clock,
+            ToolRunner runner) {
+        this.runner = runner;
         this.settings = settings;
         this.tools = tools;
         this.providers = providers;
@@ -114,7 +123,7 @@ public final class Tuga {
                 limits.current(), rules, scope, system,
                 earlier.stream().map(message -> new ModelPort.Said(message.fromPerson(), message.text())).toList(),
                 chat.getLast().text(), "", earlier.stream().filter(message -> !message.fromPerson())
-                        .map(ChatMessage::text).toList(), TugaPrompt.version(current.prompt())), tools, clock).run();
+                        .map(ChatMessage::text).toList(), TugaPrompt.version(current.prompt())), tools, clock, runner).run();
         return new TugaAnswer(ended.outcome(), ended.answer(), ended.requestsFound(), call.choice().id(),
                 ended.toolCalls(), ended.millis(), scope.writes().proposals());
     }

@@ -26,7 +26,9 @@ import com.conxist.runs.application.ProviderModel;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 
 /**
  * Claude through Spring AI's Anthropic chat model (ADR 0012, ADR 0024). Each turn is one Messages call with adaptive
@@ -35,7 +37,7 @@ import org.springframework.ai.chat.prompt.Prompt;
  * from this computer's environment; keys are never logged. Listing a key's models uses Anthropic's own library, which
  * Spring AI does not cover.
  */
-public final class ClaudeModel implements ModelPort {
+public final class ClaudeModel implements ModelPort, SpringAiModel {
 
     /** Models asked for per page, and the most pages read: a guard against a list that never ends. */
     private static final long PAGE_SIZE = 100;
@@ -188,5 +190,20 @@ public final class ClaudeModel implements ModelPort {
             case MEDIUM -> OutputConfig.Effort.MEDIUM;
             case HIGH -> OutputConfig.Effort.HIGH;
         };
+    }
+
+    @Override
+    public ChatModel chatModel(ApiKey key) {
+        return keyed(key).chat();
+    }
+
+    @Override
+    public ToolCallingChatOptions toolOptions(Request request) {
+        return options(request);
+    }
+
+    @Override
+    public RuntimeException modelFailure(RuntimeException thrown) {
+        return thrown instanceof Failure || thrown instanceof Timeout ? thrown : failure(thrown, "run this test");
     }
 }

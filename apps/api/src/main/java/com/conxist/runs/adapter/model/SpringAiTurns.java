@@ -46,13 +46,18 @@ final class SpringAiTurns {
         messages.add(new UserMessage(request.firstMessage()));
         for (ModelPort.Exchange exchange : request.exchanges()) {
             messages.add((AssistantMessage) Objects.requireNonNull(exchange.turn().providerState()));
-            List<ToolResultPart> results = exchange.results().stream()
-                    .map(result -> new ToolResultPart(result.callId(), toolName(exchange.turn(), result.callId()),
-                            List.of(TextPart.of(result.content())), result.error(), null, Map.of()))
-                    .toList();
-            messages.add(ToolResponseMessage.builder().results(results).build());
+            messages.add(results(exchange.turn(), exchange.results()));
         }
         return messages;
+    }
+
+    /** A turn's tool results as the message that answers it. */
+    static ToolResponseMessage results(ModelPort.Turn turn, List<ModelPort.ToolResult> results) {
+        return ToolResponseMessage.builder().results(results.stream()
+                .map(result -> new ToolResultPart(result.callId(), toolName(turn, result.callId()),
+                        List.<org.springframework.ai.chat.messages.part.MessagePart>of(TextPart.of(result.content())),
+                        result.error(), null, Map.of()))
+                .toList()).build();
     }
 
     private static String toolName(ModelPort.Turn turn, String callId) {
@@ -74,6 +79,12 @@ final class SpringAiTurns {
      * The turn the model took, or empty when Spring AI hands back no answer at all: Claude sending no content, or OpenAI
      * sending no choice. Each provider's adapter says what that means.
      */
+    /** The turn the model took; no answer at all reads as an empty answer, as each provider's adapter reads it. */
+    static ModelPort.Turn turnOrEmpty(ChatResponse response) {
+        return turn(response).orElseGet(() -> new ModelPort.Turn("", List.of(), ModelPort.Stop.DONE, 0, 0,
+                AssistantMessage.builder().content("").build()));
+    }
+
     static Optional<ModelPort.Turn> turn(ChatResponse response) {
         Generation generation = response.getResult();
         if (generation == null) {

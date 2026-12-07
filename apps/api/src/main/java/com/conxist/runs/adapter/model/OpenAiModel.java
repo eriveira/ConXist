@@ -25,7 +25,9 @@ import com.openai.models.models.Model;
 import com.openai.models.models.ModelListParams;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 
@@ -36,7 +38,7 @@ import org.springframework.ai.openai.OpenAiChatOptions;
  * tool here (SpringAiTurns). Each key has its own client, built by ConXist so that no key is read from this computer's
  * environment; keys are never logged. Listing a key's models uses OpenAI's own library.
  */
-public final class OpenAiModel implements ModelPort {
+public final class OpenAiModel implements ModelPort, SpringAiModel {
 
     /** The provider name the API's settings use for OpenAI. */
     public static final String PROVIDER = "openai";
@@ -178,5 +180,20 @@ public final class OpenAiModel implements ModelPort {
 
     private static String effort(ModelChoice.Effort effort) {
         return effort.name().toLowerCase(Locale.ROOT);
+    }
+
+    @Override
+    public ChatModel chatModel(ApiKey key) {
+        return keyed(key).chat();
+    }
+
+    @Override
+    public ToolCallingChatOptions toolOptions(Request request) {
+        return options(request);
+    }
+
+    @Override
+    public RuntimeException modelFailure(RuntimeException thrown) {
+        return thrown instanceof Failure || thrown instanceof Timeout ? thrown : failure(thrown, "run this test");
     }
 }

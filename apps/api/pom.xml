@@ -76,6 +76,11 @@
       <artifactId>spring-ai-openai</artifactId>
     </dependency>
     <dependency>
+      <!-- ChatClient and its tool runner, for the trial of running tools through Spring AI (ADR 0024) -->
+      <groupId>org.springframework.ai</groupId>
+      <artifactId>spring-ai-client-chat</artifactId>
+    </dependency>
+    <dependency>
       <!-- Claude's own library: the key's client, its model list and its errors (ADR 0012, 0024) -->
       <groupId>com.anthropic</groupId>
       <artifactId>anthropic-java</artifactId>

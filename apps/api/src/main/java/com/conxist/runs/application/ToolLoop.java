@@ -17,8 +17,9 @@ import com.conxist.runs.domain.RunOutcome;
 import com.conxist.runs.domain.RunPrompt;
 
 /**
- * ConXist's own run loop (ADR 0024), shared by an agent's test run (ADR 0012) and Tuga (ADR 0028). The loop, not the
- * prompt, keeps the workspace's run limits (ADR 0023): model turns, tool calls and time. Every tool call goes through
+ * ConXist's checks on a run (ADR 0024), shared by an agent's test run (ADR 0012) and Tuga (ADR 0028). The loop, not the
+ * prompt, keeps the workspace's run limits (ADR 0023): model turns, tool calls and time. A {@link ToolRunner} drives
+ * the turns, and every turn and call goes through these checks. Every tool call goes through
  * {@link RunTools}; outside calls go through the copy guard and the size limit first (ADR 0025), and the model reports
  * requests it found in the data with {@code report_request}.
  */
@@ -56,7 +57,9 @@ final class ToolLoop {
     private final List<ModelPort.ToolSpec> offered;
     private final Instant started;
     private final Instant deadline;
-    private final List<ModelPort.Exchange> exchanges = new ArrayList<>();
+    private final ToolRunner runner;
+    private Ended ended;
+    private ModelPort.Turn checked;
     private final List<TestRunResult.Step> steps = new ArrayList<>();
     private final FoundRequests found = new FoundRequests();
     private final CopyGuard guard;
@@ -68,7 +71,12 @@ final class ToolLoop {
     private long outputTokens;
 
     ToolLoop(Setup setup, RunTools tools, Clock clock) {
+        this(setup, tools, clock, ToolRunner.CONXIST);
+    }
+
+    ToolLoop(Setup setup, RunTools tools, Clock clock, ToolRunner runner) {
         this.setup = setup;
+        this.runner = runner;
         this.tools = tools;
         this.clock = clock;
         this.model = setup.call().port();
@@ -89,53 +97,92 @@ final class ToolLoop {
     }
 
     Ended run() {
-        RunLimits limits = setup.limits();
-        while (true) {
-            if (turns >= limits.maxSteps()) {
-                return end(RunOutcome.STEP_LIMIT, null);
+        try {
+            runner.run(model, setup.call().key(), new ModelPort.Request(setup.call().choice(), setup.system(),
+                    setup.history(), setup.firstMessage(), List.of(), offered, Duration.ZERO), new Checks());
+        } catch (ModelPort.Timeout timeout) {
+            return end(RunOutcome.TIME_LIMIT, null);
+        } catch (ModelPort.Failure failure) {
+            // The cause's class only: an SDK message can quote the model's answer, which is customer data.
+            log.log(System.Logger.Level.WARNING, "Run of {0} in workspace {1}: model call failed, {2}: {3} ({4})",
+                    setup.who(), setup.workspaceId(), failure.reason(), failure.getMessage(),
+                    failure.getCause() == null ? "no cause" : failure.getCause().getClass().getName());
+            throw new RuleViolation("run.model-" + failure.reason().name().toLowerCase().replace('_', '-'),
+                    failure.getMessage());
+        }
+        if (ended == null) {
+            throw new IllegalStateException("The runner returned before the run ended");
+        }
+        return ended;
+    }
+
+    /** ConXist's checks on each turn and call, whichever runner drives the turns (ToolRunner.Gate). */
+    private final class Checks implements ToolRunner.Gate {
+
+        private Instant asked;
+
+        @Override
+        public Duration beforeTurn() {
+            stopIfEnded();
+            if (turns >= setup.limits().maxSteps()) {
+                throw finish(RunOutcome.STEP_LIMIT, null);
             }
             Duration left = Duration.between(clock.instant(), deadline);
             if (left.isNegative() || left.isZero()) {
-                return end(RunOutcome.TIME_LIMIT, null);
+                throw finish(RunOutcome.TIME_LIMIT, null);
             }
-            ModelPort.Turn turn;
-            Instant asked = clock.instant();
-            try {
-                turn = model.next(setup.call().key(), new ModelPort.Request(setup.call().choice(), setup.system(),
-                        setup.history(), setup.firstMessage(), List.copyOf(exchanges), offered, left));
-            } catch (ModelPort.Timeout timeout) {
-                return end(RunOutcome.TIME_LIMIT, null);
-            } catch (ModelPort.Failure failure) {
-                // The cause's class only: an SDK message can quote the model's answer, which is customer data.
-                log.log(System.Logger.Level.WARNING, "Run of {0} in workspace {1}: model call failed, {2}: {3} ({4})",
-                        setup.who(), setup.workspaceId(), failure.reason(), failure.getMessage(),
-                        failure.getCause() == null ? "no cause" : failure.getCause().getClass().getName());
-                throw new RuleViolation("run.model-" + failure.reason().name().toLowerCase().replace('_', '-'),
-                        failure.getMessage());
+            asked = clock.instant();
+            return left;
+        }
+
+        @Override
+        public void afterTurn(ModelPort.Turn turn) {
+            stopIfEnded();
+            if (asked == null) {
+                throw new IllegalStateException("A model turn came without the check before it");
             }
             turns++;
             inputTokens += turn.inputTokens();
             outputTokens += turn.outputTokens();
             steps.add(new TestRunResult.Step("MODEL", setup.call().choice().id(), turn.stop().name(), true, null,
                     since(asked)));
+            asked = null;
             switch (turn.stop()) {
-                case DONE:
-                    return end(RunOutcome.ANSWERED, turn.text());
-                case REFUSED:
-                    return end(RunOutcome.DECLINED, null);
-                case CUT_OFF:
-                    return end(RunOutcome.CUT_OFF, null);
-                case TOOL_USE:
+                case DONE -> throw finish(RunOutcome.ANSWERED, turn.text());
+                case REFUSED -> throw finish(RunOutcome.DECLINED, null);
+                case CUT_OFF -> throw finish(RunOutcome.CUT_OFF, null);
+                case TOOL_USE -> {
                     long counted = turn.toolCalls().stream().filter(call -> !FoundRequests.isReport(call)).count();
-                    if (toolCalls + counted > limits.maxToolCalls()) {
-                        return end(RunOutcome.TOOL_LIMIT, null);
+                    if (toolCalls + counted > setup.limits().maxToolCalls()) {
+                        throw finish(RunOutcome.TOOL_LIMIT, null);
                     }
-                    exchanges.add(new ModelPort.Exchange(turn, turn.toolCalls().stream().map(this::call).toList()));
-                    break;
-                default:
-                    throw new IllegalStateException("Unknown stop " + turn.stop());
+                    checked = turn;
+                }
+                default -> throw new IllegalStateException("Unknown stop " + turn.stop());
             }
         }
+
+        @Override
+        public List<ModelPort.ToolResult> call(ModelPort.Turn turn) {
+            stopIfEnded();
+            // Only the turn the check after it let through: a runner can't hand over calls ConXist did not count.
+            if (checked == null || !checked.toolCalls().equals(turn.toolCalls())) {
+                throw new IllegalStateException("Tool calls came without the check after their turn");
+            }
+            checked = null;
+            return turn.toolCalls().stream().map(ToolLoop.this::call).toList();
+        }
+
+        private void stopIfEnded() {
+            if (ended != null) {
+                throw new ToolRunner.Stop();
+            }
+        }
+    }
+
+    private ToolRunner.Stop finish(RunOutcome outcome, String answer) {
+        ended = end(outcome, answer);
+        return new ToolRunner.Stop();
     }
 
     private ModelPort.ToolResult call(ModelPort.ToolCall call) {
