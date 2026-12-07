@@ -10,6 +10,7 @@ import com.conxist.runs.application.ApiKey;
 import com.conxist.runs.application.ModelChoice;
 import com.conxist.runs.application.ModelPort;
 import com.conxist.runs.application.ProviderModel;
+import com.conxist.runs.application.ToolRunner;
 import com.conxist.testing.FakeClaudeServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -70,6 +71,69 @@ class ClaudeModelTest {
         JsonNode result = second.get(2).path("content").get(0);
         assertThat(result.path("type").asString()).isEqualTo("tool_result");
         assertThat(result.path("tool_use_id").asString()).isEqualTo("toolu_fake_1");
+    }
+
+    /** The trial of 2026-12-07: Spring AI's tool runner drives Claude, and every turn and call passes ConXist's checks. */
+    @Test
+    void spring_ais_tool_runner_hands_every_turn_and_call_to_conxists_checks_and_runs_no_tool_itself() {
+        List<String> seen = new java.util.ArrayList<>();
+        ToolRunner.Gate gate = new ToolRunner.Gate() {
+            @Override
+            public Duration beforeTurn() {
+                seen.add("before");
+                return Duration.ofSeconds(30);
+            }
+
+            @Override
+            public void afterTurn(ModelPort.Turn turn) {
+                seen.add("after " + turn.stop());
+                if (turn.stop() != ModelPort.Stop.TOOL_USE) {
+                    seen.add("answer " + turn.text());
+                    throw new ToolRunner.Stop();
+                }
+            }
+
+            @Override
+            public List<ModelPort.ToolResult> call(ModelPort.Turn turn) {
+                seen.add("call " + turn.toolCalls().get(0).name());
+                return List.of(new ModelPort.ToolResult(turn.toolCalls().get(0).id(), "<data>\nnone\n</data>", false));
+            }
+        };
+
+        new SpringAiToolRunner().run(claude, KEY, request(SONNET, List.of(LIST_SOURCES), List.of()), gate);
+
+        assertThat(seen).containsExactly("before", "after TOOL_USE", "call list_sources", "before", "after DONE",
+                "answer A short answer from the fake model.");
+        JsonNode second = server.requests().get(1).path("messages");
+        assertThat(second).hasSize(3);
+        assertThat(second.get(1).path("content").get(0).path("type").asString()).isEqualTo("tool_use");
+        JsonNode result = second.get(2).path("content").get(0);
+        assertThat(result.path("tool_use_id").asString()).isEqualTo("toolu_fake_1");
+        assertThat(result.path("content").toString()).contains("none");
+    }
+
+    @Test
+    void through_spring_ais_tool_runner_a_refused_key_is_still_a_failure_the_person_can_read() {
+        ToolRunner.Gate gate = new ToolRunner.Gate() {
+            @Override
+            public Duration beforeTurn() {
+                return Duration.ofSeconds(30);
+            }
+
+            @Override
+            public void afterTurn(ModelPort.Turn turn) {
+                throw new ToolRunner.Stop();
+            }
+
+            @Override
+            public List<ModelPort.ToolResult> call(ModelPort.Turn turn) {
+                return List.of();
+            }
+        };
+
+        assertThatThrownBy(() -> new SpringAiToolRunner().run(claude, WRONG, request(SONNET, List.of(), List.of()),
+                gate)).isInstanceOfSatisfying(ModelPort.Failure.class,
+                        failure -> assertThat(failure.reason()).isEqualTo(ModelPort.Failure.Reason.KEY_REJECTED));
     }
 
     @Test

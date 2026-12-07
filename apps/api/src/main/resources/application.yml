@@ -72,6 +72,9 @@ conxist:
     # Cloudflare R2, the first storage a workspace connects (ADR 0033); {account} is the workspace's account id.
     r2-endpoint: https://{account}.r2.cloudflarestorage.com
   runs:
+    # What drives a run's turns (ADR 0047, trial): conxist (ConXist's own loop) or spring-ai (Spring AI's tool runner
+    # with ConXist's checks plugged in). The checks are the same either way.
+    tool-runner: ${CONXIST_TOOL_RUNNER:conxist}
     # Test runs (ADR 0012). The owner's own Anthropic key; blank means test runs say a key is missing.
     anthropic-api-key: ${CONXIST_ANTHROPIC_API_KEY:}
     # Blank for Anthropic's own API.

@@ -11,6 +11,7 @@ import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.WorkspaceVariables;
 import com.conxist.runs.adapter.model.ClaudeModel;
 import com.conxist.runs.adapter.model.OpenAiModel;
+import com.conxist.runs.adapter.model.SpringAiToolRunner;
 import com.conxist.runs.application.AllowModel;
 import com.conxist.runs.application.AllowedModelsRepository;
 import com.conxist.runs.application.ConnectProvider;
@@ -23,6 +24,7 @@ import com.conxist.runs.application.ProviderModelLists;
 import com.conxist.runs.application.RunTools;
 import com.conxist.runs.application.RunLimitsRepository;
 import com.conxist.runs.application.StartTestRun;
+import com.conxist.runs.application.ToolRunner;
 import com.conxist.runs.application.DraftingSettingsRepository;
 import com.conxist.runs.application.Tuga;
 import com.conxist.runs.application.TugaDrafts;
@@ -31,6 +33,7 @@ import com.conxist.runs.application.WorkspaceRunLimits;
 import com.conxist.runs.application.GuardrailsRepository;
 import com.conxist.runs.application.WorkspaceGuardrails;
 import com.conxist.sources.SourceCatalog;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -90,17 +93,33 @@ class RunsConfiguration {
         return new AllowModel(providers, lists, allowed, agents, workspace, clock);
     }
 
+    /**
+     * What drives a run's turns: ConXist's own loop ({@code conxist}, the default) or, for the trial of 2026-12-07,
+     * Spring AI's tool runner with ConXist's checks plugged in ({@code spring-ai}). The checks are the same either way.
+     */
+    @Bean
+    ToolRunner toolRunner(@Value("${conxist.runs.tool-runner:conxist}") String runner) {
+        return switch (runner) {
+            case "conxist" -> ToolRunner.CONXIST;
+            case "spring-ai" -> new SpringAiToolRunner();
+            default -> throw new IllegalStateException(
+                    "conxist.runs.tool-runner must be conxist or spring-ai, not " + runner);
+        };
+    }
+
     @Bean
     StartTestRun startTestRun(AgentBriefs agents, MeetingLibrary library, RunTools tools, LlmProviders providers,
             WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
-            WorkspaceVariables variables, Clock clock) {
-        return new StartTestRun(agents, library, tools, providers, limits, guardrails, workspace, variables, clock);
+            WorkspaceVariables variables, Clock clock, ToolRunner runner) {
+        return new StartTestRun(agents, library, tools, providers, limits, guardrails, workspace, variables, clock,
+                runner);
     }
 
     @Bean
     Tuga tuga(TugaSettingsRepository settings, RunTools tools, LlmProviders providers, WorkspaceRunLimits limits,
-            WorkspaceGuardrails guardrails, CurrentWorkspace workspace, WorkspaceVariables variables, Clock clock) {
-        return new Tuga(settings, tools, providers, limits, guardrails, workspace, variables, clock);
+            WorkspaceGuardrails guardrails, CurrentWorkspace workspace, WorkspaceVariables variables, Clock clock,
+            ToolRunner runner) {
+        return new Tuga(settings, tools, providers, limits, guardrails, workspace, variables, clock, runner);
     }
 
     @Bean

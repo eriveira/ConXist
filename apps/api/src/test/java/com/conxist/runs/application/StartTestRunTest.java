@@ -39,6 +39,11 @@ import org.junit.jupiter.api.Test;
 
 class StartTestRunTest {
 
+    /** What drives the turns; {@link StartTestRunOnSpringAiTest} runs every test again on Spring AI's tool runner. */
+    ToolRunner runner() {
+        return ToolRunner.CONXIST;
+    }
+
     private static final UUID AGENT_ID = UUID.randomUUID();
     private static final UUID SOURCE_ID = UUID.randomUUID();
     private static final UUID OTHER_SOURCE_ID = UUID.randomUUID();
@@ -161,7 +166,7 @@ class StartTestRunTest {
 
     private final StartTestRun run = new StartTestRun(briefs, library, new RunTools(catalog, library, mcp), providers,
             limits, guardrails, FixedWorkspace.standard(), workspaceId -> workspaceId.equals(FixedWorkspace.standard().id())
-                    ? Map.of("company_name", "Acme Inc.") : Map.of(), clock);
+                    ? Map.of("company_name", "Acme Inc.") : Map.of(), clock, runner());
 
     /** The workspace's storage as the agent's tool (ADR 0037): what each call was given, and its answers. */
     private final List<String> storageCalls = new java.util.ArrayList<>();
@@ -187,7 +192,7 @@ class StartTestRunTest {
         }
     };
     private final StartTestRun storageRun = new StartTestRun(briefs, library, new RunTools(catalog, library, mcp, files),
-            providers, limits, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), clock);
+            providers, limits, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), clock, runner());
 
     StartTestRunTest() {
         source(SOURCE_ID, "Team meetings");
