@@ -112,9 +112,9 @@ public final class SpringAiToolRunner implements ToolRunner {
         }
         where.unhanded = null;
         long count = recoveries.incrementAndGet();
-        log.log(System.Logger.Level.WARNING, "Spring AI ended its tool loop after a turn that asked for {0} tool "
-                + "call(s); ConXist carried the run on (recovery {1,number,#} since startup)",
-                stopped.toolCalls().size(), count);
+        log.log(System.Logger.Level.WARNING, "Spring AI ended its tool loop after a turn of {0} that asked for {1} tool "
+                + "call(s); ConXist carried the run on (recovery {2,number,#} since startup)",
+                gate.run(), stopped.toolCalls().size(), count);
         return continued(where.instructions, stopped, gate.call(stopped));
     }
 

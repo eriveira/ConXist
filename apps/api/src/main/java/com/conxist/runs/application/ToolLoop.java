@@ -158,6 +158,13 @@ final class ToolLoop {
             }
         }
 
+        /** Ids only, as the run's own log line has them. */
+        @Override
+        public String run() {
+            return setup.who() + " in workspace " + setup.workspaceId() + " on " + setup.on() + ", model "
+                    + setup.call().choice().id();
+        }
+
         @Override
         public List<ModelPort.ToolResult> call(ModelPort.Turn turn) {
             stopIfEnded();
