@@ -27,6 +27,7 @@ import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 
@@ -87,8 +88,7 @@ public final class ClaudeModel implements ModelPort, SpringAiModel {
                         // A run has its own time limit; a retry would hide a slow call inside it, so the person sees it.
                         .maxRetries(0)
                         .build();
-                AnthropicChatOptions defaults = (AnthropicChatOptions) AnthropicChatOptions.builder()
-                        .apiKey(key.value()).baseUrl(baseUrl).maxRetries(0).build();
+                AnthropicChatOptions defaults = defaults(key.value());
                 return new Keyed(client, AnthropicChatModel.builder().anthropicClient(client)
                         .anthropicClientAsync(client.async()).options(defaults).build());
             });
@@ -108,8 +108,7 @@ public final class ClaudeModel implements ModelPort, SpringAiModel {
         try {
             // An answer with no content at all comes back from Spring AI as no answer, its stop reason dropped: it is
             // read as an empty answer (ADR 0024). A refusal that says why still comes back as one.
-            return SpringAiTurns.turn(keyed(key).chat().call(new Prompt(SpringAiTurns.messages(request), options(request))))
-                    .orElseGet(() -> new Turn("", List.of(), Stop.DONE, 0, 0, AssistantMessage.builder().content("").build()));
+            return read(keyed(key).chat().call(new Prompt(SpringAiTurns.messages(request), options(request))));
         } catch (RuntimeException failure) {
             // Spring AI wraps some failures in a plain RuntimeException whose message can quote a tool's schema.
             throw failure(failure, "run this test");
@@ -190,6 +189,17 @@ public final class ClaudeModel implements ModelPort, SpringAiModel {
             case MEDIUM -> OutputConfig.Effort.MEDIUM;
             case HIGH -> OutputConfig.Effort.HIGH;
         };
+    }
+
+    /** The chat model's defaults for a key: ConXist's address and no retries, as its own client has. */
+    private AnthropicChatOptions defaults(String key) {
+        return (AnthropicChatOptions) AnthropicChatOptions.builder().apiKey(key).baseUrl(baseUrl).maxRetries(0).build();
+    }
+
+    @Override
+    public ChatOptions defaultOptions() {
+        // Read only for its type, with no key: it never calls anyone.
+        return AnthropicChatOptions.builder().baseUrl(baseUrl).maxRetries(0).build();
     }
 
     @Override

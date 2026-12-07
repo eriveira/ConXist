@@ -84,7 +84,10 @@ does not show it for now, owner decision 2026-11-17).
   model, ADR 0024), with the draft's tools and the workspace's run limits (Settings › General, V25, ADR 0023), and shows the
   answer as plain text and each step. Nothing of a run is kept. What drives the turns is a switch (ADR 0047, trial):
   ConXist's own loop (`conxist.runs.tool-runner=conxist`, the default) or Spring AI's tool runner with ConXist's checks
-  plugged in (`spring-ai`); the checks (`ToolRunner.Gate`) are the same either way. It runs on the workspace's key for that provider (below);
+  plugged in (`spring-ai`, the owner's preferred way); the checks (`ToolRunner.Gate`) are the same either way. When
+  Spring AI stops its loop after a tool turn without a word, the runner carries the run on through the gate, logs and
+  counts it (only that cause: a stop Spring AI makes on purpose fails closed); with `spring-ai` on, the API checks at
+  startup that each provider takes tool options. It runs on the workspace's key for that provider (below);
   without one the panel links to Settings, and agents can't be published either, since their provider is not
   connected (ADR 0014). `mvn spring-boot:test-run` also runs a fake Claude that takes any key starting with
   `sk-ant-fake-` and a fake OpenAI that takes any key starting with `sk-fake-` (no computer key for it);

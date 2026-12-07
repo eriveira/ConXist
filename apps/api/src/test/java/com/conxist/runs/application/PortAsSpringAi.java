@@ -34,11 +34,23 @@ final class PortAsSpringAi implements SpringAiModel {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private final ModelPort port;
+    /** False for a chat model whose options don't carry tools, so Spring AI skips its loop on every turn. */
+    private final boolean carriesTools;
     /** The request the runner last asked options for: its model, tools and time limit. */
     private ModelPort.Request asked;
 
     PortAsSpringAi(ModelPort port) {
+        this(port, true);
+    }
+
+    PortAsSpringAi(ModelPort port, boolean carriesTools) {
         this.port = port;
+        this.carriesTools = carriesTools;
+    }
+
+    @Override
+    public ChatOptions defaultOptions() {
+        return carriesTools ? ToolCallingChatOptions.builder().build() : ChatOptions.builder().build();
     }
 
     @Override
@@ -49,15 +61,15 @@ final class PortAsSpringAi implements SpringAiModel {
                 return answer(port.next(key, request(prompt)));
             }
 
-            /** Like Claude's and OpenAI's: options that carry tools, so Spring AI keeps them that type. */
+            /** Like Claude's and OpenAI's: options that carry tools, so Spring AI keeps them that type (unless told not to). */
             @Override
             public ChatOptions getDefaultOptions() {
-                return ToolCallingChatOptions.builder().build();
+                return defaultOptions();
             }
 
             @Override
             public ChatOptions getOptions() {
-                return ToolCallingChatOptions.builder().build();
+                return defaultOptions();
             }
         };
     }

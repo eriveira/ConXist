@@ -10,6 +10,7 @@ import com.conxist.runs.application.ApiKey;
 import com.conxist.runs.application.ModelChoice;
 import com.conxist.runs.application.ModelPort;
 import com.conxist.runs.application.ProviderModel;
+import com.conxist.runs.application.ToolRunner;
 import com.conxist.testing.FakeOpenAiServer;
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.AfterEach;
@@ -73,6 +74,80 @@ class OpenAiModelTest {
         assertThat(second.get(2).path("tool_calls").get(0).path("id").asString()).isEqualTo("call_fake_1");
         assertThat(second.get(3).path("role").asString()).isEqualTo("tool");
         assertThat(second.get(3).path("tool_call_id").asString()).isEqualTo("call_fake_1");
+    }
+
+    /** Spring AI's tool runner drives OpenAI too, and every turn and call passes ConXist's checks; none recovered. */
+    @Test
+    void spring_ais_tool_runner_hands_every_turn_and_call_to_conxists_checks_and_runs_no_tool_itself() {
+        List<String> seen = new java.util.ArrayList<>();
+        ToolRunner.Gate gate = new ToolRunner.Gate() {
+            @Override
+            public Duration beforeTurn() {
+                seen.add("before");
+                return Duration.ofSeconds(30);
+            }
+
+            @Override
+            public void afterTurn(ModelPort.Turn turn) {
+                seen.add("after " + turn.stop());
+                if (turn.stop() != ModelPort.Stop.TOOL_USE) {
+                    seen.add("answer " + turn.text());
+                    throw new ToolRunner.Stop();
+                }
+            }
+
+            @Override
+            public List<ModelPort.ToolResult> call(ModelPort.Turn turn) {
+                seen.add("call " + turn.toolCalls().get(0).name());
+                return List.of(new ModelPort.ToolResult(turn.toolCalls().get(0).id(), "<data>\nnone\n</data>", false));
+            }
+        };
+        SpringAiToolRunner runner = new SpringAiToolRunner();
+
+        runner.run(openAi, KEY, request(GPT, List.of(LIST_SOURCES), List.of()), gate);
+
+        assertThat(seen).containsExactly("before", "after TOOL_USE", "call list_sources", "before", "after DONE",
+                "answer A short answer from the fake model.");
+        assertThat(runner.recoveries()).isZero();
+        JsonNode second = server.requests().get(1).path("messages");
+        assertThat(second.get(2).path("tool_calls").get(0).path("id").asString()).isEqualTo("call_fake_1");
+        assertThat(second.get(3).path("role").asString()).isEqualTo("tool");
+        assertThat(second.get(3).path("tool_call_id").asString()).isEqualTo("call_fake_1");
+        assertThat(second.get(3).path("content").asString()).contains("none");
+    }
+
+    /** As on ConXist's own loop: a reply with no choice is a failed call through Spring AI's runner, never an answer. */
+    @Test
+    void through_spring_ais_tool_runner_a_reply_with_no_choice_is_a_failure_not_an_empty_answer() {
+        server.noChoices();
+        ToolRunner.Gate gate = new ToolRunner.Gate() {
+            @Override
+            public Duration beforeTurn() {
+                return Duration.ofSeconds(30);
+            }
+
+            @Override
+            public void afterTurn(ModelPort.Turn turn) {
+                throw new ToolRunner.Stop();
+            }
+
+            @Override
+            public List<ModelPort.ToolResult> call(ModelPort.Turn turn) {
+                return List.of();
+            }
+        };
+
+        assertThatThrownBy(() -> new SpringAiToolRunner().run(openAi, KEY, request(GPT, List.of(), List.of()), gate))
+                .isInstanceOfSatisfying(ModelPort.Failure.class, failure ->
+                        assertThat(failure.reason()).isEqualTo(ModelPort.Failure.Reason.FAILED));
+    }
+
+    /** At startup: both providers' chat models take tool options, so Spring AI keeps its loop for them. */
+    @Test
+    void both_providers_pass_the_startup_check_for_spring_ais_tool_runner() {
+        SpringAiToolRunner.checked(List.of(openAi, new ClaudeModel(server.baseUrl().toString())));
+
+        assertThat(openAi.defaultOptions()).isInstanceOf(org.springframework.ai.model.tool.ToolCallingChatOptions.class);
     }
 
     @Test

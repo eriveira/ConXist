@@ -1,7 +1,8 @@
 # 0047. Trial: Spring AI's tool runner drives a run's turns, with ConXist's checks plugged in
 
 - Status: Proposed (owner, 2026-12-07: "lets do that trial you proposed"; the default stays ConXist's own loop until
-  the owner decides)
+  the owner decides. Owner, 2026-12-07, later: stick to Spring AI's runner, as more future proof, and build it to
+  recover when Spring AI stops its loop without a word: point 5)
 - Date: 2026-12-07
 - Deciders: owner, Claude
 - Changes: ADR 0024 (point "ConXist's run loop stays ConXist's", only behind the switch below)
@@ -29,6 +30,20 @@ call limits, so the owner asked whether its own tool runner could carry those ch
    ones that count.
 4. **The switch.** `conxist.runs.tool-runner` (`CONXIST_TOOL_RUNNER`): `conxist` (default) or `spring-ai`, for test
    runs and Tuga alike.
+5. **Recovering a silent stop.** Spring AI ends its tool loop without a word when it can't read a call's options as
+   tool options: it hands back the turn that asked for tools as if it were the answer. The gate has already checked
+   that turn, so `SpringAiToolRunner` carries the run on: it hands the turn's calls to the gate, as Spring AI should
+   have, and starts Spring AI's loop again from that conversation. Only that cause is carried on: the runner checks
+   that Spring AI was handed options it could not read as tool options. Spring AI may also stop on purpose (a tool call
+   confirmation, its own limits, a tool's direct answer); that decision is never overridden, and any stop but the
+   known one fails closed, never as an answer (security review, 2026-12-07). Each recovery is logged as a warning (tool
+   call count and a running total, no customer text) and counted (`recoveries()`), and the gate's limits still end
+   the run, so recoveries can't loop for ever. At startup, with `spring-ai` on, each provider's chat model must take
+   tool options, as ChatClient reads them (`SpringAiToolRunner.checked`, `SpringAiModel.defaultOptions`, built with no
+   key and no call), or the API does not start. A failed or unreadable answer is the same failure the person sees on
+   ConXist's own loop (OpenAI with no choice included), not an empty answer.
+6. **Later, before observations are wired in:** turn Spring AI's prompt, completion and tool content logging off
+   explicitly, with a test, and add the workspace, run and model to the recovery warning.
 
 ## Consequences
 
@@ -36,10 +51,12 @@ call limits, so the owner asked whether its own tool runner could carry those ch
   (`StartTestRunOnSpringAiTest`), and Claude's adapter is tested through Spring AI's runner against the fake Claude
   server. All pass.
 - Found in the trial: Spring AI ends its tool loop without a word when the chat model's options are not tool options,
-  and hands back the turn that asked for tools as if it were the answer. `SpringAiToolRunner` fails closed on that:
-  a run that ends without the gate ending it is an error, never an answer.
+  and hands back the turn that asked for tools as if it were the answer. Point 5 recovers from it. Every test run
+  test runs a third time on a chat model whose options carry no tools, so Spring AI stops after every tool turn
+  (`StartTestRunOnSpringAiRecoveringTest`): all pass, each recovery counted. OpenAI's adapter is tested through
+  Spring AI's runner against the fake OpenAI server too.
 - Gained: the turns go through Spring AI's ChatClient, so its advisors, observations and, later, Spring AI Agent's
   `ToolCallLoop` can wrap a run. Not gained yet: less code. The gate is the same size, and the Spring runner is longer
   than the loop it can replace.
-- To decide (owner): turn `spring-ai` on for the owner's Mac and live with it for a while, then make it the default
-  and delete `ConxistToolRunner`; or keep ConXist's loop.
+- Next (owner, 2026-12-07): turn `spring-ai` on for the owner's Mac and live with it for a while, then make it the
+  default and delete `ConxistToolRunner` once a security review of the tool-calling path is done.
