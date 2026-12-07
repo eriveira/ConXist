@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A test's scripted {@link ModelPort} as a Spring AI chat model: each prompt Spring AI's loop sends is read back into
- * the request ConXist's own loop would have sent, and the scripted turn goes back as Spring AI's answer.
+ * the request ConXist's checks and the scripted model read, and the scripted turn goes back as Spring AI's answer.
  */
 final class PortAsSpringAi implements SpringAiModel {
 

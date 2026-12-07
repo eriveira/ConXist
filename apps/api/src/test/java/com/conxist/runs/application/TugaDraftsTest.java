@@ -27,6 +27,7 @@ import com.conxist.runs.domain.SuggestedRules;
 import com.conxist.runs.domain.TugaSettings;
 import com.conxist.sources.SourceCatalog;
 import com.conxist.sources.SourceSummary;
+import com.conxist.runs.adapter.model.SpringAiToolRunner;
 import com.conxist.testing.FixedWorkspace;
 import com.conxist.testing.TestClock;
 import org.junit.jupiter.api.Test;
@@ -51,7 +52,8 @@ class TugaDraftsTest {
             return true;
         }
     }, new RunTools(emptyCatalog(), emptyLibrary(), emptyToolbox()), providers, limits(), guardrails(),
-            FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.fixed());
+            FixedWorkspace.standard(), workspaceId -> Map.of(), TestClock.fixed(),
+            new SpringAiToolRunner(PortAsSpringAi::new));
 
     private final Map<UUID, DraftingSettingsRepository.Saved> saved = new HashMap<>();
     private boolean refuseSaves;

@@ -34,13 +34,7 @@ public final class StartTestRun {
     private final Clock clock;
     private final ToolRunner runner;
 
-    public StartTestRun(AgentBriefs agents, MeetingLibrary library, RunTools tools, LlmProviders providers,
-            WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
-            WorkspaceVariables variables, Clock clock) {
-        this(agents, library, tools, providers, limits, guardrails, workspace, variables, clock, ToolRunner.CONXIST);
-    }
-
-    /** @param runner what drives the run's turns: ConXist's own loop, or Spring AI's with ConXist's checks */
+    /** @param runner what drives the run's turns: Spring AI's tool runner, with ConXist's checks */
     public StartTestRun(AgentBriefs agents, MeetingLibrary library, RunTools tools, LlmProviders providers,
             WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
             WorkspaceVariables variables, Clock clock,

@@ -33,15 +33,20 @@ import com.conxist.sources.Provider;
 import com.conxist.sources.SourceCatalog;
 import com.conxist.sources.SourceCategory;
 import com.conxist.sources.SourceSummary;
+import com.conxist.runs.adapter.model.SpringAiToolRunner;
 import com.conxist.testing.FixedWorkspace;
 import com.conxist.testing.TestClock;
 import org.junit.jupiter.api.Test;
 
 class StartTestRunTest {
 
-    /** What drives the turns; {@link StartTestRunOnSpringAiTest} runs every test again on Spring AI's tool runner. */
+    /**
+     * What drives the turns: Spring AI's tool runner, the scripted model answering through a Spring AI chat model
+     * ({@link PortAsSpringAi}); {@link StartTestRunOnSpringAiRecoveringTest} runs every test again on one that makes
+     * Spring AI stop its loop after each tool turn.
+     */
     ToolRunner runner() {
-        return ToolRunner.CONXIST;
+        return new SpringAiToolRunner(PortAsSpringAi::new);
     }
 
     private static final UUID AGENT_ID = UUID.randomUUID();

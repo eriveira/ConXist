@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Every test run test, the attack tests among them, with a chat model whose options don't carry tools: Spring AI ends
  * its loop without a word after each turn that asks for tools, and the runner carries the run on through the same
- * checks. Each test ends as it does on ConXist's own loop.
+ * checks. Each test ends as it does when Spring AI keeps its loop.
  */
 class StartTestRunOnSpringAiRecoveringTest extends StartTestRunTest {
 
