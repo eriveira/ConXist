@@ -9,7 +9,7 @@ turns it into requirements, and gives coding agents one shared memory.
 - Product page: [apps/landing/](apps/landing/) (open `index.html`)
 - Brand: [brand/](brand/) (copy of the shared Branding folder)
 
-- API: [apps/api/](apps/api/) (Java 21, Spring Boot 4.1, Spring Modulith 2.1, PostgreSQL)
+- API: [apps/api/](apps/api/) (Java 21, Spring Boot 4.2, Spring Modulith 2.2, PostgreSQL)
 - Web app: [apps/web/](apps/web/) (React, TypeScript, Vite)
 
 Stack and reasons: [docs/adr/0002-stack.md](docs/adr/0002-stack.md).

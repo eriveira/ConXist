@@ -18,7 +18,7 @@ The standards require Clean Architecture with an enforced dependency rule.
 
 | Part | Choice |
 |---|---|
-| Backend (`apps/api`) | Java 21, Spring Boot 4.1, **Spring Modulith 2.1**, Maven |
+| Backend (`apps/api`) | Java 21, Spring Boot 4.2, **Spring Modulith 2.2**, Maven (4.1 and 2.1 until 2026-12-07; Spring AI 2.1 is built on Boot 4.2) |
 | Modules | One Modulith module per business capability (`sources`, `capture`, `hub`, later `memory`, `review`, `mcp`). Each module's root package is its public API; its `domain`, `application` and `adapter` sub-packages are internal |
 | Inside a module | Clean Architecture: `domain` (plain Java) ← `application` (use cases + ports) ← `adapter` (web, persistence, connectors). Spring stays in `adapter` and the composition root |
 | Between modules | Calls through the module API, and domain events (`@ApplicationModuleListener`) with the Modulith JDBC event publication registry |
