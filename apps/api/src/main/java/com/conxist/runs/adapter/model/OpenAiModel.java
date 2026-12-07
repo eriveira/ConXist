@@ -26,6 +26,8 @@ import com.openai.models.models.ModelListParams;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.openai.OpenAiChatModel;
@@ -84,8 +86,7 @@ public final class OpenAiModel implements ModelPort, SpringAiModel {
                         // A run has its own time limit; a retry would hide a slow call inside it.
                         .maxRetries(0)
                         .build();
-                OpenAiChatOptions defaults = (OpenAiChatOptions) OpenAiChatOptions.builder()
-                        .apiKey(key.value()).baseUrl(baseUrl).maxRetries(0).build();
+                OpenAiChatOptions defaults = defaults(key.value());
                 return new Keyed(client, OpenAiChatModel.builder().openAiClient(client)
                         .openAiClientAsync(client.async()).options(defaults).build());
             });
@@ -100,8 +101,7 @@ public final class OpenAiModel implements ModelPort, SpringAiModel {
     @Override
     public Turn next(ApiKey key, Request request) {
         try {
-            return SpringAiTurns.turn(keyed(key).chat().call(new Prompt(SpringAiTurns.messages(request), options(request))))
-                    .orElseThrow(() -> new IllegalStateException("no choices"));
+            return read(keyed(key).chat().call(new Prompt(SpringAiTurns.messages(request), options(request))));
         } catch (RuntimeException failure) {
             // Spring AI wraps some failures in a plain RuntimeException whose message can quote a tool's schema.
             throw failure(failure, "run this test");
@@ -180,6 +180,23 @@ public final class OpenAiModel implements ModelPort, SpringAiModel {
 
     private static String effort(ModelChoice.Effort effort) {
         return effort.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** The chat model's defaults for a key: ConXist's address and no retries, as its own client has. */
+    private OpenAiChatOptions defaults(String key) {
+        return (OpenAiChatOptions) OpenAiChatOptions.builder().apiKey(key).baseUrl(baseUrl).maxRetries(0).build();
+    }
+
+    /** OpenAI always answers with a choice: none is a failed call, never an empty answer. */
+    @Override
+    public Turn read(ChatResponse answer) {
+        return SpringAiTurns.turn(answer).orElseThrow(() -> new IllegalStateException("no choices"));
+    }
+
+    @Override
+    public ChatOptions defaultOptions() {
+        // Read only for its type, with no key: it never calls anyone.
+        return OpenAiChatOptions.builder().baseUrl(baseUrl).maxRetries(0).build();
     }
 
     @Override

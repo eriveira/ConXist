@@ -98,10 +98,10 @@ class RunsConfiguration {
      * Spring AI's tool runner with ConXist's checks plugged in ({@code spring-ai}). The checks are the same either way.
      */
     @Bean
-    ToolRunner toolRunner(@Value("${conxist.runs.tool-runner:conxist}") String runner) {
+    ToolRunner toolRunner(@Value("${conxist.runs.tool-runner:conxist}") String runner, List<ModelPort> ports) {
         return switch (runner) {
             case "conxist" -> ToolRunner.CONXIST;
-            case "spring-ai" -> new SpringAiToolRunner();
+            case "spring-ai" -> SpringAiToolRunner.checked(ports);
             default -> throw new IllegalStateException(
                     "conxist.runs.tool-runner must be conxist or spring-ai, not " + runner);
         };
