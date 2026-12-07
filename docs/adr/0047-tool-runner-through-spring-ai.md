@@ -46,8 +46,10 @@ call limits, so the owner asked whether its own tool runner could carry those ch
    (`conxist.runs.tool-runner`, `CONXIST_TOOL_RUNNER`) are removed; points 2 and 4 no longer hold. Test runs and Tuga
    always run on `SpringAiToolRunner`, and the startup check always runs. `ToolRunner` stays as the application's port,
    so the checks keep no Spring AI type.
-7. **Later, before observations are wired in:** turn Spring AI's prompt, completion and tool content logging off
-   explicitly, with a test, and add the workspace, run and model to the recovery warning.
+7. **Before observations are wired in** (owner, 2026-12-07: done). Spring AI's content switches are set off in
+   `application.yml` (chat client and chat model prompt and answer, error text, tool input and results, vector store
+   answers), pinned by `SpringAiContentLoggingTest` with its own log at WARN. The recovery warning names the run by ids
+   and model (`ToolRunner.Gate.run()`: who, workspace, what it ran on, model), never customer text.
 
 ## Consequences
 

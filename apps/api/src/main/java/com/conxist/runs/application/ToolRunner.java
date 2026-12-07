@@ -29,6 +29,11 @@ public interface ToolRunner {
 
         /** Each tool call of the turn through ConXist's checks, in order; the results go back to the model. */
         List<ModelPort.ToolResult> call(ModelPort.Turn turn);
+
+        /** Which run this is, for the log: who runs, in which workspace, on which model. Never customer text. */
+        default String run() {
+            return "a run";
+        }
     }
 
     /** Thrown by the gate when the run has ended; the runner stops and returns. Carries no customer text. */

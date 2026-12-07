@@ -49,10 +49,10 @@ class StartTestRunTest {
         return new SpringAiToolRunner(PortAsSpringAi::new);
     }
 
-    private static final UUID AGENT_ID = UUID.randomUUID();
+    static final UUID AGENT_ID = UUID.randomUUID();
     private static final UUID SOURCE_ID = UUID.randomUUID();
     private static final UUID OTHER_SOURCE_ID = UUID.randomUUID();
-    private static final UUID MEETING_ID = UUID.randomUUID();
+    static final UUID MEETING_ID = UUID.randomUUID();
     private static final UUID OTHER_MEETING_ID = UUID.randomUUID();
     /** A source of another workspace: its meeting exists, but this workspace's catalog does not list it. */
     private static final UUID FOREIGN_SOURCE_ID = UUID.randomUUID();

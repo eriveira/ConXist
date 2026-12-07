@@ -24,6 +24,21 @@ logging:
     # full (AGENTS.md), so it stays at WARN even when the rest of Spring is turned up.
     org.springframework.ai: WARN
 
+# Spring AI's observations never carry customer text (AGENTS.md), even once a registry is wired in: no prompt, answer,
+# error text or tool input and result. False is Spring AI 2.1's default; set here so no default can turn it on.
+# SpringAiContentLoggingTest pins these.
+spring.ai:
+  chat:
+    client.observations:
+      log-prompt: false
+      log-completion: false
+    observations:
+      log-prompt: false
+      log-completion: false
+      include-error-logging: false
+  tools.observations.include-content: false
+  vectorstore.observations.log-query-response: false
+
 server:
   # No sign-in yet (ADR 0002): the API only listens on this machine, and refuses to start otherwise.
   address: 127.0.0.1

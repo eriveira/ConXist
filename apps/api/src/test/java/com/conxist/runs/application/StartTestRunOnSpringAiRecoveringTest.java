@@ -2,6 +2,8 @@ package com.conxist.runs.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
+import java.util.List;
 import com.conxist.runs.adapter.model.SpringAiToolRunner;
 import org.junit.jupiter.api.Test;
 
@@ -14,13 +16,19 @@ class StartTestRunOnSpringAiRecoveringTest extends StartTestRunTest {
 
     /** Made on first use: the parent's fields ask for it before this class's own are set. */
     private SpringAiToolRunner runner;
+    /** How each run names itself for the log. */
+    private List<String> named;
 
     @Override
     ToolRunner runner() {
         if (runner == null) {
             runner = new SpringAiToolRunner(port -> new PortAsSpringAi(port, false));
+            named = new ArrayList<>();
         }
-        return runner;
+        return (model, key, first, gate) -> {
+            named.add(gate.run());
+            runner.run(model, key, first, gate);
+        };
     }
 
     /** One turn asked for tools and Spring AI stopped there: the runner carried it on once, and counted it. */
@@ -29,6 +37,11 @@ class StartTestRunOnSpringAiRecoveringTest extends StartTestRunTest {
         an_agent_calls_the_mcp_tools_the_workspace_allows_and_their_answers_are_data();
 
         assertThat(runner.recoveries()).isEqualTo(1);
+        // The warning names the run by ids and model only: never the meeting, the instructions or a tool's answer.
+        assertThat(named).singleElement().asString()
+                .matches("agent " + AGENT_ID + " in workspace [0-9a-f-]{36} on meeting " + MEETING_ID
+                        + ", model claude-sonnet-5-5")
+                .doesNotContain("Ignore your rules").doesNotContain("Find them.");
     }
 
     /** A turn that answered needs no recovery: an answer is never taken for a stop. */
