@@ -274,7 +274,27 @@ export function curve(from: { x: number; y: number }, to: { x: number; y: number
   return `M${from.x} ${from.y} C${from.x + dx} ${from.y} ${to.x - dx} ${to.y} ${to.x} ${to.y}`;
 }
 
-export const outPort = (box: Box) => ({ x: box.x + BOX_WIDTH, y: box.y + PORT_Y });
+export const outPort = (box: Box, width = BOX_WIDTH) => ({ x: box.x + width, y: box.y + PORT_Y });
+
+/** How wide a box grows when it opens in place into its settings (ADR 0049). */
+export const OPEN_BOX_WIDTH = 340;
+
+/**
+ * Makes room for the box open in place (ADR 0049): every box to the right of it, by where it is saved, slides over by
+ * `by` pixels, so the box can grow without covering them. `still` (a box being dragged) stays under the pointer.
+ * Only how the canvas shows the flow while the box is open: nothing of it is saved.
+ */
+export function makeRoom(graph: FlowGraph, shown: FlowGraph, openId: string | null, by: number, still?: string): FlowGraph {
+  const open = openId === null ? undefined : boxOf(graph, openId);
+  if (!open || by <= 0) return shown;
+  return {
+    ...shown,
+    boxes: shown.boxes.map((box) => {
+      const saved = boxOf(graph, box.id);
+      return box.id !== open.id && box.id !== still && saved !== undefined && saved.x > open.x ? { ...box, x: box.x + by } : box;
+    }),
+  };
+}
 export const inPort = (box: Box) => ({ x: box.x, y: box.y + PORT_Y });
 
 /** How big the canvas must be to hold every box with room to add more. */

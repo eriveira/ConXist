@@ -30,8 +30,10 @@ interface BoxCardProps {
   /** Where Save to a folder boxes save. */
   storage: SaveStorage;
   disabled: boolean;
-  /** Where the card sits on the canvas, beside its box or on its line. */
-  style: CSSProperties;
+  /** Where a line's card sits on the canvas, on its line. */
+  style?: CSSProperties;
+  /** A box's settings open inside the box itself, which grows in place (ADR 0049); its head already names it. */
+  inline?: boolean;
   onSelect: (selection: Selection) => void;
   onChange: (graph: FlowGraph, notice?: string) => void;
   onRefused: (message: string) => void;
@@ -42,8 +44,8 @@ interface BoxCardProps {
 }
 
 /**
- * The small card that opens beside the box or on the line picked on the canvas (mock v4): a box's own settings, its
- * lines so all of it works from a keyboard, Remove and Done. Changes apply at once and the draft saves on its own.
+ * The settings of the box or line picked on the canvas: a box's open inside the box as it grows in place (ADR 0049),
+ * a line's in a small card on it. A box's own settings, its lines so all of it works from a keyboard, Remove and Done. Changes apply at once and the draft saves on its own.
  */
 export function BoxCard(props: BoxCardProps) {
   const { graph, selection } = props;
@@ -52,8 +54,8 @@ export function BoxCard(props: BoxCardProps) {
   return box ? <BoxSettings {...props} box={box} /> : null;
 }
 
-function Card({ title, kind, style, onClose, children, footer }: {
-  title: string; kind: string; style: CSSProperties; onClose: (removed?: boolean) => void; children: ReactNode; footer: ReactNode;
+function Card({ title, kind, style, inline = false, onClose, children, footer }: {
+  title: string; kind: string; style?: CSSProperties; inline?: boolean; onClose: (removed?: boolean) => void; children: ReactNode; footer: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -71,9 +73,10 @@ function Card({ title, kind, style, onClose, children, footer }: {
   }
 
   return (
-    <div ref={root} className="flow-card" role="dialog" aria-labelledby={titleId} style={style} onKeyDown={onKeyDown}>
-      <p className="k">{kind}</p>
-      <h2 id={titleId} tabIndex={-1}>{title}</h2>
+    <div ref={root} className={inline ? 'flow-card fbox-body' : 'flow-card'} role="dialog" aria-labelledby={titleId} style={style}
+      onKeyDown={onKeyDown}>
+      {!inline && <p className="k">{kind}</p>}
+      <h2 id={titleId} tabIndex={-1} className={inline ? 'sr-only' : undefined}>{title}</h2>
       {children}
       <div className="flow-card-foot">{footer}</div>
     </div>
@@ -101,7 +104,7 @@ function LineCard({ graph, context, line, disabled, style, onChange, onClose }: 
 }
 
 function BoxSettings(props: BoxCardProps & { box: Box }) {
-  const { graph, box, context, disabled, style, onSelect, onChange, onRefused, onClose, onRemove } = props;
+  const { graph, box, context, disabled, style, inline, onSelect, onChange, onRefused, onClose, onRemove } = props;
   const t = useT();
   const connectId = useId();
   const text = boxText(box, context, t);
@@ -129,7 +132,7 @@ function BoxSettings(props: BoxCardProps & { box: Box }) {
   );
 
   return (
-    <Card title={text.title} kind={text.kind} style={style} onClose={onClose}
+    <Card title={text.title} kind={text.kind} style={style} inline={inline} onClose={onClose}
       footer={(
         <>
           <button type="button" className="btn ghost danger-text" disabled={disabled}

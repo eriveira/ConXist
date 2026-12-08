@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import {
-  type Box, DEFAULT_GATE, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, PORT_Y, addAfter, boxOf, canvasSize, changeBox, connect,
-  curve, freeSpot, inPort, newBox, nextBoxId, outPort, placed, refusal, removeBox,
+  type Box, DEFAULT_GATE, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, OPEN_BOX_WIDTH, PORT_Y, addAfter, boxOf, canvasSize,
+  changeBox, connect, curve, freeSpot, inPort, makeRoom, newBox, nextBoxId, outPort, placed, refusal, removeBox,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -10,6 +10,7 @@ import { BoxCard, type SaveStorage } from './BoxCard';
 import { type AddChoice, FlowAddMenu, addChoices } from './FlowAddMenu';
 import { boxName, boxText, type FlowContext } from './flowText';
 import { RemoveBoxConfirm } from './RemoveBoxConfirm';
+import { useGrowing } from './useGrowing';
 
 /** What is picked on the canvas: a box or a line, whose card is open, or nothing. */
 export type Selection = { box: string } | { line: Line } | null;
@@ -37,9 +38,8 @@ type Drag =
 /** Where the Add menu opened: in the middle of an empty canvas, from the corner, or after a box. */
 type Adding = { from: 'center' } | { from: 'corner' } | { from: 'box'; after: string };
 
-/** The "+" after a box, and the card beside it, sit this far right of the box. */
+/** The "+" after a box sits this far right of the box. */
 const PLUS_GAP = 22;
-const CARD_GAP = 76;
 /** The remove confirmation opens under its box: the box's height and a small gap. */
 const CONFIRM_TOP = 92;
 /** Where focus goes after a removal: the Add button, in the corner or in the middle of an empty canvas. */
@@ -48,8 +48,8 @@ const ADD = '';
 /**
  * The canvas (ADR 0044, mock v4): an empty flow shows one Add in the middle; then Add sits in the corner and each box
  * that leads nowhere yet has a "+" to add the next piece already connected. A box's right dot is dragged to another
- * box's left dot to connect them, and a line that can't work is refused with the reason. A box or a line opens a small
- * card beside it. A box's remove button, its card or the Delete key asks before it leaves the flow. From a keyboard, a
+ * box's left dot to connect them, and a line that can't work is refused with the reason. A box clicked grows in place
+ * into its settings while the boxes after it slide aside and the lines follow (ADR 0049); a line opens a small card on it. A box's remove button, its card or the Delete key asks before it leaves the flow. From a keyboard, a
  * box moves with the arrow keys and its card connects it.
  */
 export function FlowBoard(props: FlowBoardProps) {
@@ -67,9 +67,13 @@ export function FlowBoard(props: FlowBoardProps) {
   const focusNext = useRef<string | null>(null);
   const suppressClick = useRef(false);
   const keysId = useId();
-  const size = canvasSize(graph);
+  const growing = useGrowing(selection && 'box' in selection ? selection.box : null);
+  const grow = (OPEN_BOX_WIDTH - BOX_WIDTH) * growing.progress;
+  const width = (box: Box) => (box.id === growing.id ? BOX_WIDTH + grow : BOX_WIDTH);
 
-  const shown = drag?.kind === 'move' && drag.moved ? changeBox(graph, drag.id, { x: drag.x, y: drag.y }) : graph;
+  const moved = drag?.kind === 'move' && drag.moved ? changeBox(graph, drag.id, { x: drag.x, y: drag.y }) : graph;
+  const shown = makeRoom(graph, moved, growing.id, grow, drag?.kind === 'move' ? drag.id : undefined);
+  const size = canvasSize(shown);
   const name = (box: Box | undefined) => boxName(box, context, t);
 
   // A box just added, or whose card just closed, takes focus once it is drawn; after a removal, Add does.
@@ -159,7 +163,9 @@ export function FlowBoard(props: FlowBoardProps) {
     if (event.button !== 0 || disabled) return;
     const at = point(event);
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    setDrag({ kind: 'move', id: box.id, offsetX: at.x - box.x, offsetY: at.y - box.y, x: box.x, y: box.y, moved: false });
+    // From where the box shows, which may have slid aside for an open box.
+    const where = boxOf(shown, box.id) ?? box;
+    setDrag({ kind: 'move', id: box.id, offsetX: at.x - where.x, offsetY: at.y - where.y, x: where.x, y: where.y, moved: false });
   }
 
   function onHeadMove(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -169,6 +175,8 @@ export function FlowBoard(props: FlowBoardProps) {
     const y = placed(at.y - drag.offsetY);
     const box = boxOf(graph, drag.id);
     const moved = drag.moved || (box !== undefined && (Math.abs(x - box.x) >= GRID || Math.abs(y - box.y) >= GRID));
+    // Moving another box closes the open one, so the boxes it pushed aside go back under the pointer's drop.
+    if (moved && !drag.moved && selection !== null && !('box' in selection && selection.box === drag.id)) onSelect(null);
     setDrag({ ...drag, x, y, moved });
   }
 
@@ -238,12 +246,12 @@ export function FlowBoard(props: FlowBoardProps) {
   const menuLabel = after ? t('flows.add.after', { box: name(after) }) : t('flows.add');
   const empty = graph.boxes.length === 0;
 
-  function cardStyle() {
-    if (pickedBox) return { left: pickedBox.x + BOX_WIDTH + CARD_GAP, top: Math.max(8, pickedBox.y - 24) };
+  function lineCardStyle() {
     const from = pickedLine && boxOf(shown, pickedLine.from);
     const to = pickedLine && boxOf(shown, pickedLine.to);
     if (!from || !to) return {};
-    return { left: (outPort(from).x + inPort(to).x) / 2 - 40, top: (outPort(from).y + inPort(to).y) / 2 + 16 };
+    const out = outPort(from, width(from));
+    return { left: (out.x + inPort(to).x) / 2 - 40, top: (out.y + inPort(to).y) / 2 + 16 };
   }
 
   return (
@@ -268,7 +276,7 @@ export function FlowBoard(props: FlowBoardProps) {
                 const from = boxOf(shown, each.from);
                 const to = boxOf(shown, each.to);
                 if (!from || !to) return null;
-                const d = curve(outPort(from), inPort(to));
+                const d = curve(outPort(from, width(from)), inPort(to));
                 return (
                   <g key={`${each.from}>${each.to}`} onClick={() => onSelect({ line: each })}>
                     <path className="line-hit" d={d} />
@@ -276,7 +284,9 @@ export function FlowBoard(props: FlowBoardProps) {
                   </g>
                 );
               })}
-              {drag?.kind === 'connect' && connecting && <path className="line drawing" d={curve(outPort(connecting), drag)} />}
+              {drag?.kind === 'connect' && connecting && (
+                <path className="line drawing" d={curve(outPort(boxOf(shown, connecting.id) ?? connecting, width(connecting)), drag)} />
+              )}
             </svg>
             {shown.boxes.map((box) => {
               const text = boxText(box, context, t);
@@ -285,8 +295,8 @@ export function FlowBoard(props: FlowBoardProps) {
               const leadsNowhere = box.kind !== 'SAVE' && !graph.lines.some((each) => each.from === box.id);
               return (
                 <div key={box.id} data-box={box.id}
-                  className={`fbox ${box.kind.toLowerCase()}${picked ? ' on' : ''}${flagged.has(box.id) ? ' flagged' : ''}`}
-                  style={{ left: box.x, top: box.y, width: BOX_WIDTH }}>
+                  className={`fbox ${box.kind.toLowerCase()}${picked ? ' on open' : ''}${flagged.has(box.id) ? ' flagged' : ''}`}
+                  style={{ left: box.x, top: box.y, width: width(box) }}>
                   {box.kind !== 'SOURCE' && <span className={`port in ${target}`} aria-hidden="true" />}
                   <button type="button" className="fbox-head" aria-expanded={picked} aria-haspopup="dialog"
                     aria-label={t('flows.box.label', { kind: text.kind, title: text.title })}
@@ -312,23 +322,27 @@ export function FlowBoard(props: FlowBoardProps) {
                       onPointerCancel={() => setDrag(null)} />
                   )}
                   {(leadsNowhere || picked) && box.kind !== 'SAVE' && !disabled && (
-                    <button type="button" className="fbox-plus" style={{ left: BOX_WIDTH + PLUS_GAP, top: PORT_Y - 18 }}
+                    <button type="button" className="fbox-plus" style={{ left: width(box) + PLUS_GAP, top: PORT_Y - 18 }}
                       data-add-opener aria-haspopup="dialog" aria-expanded={adding?.from === 'box' && adding.after === box.id}
                       aria-label={t('flows.add.after', { box: name(box) })}
                       onClick={() => (adding ? closeAdd() : openAdd({ from: 'box', after: box.id }))}>
                       <Icon name="plus" size={18} />
                     </button>
                   )}
+                  {picked && (
+                    <BoxCard graph={graph} selection={{ box: box.id }} context={context} storage={storage} disabled={disabled}
+                      inline onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard} onRemove={askRemove} />
+                  )}
                 </div>
               );
             })}
             {menu && after && (
               <FlowAddMenu {...menu} label={menuLabel} onPick={pick} onClose={closeAdd}
-                style={{ left: after.x + BOX_WIDTH + PLUS_GAP, top: after.y + PORT_Y + 26 }} />
+                style={{ left: (boxOf(shown, after.id) ?? after).x + width(after) + PLUS_GAP, top: after.y + PORT_Y + 26 }} />
             )}
-            {selection && (
-              <BoxCard graph={graph} selection={selection} context={context} storage={storage} disabled={disabled}
-                style={cardStyle()} onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard}
+            {pickedLine && (
+              <BoxCard graph={graph} selection={{ line: pickedLine }} context={context} storage={storage} disabled={disabled}
+                style={lineCardStyle()} onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard}
                 onRemove={askRemove} />
             )}
             {leaving && (

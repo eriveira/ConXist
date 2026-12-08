@@ -1,6 +1,6 @@
 import {
   type FlowGraph, NEW_FLOW_RUNS, addAfter, addBox, changeBox, connect, draftBlockedBy, draftOf, fileNameProblem, flowProblems,
-  freeSpot, newBox, placed, removeBox, runsOf, saveFolderProblem,
+  freeSpot, makeRoom, newBox, outPort, placed, removeBox, runsOf, saveFolderProblem,
 } from './flows';
 
 const start = newBox('b1', 'SOURCE', 40, 120, { source: { sourceId: 's1', folder: null } });
@@ -77,6 +77,15 @@ describe('flows', () => {
     expect(flowProblems(onToSave, agents).filter((problem) => problem.boxId === 'b5')).toEqual([]);
     const long = changeBox(withGate, 'b5', { gate: { name: 'x'.repeat(81), lookFor: '', waitHours: 48 } });
     expect(draftBlockedBy({ name: 'Requirements', description: '', graph: long })).toBe('flows.gate.fix');
+  });
+
+  it('makes room for a box open in place: the boxes to its right slide over, nothing else moves', () => {
+    const roomy = makeRoom(graph, graph, 'b2', 140);
+    expect(roomy.boxes.map((box) => box.x)).toEqual([40, 300, 700, 960]);
+    expect(makeRoom(graph, graph, 'b2', 140, 'b4').boxes.map((box) => box.x)).toEqual([40, 300, 700, 820]);
+    expect(makeRoom(graph, graph, null, 140)).toBe(graph);
+    expect(makeRoom(graph, graph, 'b2', 0)).toBe(graph);
+    expect(outPort(agent, 340)).toEqual({ x: 640, y: 120 + 38 });
   });
 
   it('removes a box with its lines', () => {

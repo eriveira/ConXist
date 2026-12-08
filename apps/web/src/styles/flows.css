@@ -113,6 +113,19 @@
 /* A bigger target than the circle shows. */
 .fbox-plus::before { content: ""; position: absolute; inset: -4px; }
 
+/* A box clicked grows in place into its settings (ADR 0049): FlowBoard widens it and slides the boxes after it aside;
+   the settings unfold under its head as one piece with it. */
+.fbox.open { z-index: 6; }
+.fbox.open .fbox-head { border-bottom-left-radius: 0; border-bottom-right-radius: 0; box-shadow: none; }
+.flow-card.fbox-body {
+  position: static; width: auto; max-width: none; margin-top: -1px; border: 1px solid var(--cx-accent); border-top-color: var(--cx-border);
+  border-left-width: 4px; border-radius: 0 0 var(--cx-radius-md) var(--cx-radius-md);
+  box-shadow: 0 0 0 2px var(--cx-accent-soft), var(--cx-shadow-pop); animation: unfold .26s cubic-bezier(.2, .8, .2, 1);
+}
+.fbox.open:has(.fbox-body) .fbox-head { box-shadow: 0 0 0 2px var(--cx-accent-soft); }
+@keyframes unfold { from { clip-path: inset(0 0 100% 0); opacity: .4; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .flow-card.fbox-body { animation: none; } }
+
 /* The card beside a picked box or line, and the When it runs card: small, raised, closed with Done. */
 .flow-card {
   position: absolute; z-index: 7; width: 300px; max-width: calc(100vw - 32px); padding: 14px 16px; text-align: left;
