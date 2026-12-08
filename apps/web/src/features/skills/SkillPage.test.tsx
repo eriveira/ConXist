@@ -12,7 +12,7 @@ const TOOLS = [
   { id: 'GET_TRANSCRIPT', toolName: 'conxist.get_transcript', readOnly: true },
 ];
 const DRAFT: SkillDefinition = {
-  name: 'Acme style', description: 'When writing for customers.', instructions: 'Say customer, never user.', needs: [],
+  name: 'Acme style', description: 'When writing for customers.', instructions: 'Say customer, never user.',
 };
 const SKILL: Skill = {
   id: ID, source: 'YOURS', status: 'ACTIVE', revision: 4, draft: DRAFT, publishedVersion: 1, draftPublished: false,
@@ -57,21 +57,19 @@ describe('SkillPage', () => {
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   });
 
-  it('saves the draft and offers to add the tools its instructions name', async () => {
+  it('saves the draft, and a skill offers no tools to pick', async () => {
     const calls = api(SKILL);
     render(<SkillPage skillId={ID} />);
     const instructions = await screen.findByRole('textbox', { name: 'Instructions' });
 
     await userEvent.type(instructions, ' Read it with get_transcript.');
-    const mentioned = (await screen.findByText(/Your instructions name/)).closest('p') as HTMLElement;
-    await userEvent.click(within(mentioned).getByRole('button', { name: 'Add' }));
 
-    expect(screen.getByText('Added Read a transcript.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Add a tool' })).toHaveFocus());
+    expect(screen.queryByText(/Your instructions name/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Add a tool' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
     const sent = bodyOf(calls, `PUT /api/skills/${ID}/draft`);
     expect(sent.revision).toBeGreaterThanOrEqual(4);
-    expect(sent.draft.needs).toEqual(['GET_TRANSCRIPT']);
+    expect(sent.draft).not.toHaveProperty('needs');
     expect(sent.draft.instructions).toContain('get_transcript');
   });
 

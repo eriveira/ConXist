@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { useNotice } from '../../components/useNotice';
 import { Pill } from '../../components/Pill';
-import type { AgentSummary, AgentToolInfo } from '../../domain/agents';
+import type { AgentSummary } from '../../domain/agents';
 import { localSkillProblems, type SkillVersion } from '../../domain/skills';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
@@ -18,16 +18,16 @@ import { SkillSections } from './SkillSections';
 import { SkillSide } from './SkillSide';
 import { skillBlockedBy, useSkillEditor } from './useSkillEditor';
 
-/** What the skill page needs from the rest of the workspace: the tools agents may use, and the agents. */
+/** What the skill page needs from the rest of the workspace: the agents, to say which follow it. */
 export type SkillContext =
   | { status: 'loading' }
   | { status: 'error' }
-  | { status: 'ready'; tools: AgentToolInfo[]; agents: AgentSummary[] };
+  | { status: 'ready'; agents: AgentSummary[] };
 
 type Busy = 'archive' | null;
 
 /**
- * One skill on one page: when to use it, its steps and the tools it expects. Changes save as a draft on their own;
+ * One skill on one page: when to use it and its steps. Changes save as a draft on their own;
  * Publish makes the next numbered version, which agents take when someone updates them.
  */
 export function SkillPage({ skillId }: { skillId: string }) {
@@ -46,8 +46,8 @@ export function SkillPage({ skillId }: { skillId: string }) {
 
   const loadContext = useCallback(() => {
     setContext({ status: 'loading' });
-    Promise.all([api.agentTools(), api.agents()])
-      .then(([tools, agents]) => setContext({ status: 'ready', tools, agents }))
+    api.agents()
+      .then((agents) => setContext({ status: 'ready', agents }))
       .catch(() => setContext({ status: 'error' }));
   }, []);
 
@@ -160,8 +160,8 @@ export function SkillPage({ skillId }: { skillId: string }) {
       )}
       <div className="agent-layout">
         <SkillSections draft={draft} onChange={editor.edit}
-          disabled={archived || save === 'conflict'} context={context} onRetryContext={loadContext} />
-        <SkillSide skill={skill} draft={draft} context={context} />
+          disabled={archived || save === 'conflict'} />
+        <SkillSide skill={skill} draft={draft} context={context} onRetryContext={loadContext} />
       </div>
       {historyOpen && (
         <HistoryDialog name={skill.draft.name} versions={skill.versions} publishedVersion={skill.publishedVersion}

@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
-export const PAGES = ['home', 'flows', 'sources', 'agents', 'skills'] as const;
+export const PAGES = ['home', 'flows', 'sources', 'agents'] as const;
 export type Page = (typeof PAGES)[number];
-/** The pages in the address: the menu's and Settings (opened from the workspace menu). */
-export const ROUTES = [...PAGES, 'settings'] as const;
+/**
+ * The pages in the address: the menu's, Skills (a tab under Agents, ADR 0050) and Settings (opened from the workspace
+ * menu).
+ */
+export const ROUTES = [...PAGES, 'skills', 'settings'] as const;
 export type RoutePage = (typeof ROUTES)[number];
 
 /** The app opens on Agents (owner, 2026-11-27); Home stays empty (ADR 0035), and flows have their own menu item (ADR 0043). */
@@ -16,6 +19,11 @@ export function pageOf(hash: string): RoutePage {
 }
 
 export const hrefOf = (page: RoutePage) => `#/${page}`;
+
+/** The menu item a page sits under: Skills is a tab of Agents (ADR 0050). */
+export function menuItemOf(page: RoutePage): RoutePage {
+  return page === 'skills' ? 'agents' : page;
+}
 
 /** The page in the address (#/sources), so the back button and links work without a router. */
 export function useRoute(): [RoutePage, (page: RoutePage) => void] {

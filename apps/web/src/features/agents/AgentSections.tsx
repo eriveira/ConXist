@@ -4,7 +4,7 @@ import { Pill } from '../../components/Pill';
 import {
   type AgentDefinition, MAX_INSTRUCTIONS_LENGTH, MAX_NAME_LENGTH, MAX_PURPOSE_LENGTH, toggled,
 } from '../../domain/agents';
-import { type PinnedSkill, skillRows } from '../../domain/skills';
+import type { PinnedSkill } from '../../domain/skills';
 import { unknownVariables, type Variable } from '../../domain/variables';
 import { characterCount } from '../../domain/workspaces';
 import { toolDescription, toolLabel, useT } from '../../i18n/i18n';
@@ -86,14 +86,13 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
 
       <Section number={3} title={t('agent.section.skills')} lead={t('agent.section.skills.lead')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
-          {({ skills, tools }) => <AgentSkills draft={draft} pinned={pinned} skills={skills} tools={tools} onChange={onChange} />}
+          {({ skills }) => <AgentSkills draft={draft} pinned={pinned} skills={skills} onChange={onChange} />}
         </ChoicesState>
       </Section>
 
       <Section number={4} title={t('agent.section.tools')} lead={t('agent.section.tools.lead')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
-          {({ tools: all, skills, mcps, storage, offForAgents }) => {
-            const rows = skillRows(draft.skills, pinned, skills);
+          {({ tools: all, mcps, storage, offForAgents }) => {
             // A tool switched off for agents is not offered; one the draft still has stays, to take off (ADR 0040).
             const tools = all.filter((tool) => !offForAgents.includes(tool.id) || draft.tools.includes(tool.id));
             const alone = mcps !== null && !mcps.some((server) => server.tools.some((tool) => tool.allowed));
@@ -104,7 +103,6 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
             startOpen={alone || picked > 0} locked={disabled}>
             {tools.map((tool) => {
               const on = draft.tools.includes(tool.id);
-              const neededBy = rows.flatMap((row) => row.skill?.needs.includes(tool.id) ? [row.skill.name] : []);
               return (
               <label key={tool.id}>
                 <input type="checkbox" checked={on}
@@ -112,12 +110,6 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
                 <span className="grow">
                   <b>{toolLabel(t, tool.id)}</b>
                   <small>{toolDescription(t, tool.id)}</small>
-                  {neededBy.length > 0 && (
-                    <small className={on ? 'needed-by' : 'needed-by off'}>
-                      <Icon name={on ? 'skill' : 'alert'} size={14} />
-                      {' '}{t(on ? 'agent.tool.neededBy' : 'agent.tool.offNeededBy', { names: neededBy.join(', '), count: neededBy.length })}
-                    </small>
-                  )}
                 </span>
                 {tool.readOnly && <Pill tone="live">{t('agent.tool.readOnly')}</Pill>}
               </label>

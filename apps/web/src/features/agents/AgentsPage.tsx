@@ -6,6 +6,7 @@ import { useT } from '../../i18n/i18n';
 import { agentHref, useArrivalNotice } from '../../navigation';
 import { AgentStatePill } from './AgentStatePill';
 import { NewAgentDialog } from './NewAgentDialog';
+import { AgentsTabs } from './AgentsTabs';
 
 type ListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; agents: AgentSummary[] };
 
@@ -35,6 +36,7 @@ export function AgentsPage() {
 
   return (
     <section className="page agents-page" aria-labelledby="agents-title">
+      <AgentsTabs current="agents" />
       <div className="page-h">
         <h1 id="agents-title">{t('agents.title')}</h1>
         <button type="button" className="btn primary" onClick={() => setCreating(true)}>

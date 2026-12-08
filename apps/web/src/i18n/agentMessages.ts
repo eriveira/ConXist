@@ -1,6 +1,7 @@
 /** The words of the Agents pages, kept apart so messages.ts stays short. */
 export const agentEn = {
   'agents.title': 'Agents',
+  'agents.tabs': 'Agents and skills',
   'agents.lead': 'Each agent does one job. You tell it what to read, what it may use and what to give back. Change it any time: what you publish stays the same until you publish again.',
   'agents.new': 'New',
   'agents.new.title': 'New agent',
@@ -143,6 +144,7 @@ export const agentEn = {
 
 export const agentEs: Record<keyof typeof agentEn, string> = {
   'agents.title': 'Agentes',
+  'agents.tabs': 'Agentes y habilidades',
   'agents.lead': 'Cada agente hace un trabajo. Le dices qué leer, qué puede usar y qué debe entregar. Cámbialo cuando quieras: lo publicado no cambia hasta que vuelvas a publicar.',
   'agents.new': 'Nuevo',
   'agents.new.title': 'Nuevo agente',

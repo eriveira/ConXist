@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.SkillVersion;
 
 /** The skills the workspace keeps, the most recently changed first. */
@@ -23,9 +22,8 @@ public final class ListSkills {
                 .collect(Collectors.toMap(SkillVersion::skillId, Function.identity()));
         return book.skills().findAll(workspaceId).stream().map(skill -> {
             SkillVersion version = newest.get(skill.id());
-            List<AgentTool> needs = version == null ? skill.draft().needs() : version.definition().needs();
             return new SkillSummary(skill.id(), skill.draft().name(), skill.draft().description(), skill.source(),
-                    skill.status(), skill.publishedVersion(), skill.draftPublished(), needs, skill.updatedAt());
+                    skill.status(), skill.publishedVersion(), skill.draftPublished(), skill.updatedAt());
         }).toList();
     }
 }

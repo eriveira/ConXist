@@ -88,7 +88,7 @@ export function draftedAgent(created: AgentDefinition, draft: AgentDraft): Agent
   return { ...created, purpose: draft.purpose.trim(), instructions: draft.instructions.trimEnd() };
 }
 
-/** The skill's draft once Tuga's draft is accepted, keeping the name and needs it was created with. */
+/** The skill's draft once Tuga's draft is accepted, keeping the name it was created with. */
 export function draftedSkill(created: SkillDefinition, draft: SkillDraft): SkillDefinition {
   return { ...created, description: draft.description, instructions: draft.instructions };
 }

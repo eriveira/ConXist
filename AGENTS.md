@@ -62,7 +62,7 @@ does not show it for now, owner decision 2026-11-17).
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
-  Home, Flows, Sources, Agents, Skills; the app opens on Agents. Home is empty, only its title (ADR 0035, owner
+  Home, Flows, Sources, Agents (Skills is a tab under Agents, ADR 0050); the app opens on Agents. Home is empty, only its title (ADR 0035, owner
   2026-11-29); flows have their own menu item (ADR 0043, owner 2026-12-01). Knowledge and Memories come back when they
   work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
@@ -72,8 +72,9 @@ does not show it for now, owner decision 2026-11-17).
   History and Restore, Archive, Delete. The page has five sections (ADR 0023): What it is, Instructions, Skills, Tools
   (each group folds) and How it thinks (effort as a slider). Style, Takes in / Gives back, Knowledge and the agent's
   own limits are gone; ConXist's own tools read every source of the workspace.
-- Skills (ADR 0011, step 2): in the `agents` module, with its own menu item. Write or import a SKILL.md (no
-  built-in skills since ADR 0015); publish numbered versions with a note. An agent pins a skill version and gets "vN available" when a
+- Skills (ADR 0011, step 2): in the `agents` module, a tab under Agents (ADR 0050). Write or import a SKILL.md (no
+  built-in skills since ADR 0015); publish numbered versions with a note. A skill is text only and holds no tools: tools are turned on only on an agent
+  (ADR 0050, owner 2026-12-08). An agent pins a skill version and gets "vN available" when a
   newer one is published.
 - Delete (ADR 0013, owner 2026-11-21): an agent or a skill is deleted for good with all its versions, after a check of what
   uses it. A skill any agent (archived too) follows in its draft or live version is not deleted; the dialog names
@@ -237,7 +238,7 @@ does not show it for now, owner decision 2026-11-17).
   `runs/domain/AgentDraft` and `SkillDraft`, asked once more if unusable) returns a draft the dialog shows; nothing is
   kept, and the app creates it with the agents' own endpoints only when the person presses Create draft. An agent
   draft is only its purpose and instructions, shown with the name as editable fields (ADR 0042, owner 2026-12-01: no
-  skills picked, none named missing). Skill drafts suggest no tools yet. Settings › Tuga › Assisted creation (V30
+  skills picked, none named missing). Skill drafts hold no tools (ADR 0050). Settings › Tuga › Assisted creation (V30
   `tuga_drafting`, revision, 409 `drafting.changed`): on or off, Tuga's model or one of its own, may draft agents and
   skills, the workspace's writing rules (2,000; they start on ConXist's suggestions like the Guardrails rules, ADR
   0031), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable

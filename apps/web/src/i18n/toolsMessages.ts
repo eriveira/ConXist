@@ -50,8 +50,8 @@ export const toolsEn = {
   'settings.tools.inUse.many': '{names} use this tool, so it stays on for agents. Take it off those agents first.',
   'api.conxist-tool.in-use': 'An agent uses this tool, so it stays on for agents. Take it off that agent first.',
   'api.storage.tuga-folder': 'Tuga writes only in a folder agents may write to, never a source’s. Let agents write there first.',
-  'agent.problem.conxist-tool-unavailable': 'A ConXist tool it uses, or one its skills need, is switched off for agents. Switch it on in Settings › ConXist tools, or take it off.',
-  'api.agent.conxist-tool-unavailable': 'A ConXist tool this agent uses, or one its skills need, is switched off for agents. Switch it on in Settings › ConXist tools, or take it off, then publish.',
+  'agent.problem.conxist-tool-unavailable': 'A ConXist tool it uses is switched off for agents. Switch it on in Settings › ConXist tools, or take it off.',
+  'api.agent.conxist-tool-unavailable': 'A ConXist tool this agent uses is switched off for agents. Switch it on in Settings › ConXist tools, or take it off, then publish.',
 };
 
 export const toolsEs: Record<keyof typeof toolsEn, string> = {
@@ -105,6 +105,6 @@ export const toolsEs: Record<keyof typeof toolsEn, string> = {
   'settings.tools.inUse.many': '{names} usan esta herramienta, así que sigue activa para los agentes. Quítasela primero a esos agentes.',
   'api.conxist-tool.in-use': 'Un agente usa esta herramienta, así que sigue activa para los agentes. Quítasela primero a ese agente.',
   'api.storage.tuga-folder': 'Tuga solo escribe en una carpeta donde los agentes pueden escribir, nunca en la de una fuente. Permite primero que los agentes escriban ahí.',
-  'agent.problem.conxist-tool-unavailable': 'Una herramienta de ConXist que usa, o que necesitan sus habilidades, está desactivada para los agentes. Actívala en Ajustes › Herramientas de ConXist, o quítala.',
-  'api.agent.conxist-tool-unavailable': 'Una herramienta de ConXist que usa este agente, o que necesitan sus habilidades, está desactivada para los agentes. Actívala en Ajustes › Herramientas de ConXist, o quítala, y publica.',
+  'agent.problem.conxist-tool-unavailable': 'Una herramienta de ConXist que usa está desactivada para los agentes. Actívala en Ajustes › Herramientas de ConXist, o quítala.',
+  'api.agent.conxist-tool-unavailable': 'Una herramienta de ConXist que usa este agente está desactivada para los agentes. Actívala en Ajustes › Herramientas de ConXist, o quítala, y publica.',
 };

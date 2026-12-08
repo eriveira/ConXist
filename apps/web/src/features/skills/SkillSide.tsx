@@ -9,7 +9,14 @@ import type { SkillContext } from './SkillPage';
 type Tab = 'used' | 'file';
 
 /** Beside the form: which agents follow the skill, and the skill as a SKILL.md to export. */
-export function SkillSide({ skill, draft, context }: { skill: Skill; draft: SkillDefinition; context: SkillContext }) {
+interface SkillSideProps {
+  skill: Skill;
+  draft: SkillDefinition;
+  context: SkillContext;
+  onRetryContext: () => void;
+}
+
+export function SkillSide({ skill, draft, context, onRetryContext }: SkillSideProps) {
   const t = useT();
   const [tab, setTab] = useState<Tab>('used');
   const ids = { used: useId(), file: useId(), panel: useId() };
@@ -42,7 +49,7 @@ export function SkillSide({ skill, draft, context }: { skill: Skill; draft: Skil
           </button>
         </div>
         <div id={ids.panel} role="tabpanel" aria-labelledby={tab === 'used' ? ids.used : ids.file} className="side-panel">
-          {tab === 'used' ? <UsedBy skill={skill} context={context} /> : (
+          {tab === 'used' ? <UsedBy skill={skill} context={context} onRetry={onRetryContext} /> : (
             <>
               <p className="hint">{t('skill.side.file.lead')}</p>
               <pre className="skill-md">{markdown}</pre>
@@ -55,10 +62,16 @@ export function SkillSide({ skill, draft, context }: { skill: Skill; draft: Skil
   );
 }
 
-function UsedBy({ skill, context }: { skill: Skill; context: SkillContext }) {
+function UsedBy({ skill, context, onRetry }: { skill: Skill; context: SkillContext; onRetry: () => void }) {
   const t = useT();
   if (context.status === 'loading') return <p className="muted" role="status">{t('agent.loadingChoices')}</p>;
-  if (context.status === 'error') return <p className="muted">{t('skill.context.error')}</p>;
+  if (context.status === 'error') {
+    return (
+      <p className="muted">
+        {t('skill.context.error')} <button type="button" className="link" onClick={onRetry}>{t('sources.retry')}</button>
+      </p>
+    );
+  }
   const users = usersOf(skill.id, context.agents);
   return (
     <>

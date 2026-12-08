@@ -6,13 +6,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import com.conxist.agents.AgentMcpTools;
 import com.conxist.agents.AgentModels;
 import com.conxist.agents.AgentStorage;
 import com.conxist.agents.domain.Agent;
 import com.conxist.agents.domain.AgentDefinition;
-import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.AgentVersion;
 import com.conxist.agents.domain.InvalidAgent;
 import com.conxist.agents.domain.StorageAccess;
@@ -27,8 +25,6 @@ public final class AgentBook {
 
     /** Reported when a skill version the agent follows is not one this workspace can use. */
     static final String SKILL_MISSING = "skill-missing";
-    /** Reported when a skill the agent follows needs a tool the agent is not allowed. */
-    static final String SKILL_NEEDS_TOOL = "skill-needs-tool";
     /** Reported when the agent's provider is not connected or no longer offers its model. */
     static final String MODEL_UNAVAILABLE = "model-unavailable";
     /** Reported when an MCP tool the agent uses is gone from its server or no longer allowed (ADR 0017). */
@@ -111,7 +107,7 @@ public final class AgentBook {
 
     /**
      * What stops the draft from being published: the draft's own rules, then a model that can't run, then MCP tools
-     * the workspace no longer allows, then skills it follows that are gone or need a tool it is not allowed.
+     * the workspace no longer allows, then skills it follows that are gone.
      */
     List<String> problems(AgentDefinition draft) {
         return problems(draft, pinnedSkills(draft));
@@ -128,20 +124,15 @@ public final class AgentBook {
         if (!storageAllowed(draft.storage())) {
             problems.add(STORAGE_UNAVAILABLE);
         }
-        // A tool switched off for agents (ADR 0040), in the draft or needed by a skill it follows.
-        List<AgentTool> wanted = Stream.concat(draft.tools().stream(),
-                pinned.stream().flatMap(skill -> skill.needs().stream())).distinct().toList();
-        if (!wanted.isEmpty()) {
+        // A tool switched off for agents (ADR 0040).
+        if (!draft.tools().isEmpty()) {
             var saved = switches.find(workspaceId());
-            if (wanted.stream().anyMatch(tool -> !saved.getOrDefault(tool, ToolSwitch.ON).agents())) {
+            if (draft.tools().stream().anyMatch(tool -> !saved.getOrDefault(tool, ToolSwitch.ON).agents())) {
                 problems.add(CONXIST_TOOL_UNAVAILABLE);
             }
         }
         if (pinned.size() < draft.skills().size()) {
             problems.add(SKILL_MISSING);
-        }
-        if (pinned.stream().anyMatch(skill -> !draft.tools().containsAll(skill.needs()))) {
-            problems.add(SKILL_NEEDS_TOOL);
         }
         return List.copyOf(problems);
     }

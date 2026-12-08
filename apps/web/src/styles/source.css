@@ -11,7 +11,7 @@
 .sactions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--cx-border); margin: 20px 0 0; overflow-x: auto; }
 .tab { border: 0; background: none; padding: 10px 14px; min-height: 44px; cursor: pointer; font: inherit; font-weight: 700; color: var(--cx-fg-muted); border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
-.tab[aria-selected="true"] { color: var(--cx-fg); border-bottom-color: var(--cx-action); }
+.tab[aria-selected="true"], .tab[aria-current="page"] { color: var(--cx-fg); border-bottom-color: var(--cx-action); }
 .tab .count { font-family: var(--cx-font-mono); font-size: 12px; margin-left: 6px; }
 .source-page .toolbar { display: flex; gap: 10px 16px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 16px 0; }
 .source-page .toolbar p { margin: 0; }

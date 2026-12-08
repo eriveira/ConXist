@@ -1,6 +1,5 @@
 package com.conxist.agents.application;
 
-import java.util.List;
 import java.util.UUID;
 import com.conxist.agents.domain.Skill;
 import com.conxist.agents.domain.SkillDefinition;
@@ -17,7 +16,7 @@ public final class AddSkill {
     }
 
     public SkillView create(String name) {
-        return book.insert(newSkill(SkillSource.YOURS, new SkillDefinition(name, "", "", List.of())));
+        return book.insert(newSkill(SkillSource.YOURS, new SkillDefinition(name, "", "")));
     }
 
     /** Reads a SKILL.md into a draft for the person to check. Nothing in it is followed until they publish it. */

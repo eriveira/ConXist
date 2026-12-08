@@ -4,8 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
-import java.util.Arrays;
-import java.util.List;
 import java.util.UUID;
 import com.conxist.platform.RuleViolation;
 import org.junit.jupiter.api.Test;
@@ -16,36 +14,24 @@ class SkillTest {
 
     @Test
     void the_definition_trims_counts_characters_and_keeps_the_skill_md_limits() {
-        SkillDefinition definition = new SkillDefinition(" Style 🤖 ", " When writing. ", "Do it.  \n",
-                List.of(AgentTool.GET_TRANSCRIPT, AgentTool.GET_TRANSCRIPT));
+        SkillDefinition definition = new SkillDefinition(" Style 🤖 ", " When writing. ", "Do it.  \n");
 
         assertThat(definition.name()).isEqualTo("Style 🤖");
         assertThat(definition.description()).isEqualTo("When writing.");
         assertThat(definition.instructions()).isEqualTo("Do it.");
-        assertThat(definition.needs()).containsExactly(AgentTool.GET_TRANSCRIPT);
-        assertThat(new SkillDefinition("🤖".repeat(64), "x".repeat(1_024), "", null).needs()).isEmpty();
-        assertCode(() -> new SkillDefinition(" ", "", "", null), "skill.name-required");
-        assertCode(() -> new SkillDefinition("x".repeat(65), "", "", null), "skill.name-too-long");
-        assertCode(() -> new SkillDefinition("A", "x".repeat(1_025), "", null), "skill.description-too-long");
-        assertCode(() -> new SkillDefinition("A", "", "x".repeat(20_001), null), "skill.instructions-too-long");
-        assertCode(() -> new SkillDefinition("A", "", "", Arrays.asList(AgentTool.GET_TRANSCRIPT, null)),
-                "skill.invalid");
-    }
-
-    @Test
-    void tools_are_found_by_their_full_or_short_name_only() {
-        assertThat(AgentTool.mentionedIn("Use conxist.get_transcript, then list_meetings."))
-                .containsExactly(AgentTool.LIST_MEETINGS, AgentTool.GET_TRANSCRIPT);
-        assertThat(AgentTool.mentionedIn("my_list_meetings and list_meetings_2 and other.list_sources")).isEmpty();
-        assertThat(AgentTool.mentionedIn(null)).isEmpty();
+        assertThat(new SkillDefinition("🤖".repeat(64), "x".repeat(1_024), "").name()).isEqualTo("🤖".repeat(64));
+        assertCode(() -> new SkillDefinition(" ", "", ""), "skill.name-required");
+        assertCode(() -> new SkillDefinition("x".repeat(65), "", ""), "skill.name-too-long");
+        assertCode(() -> new SkillDefinition("A", "x".repeat(1_025), ""), "skill.description-too-long");
+        assertCode(() -> new SkillDefinition("A", "", "x".repeat(20_001)), "skill.instructions-too-long");
     }
 
     @Test
     void publishing_makes_the_next_version_and_restoring_copies_one_into_the_draft() {
         Skill skill = Skill.create(UUID.randomUUID(), UUID.randomUUID(), SkillSource.YOURS,
-                new SkillDefinition("Style", "When writing.", "Be short.", null), NOW);
+                new SkillDefinition("Style", "When writing.", "Be short."), NOW);
         Skill.Published v1 = skill.publish(" first ", NOW);
-        Skill edited = v1.skill().withDraft(new SkillDefinition("Style", "When writing.", "Be shorter.", null), NOW);
+        Skill edited = v1.skill().withDraft(new SkillDefinition("Style", "When writing.", "Be shorter."), NOW);
 
         assertThat(v1.version().number()).isEqualTo(1);
         assertThat(v1.version().note()).isEqualTo("first");
@@ -64,7 +50,6 @@ class SkillTest {
         assertThat(skill.name()).isEqualTo("Weekly digest");
         assertThat(skill.description()).isEqualTo("When summing up a week.");
         assertThat(skill.instructions()).isEqualTo("Use get_transcript.");
-        assertThat(skill.needs()).containsExactly(AgentTool.GET_TRANSCRIPT);
     }
 
     @Test
@@ -100,12 +85,12 @@ class SkillTest {
     @Test
     void characters_that_do_not_show_on_screen_are_removed() {
         String hidden = "Be\u200B short.\u202E" + new String(Character.toChars(0xE0041)) + "\uFEFF";
-        SkillDefinition skill = new SkillDefinition("Meeting\u200B summary", "When\u2066 writing.", hidden, null);
+        SkillDefinition skill = new SkillDefinition("Meeting\u200B summary", "When\u2066 writing.", hidden);
 
         assertThat(skill.name()).isEqualTo("Meeting summary");
         assertThat(skill.description()).isEqualTo("When writing.");
         assertThat(skill.instructions()).isEqualTo("Be short.");
-        assertThat(new SkillDefinition("Team 👩‍💻", "", "", null).name()).isEqualTo("Team 👩‍💻");
+        assertThat(new SkillDefinition("Team 👩‍💻", "", "").name()).isEqualTo("Team 👩‍💻");
     }
 
     @Test

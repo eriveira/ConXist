@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import com.conxist.agents.domain.AgentStatus;
-import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.SkillDefinition;
 import com.conxist.agents.domain.SkillSource;
 import com.conxist.platform.Conflict;
@@ -95,7 +94,6 @@ class SkillsTest {
         assertThat(imported.source()).isEqualTo(SkillSource.IMPORTED);
         assertThat(imported.draft().name()).isEqualTo("Release notes");
         assertThat(imported.draft().description()).isEqualTo("When writing release notes from merged work.");
-        assertThat(imported.draft().needs()).containsExactly(AgentTool.LIST_MEETINGS);
         assertThat(imported.publishedVersion()).isZero();
     }
 
@@ -108,16 +106,6 @@ class SkillsTest {
                 .extracting(SkillSummary::status).isEqualTo(AgentStatus.ARCHIVED);
         assertCode(() -> publish.publish(archived.id(), archived.revision(), ""), "skill.archived");
         assertThat(archive.unarchive(archived.id(), archived.revision()).status()).isEqualTo(AgentStatus.ACTIVE);
-    }
-
-    @Test
-    void the_list_shows_what_the_newest_version_needs() {
-        SkillView v1 = publish.publish(written("Lister", "Use list_meetings.").id(), 2, "");
-        save.save(v1.id(), v1.revision(), new SkillDefinition("Lister", "When listing.", "Use get_transcript.",
-                List.of(AgentTool.GET_TRANSCRIPT)));
-
-        assertThat(list.list()).filteredOn(s -> s.id().equals(v1.id())).singleElement()
-                .extracting(SkillSummary::needs).isEqualTo(List.of(AgentTool.LIST_MEETINGS));
     }
 
     @Test
@@ -137,8 +125,7 @@ class SkillsTest {
     }
 
     private static SkillDefinition definition(String name, String instructions) {
-        return new SkillDefinition(name, "When writing for customers.", instructions,
-                AgentTool.mentionedIn(instructions));
+        return new SkillDefinition(name, "When writing for customers.", instructions);
     }
 
     private static void assertCode(Runnable action, String code) {

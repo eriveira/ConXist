@@ -99,6 +99,8 @@ a.btn.ghost { color: var(--cx-accent-text); }
 .page { padding: 28px var(--page-gutter) 48px; }
 .page-h { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 16px; margin-bottom: 22px; }
 .page-h h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.page-tabs { margin: -8px 0 20px; }
+a.tab { display: inline-flex; align-items: center; text-decoration: none; }
 .page-h p { grid-column: 1 / -1; margin: 0; color: var(--cx-fg-muted); max-width: 60ch; }
 .page-h .menu { left: auto; right: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }

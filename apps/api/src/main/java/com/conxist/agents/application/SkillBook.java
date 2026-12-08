@@ -116,7 +116,7 @@ public final class SkillBook {
     private static PinnedSkill pinned(SkillPin pin, SkillVersion version, SkillSource source, int newest) {
         SkillDefinition definition = version.definition();
         return new PinnedSkill(pin.skillId(), pin.version(), definition.name(), definition.description(), source,
-                definition.needs(), newest);
+                newest);
     }
 
     static NotFound notFound() {

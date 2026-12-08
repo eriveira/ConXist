@@ -1,24 +1,20 @@
-import { useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import { Icon } from '../../components/Icon';
-import type { AgentToolInfo } from '../../domain/agents';
 import {
-  MAX_DESCRIPTION_LENGTH, MAX_SKILL_INSTRUCTIONS_LENGTH, MAX_SKILL_NAME_LENGTH, mentionedTools, type SkillDefinition,
+  MAX_DESCRIPTION_LENGTH, MAX_SKILL_INSTRUCTIONS_LENGTH, MAX_SKILL_NAME_LENGTH, type SkillDefinition,
 } from '../../domain/skills';
 import { characterCount } from '../../domain/workspaces';
-import { toolLabel, useT } from '../../i18n/i18n';
+import { useT } from '../../i18n/i18n';
 import { Counter, FieldError, Section } from '../agents/FormParts';
-import type { SkillContext } from './SkillPage';
 
 interface SkillSectionsProps {
   draft: SkillDefinition;
   onChange: (change: Partial<SkillDefinition>) => void;
   disabled: boolean;
-  context: SkillContext;
-  onRetryContext: () => void;
 }
 
-/** The parts of a skill: when an agent should use it, the steps, and the tools those steps need. */
-export function SkillSections({ draft, onChange, disabled, context, onRetryContext }: SkillSectionsProps) {
+/** The parts of a skill: when an agent should use it, and the steps. A skill holds no tools (ADR 0050). */
+export function SkillSections({ draft, onChange, disabled }: SkillSectionsProps) {
   const t = useT();
   const ids = {
     name: useId(), nameError: useId(), nameCount: useId(), description: useId(), descriptionHint: useId(),
@@ -69,92 +65,7 @@ export function SkillSections({ draft, onChange, disabled, context, onRetryConte
           </span>
           <Counter id={ids.instructionsCount} count={instructionsLength} max={MAX_SKILL_INSTRUCTIONS_LENGTH} />
         </div>
-        {context.status === 'loading' && <p className="muted" role="status">{t('agent.loadingChoices')}</p>}
-        {context.status === 'error' && (
-          <p className="alert error" role="alert">
-            <Icon name="alert" /> <span className="grow">{t('skill.context.error')}</span>
-            <button type="button" className="link" onClick={onRetryContext}>{t('sources.retry')}</button>
-          </p>
-        )}
-        {context.status === 'ready' && (
-          <SkillNeeds draft={draft} tools={context.tools} onChange={onChange} />
-        )}
       </Section>
     </fieldset>
-  );
-}
-
-interface SkillNeedsProps {
-  draft: SkillDefinition;
-  tools: AgentToolInfo[];
-  onChange: (change: Partial<SkillDefinition>) => void;
-}
-
-/** The tools the steps use. A skill never gives an agent a tool: the agent shows what to turn on. */
-function SkillNeeds({ draft, tools, onChange }: SkillNeedsProps) {
-  const t = useT();
-  const pickId = useId();
-  const [notice, setNotice] = useState<string | null>(null);
-  const name = (id: string) => toolLabel(t, id);
-  const [picked, setPicked] = useState('');
-  const pickRef = useRef<HTMLSelectElement>(null);
-  /** The button pressed goes away, so focus moves to the tool picker, or the section when there is none. */
-  const keepFocus = () => requestAnimationFrame(() => pickRef.current?.focus());
-  const order = tools.map((tool) => tool.id);
-  const others = tools.filter((tool) => !draft.needs.includes(tool.id));
-  const mentioned = mentionedTools(draft.instructions, tools).filter((id) => !draft.needs.includes(id));
-  const set = (needs: string[]) => onChange({ needs: order.filter((id) => needs.includes(id)) });
-
-  return (
-    <div className="skill-needs">
-      <h3 className="grp-title">{t('skill.needs.title')}</h3>
-      {draft.needs.length === 0 && <p className="muted">{t('skill.needs.none')}</p>}
-      {draft.needs.length > 0 && (
-        <ul className="need-list">
-          {draft.needs.map((id) => (
-            <li key={id}>
-              <span className="grow">
-                <b>{name(id)}</b>
-                <small><code>{tools.find((tool) => tool.id === id)?.toolName ?? id}</code> · {t('agent.tool.readOnly')}</small>
-              </span>
-              <button type="button" className="icon-btn" onClick={() => { keepFocus(); set(draft.needs.filter((need) => need !== id)); }}
-                aria-label={t('skill.needs.remove', { tool: name(id) })}>
-                <Icon name="close" size={18} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {mentioned.length > 0 && (
-        <p className="alert info">
-          <Icon name="info" />
-          <span className="grow">{t('skill.needs.mentioned', { tools: mentioned.map(name).join(', ') })}</span>
-          <button type="button" className="btn sm" onClick={() => {
-            keepFocus();
-            set([...draft.needs, ...mentioned]);
-            setNotice(t('skill.needs.added', { tools: mentioned.map(name).join(', '), count: mentioned.length }));
-          }}>{t('skill.needs.addMentioned')}</button>
-        </p>
-      )}
-      {others.length > 0 && (
-        <div className="field inline-field">
-          <label htmlFor={pickId}>{t('skill.needs.add')}</label>
-          <span className="pick-row">
-            <select id={pickId} ref={pickRef} value={picked} onChange={(event) => setPicked(event.target.value)}>
-              <option value="">{t('skill.needs.pick')}</option>
-              {others.map((tool) => <option key={tool.id} value={tool.id}>{name(tool.id)}</option>)}
-            </select>
-            <button type="button" className="btn sm" disabled={!picked} onClick={() => {
-              set([...draft.needs, picked]);
-              setNotice(t('skill.needs.added', { tools: name(picked), count: 1 }));
-              setPicked('');
-              keepFocus();
-            }}>{t('skill.needs.addPicked')}</button>
-          </span>
-        </div>
-      )}
-      <p className="inline-status" role="status">{notice}</p>
-      <p className="note"><Icon name="info" size={14} /> {t('skill.needs.note')}</p>
-    </div>
   );
 }
