@@ -38,7 +38,7 @@ export type StorageChoice = { connection: StorageConnection; settings: AgentStor
 
 type Busy = 'publish' | 'archive' | null;
 
-/** The tabs of an agent opened inside a flow (ADR 0050): its five sections, then Try it. */
+/** The tabs of an agent opened inside a flow (ADR 0051): its five sections, then Try it. */
 const FLOW_TABS = ['agent.section.about', 'agent.section.instructions', 'agent.section.skills', 'agent.section.tools',
   'agent.section.model', 'agent.test.title'] as const;
 const TRY_IT = FLOW_TABS.length;
@@ -46,7 +46,7 @@ const TRY_IT = FLOW_TABS.length;
 /**
  * One agent on one page: what it is, what it uses and how it works. Changes save as a draft on their own; Publish
  * makes the next numbered version, and History puts an earlier version back into the draft. Opened from a flow's
- * agent box (`inFlow`, ADR 0050), the same agent shows inside the flow, one part at a time in tabs, with a way back.
+ * agent box (`inFlow`, ADR 0051), the same agent shows inside the flow, one part at a time in tabs, with a way back.
  */
 export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onClose: () => void; version: number } }) {
   const t = useT();

@@ -1,4 +1,4 @@
-# 0050. Skills hold no tools; Skills sit under Agents
+# 0051. Skills hold no tools; Skills sit under Agents
 
 - Status: Proposed (owner, 2026-12-08: "just one of them should have tool access", then "the complete removal for
   now", and "ok" on the mock "Skills without tools"; accepted with the pull request)

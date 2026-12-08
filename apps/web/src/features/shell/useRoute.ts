@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 export const PAGES = ['home', 'flows', 'sources', 'agents'] as const;
 export type Page = (typeof PAGES)[number];
 /**
- * The pages in the address: the menu's, Skills (a tab under Agents, ADR 0050) and Settings (opened from the workspace
+ * The pages in the address: the menu's, Skills (a tab under Agents, ADR 0051) and Settings (opened from the workspace
  * menu).
  */
 export const ROUTES = [...PAGES, 'skills', 'settings'] as const;
@@ -20,7 +20,7 @@ export function pageOf(hash: string): RoutePage {
 
 export const hrefOf = (page: RoutePage) => `#/${page}`;
 
-/** The menu item a page sits under: Skills is a tab of Agents (ADR 0050). */
+/** The menu item a page sits under: Skills is a tab of Agents (ADR 0051). */
 export function menuItemOf(page: RoutePage): RoutePage {
   return page === 'skills' ? 'agents' : page;
 }

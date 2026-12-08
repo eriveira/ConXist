@@ -6,7 +6,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Stores a skill definition as JSON, in its own shape versioned by {@code v} (see JsonAgentDefinitions). Skills saved
- * before ADR 0050 also hold the tools they listed ({@code needs}); a skill holds no tools now, so that list is ignored
+ * before ADR 0051 also hold the tools they listed ({@code needs}); a skill holds no tools now, so that list is ignored
  * when read and dropped when the skill is next saved.
  */
 final class JsonSkillDefinitions {

@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /**
  * A skill: a way of working written once (steps, rules, examples) that any agent can follow. It only adds
- * instructions: it holds no tools. Tools are turned on only on an agent (ADR 0050).
+ * instructions: it holds no tools. Tools are turned on only on an agent (ADR 0051).
  * The limits follow the SKILL.md format, so a skill written for another tool can be imported as it is.
  */
 public record SkillDefinition(String name, String description, String instructions) {

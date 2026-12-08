@@ -16,7 +16,7 @@ interface AgentSkillsProps {
 }
 
 /**
- * The skills an agent follows, each at a fixed version. A skill only adds instructions and turns no tool on (ADR 0050);
+ * The skills an agent follows, each at a fixed version. A skill only adds instructions and turns no tool on (ADR 0051);
  * a newer version shows as an update the person takes when ready.
  */
 export function AgentSkills({ draft, pinned, skills, onChange }: AgentSkillsProps) {
