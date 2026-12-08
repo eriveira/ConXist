@@ -9,6 +9,7 @@ import {
 import { minutesOf } from '../../domain/time';
 import { useLanguage, useT, type Translate } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
+import { Select } from '../../components/Select';
 
 interface RecordingPickerProps {
   signInId: string;
@@ -103,9 +104,8 @@ export function RecordingPicker({ signInId, picked, onPickedChange }: RecordingP
       </div>
       <label className="pick-field" htmlFor={ids.sort}>
         {t('pick.sort')}
-        <select id={ids.sort} value={sort} onChange={(event) => { setSort(event.target.value as RecordingSort); resetPage(); }}>
-          {RECORDING_SORTS.map((option) => <option key={option} value={option}>{t(`pick.sort.${option}`)}</option>)}
-        </select>
+        <Select id={ids.sort} className="sm" value={sort} onChange={(next) => { setSort(next); resetPage(); }}
+          options={RECORDING_SORTS.map((option) => ({ value: option, label: t(`pick.sort.${option}`) }))} />
       </label>
     </div>
   );

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { AgentSummary } from '../../domain/agents';
 import type { ConnectionCheck, OfferedModels } from '../../domain/settings';
-import { LLM_PROVIDERS, stubApi } from '../../testing';
+import { LLM_PROVIDERS, stubApi, choose } from '../../testing';
 import { SettingsPage } from './SettingsPage';
 
 const WORKSPACE = { id: 'w1', name: 'Acme Product', description: 'Checkout', sourceCount: 2, createdAt: '2026-11-18T12:00:00Z' };
@@ -61,12 +61,12 @@ describe('SettingsPage', () => {
     expect(screen.getByRole('row', { name: /Claude Opus 5.5/ })).toHaveTextContent('Analyst (high)');
     expect(screen.getByRole('row', { name: /Claude Sonnet 5.5/ })).toHaveTextContent('No agents yet');
     expect(screen.queryByText(/More providers/)).not.toBeInTheDocument();
-    expect(model).toHaveValue('claude-sonnet-5-5');
+    expect(model).toHaveTextContent('Claude Sonnet 5.5');
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
 
-    await userEvent.selectOptions(model, 'claude-opus-5-5');
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Anthropic default effort' }), 'HIGH');
+    await choose(model, 'Claude Opus 5.5');
+    await choose(screen.getByRole('combobox', { name: 'Anthropic default effort' }), 'High');
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Saved')).toBeInTheDocument();
@@ -163,8 +163,10 @@ describe('SettingsPage', () => {
     expect(await screen.findByRole('checkbox', { name: 'GPT-5.2 mini' })).not.toBeChecked();
     expect(calls.some((call) => call.key === 'PUT /api/llm-providers/openai/key')).toBe(true);
     const model = await screen.findByRole('combobox', { name: 'OpenAI default model' });
-    expect(within(model).getByRole('option', { name: 'GPT-5.2' })).toHaveValue('gpt-5.2');
-    expect(screen.getByRole('combobox', { name: 'Anthropic default model' })).toHaveValue('claude-sonnet-5-5');
+    await userEvent.click(model);
+    expect(screen.getByRole('option', { name: 'GPT-5.2' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('combobox', { name: 'Anthropic default model' })).toHaveTextContent('Claude Sonnet 5.5');
     expect(screen.getByRole('radio', { name: 'New agents start on Anthropic' })).toBeChecked();
     await userEvent.click(screen.getByRole('radio', { name: 'New agents start on OpenAI' }));
     expect(await screen.findByRole('radio', { name: 'New agents start on OpenAI' })).toBeChecked();

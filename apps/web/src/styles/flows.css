@@ -169,7 +169,7 @@
 .flow-card-foot.end { justify-content: flex-end; }
 .flow-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
 .flow-card .field { margin-bottom: 10px; }
-.flow-card .field select, .flow-card .field input[type=time], .flow-card .field input[type=date], .flow-card .field input[type=text] {
+.flow-card .field input[type=time], .flow-card .field input[type=date], .flow-card .field input[type=text] {
   border: 1px solid var(--cx-input-border); border-radius: var(--cx-radius-sm); padding: 0 10px; min-height: 44px;
   background: var(--cx-surface); color: var(--cx-fg); font: inherit; width: 100%;
 }
@@ -191,19 +191,15 @@
 .flow-more .icon-btn { width: 44px; height: 44px; }
 .flow-more-menu {
   position: absolute; right: 0; top: calc(100% + 4px); z-index: 6; min-width: 200px; padding: 6px; display: flex; flex-direction: column;
-  background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); box-shadow: var(--cx-shadow-pop);
-  animation: drop .14s ease-out;
 }
 .flow-more-menu [role="menuitem"] {
-  display: flex; align-items: center; min-height: 44px; padding: 0 12px; border: 0; border-radius: var(--cx-radius-sm); background: none;
-  font: inherit; font-size: 14.5px; color: var(--cx-fg); text-align: left; text-decoration: none; cursor: pointer;
+  border: 0; background: none; font: inherit; color: var(--cx-fg); text-align: left; text-decoration: none;
 }
-.flow-more-menu [role="menuitem"]:hover, .flow-more-menu [role="menuitem"]:focus-visible { background: var(--cx-surface); }
 .flow-more-menu .danger-text { color: var(--cx-err-fg); }
 .notice.failed { color: var(--cx-err-fg); }
 
 @media (prefers-reduced-motion: reduce) {
-  .flow-card, .flow-more-menu, .big-add-plus { animation: none; transition: none; }
+  .flow-card, .big-add-plus { animation: none; transition: none; }
 }
 @media (max-width: 720px) {
   /* On a phone the drawing scrolls sideways inside the canvas, never the page. */

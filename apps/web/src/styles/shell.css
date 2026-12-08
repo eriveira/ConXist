@@ -53,10 +53,7 @@
 .account-note { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--cx-fg-muted); }
 .account-note svg { flex: none; margin-top: 2px; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 14px; }
-.setting select {
-  height: 40px; min-width: 130px; border: 1px solid var(--cx-input-border); border-radius: var(--cx-radius-pill);
-  background: var(--cx-surface-raised); padding: 0 10px;
-}
+.setting .select { min-width: 140px; }
 
 /* notice after creating a workspace: stays mounted (empty) so screen readers announce the text when it appears */
 .notice {

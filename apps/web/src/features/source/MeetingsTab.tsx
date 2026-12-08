@@ -8,6 +8,7 @@ import { localDay, matching } from '../../domain/recordings';
 import { clock, dateTime, minutesOf } from '../../domain/time';
 import { useLanguage, useT, type Translate } from '../../i18n/i18n';
 import { DocumentPanel } from './DocumentPanel';
+import { Select } from '../../components/Select';
 
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; documents: CapturedDocument[] };
 
@@ -139,9 +140,8 @@ export function MeetingsTab({ source, recorder, onSync, syncing, onChanged }: Me
             onChange={(event) => setQuery(event.target.value)} />
         </label>
         <label className="sr-only" htmlFor={rangeId}>{t(recorder ? 'meetings.range' : 'documents.range')}</label>
-        <select id={rangeId} className="sel" value={range} onChange={(event) => setRange(event.target.value as RecentRange)}>
-          {RECENT_RANGES.map((option) => <option key={option} value={option}>{t(`meetings.range.${option}`)}</option>)}
-        </select>
+        <Select id={rangeId} className="sm" value={range} onChange={setRange}
+          options={RECENT_RANGES.map((option) => ({ value: option, label: t(`meetings.range.${option}`) }))} />
         {onTheirWay}
       </div>
       <p className="sr-only" role="status">{filtered ? t('meetings.found', { count: shown.length }) : ''}</p>

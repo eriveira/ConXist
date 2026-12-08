@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from './a11y';
 import { App } from './App';
-import { PROVIDERS, stubApi } from './testing';
+import { PROVIDERS, stubApi, choose } from './testing';
 
 const ACME = { id: 'w1', name: 'Acme Product', description: '', sourceCount: 2, createdAt: '2026-11-18T12:00:00Z' };
 const PAYMENTS = { id: 'w2', name: 'Payments Platform', description: '', sourceCount: 0, createdAt: '2026-11-19T12:00:00Z' };
@@ -169,7 +169,7 @@ describe('App', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Account and settings/ }));
     expect(screen.getByText(/runs only on this computer/)).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Language'), 'es');
+    await choose(screen.getByRole('combobox', { name: 'Language' }), 'Español');
     const menu = screen.getByRole('navigation', { name: 'Principal' });
     expect(await within(menu).findByRole('link', { name: 'Agentes' })).toHaveAttribute('aria-current', 'page');
   });

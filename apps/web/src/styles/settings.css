@@ -38,10 +38,7 @@
 .default-pick { margin: 0 0 16px; padding: 14px; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); }
 .default-pick legend { padding: 0 6px; font-weight: 800; }
 .default-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
-.default-fields select {
-  min-height: 44px; width: 100%; padding: 0 10px; border: 1px solid var(--cx-input-border);
-  border-radius: var(--cx-radius-sm); background: var(--cx-surface); color: var(--cx-fg); font: inherit;
-}
+.default-fields .select { width: 100%; }
 .default-pick .hint { display: block; margin: 8px 0 0; font-size: 13px; color: var(--cx-fg-muted); }
 .default-pick .settings-actions { margin-top: 10px; }
 .preset-users { color: var(--cx-fg-muted); min-width: 160px; }
@@ -194,11 +191,10 @@
 .api-tools .act { width: 1%; white-space: nowrap; text-align: right; }
 .api-how ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
 .api-tool-form .api-sub { margin: 18px 0 4px; font-size: 15px; font-weight: 800; }
-.api-tool-form textarea, .api-tool-form select, .api-inputs input[type=text], .api-inputs select {
+.api-tool-form textarea, .api-inputs input[type=text] {
   border: 1px solid var(--cx-input-border); border-radius: var(--cx-radius-sm); background: var(--cx-surface); color: var(--cx-fg); width: 100%;
 }
 .api-tool-form textarea { padding: 10px 12px; resize: vertical; line-height: 1.5; }
-.api-tool-form select { min-height: 44px; padding: 0 10px; }
 .api-tool-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; }
 .api-route-fields { display: flex; gap: 0 12px; align-items: flex-start; }
 .api-method-field { flex: 0 0 120px; }
@@ -206,7 +202,8 @@
 .api-path { display: flex; align-items: center; gap: 6px; }
 .api-path > span { font-size: 13px; white-space: nowrap; }
 .api-reads { margin: 0 0 6px; }
-.api-inputs input[type=text], .api-inputs select { min-height: 40px; padding: 0 8px; min-width: 90px; }
+.api-inputs input[type=text] { min-height: 40px; padding: 0 8px; min-width: 90px; }
+.api-inputs .select { min-width: 110px; }
 .api-inputs td { padding: 6px 8px; }
 .api-try { margin-top: 18px; border-top: 1px solid var(--cx-border); padding-top: 4px; }
 .api-try-field label .muted { font-weight: 500; }
@@ -339,9 +336,8 @@
 .role-chip.TOOL { background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
 .conn-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }
 .conn-menu { position: relative; }
-.roles-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 250px; max-width: 80vw; margin: 0; padding: 6px; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); background: var(--cx-surface-raised); box-shadow: var(--cx-shadow-pop); display: grid; gap: 2px; }
-.roles-menu label { display: flex; align-items: flex-start; gap: 8px; padding: 8px; border-radius: var(--cx-radius-sm); cursor: pointer; font-weight: 700; font-size: 14px; }
-.roles-menu label:hover { background: var(--cx-surface); }
+.roles-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; width: 250px; max-width: 80vw; margin: 0; padding: 6px; display: grid; gap: 2px; }
+.roles-menu label { align-items: flex-start; font-weight: 700; font-size: 14px; }
 .roles-menu label.off { cursor: not-allowed; color: var(--cx-fg-muted); }
 .roles-menu input { margin-top: 3px; }
 .roles-move { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-top: 1px solid var(--cx-border); margin-top: 2px; }

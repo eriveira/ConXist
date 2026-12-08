@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { ApiTool, Integration } from '../../domain/integrations';
-import { stubApi } from '../../testing';
+import { stubApi, choose } from '../../testing';
 import { SettingsPage } from '../settings/SettingsPage';
 
 const WORKSPACE = { id: 'w1', name: 'Acme Product', description: '', sourceCount: 0, createdAt: '2026-11-18T12:00:00Z' };
@@ -188,7 +188,7 @@ describe('Settings › Integrations', () => {
     expect(within(editor).getByRole('checkbox', { name: /It only reads/ })).toBeDisabled();
     await userEvent.click(within(editor).getByRole('button', { name: 'Add input' }));
     await userEvent.type(within(editor).getByLabelText('Name of input 1'), 'limit');
-    await userEvent.selectOptions(within(editor).getByLabelText('Type of limit'), 'integer');
+    await choose(within(editor).getByLabelText('Type of limit'), 'Whole number');
     await userEvent.type(within(editor).getByRole('textbox', { name: /^limit Query/ }), '2');
     await userEvent.click(within(editor).getByRole('button', { name: 'Send' }));
     expect(await within(editor).findByText('HTTP 200')).toBeInTheDocument();

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { AgentSummary } from '../../domain/agents';
 import { type FlowView, NEW_FLOW_RUNS } from '../../domain/flows';
-import { stubApi } from '../../testing';
+import { stubApi, choose } from '../../testing';
 import { FlowPage } from './FlowPage';
 
 // The agent's own page is tested on its own; here it only has to open in the flow and close again.
@@ -156,7 +156,7 @@ describe('FlowPage', () => {
     await userEvent.type(asked, 'Check the requirements{Enter}');
     await userEvent.type(within(screen.getByRole('dialog', { name: 'Check the requirements' })).getByLabelText('What to look for (optional)'),
       'Every requirement names who asked for it');
-    await userEvent.selectOptions(within(screen.getByRole('dialog', { name: 'Check the requirements' })).getByLabelText('Waits up to'), '1 day');
+    await choose(within(screen.getByRole('dialog', { name: 'Check the requirements' })).getByLabelText('Waits up to'), '1 day');
     expect(screen.getByText('Check the requirements leads nowhere, so it holds nothing back. Connect it to the next box.')).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Check the requirements' })).getByRole('button', { name: 'Done' }));
@@ -233,7 +233,7 @@ describe('FlowPage', () => {
     const card = screen.getByRole('dialog', { name: 'When it runs' });
     expect(within(card).getByLabelText('On each new meeting or file from its sources')).toHaveFocus();
     await userEvent.click(within(card).getByLabelText('On a schedule'));
-    await userEvent.selectOptions(within(card).getByLabelText('Repeats'), 'DAILY');
+    await choose(within(card).getByLabelText('Repeats'), 'Every day');
     await userEvent.type(within(card).getByLabelText('Runs until'), '2027-03-31');
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(within(card).getByRole('button', { name: 'Done' }));

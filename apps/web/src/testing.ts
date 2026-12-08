@@ -1,3 +1,5 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { vi } from 'vitest';
 import type { Provider } from './domain/model';
 import type { LlmProviders } from './domain/settings';
@@ -52,3 +54,9 @@ export const DRAFTING_ON: DraftingSettings = {
   suggestedWritingRules: 'One job each.', moreWritingRules: [], guide: 'Agents', conxistGuide: 'Agents', guideEdited: false,
   guideChangedAt: null, maxWritingRules: 2000, maxGuide: 6000, maxBrief: 1000,
 };
+
+/** Opens ConXist's Select (a combobox button) and picks the option with this name, as a person would. */
+export async function choose(select: HTMLElement, option: string | RegExp) {
+  await userEvent.click(select);
+  await userEvent.click(screen.getByRole('option', { name: option }));
+}

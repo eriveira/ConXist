@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
-import { type AgentModel, type AgentSummary, EFFORTS, type Effort } from '../../domain/agents';
+import { type AgentModel, type AgentSummary, EFFORTS } from '../../domain/agents';
 import {
-  type LlmProvider, type LlmProviders, lockReason, modelAvailable, modelLabel, modelUsers, type OfferedModel,
+  type LlmProvider, type LlmProviders, lockReason, modelLabel, modelUsers, type OfferedModel,
   type OfferedModels, providerUsers, samePick,
 } from '../../domain/settings';
 import { useT } from '../../i18n/i18n';
@@ -12,6 +12,7 @@ import { problemMessage } from '../../i18n/problems';
 import { providerBrand, providerModelsLead } from './ProviderMark';
 import { ProviderRow } from './ProviderRow';
 import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
+import { Select } from '../../components/Select';
 
 type Loaded = { providers: LlmProviders; agents: AgentSummary[] };
 type LoadState = { status: 'loading' } | { status: 'error' } | ({ status: 'ready' } & Loaded);
@@ -275,20 +276,14 @@ function DefaultPick({ provider, providers, onSaved }: {
     <fieldset className="default-pick">
       <legend>{t('settings.default')}</legend>
       <div className="default-fields">
-        <select id={`${id}-model`} value={pick.model} disabled={busy} aria-describedby={`${id}-hint`}
+        <Select id={`${id}-model`} value={pick.model} disabled={busy} aria-describedby={`${id}-hint`}
           aria-label={t('settings.default.model', { provider: name })}
-          onChange={(event) => change({ ...pick, model: event.target.value })}>
-          {!modelAvailable(providers, pick) && (
-            <option value={pick.model} disabled>
-              {t('agent.model.gone', { model: modelLabel(providers, pick.provider, pick.model) })}
-            </option>
-          )}
-          {provider.models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-        </select>
-        <select value={pick.effort} disabled={busy} aria-label={t('settings.default.effort', { provider: name })}
-          onChange={(event) => change({ ...pick, effort: event.target.value as Effort })}>
-          {EFFORTS.map((effort) => <option key={effort} value={effort}>{t(`agent.effort.${effort}` as MessageKey)}</option>)}
-        </select>
+          onChange={(model) => change({ ...pick, model })}
+          placeholder={t('agent.model.gone', { model: modelLabel(providers, pick.provider, pick.model) })}
+          options={provider.models.map((model) => ({ value: model.id, label: model.label }))} />
+        <Select value={pick.effort} disabled={busy} aria-label={t('settings.default.effort', { provider: name })}
+          onChange={(effort) => change({ ...pick, effort })}
+          options={EFFORTS.map((effort) => ({ value: effort, label: t(`agent.effort.${effort}` as MessageKey) }))} />
         <SavedStatus saved={done && !changed} />
         <button type="button" className="btn sm primary" disabled={busy || !changed} onClick={() => void save()}>
           {busy ? t('settings.saving') : t('settings.save')}

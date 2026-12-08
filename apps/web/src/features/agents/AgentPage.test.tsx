@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { Agent, AgentDefinition } from '../../domain/agents';
 import type { SkillSummary } from '../../domain/skills';
-import { LLM_PROVIDERS, stubApi } from '../../testing';
+import { LLM_PROVIDERS, stubApi, choose } from '../../testing';
 import { AgentPage } from './AgentPage';
 
 const ID = '11111111-1111-1111-1111-111111111111';
@@ -72,7 +72,7 @@ describe('AgentPage', () => {
     }
     expect(screen.queryByText('Style')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Try it' })).toBeInTheDocument();
-    expect(await screen.findByRole('combobox', { name: 'Model' })).toHaveDisplayValue('Claude Haiku 5.5');
+    expect(await screen.findByRole('combobox', { name: 'Model' })).toHaveTextContent('Claude Haiku 5.5');
     const effort = screen.getByRole('slider', { name: 'Effort' });
     expect(effort).toHaveValue('0');
     expect(effort).toHaveAttribute('aria-valuetext', 'Low');
@@ -118,7 +118,7 @@ describe('AgentPage', () => {
     render(<AgentPage agentId={ID} />);
     await screen.findByRole('heading', { name: 'Summarizer', level: 1 });
 
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Model' }), 'claude-opus-5-5');
+    await choose(await screen.findByRole('combobox', { name: 'Model' }), 'Claude Opus 5.5');
     fireEvent.change(screen.getByRole('slider', { name: 'Effort' }), { target: { value: '2' } });
     expect(screen.getByRole('slider', { name: 'Effort' })).toHaveAttribute('aria-valuetext', 'High');
 
@@ -146,12 +146,12 @@ describe('AgentPage', () => {
     render(<AgentPage agentId={ID} />);
 
     const model = await screen.findByRole('combobox', { name: 'Model' });
-    expect(model).toHaveDisplayValue('claude-retired (can’t run now)');
+    expect(model).toHaveTextContent('claude-retired (can’t run now)');
     expect(model).toHaveAccessibleDescription(/Its model can’t run here now/);
     expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Its model can’t run here now.');
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
 
-    await userEvent.selectOptions(model, 'claude-haiku-5-5');
+    await choose(model, 'Claude Haiku 5.5');
     expect(screen.queryByText('Before you publish')).not.toBeInTheDocument();
     await waitFor(() => expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.model)
       .toEqual({ provider: 'anthropic', model: 'claude-haiku-5-5', effort: 'LOW' }), { timeout: 3000 });

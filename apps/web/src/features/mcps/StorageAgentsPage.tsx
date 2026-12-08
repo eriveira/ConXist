@@ -11,6 +11,7 @@ import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
 import { ErrorState, LoadingState, SavedStatus } from '../settings/SettingsParts';
 import { McpLogo } from './McpParts';
+import { Select } from '../../components/Select';
 
 type State =
   | { status: 'loading' } | { status: 'error' } | { status: 'none' }
@@ -177,10 +178,8 @@ function StorageFolders({ folders, sources, busy, onSet, onTuga, onRemove }: {
           onSubmit={(event) => { event.preventDefault(); if (source && !busy) void onSet(`${source}/`, false).then(() => setSource('')); }}>
           <div className="field grow">
             <label htmlFor={sourceId}>{t('storage.agents.add.source')}</label>
-            <select id={sourceId} value={source} onChange={(event) => setSource(event.target.value)}>
-              <option value="">{t('storage.agents.add.pick')}</option>
-              {offered.map((one) => <option key={one.id} value={one.id}>{one.name}</option>)}
-            </select>
+            <Select id={sourceId} value={source} onChange={setSource} placeholder={t('storage.agents.add.pick')}
+              options={offered.map((one) => ({ value: one.id, label: one.name }))} />
           </div>
           <button type="submit" className="btn sm" disabled={!source} aria-disabled={Boolean(busy) || undefined}>
             {t('storage.agents.add')}

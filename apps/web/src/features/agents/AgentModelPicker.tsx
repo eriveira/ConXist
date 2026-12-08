@@ -4,6 +4,7 @@ import { type LlmProviders, modelAvailable, modelLabel } from '../../domain/sett
 import { providerLabel, useT } from '../../i18n/i18n';
 import { settingsHref } from '../../navigation';
 import { FieldError } from './FormParts';
+import { Select } from '../../components/Select';
 
 /**
  * The provider, model and effort an agent runs on (ADR 0014); effort is a three-stop slider (ADR 0023). Only connected
@@ -35,27 +36,17 @@ export function AgentModelPicker({ value, providers, onChange }: {
       <div className="model-pick">
         <div className="field">
           <label htmlFor={id('provider')}>{t('agent.provider')}</label>
-          <select id={id('provider')} value={provider?.id ?? ''} onChange={(event) => pickProvider(event.target.value)}>
-            {!provider && (
-              <option value="" disabled>
-                {value ? t('agent.provider.gone', { provider: providerLabel(t, value.provider) }) : t('agent.provider.pick')}
-              </option>
-            )}
-            {connected.map((each) => <option key={each.id} value={each.id}>{providerLabel(t, each.id)}</option>)}
-          </select>
+          <Select id={id('provider')} value={provider?.id ?? ''} onChange={pickProvider}
+            placeholder={value ? t('agent.provider.gone', { provider: providerLabel(t, value.provider) }) : t('agent.provider.pick')}
+            options={connected.map((each) => ({ value: each.id, label: providerLabel(t, each.id) }))} />
         </div>
         <div className="field">
           <label htmlFor={id('model')}>{t('agent.model')}</label>
-          <select id={id('model')} value={gone || !value ? '' : value.model} aria-invalid={gone || undefined}
+          <Select id={id('model')} value={gone || !value ? '' : value.model} aria-invalid={gone || undefined}
             aria-describedby={gone ? id('model-error') : undefined}
-            onChange={(event) => provider && onChange({ provider: provider.id, model: event.target.value, effort })}>
-            {(gone || !value) && (
-              <option value="" disabled>
-                {value ? t('agent.model.gone', { model: modelLabel(providers, value.provider, value.model) }) : t('agent.model.pick')}
-              </option>
-            )}
-            {provider?.models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
-          </select>
+            onChange={(model) => provider && onChange({ provider: provider.id, model, effort })}
+            placeholder={value ? t('agent.model.gone', { model: modelLabel(providers, value.provider, value.model) }) : t('agent.model.pick')}
+            options={(provider?.models ?? []).map((model) => ({ value: model.id, label: model.label }))} />
           {gone && <FieldError id={id('model-error')}>{t('agent.problem.model-unavailable')}</FieldError>}
         </div>
       </div>
