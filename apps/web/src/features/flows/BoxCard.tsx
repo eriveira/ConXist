@@ -3,7 +3,7 @@ import { Icon } from '../../components/Icon';
 import { type StorageFolderEntry, folderPath } from '../../domain/storage';
 import {
   type Box, DEFAULT_GATE, type FlowGraph, GATE_WAITS, type GateSettings, type Line, MAX_GATE_LOOK_FOR, MAX_GATE_NAME, boxOf,
-  changeBox, connect, disconnect, saveFolderProblem,
+  changeBox, disconnect, saveFolderProblem,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -34,9 +34,7 @@ interface BoxCardProps {
   style?: CSSProperties;
   /** A box's settings open inside the box itself, which grows in place (ADR 0049); its head already names it. */
   inline?: boolean;
-  onSelect: (selection: Selection) => void;
   onChange: (graph: FlowGraph, notice?: string) => void;
-  onRefused: (message: string) => void;
   /** Done, Escape or a removal (`removed`): the card closes and focus goes back to the canvas. */
   onClose: (removed?: boolean) => void;
   /** Asks before the box leaves the flow. */
@@ -45,7 +43,8 @@ interface BoxCardProps {
 
 /**
  * The settings of the box or line picked on the canvas: a box's open inside the box as it grows in place (ADR 0049),
- * a line's in a small card on it. A box's own settings, its lines so all of it works from a keyboard, Remove and Done. Changes apply at once and the draft saves on its own.
+ * a line's in a small card on it: a box's own settings, Remove and Done. Lines are drawn and removed on the canvas,
+ * from a keyboard too (FlowBoard). Changes apply at once and the draft saves on its own.
  */
 export function BoxCard(props: BoxCardProps) {
   const { graph, selection } = props;
@@ -104,32 +103,9 @@ function LineCard({ graph, context, line, disabled, style, onChange, onClose }: 
 }
 
 function BoxSettings(props: BoxCardProps & { box: Box }) {
-  const { graph, box, context, disabled, style, inline, onSelect, onChange, onRefused, onClose, onRemove } = props;
+  const { box, context, disabled, style, inline, onClose, onRemove } = props;
   const t = useT();
-  const connectId = useId();
   const text = boxText(box, context, t);
-  const name = (id: string) => boxName(boxOf(graph, id), context, t);
-  const outgoing = graph.lines.filter((line) => line.from === box.id);
-  const incoming = graph.lines.filter((line) => line.to === box.id);
-  const targets = box.kind === 'SAVE' ? []
-    : graph.boxes.filter((each) => each.id !== box.id && each.kind !== 'SOURCE' && !outgoing.some((line) => line.to === each.id));
-
-  function connectTo(id: string) {
-    const next = connect(graph, box.id, id);
-    if (typeof next === 'string') onRefused(t(`flows.line.${next}` as MessageKey));
-    else onChange(next, t('flows.connected', { from: name(box.id), to: name(id) }));
-  }
-
-  const lineItem = (line: Line, other: string) => (
-    <li key={`${line.from}>${line.to}`}>
-      <button type="button" className="link" onClick={() => onSelect({ box: other })}>{name(other)}</button>
-      <button type="button" className="icon-btn" disabled={disabled}
-        aria-label={t('flows.panel.removeLineTo', { box: name(other) })}
-        onClick={() => onChange(disconnect(graph, line), t('flows.disconnected', { from: name(line.from), to: name(line.to) }))}>
-        <Icon name="close" size={16} />
-      </button>
-    </li>
-  );
 
   return (
     <Card title={text.title} kind={text.kind} style={style} inline={inline} onClose={onClose}
@@ -147,32 +123,6 @@ function BoxSettings(props: BoxCardProps & { box: Box }) {
         {box.kind === 'AGENT' && <AgentFields {...props} />}
         {box.kind === 'SAVE' && <SaveFields {...props} />}
         {box.kind === 'GATE' && <GateFields {...props} />}
-        {(incoming.length > 0 || outgoing.length > 0 || targets.length > 0) && (
-          <details className="flow-links">
-            <summary>{t('flows.panel.lines', { count: incoming.length + outgoing.length })}</summary>
-            {incoming.length > 0 && (
-              <>
-                <h3>{t('flows.panel.in')}</h3>
-                <ul>{incoming.map((line) => lineItem(line, line.from))}</ul>
-              </>
-            )}
-            {outgoing.length > 0 && (
-              <>
-                <h3>{t('flows.panel.out')}</h3>
-                <ul>{outgoing.map((line) => lineItem(line, line.to))}</ul>
-              </>
-            )}
-            {targets.length > 0 && (
-              <div className="field">
-                <label htmlFor={connectId}>{t('flows.panel.connect')}</label>
-                <select id={connectId} value="" onChange={(event) => { if (event.target.value) connectTo(event.target.value); }}>
-                  <option value="">{t('flows.panel.connectPick')}</option>
-                  {targets.map((each) => <option key={each.id} value={each.id}>{name(each.id)}</option>)}
-                </select>
-              </div>
-            )}
-          </details>
-        )}
       </fieldset>
     </Card>
   );
