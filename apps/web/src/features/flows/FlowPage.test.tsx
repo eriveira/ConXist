@@ -156,6 +156,29 @@ describe('FlowPage', () => {
     });
   });
 
+  it('opens a box in place: it grows into its settings and the boxes after it slide aside until Done', async () => {
+    const drawnFlow: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, lines: [{ from: 'b1', to: 'b2' }], boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 80, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      { id: 'b2', kind: 'AGENT', x: 380, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    ] }, problems: [] };
+    stubFlow(drawnFlow);
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+    const source = await screen.findByRole('button', { name: 'Source: Plaud (Alex)' });
+    const box = (id: string) => container.querySelector<HTMLElement>(`[data-box="${id}"]`)!;
+
+    await userEvent.click(source);
+    const settings = within(box('b1')).getByRole('dialog', { name: 'Plaud (Alex)' });
+    expect(settings).toBeInTheDocument();
+    expect(source).toHaveAttribute('aria-expanded', 'true');
+    expect(box('b1').style.width).toBe('340px');
+    expect(box('b2').style.left).toBe('520px');
+
+    await userEvent.click(within(settings).getByRole('button', { name: 'Done' }));
+    expect(box('b1').style.width).toBe('200px');
+    expect(box('b2').style.left).toBe('380px');
+    expect(source).toHaveFocus();
+  });
+
   it('sets when the flow runs next to its name, and moves a box with the arrow keys', async () => {
     const withSource: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
       { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: 'requirements/' }, agent: null, save: null },
