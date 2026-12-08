@@ -152,17 +152,6 @@ class JdbcSkillRepository implements SkillRepository {
     }
 
     @Override
-    public List<SkillVersion> newestVersions(UUID workspaceId) {
-        return jdbc.sql("select " + VERSION_COLUMNS + """
-                 from skill_versions v join skills s on s.id = v.skill_id and v.number = s.published_version
-                where s.workspace_id = :workspaceId
-                """)
-                .param("workspaceId", workspaceId)
-                .query((row, rowNumber) -> version(row))
-                .list();
-    }
-
-    @Override
     public Optional<SkillVersion> version(UUID workspaceId, UUID skillId, int number) {
         return jdbc.sql("select " + VERSION_COLUMNS + """
                  from skill_versions v join skills s on s.id = v.skill_id

@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
 import { usePopover } from '../../components/usePopover';
-import type { AgentDefinition, AgentToolInfo } from '../../domain/agents';
+import type { AgentDefinition } from '../../domain/agents';
 import { MAX_SKILLS, type PinnedSkill, type SkillRow, skillRows, type SkillSummary } from '../../domain/skills';
-import { toolLabel, useT } from '../../i18n/i18n';
+import { useT } from '../../i18n/i18n';
 import { NEW_SKILL_HREF, SKILLS_HREF, skillHref } from '../../navigation';
 
 interface AgentSkillsProps {
@@ -12,20 +12,18 @@ interface AgentSkillsProps {
   /** What the server said about the pins it saved. */
   pinned: PinnedSkill[];
   skills: SkillSummary[];
-  tools: AgentToolInfo[];
   onChange: (change: Partial<AgentDefinition>) => void;
 }
 
 /**
- * The skills an agent follows, each at a fixed version. Adding one turns on the tools it needs, since they only read;
+ * The skills an agent follows, each at a fixed version. A skill only adds instructions and turns no tool on (ADR 0051);
  * a newer version shows as an update the person takes when ready.
  */
-export function AgentSkills({ draft, pinned, skills, tools, onChange }: AgentSkillsProps) {
+export function AgentSkills({ draft, pinned, skills, onChange }: AgentSkillsProps) {
   const t = useT();
   const popover = usePopover();
   const [notice, setNotice] = useState<string | null>(null);
   const rows = skillRows(draft.skills, pinned, skills);
-  const toolName = (id: string) => toolLabel(t, id);
   const published = skills.filter((skill) => skill.status === 'ACTIVE' && skill.publishedVersion > 0);
   const anyPublished = published.length > 0;
   const addable = published.filter((skill) => !draft.skills.some((pin) => pin.skillId === skill.id));
@@ -34,16 +32,8 @@ export function AgentSkills({ draft, pinned, skills, tools, onChange }: AgentSki
   function add(skill: SkillSummary) {
     popover.setOpen(false);
     popover.button.current?.focus();
-    // Only tools that read are turned on for the person; one that changes something stays off until they turn it on.
-    const turnedOn = skill.needs.filter((need) => !draft.tools.includes(need)
-      && tools.some((tool) => tool.id === need && tool.readOnly));
-    onChange({
-      skills: [...draft.skills, { skillId: skill.id, version: skill.publishedVersion }],
-      tools: tools.map((tool) => tool.id).filter((id) => draft.tools.includes(id) || turnedOn.includes(id)),
-    });
-    setNotice(turnedOn.length
-      ? t('agent.skills.addedWithTools', { name: skill.name, tools: turnedOn.map(toolName).join(', '), count: turnedOn.length })
-      : t('agent.skills.added', { name: skill.name }));
+    onChange({ skills: [...draft.skills, { skillId: skill.id, version: skill.publishedVersion }] });
+    setNotice(t('agent.skills.added', { name: skill.name }));
   }
 
   /** The button pressed goes away, so focus moves to Add, which stays. */
@@ -63,11 +53,6 @@ export function AgentSkills({ draft, pinned, skills, tools, onChange }: AgentSki
     setNotice(t('agent.skills.updated', { name: row.skill.name, version: newest }));
   }
 
-  function turnOn(need: string) {
-    keepFocus();
-    onChange({ tools: tools.map((tool) => tool.id).filter((id) => draft.tools.includes(id) || id === need) });
-  }
-
   return (
     <>
       {rows.length === 0 && <p className="muted">{t('agent.skills.none')}</p>}
@@ -85,13 +70,6 @@ export function AgentSkills({ draft, pinned, skills, tools, onChange }: AgentSki
                     </Pill>
                   </span>
                   <small>{row.skill.description}</small>
-                  {row.skill.needs.filter((need) => !draft.tools.includes(need)).map((need) => (
-                    <span key={need} className="skill-warn">
-                      <Icon name="alert" size={14} /> {t('agent.skills.needs', { tool: toolName(need) })}
-                      <button type="button" className="link" onClick={() => turnOn(need)}
-                        aria-label={t('agent.skills.turnOnLabel', { tool: toolName(need) })}>{t('agent.skills.turnOn')}</button>
-                    </span>
-                  ))}
                   <span className="skill-row-links">
                     {row.skill.newestVersion > row.pin.version && (
                       <>

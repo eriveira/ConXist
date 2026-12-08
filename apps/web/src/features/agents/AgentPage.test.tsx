@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { Agent, AgentDefinition } from '../../domain/agents';
 import type { SkillSummary } from '../../domain/skills';
-import { LLM_PROVIDERS, stubApi } from '../../testing';
+import { LLM_PROVIDERS, stubApi, choose } from '../../testing';
 import { AgentPage } from './AgentPage';
 
 const ID = '11111111-1111-1111-1111-111111111111';
@@ -17,9 +17,9 @@ const STYLE_ID = '44444444-4444-4444-4444-444444444444';
 const SUMMARY_ID = '55555555-5555-5555-5555-555555555555';
 const SKILLS: SkillSummary[] = [
   { id: SUMMARY_ID, name: 'Meeting summary', description: 'When summarizing a meeting.', source: 'YOURS', status: 'ACTIVE',
-    publishedVersion: 1, draftPublished: true, needs: ['LIST_MEETINGS'], updatedAt: '2026-11-21T00:00:00Z' },
+    publishedVersion: 1, draftPublished: true, updatedAt: '2026-11-21T00:00:00Z' },
   { id: STYLE_ID, name: 'Acme style', description: 'When writing for customers.', source: 'YOURS', status: 'ACTIVE',
-    publishedVersion: 3, draftPublished: true, needs: [], updatedAt: '2026-11-21T00:00:00Z' },
+    publishedVersion: 3, draftPublished: true, updatedAt: '2026-11-21T00:00:00Z' },
 ];
 const DRAFT: AgentDefinition = {
   name: 'Summarizer', purpose: 'Summarizes meetings.', instructions: 'Summarize the meeting.', skills: [],
@@ -72,7 +72,7 @@ describe('AgentPage', () => {
     }
     expect(screen.queryByText('Style')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Try it' })).toBeInTheDocument();
-    expect(await screen.findByRole('combobox', { name: 'Model' })).toHaveDisplayValue('Claude Haiku 5.5');
+    expect(await screen.findByRole('combobox', { name: 'Model' })).toHaveTextContent('Claude Haiku 5.5');
     const effort = screen.getByRole('slider', { name: 'Effort' });
     expect(effort).toHaveValue('0');
     expect(effort).toHaveAttribute('aria-valuetext', 'Low');
@@ -118,7 +118,7 @@ describe('AgentPage', () => {
     render(<AgentPage agentId={ID} />);
     await screen.findByRole('heading', { name: 'Summarizer', level: 1 });
 
-    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Model' }), 'claude-opus-5-5');
+    await choose(await screen.findByRole('combobox', { name: 'Model' }), 'Claude Opus 5.5');
     fireEvent.change(screen.getByRole('slider', { name: 'Effort' }), { target: { value: '2' } });
     expect(screen.getByRole('slider', { name: 'Effort' })).toHaveAttribute('aria-valuetext', 'High');
 
@@ -146,12 +146,12 @@ describe('AgentPage', () => {
     render(<AgentPage agentId={ID} />);
 
     const model = await screen.findByRole('combobox', { name: 'Model' });
-    expect(model).toHaveDisplayValue('claude-retired (can’t run now)');
+    expect(model).toHaveTextContent('claude-retired (can’t run now)');
     expect(model).toHaveAccessibleDescription(/Its model can’t run here now/);
     expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Its model can’t run here now.');
     expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
 
-    await userEvent.selectOptions(model, 'claude-haiku-5-5');
+    await choose(model, 'Claude Haiku 5.5');
     expect(screen.queryByText('Before you publish')).not.toBeInTheDocument();
     await waitFor(() => expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.model)
       .toEqual({ provider: 'anthropic', model: 'claude-haiku-5-5', effort: 'LOW' }), { timeout: 3000 });
@@ -260,7 +260,7 @@ describe('AgentPage', () => {
     expect(await screen.findByRole('checkbox', { name: /Read a transcript/ })).toBeChecked();
   });
 
-  it('adds a skill at its newest version and turns on the tools it needs', async () => {
+  it('adds a skill at its newest version and turns no tool on', async () => {
     const calls = api(AGENT, {
       [`PUT /api/agents/${ID}/draft`]: (init) => {
         const { draft } = JSON.parse(String(init?.body)) as { draft: AgentDefinition };
@@ -274,13 +274,12 @@ describe('AgentPage', () => {
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(within(skills).getByRole('button', { name: /Meeting summary/ }));
 
-    expect(within(skills).getByText('Added Meeting summary. Turned on List meetings, which it needs.')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /List meetings/ })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: /List meetings/ })).toHaveAccessibleName(/Needed by Meeting summary/);
+    expect(within(skills).getByText('Added Meeting summary.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /List meetings/ })).not.toBeChecked();
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
     const sent = bodyOf(calls, `PUT /api/agents/${ID}/draft`);
     expect(sent.draft.skills).toEqual([{ skillId: SUMMARY_ID, version: 1 }]);
-    expect(sent.draft.tools).toEqual(['LIST_MEETINGS', 'GET_TRANSCRIPT']);
+    expect(sent.draft.tools).toEqual(DRAFT.tools);
   });
 
   it('offers only the ConXist tools switched on for agents, and keeps one the draft has so it can be taken off', async () => {
@@ -294,9 +293,9 @@ describe('AgentPage', () => {
 
     api(AGENT, { 'GET /api/agents/tools/switches': () => ({ body: off('GET_TRANSCRIPT') }) });
     render(<AgentPage agentId={ID} />);
-    expect(await screen.findByText(/A ConXist tool it uses, or one its skills need, is switched off for agents/)).toBeInTheDocument();
+    expect(await screen.findByText(/A ConXist tool it uses is switched off for agents/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: /Read a transcript/ }));
-    expect(screen.queryByText(/A ConXist tool it uses, or one its skills need, is switched off for agents/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/A ConXist tool it uses is switched off for agents/)).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: /Read a transcript/ })).not.toBeInTheDocument();
   });
 
@@ -312,44 +311,12 @@ describe('AgentPage', () => {
     expect(within(skills).getByRole('link', { name: /New skill/ })).toHaveAttribute('href', '#/skills/new');
   });
 
-  it('never turns on a tool that changes something when a skill is added', async () => {
-    api(AGENT, { 'GET /api/agents/tools': () => ({ body: TOOLS.map((tool) => ({ ...tool, readOnly: false })) }) });
-    render(<AgentPage agentId={ID} />);
-    const skills = await screen.findByRole('region', { name: /Skills/ });
-
-    await userEvent.click(await within(skills).findByRole('button', { name: 'Add' }));
-    await userEvent.click(within(skills).getByRole('button', { name: /Meeting summary/ }));
-
-    expect(within(skills).getByText('Added Meeting summary.')).toBeInTheDocument();
-    expect(within(skills).getByText('Needs List meetings, which is off.')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /List meetings/ })).not.toBeChecked();
-    await userEvent.click(within(skills).getByRole('button', { name: 'Turn on List meetings' }));
-    expect(screen.getByRole('checkbox', { name: /List meetings/ })).toBeChecked();
-    await waitFor(() => expect(within(skills).getByRole('button', { name: 'Add' })).toHaveFocus());
-  });
-
-  it('blocks publishing while a skill needs a tool that is off, and offers to turn it on', async () => {
-    api({
-      ...AGENT, draft: { ...DRAFT, skills: [{ skillId: SUMMARY_ID, version: 1 }] }, problems: ['skill-needs-tool'],
-      skills: [{ skillId: SUMMARY_ID, version: 1, name: 'Meeting summary', description: 'When summarizing.', source: 'YOURS', needs: ['LIST_MEETINGS'], newestVersion: 1 }],
-    });
-    render(<AgentPage agentId={ID} />);
-
-    expect(await screen.findByText('Needs List meetings, which is off.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
-    expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Turn on the tools its skills need');
-    await userEvent.click(screen.getByRole('button', { name: 'Turn on List meetings' }));
-
-    expect(screen.getByRole('checkbox', { name: /List meetings/ })).toBeChecked();
-    expect(screen.queryByText('Before you publish')).not.toBeInTheDocument();
-  });
-
   it('shows a newer version of a skill as an update to take, and a removed one to remove', async () => {
     const gone = '66666666-6666-6666-6666-666666666666';
     const calls = api({
       ...AGENT, draft: { ...DRAFT, skills: [{ skillId: STYLE_ID, version: 2 }, { skillId: gone, version: 1 }] },
       problems: ['skill-missing'],
-      skills: [{ skillId: STYLE_ID, version: 2, name: 'Acme style', description: 'When writing.', source: 'YOURS', needs: [], newestVersion: 3 }],
+      skills: [{ skillId: STYLE_ID, version: 2, name: 'Acme style', description: 'When writing.', source: 'YOURS', newestVersion: 3 }],
     }, {
       [`PUT /api/agents/${ID}/draft`]: (init) => {
         const { draft } = JSON.parse(String(init?.body)) as { draft: AgentDefinition };

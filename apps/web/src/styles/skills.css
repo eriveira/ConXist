@@ -1,5 +1,4 @@
 /* Skills: the list, one skill's page, and the Skills section of an agent. Tokens only. */
-.page-h-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 
 .list-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .list-tools .show-archived { margin-bottom: 0; }
@@ -37,23 +36,9 @@
 .menu-empty { padding: 4px 10px 8px; margin: 0; font-size: 13.5px; }
 .inline-status { margin: 4px 0 8px; font-size: 13.5px; font-weight: 600; color: var(--cx-ok-fg); }
 .inline-status:empty { margin: 0; }
-.pick-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.pick-row select { width: auto; flex: 0 1 300px; min-width: 0; }
-.needed-by { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; color: var(--cx-accent-text); }
-.needed-by.off { color: var(--cx-warn-fg); }
 
 /* one skill's page */
-.skill-needs { margin-bottom: 8px; }
-.grp-title { margin: 6px 0 8px; font-size: 14px; font-weight: 800; }
-.need-list { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.need-list li {
-  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--cx-border);
-  border-radius: var(--cx-radius-sm); background: var(--cx-surface);
-}
-.need-list .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.need-list small { font-size: 12.5px; color: var(--cx-fg-muted); }
-.need-list code, .skill-md { font-family: var(--cx-font-mono); }
-.inline-field { max-width: 420px; }
+.skill-md { font-family: var(--cx-font-mono); }
 .skill-page textarea.instructions { font-family: var(--cx-font-mono); font-size: 13.5px; min-height: 280px; }
 .side-card.side-tabs-card, .skill-page .side-card { border-style: solid; padding: 0; overflow: hidden; }
 .side-tabs { display: flex; border-bottom: 1px solid var(--cx-border); }
@@ -75,6 +60,3 @@
 .version-note { display: block; margin-top: 2px; font-size: 13px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }
 .plain-list { margin: 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 
-@media (max-width: 560px) {
-  .page-h-actions { grid-column: 1 / -1; justify-content: flex-start; }
-}

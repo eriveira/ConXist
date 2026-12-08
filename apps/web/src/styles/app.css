@@ -7,7 +7,7 @@ body {
   background: var(--cx-surface); color: var(--cx-fg); font-family: var(--cx-font);
   font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased;
 }
-button, input, select { font: inherit; color: inherit; }
+button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--cx-accent); outline-offset: 2px; }
 .muted { color: var(--cx-fg-muted); }
@@ -25,7 +25,7 @@ button { cursor: pointer; }
 .logo-chip { display: inline-flex; flex: none; border-radius: var(--cx-radius-sm); }
 .logo-chip img, .first-run-top img { height: 30px; width: auto; display: block; }
 .logo-d, .em-d { display: none !important; }
-/* Native controls (date pickers, select lists) follow the theme. */
+/* Native controls (date pickers) follow the theme. */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; } }
 :root[data-theme="dark"] { color-scheme: dark; }
 :root[data-theme="light"] { color-scheme: light; }
@@ -99,6 +99,11 @@ a.btn.ghost { color: var(--cx-accent-text); }
 .page { padding: 28px var(--page-gutter) 48px; }
 .page-h { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 16px; margin-bottom: 22px; }
 .page-h h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.page-title { margin: 0 0 12px; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.tabs.page-tabs { margin: 0 0 18px; }
+.page-h-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.page-h.page-h-lead p { grid-column: 1; grid-row: 1; }
+a.tab { display: inline-flex; align-items: center; text-decoration: none; }
 .page-h p { grid-column: 1 / -1; margin: 0; color: var(--cx-fg-muted); max-width: 60ch; }
 .page-h .menu { left: auto; right: 0; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
@@ -118,7 +123,8 @@ a.btn.ghost { color: var(--cx-accent-text); }
 .empty-body { color: var(--cx-fg-muted); }
 @media (max-width: 560px) {
   .page { padding: 20px 16px 40px; }
-  .page-h h1 { font-size: 24px; }
+  .page-h h1, .page-title { font-size: 24px; }
+  .page-h-actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
 
 /* nodes */
@@ -142,11 +148,22 @@ a.btn.ghost { color: var(--cx-accent-text); }
 
 /* add menu */
 .add { position: relative; }
-.menu {
-  position: absolute; left: 0; top: calc(100% + 8px); width: 340px; max-width: calc(100vw - 32px); padding: 8px;
+/* Every drop-down panel shares one look (ADR 0052): the menus, a Select's list, a flow's ⋯ and a connection's Roles. */
+.menu, .select-panel, .flow-more-menu, .roles-menu {
   background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md);
   box-shadow: var(--cx-shadow-pop); animation: drop .14s ease-out;
 }
+/* A short row in a panel: an option, an action or a tick. */
+.select-option, .flow-more-menu [role="menuitem"], .roles-menu label {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; border-radius: var(--cx-radius-sm);
+  font-size: 14.5px; cursor: pointer;
+}
+/* The row under the pointer or the keyboard: the accent's soft colour and, for the keyboard, an outline too (the
+   focus stays on a Select's button, so its active option has no focus ring of its own). */
+.select-option.active, .flow-more-menu [role="menuitem"]:hover, .flow-more-menu [role="menuitem"]:focus-visible,
+.roles-menu label:hover { background: var(--cx-accent-soft); }
+.select-option.keyed, .flow-more-menu [role="menuitem"]:focus-visible { outline: 2px solid var(--cx-accent); outline-offset: -2px; }
+.menu { position: absolute; left: 0; top: calc(100% + 8px); width: 340px; max-width: calc(100vw - 32px); padding: 8px; }
 @keyframes drop { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 .menu-h {
   display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px; font-size: 12px; font-weight: 700;
@@ -176,7 +193,7 @@ a.btn.ghost { color: var(--cx-accent-text); }
   animation: rise .18s ease-out;
 }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .menu, .modal { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .menu, .modal, .select-panel, .flow-more-menu, .roles-menu { animation: none; } }
 .m-head { display: flex; gap: 14px; align-items: flex-start; padding: 20px 20px 14px; }
 .m-head .nico { width: 46px; height: 46px; border-radius: var(--cx-radius-md); }
 .m-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
@@ -287,7 +304,7 @@ a.btn.ghost { color: var(--cx-accent-text); }
 .pick-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; margin-bottom: 10px; }
 .pick-tools .dates { display: flex; gap: 8px; }
 .pick-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; min-width: 0; }
-.pick-field input, .pick-field select {
+.pick-field input {
   min-height: 40px; border: 1px solid var(--cx-input-border); border-radius: var(--cx-radius-sm); background: var(--cx-surface);
   padding: 0 10px; font-weight: 400; font-size: 14px; width: 100%;
 }

@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from './a11y';
 import { App } from './App';
-import { PROVIDERS, stubApi } from './testing';
+import { PROVIDERS, stubApi, choose } from './testing';
 
 const ACME = { id: 'w1', name: 'Acme Product', description: '', sourceCount: 2, createdAt: '2026-11-18T12:00:00Z' };
 const PAYMENTS = { id: 'w2', name: 'Payments Platform', description: '', sourceCount: 0, createdAt: '2026-11-19T12:00:00Z' };
@@ -49,7 +49,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Agents', level: 1 });
 
     const menu = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Flows', 'Sources', 'Agents', 'Skills']);
+    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Flows', 'Sources', 'Agents']);
     expect(within(menu).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 
     await userEvent.click(within(menu).getByRole('link', { name: 'Home' }));
@@ -88,16 +88,19 @@ describe('App', () => {
     expect(within(menu).getByRole('link', { name: 'Sources' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('opens Skills from the menu, and keeps Skills marked on its page', async () => {
+  it('opens Skills as a tab under Agents, and keeps Agents marked in the menu', async () => {
     api([ACME], { 'GET /api/skills': () => ({ body: [] }) });
     render(<App />);
     await screen.findByRole('heading', { name: 'Agents', level: 1 });
     const menu = screen.getByRole('navigation', { name: 'Main' });
+    const tabs = screen.getByRole('navigation', { name: 'Agents and skills' });
+    expect(within(tabs).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 
-    await userEvent.click(within(menu).getByRole('link', { name: 'Skills' }));
-    expect(await screen.findByRole('heading', { name: 'Skills', level: 1 })).toBeInTheDocument();
-    expect(within(menu).getByRole('link', { name: 'Skills' })).toHaveAttribute('aria-current', 'page');
-    expect(within(menu).getByRole('link', { name: 'Agents' })).not.toHaveAttribute('aria-current');
+    await userEvent.click(within(tabs).getByRole('link', { name: 'Skills' }));
+    expect(await screen.findByRole('button', { name: /Import/ })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Agents and skills' })).getByRole('link', { name: 'Skills' }))
+      .toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('switches workspaces from the header, and every request then names the new one', async () => {
@@ -166,8 +169,9 @@ describe('App', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Account and settings/ }));
     expect(screen.getByText(/runs only on this computer/)).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Language'), 'es');
-    expect(await screen.findByRole('link', { name: 'Agentes' })).toHaveAttribute('aria-current', 'page');
+    await choose(screen.getByRole('combobox', { name: 'Language' }), 'Español');
+    const menu = screen.getByRole('navigation', { name: 'Principal' });
+    expect(await within(menu).findByRole('link', { name: 'Agentes' })).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows nothing that is not available yet: no Ask ConXist button', async () => {

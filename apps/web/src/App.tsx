@@ -117,7 +117,7 @@ function Workspaces(settings: SettingsProps) {
   );
 }
 
-/** Agents and the skills they follow, each with its own item in the menu. */
+/** Agents and the skills they follow: two tabs under the Agents menu item (ADR 0051). */
 function AgentsArea({ route }: { route: AgentsRoute }) {
   switch (route.view) {
     case 'agent': return <AgentPage key={route.id} agentId={route.id} />;

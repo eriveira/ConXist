@@ -13,7 +13,6 @@ import com.conxist.agents.application.RestoreSkillVersion;
 import com.conxist.agents.application.SaveSkillDraft;
 import com.conxist.agents.application.SkillSummary;
 import com.conxist.agents.application.SkillView;
-import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.SkillDefinition;
 import com.conxist.agents.domain.SkillMarkdown;
 import com.conxist.agents.domain.SkillVersion;
@@ -40,7 +39,6 @@ class SkillsController {
     /** Bounds what is read before the rules in SkillDefinition apply; those count characters, this UTF-16 units. */
     private static final int MAX_TEXT_INPUT = 50_000;
     private static final int MAX_LINE_INPUT = 3_000;
-    private static final int MAX_LIST_INPUT = 50;
 
     private final ListSkills listSkills;
     private final AddSkill addSkill;
@@ -149,11 +147,10 @@ class SkillsController {
     record DraftBody(
             @Size(max = MAX_LINE_INPUT) String name,
             @Size(max = MAX_LINE_INPUT) String description,
-            @Size(max = MAX_TEXT_INPUT) String instructions,
-            @Size(max = MAX_LIST_INPUT) List<AgentTool> needs) {
+            @Size(max = MAX_TEXT_INPUT) String instructions) {
 
         SkillDefinition toDefinition() {
-            return new SkillDefinition(name, description, instructions, needs);
+            return new SkillDefinition(name, description, instructions);
         }
     }
 }

@@ -3,13 +3,14 @@ import { api, ApiError } from '../../api/client';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import {
-  type ApiInputPlace, type ApiTool, type ApiToolDraft, type ApiTry, draftOf, INPUT_PLACES, INPUT_TYPES, type Integration,
+  type ApiTool, type ApiToolDraft, type ApiTry, draftOf, INPUT_PLACES, INPUT_TYPES, type Integration,
   inputProblem, MAX_TOOL_DESCRIPTION, MAX_TOOL_INPUTS, METHODS, type ToolProblem, toolProblem, toolReads, tryValue,
   withPathInputs,
 } from '../../domain/integrations';
 import { useLanguage, useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { McpLogo } from '../mcps/McpParts';
+import { Select } from '../../components/Select';
 
 const EMPTY: ApiToolDraft = { name: '', section: '', method: 'GET', path: '/', description: '', inputs: [], reads: true, allowed: false };
 
@@ -176,10 +177,8 @@ export function ToolEditorDialog({ integration, tool, onClose, onSaved }: {
         <div className="api-route-fields">
           <div className="field api-method-field">
             <label htmlFor={ids.method}>{t('api.tool.method')}</label>
-            <select id={ids.method} value={draft.method} disabled={working}
-              onChange={(event) => set({ method: event.target.value as ApiToolDraft['method'] })}>
-              {METHODS.map((method) => <option key={method} value={method}>{method}</option>)}
-            </select>
+            <Select id={ids.method} value={draft.method} disabled={working} onChange={(method) => set({ method })}
+              options={METHODS.map((method) => ({ value: method, label: method }))} />
           </div>
           <div className="field grow">
             <label htmlFor={ids.path}>{t('api.tool.path')}</label>
@@ -240,19 +239,20 @@ export function ToolEditorDialog({ integration, tool, onClose, onSaved }: {
                           onChange={(event) => setInput(index, { name: event.target.value })} />
                       </td>
                       <td data-label={t('api.input.in')}>
-                        <select value={input.in} disabled={working || path} aria-label={t('api.input.inOf', { name: rowLabel })}
-                          onChange={(event) => setInput(index, { in: event.target.value as ApiInputPlace })}>
-                          {INPUT_PLACES.filter((place) => place !== 'PATH' || path).map((place) => (
-                            <option key={place} value={place}>{t(`api.in.${place}`)}</option>
-                          ))}
-                        </select>
+                        <Select className="sm wide" value={input.in} disabled={working || path}
+                          aria-label={t('api.input.inOf', { name: rowLabel })}
+                          onChange={(place) => setInput(index, { in: place })}
+                          options={INPUT_PLACES.filter((place) => place !== 'PATH' || path)
+                            .map((place) => ({ value: place, label: t(`api.in.${place}`) }))} />
                       </td>
                       <td data-label={t('api.input.type')}>
-                        <select value={input.type} disabled={working} aria-label={t('api.input.typeOf', { name: rowLabel })}
-                          onChange={(event) => setInput(index, { type: event.target.value, schema: {} })}>
-                          {!INPUT_TYPES.includes(input.type as never) && <option value={input.type}>{t('api.type.other', { type: input.type })}</option>}
-                          {INPUT_TYPES.map((type) => <option key={type} value={type}>{t(`api.type.${type}`)}</option>)}
-                        </select>
+                        <Select className="sm wide" value={input.type} disabled={working}
+                          aria-label={t('api.input.typeOf', { name: rowLabel })}
+                          onChange={(type) => setInput(index, { type, schema: {} })}
+                          options={[
+                            ...(INPUT_TYPES.includes(input.type as never) ? [] : [{ value: input.type, label: t('api.type.other', { type: input.type }) }]),
+                            ...INPUT_TYPES.map((type): { value: string; label: string } => ({ value: type, label: t(`api.type.${type}`) })),
+                          ]} />
                       </td>
                       <td className="allow" data-label={t('api.input.required')}>
                         <input type="checkbox" checked={input.required || path} disabled={working || path}

@@ -61,7 +61,7 @@ class SkillsIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.source").value("IMPORTED"))
                 .andExpect(jsonPath("$.draft.name").value("Release notes"))
-                .andExpect(jsonPath("$.draft.needs[0]").value("GET_TRANSCRIPT"))
+                .andExpect(jsonPath("$.draft.needs").doesNotExist())
                 .andExpect(jsonPath("$.problems").isEmpty())
                 .andReturn().getResponse().getContentAsString();
         String skillId = JsonPath.read(imported, "$.id");
@@ -74,7 +74,7 @@ class SkillsIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"revision":2,"draft":{"name":"Release notes","description":"When writing notes.",
-                                "instructions":"Group by New and Fixed.","needs":[]}}"""))
+                                "instructions":"Group by New and Fixed."}}"""))
                 .andExpect(jsonPath("$.revision").value(3))
                 .andExpect(jsonPath("$.draftPublished").value(false));
 
@@ -89,14 +89,9 @@ class SkillsIntegrationTest {
                 .andExpect(jsonPath("$.skills[0].name").value("Release notes"))
                 .andExpect(jsonPath("$.skills[0].version").value(1))
                 .andExpect(jsonPath("$.skills[0].newestVersion").value(1))
-                .andExpect(jsonPath("$.problems[0]").value("skill-needs-tool"));
-        mvc.perform(put("/api/agents/{id}/draft", agentId).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(agentDraft(2, "[{\"skillId\":\"" + skillId + "\",\"version\":1}]",
-                                "[\"GET_TRANSCRIPT\"]")))
                 .andExpect(jsonPath("$.problems").isEmpty());
         mvc.perform(post("/api/agents/{id}/publish", agentId).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":3}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2}"))
                 .andExpect(jsonPath("$.publishedVersion").value(1));
         mvc.perform(get("/api/agents/{id}/versions/1", agentId).header(HEADER, workspace))
                 .andExpect(jsonPath("$.definition.skills[0].version").value(1));

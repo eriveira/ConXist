@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../../components/Icon';
 import type { RunChoiceGroup } from '../../domain/testRuns';
 import { useLanguage, useT } from '../../i18n/i18n';
+import { Select } from '../../components/Select';
 
 /** The meetings a run can pick from, while they load and once they have. */
 export type Meetings = { status: 'loading' } | { status: 'error' } | { status: 'ready'; groups: RunChoiceGroup[] };
@@ -34,15 +35,10 @@ export function MeetingPicker({ id, meetings, picked, onPick, disabled, onRetry 
   return (
     <div className="field test-pick">
       <label htmlFor={id}>{t('run.meeting')}</label>
-      <select id={id} value={picked} onChange={(event) => onPick(event.target.value)} disabled={disabled}>
-        {meetings.groups.map((group) => (
-          <optgroup key={group.sourceId} label={group.sourceName}>
-            {group.choices.map((choice) => (
-              <option key={key(choice)} value={key(choice)}>{choice.title} · {date.format(new Date(choice.when))}</option>
-            ))}
-          </optgroup>
-        ))}
-      </select>
+      <Select id={id} value={picked} onChange={onPick} disabled={disabled}
+        options={meetings.groups.flatMap((group) => group.choices.map((choice) => ({
+          value: key(choice), label: `${choice.title} · ${date.format(new Date(choice.when))}`, group: group.sourceName,
+        })))} />
     </div>
   );
 }

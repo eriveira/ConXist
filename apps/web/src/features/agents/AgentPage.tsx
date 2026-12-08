@@ -279,11 +279,10 @@ function currentProblems(saved: string[], draft: AgentDefinition, pinned: Pinned
   const modelProblem = draft.model && !modelAvailable(choices.providers, draft.model) ? ['model-unavailable'] : [];
   const mcps = choices.mcps;
   const storage = storageProblem(saved, draft, choices.storage);
-  const needed = skillRows(draft.skills, pinned, choices.skills).flatMap((row) => row.skill?.needs ?? []);
-  const conxist = [...draft.tools, ...needed].some((tool) => choices.offForAgents.includes(tool)) ? [CONXIST_PROBLEM] : [];
+  const conxist = draft.tools.some((tool) => choices.offForAgents.includes(tool)) ? [CONXIST_PROBLEM] : [];
   const worked = (code: string) => SKILL_PROBLEMS.includes(code) || MODEL_PROBLEMS.includes(code) || code === STORAGE_PROBLEM
     || code === CONXIST_PROBLEM || (mcps !== null && code === MCP_PROBLEM);
   const mcpProblem = mcps !== null && draft.mcpTools.some((pick) => !pickAllowed(mcps, pick)) ? [MCP_PROBLEM] : [];
   return [...saved.filter((code) => !worked(code)), ...modelProblem, ...mcpProblem, ...storage, ...conxist,
-    ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills), draft.tools)];
+    ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills))];
 }

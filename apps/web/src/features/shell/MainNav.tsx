@@ -2,13 +2,16 @@ import { useEffect, useRef } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
-import { hrefOf, PAGES, type Page, type RoutePage } from './useRoute';
+import { hrefOf, menuItemOf, PAGES, type Page, type RoutePage } from './useRoute';
 
 const ICONS: Record<Page, IconName> = {
-  home: 'home', flows: 'flow', sources: 'sources', agents: 'agents', skills: 'skill',
+  home: 'home', flows: 'flow', sources: 'sources', agents: 'agents',
 };
 
-/** Home, Flows, Sources, Agents, Skills. The current page is underlined; a source's page and view are under Sources. */
+/**
+ * Home, Flows, Sources, Agents. The current page is underlined; a source's page and view are under Sources, skills under
+ * Agents.
+ */
 export function MainNav({ page }: { page: RoutePage }) {
   const t = useT();
   const navRef = useRef<HTMLElement>(null);
@@ -19,7 +22,7 @@ export function MainNav({ page }: { page: RoutePage }) {
   return (
     <nav ref={navRef} className="main-nav" aria-label={t('nav.label')}>
       {PAGES.map((id) => (
-        <a key={id} href={hrefOf(id)} aria-current={id === page ? 'page' : undefined}>
+        <a key={id} href={hrefOf(id)} aria-current={id === menuItemOf(page) ? 'page' : undefined}>
           <Icon name={ICONS[id]} size={18} />
           <span>{t(`nav.${id}` as MessageKey)}</span>
         </a>

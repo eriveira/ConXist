@@ -8,6 +8,7 @@ import { useLanguage, useT } from '../../i18n/i18n';
 import { problemText } from '../../i18n/problems';
 import { dateTime } from '../../domain/time';
 import { DocumentPanel } from './DocumentPanel';
+import { Select } from '../../components/Select';
 
 /** Documents is null when they did not load: the history still shows its counts, without meeting names. */
 type Load = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; runs: SyncRun[]; documents: CapturedDocument[] | null };
@@ -75,13 +76,11 @@ export function HistoryTab({ source, onChanged }: HistoryTabProps) {
     <>
       <div className="toolbar">
         <p className="muted small">{t('history.lead')}</p>
-        <label className="show" htmlFor={showId}>
-          {t('history.show')}
-          <select id={showId} value={all ? 'all' : 'changes'} onChange={(event) => setAll(event.target.value === 'all')}>
-            <option value="changes">{t('history.show.changes')}</option>
-            <option value="all">{t('history.show.all')}</option>
-          </select>
-        </label>
+        <div className="show">
+          <label htmlFor={showId}>{t('history.show')}</label>
+          <Select id={showId} className="sm" value={all ? 'all' : 'changes'} onChange={(next) => setAll(next === 'all')}
+            options={[{ value: 'changes', label: t('history.show.changes') }, { value: 'all', label: t('history.show.all') }]} />
+        </div>
       </div>
       {notice && <p ref={noticeRef} tabIndex={-1} className="alert ok done-note"><Icon name="check" size={18} /><span>{notice}</span></p>}
       {load.state === 'loading' && (

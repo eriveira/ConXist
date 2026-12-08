@@ -4,13 +4,11 @@ import type { AgentStatus, AgentSummary, VersionInfo } from './agents';
 export const SKILL_SOURCES = ['YOURS', 'IMPORTED'] as const;
 export type SkillSource = (typeof SKILL_SOURCES)[number];
 
-/** A way of working written once: when to use it, the steps, and the tools it expects the agent to have. */
+/** A way of working written once: when to use it and the steps. It holds no tools: only an agent does (ADR 0051). */
 export interface SkillDefinition {
   name: string;
   description: string;
   instructions: string;
-  /** Ids of agent tools, such as GET_TRANSCRIPT. */
-  needs: string[];
 }
 
 export interface SkillVersionInfo extends VersionInfo {
@@ -41,8 +39,6 @@ export interface SkillSummary {
   status: AgentStatus;
   publishedVersion: number;
   draftPublished: boolean;
-  /** What the newest version needs: what an agent gets when it adds the skill. */
-  needs: string[];
   updatedAt: string;
 }
 
@@ -65,7 +61,6 @@ export interface PinnedSkill extends SkillPin {
   name: string;
   description: string;
   source: SkillSource;
-  needs: string[];
   /** Above `version` when an update is available. */
   newestVersion: number;
 }
@@ -88,17 +83,6 @@ export function localSkillProblems(draft: SkillDefinition): string[] {
   if (!draft.description.trim()) problems.push('description-required');
   if (!draft.instructions.trim()) problems.push('instructions-required');
   return problems;
-}
-
-/**
- * The tools a text names by their full name (conxist.get_transcript) or the part after the dot. This only previews
- * what the server works out with the same rule (AgentTool.mentionedIn); the server's answer is the one kept.
- */
-export function mentionedTools(text: string, tools: readonly { id: string; toolName: string }[]): string[] {
-  return tools.filter((tool) => {
-    const short = escapeRegExp(tool.toolName.slice(tool.toolName.indexOf('.') + 1));
-    return new RegExp(`(?<![A-Za-z0-9_.])(conxist\\.)?${short}(?![A-Za-z0-9_])`).test(text);
-  }).map((tool) => tool.id);
 }
 
 /**
@@ -149,25 +133,17 @@ export function skillRows(pins: readonly SkillPin[], saved: readonly PinnedSkill
       pin,
       skill: summary ? {
         skillId: summary.id, version: pin.version, name: summary.name, description: summary.description,
-        source: summary.source, needs: summary.needs, newestVersion: summary.publishedVersion,
+        source: summary.source, newestVersion: summary.publishedVersion,
       } : null,
     };
   });
 }
 
 export const SKILL_MISSING = 'skill-missing';
-export const SKILL_NEEDS_TOOL = 'skill-needs-tool';
 /** The agent problems that come from its skills, which the agent page works out again from what is on screen. */
-export const SKILL_PROBLEMS: readonly string[] = [SKILL_MISSING, SKILL_NEEDS_TOOL];
+export const SKILL_PROBLEMS: readonly string[] = [SKILL_MISSING];
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/** What the skills an agent follows still need before it can be published. */
-export function skillRowProblems(rows: readonly SkillRow[], tools: readonly string[]): string[] {
-  const problems: string[] = [];
-  if (rows.some((row) => row.skill === null)) problems.push(SKILL_MISSING);
-  if (rows.some((row) => row.skill?.needs.some((need) => !tools.includes(need)))) problems.push(SKILL_NEEDS_TOOL);
-  return problems;
+/** What the skills an agent follows still need before it can be published: only skills that are gone. */
+export function skillRowProblems(rows: readonly SkillRow[]): string[] {
+  return rows.some((row) => row.skill === null) ? [SKILL_MISSING] : [];
 }

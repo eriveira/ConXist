@@ -1,10 +1,11 @@
 import { useEffect, useId } from 'react';
 import { Icon } from '../../components/Icon';
 import { usePopover } from '../../components/usePopover';
-import { type FlowRuns, type Repeats, type RunOn, REPEATS, RUN_ONS, runsOf } from '../../domain/flows';
+import { type FlowRuns, type RunOn, REPEATS, RUN_ONS, runsOf } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { runsText } from './flowText';
+import { Select } from '../../components/Select';
 
 interface RunsControlProps {
   runs: FlowRuns;
@@ -49,10 +50,9 @@ export function RunsControl({ runs, disabled, onChange }: RunsControlProps) {
             <div className="field-row">
               <div className="field">
                 <label htmlFor={ids.repeats}>{t('flows.panel.repeats')}</label>
-                <select id={ids.repeats} value={runs.schedule.repeats}
-                  onChange={(event) => set({ schedule: { ...runs.schedule!, repeats: event.target.value as Repeats } })}>
-                  {REPEATS.map((each) => <option key={each} value={each}>{t(`flows.repeats.${each}` as MessageKey)}</option>)}
-                </select>
+                <Select id={ids.repeats} value={runs.schedule.repeats}
+                  onChange={(repeats) => set({ schedule: { ...runs.schedule!, repeats } })}
+                  options={REPEATS.map((each) => ({ value: each, label: t(`flows.repeats.${each}` as MessageKey) }))} />
               </div>
               <div className="field">
                 <label htmlFor={ids.at}>{runs.schedule.repeats === 'HOURLY' ? t('flows.panel.from') : t('flows.panel.at')}</label>

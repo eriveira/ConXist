@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import { routeOf } from '../../navigation';
-import { PROVIDERS, stubApi } from '../../testing';
+import { PROVIDERS, stubApi, choose } from '../../testing';
 import { SourcePage } from './SourcePage';
 
 const PLAUD = { id: 'p1', category: 'CAPTURE', provider: 'PLAUD', name: 'Team meetings', accountLabel: 'alex@acme.test', addedAt: '2026-11-18T10:00:00Z' };
@@ -94,14 +94,14 @@ describe('SourcePage', () => {
 
     expect(await screen.findByText('1 recording is still being transcribed by Plaud. It appears here when it is ready.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Customer call: Contoso/ })).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText('Recorded'), 'LAST_7_DAYS');
+    await choose(screen.getByLabelText('Recorded'), 'Last 7 days');
     expect(screen.queryByRole('button', { name: /Customer call: Contoso/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sprint planning/ })).toBeInTheDocument();
 
     await userEvent.type(screen.getByLabelText('Search by title'), 'contoso');
     expect(screen.getByRole('heading', { name: 'No meetings match "contoso"' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
-    expect(screen.getByLabelText('Recorded')).toHaveValue('ANY');
+    expect(screen.getByLabelText('Recorded')).toHaveTextContent('Any date');
     expect(screen.getByRole('button', { name: /Customer call: Contoso/ })).toBeInTheDocument();
     expect(await accessibilityViolations(document.body)).toEqual([]);
   });
@@ -229,7 +229,7 @@ describe('SourcePage', () => {
     const panel = await screen.findByRole('dialog', { name: 'Sprint planning' });
     await userEvent.click(within(panel).getByRole('button', { name: 'Close' }));
 
-    await userEvent.selectOptions(screen.getByLabelText('Show'), 'all');
+    await choose(screen.getByLabelText('Show'), 'All checks');
     expect(await screen.findByText('Up to date')).toBeInTheDocument();
     expect(screen.getByText('First sync')).toBeInTheDocument();
     expect(await accessibilityViolations(document.body)).toEqual([]);

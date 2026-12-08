@@ -1,8 +1,6 @@
 package com.conxist.agents.application;
 
-import java.util.List;
 import java.util.UUID;
-import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.SkillSource;
 
 /**
@@ -16,6 +14,5 @@ public record PinnedSkill(
         String name,
         String description,
         SkillSource source,
-        List<AgentTool> needs,
         int newestVersion) {
 }

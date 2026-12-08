@@ -44,7 +44,7 @@ describe('AgentTestPanel', () => {
 
     await userEvent.click(await screen.findByRole('radio', { name: 'A meeting' }));
     const meeting = await screen.findByRole('combobox', { name: 'Meeting' });
-    expect(within(meeting).getByRole('option', { name: /Weekly sync/ })).toBeInTheDocument();
+    expect(meeting).toHaveTextContent(/Weekly sync/);
     expect(screen.getByText(/What it runs on is sent to OpenAI \(GPT\) to run the model/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Run' }));
 

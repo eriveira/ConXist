@@ -179,14 +179,14 @@ class AgentsTest {
     void an_agent_follows_a_skill_at_the_version_it_is_pinned_to() {
         SkillView skill = addSkill.create("Acme style");
         SkillView drafted = saveSkill.save(skill.id(), skill.revision(), new SkillDefinition("Acme style",
-                "When writing for customers.", "Say customer, never user.", List.of()));
+                "When writing for customers.", "Say customer, never user."));
         SkillView v1 = publishSkill.publish(drafted.id(), drafted.revision(), "First version");
         AgentView created = ready("Summarizer");
 
         AgentView following = save.save(created.id(), created.revision(),
                 withSkills(created.draft(), List.of(new SkillPin(skill.id(), 1))));
         SkillView edited = saveSkill.save(v1.id(), v1.revision(), new SkillDefinition("Acme style",
-                "When writing for customers.", "Say customer. Short sentences.", List.of()));
+                "When writing for customers.", "Say customer. Short sentences."));
         publishSkill.publish(edited.id(), edited.revision(), "");
 
         assertThat(read.get(following.id()).skills()).singleElement().satisfies(pinned -> {
@@ -200,22 +200,22 @@ class AgentsTest {
     }
 
     @Test
-    void a_skill_that_needs_a_tool_the_agent_lacks_blocks_publishing() {
+    void a_skill_asks_for_no_tools_so_an_agent_without_any_publishes_with_it() {
         AgentView created = create.create("Writer");
         AgentView ready = save.save(created.id(), created.revision(), withSkills(
                 new AgentDefinition("Writer", "", "Write.", List.of(), List.of(), SONNET, List.of()),
                 List.of(new SkillPin(summarySkill().id(), 1))));
 
-        assertThat(ready.problems()).containsExactly("skill-needs-tool");
+        assertThat(ready.problems()).isEmpty();
         assertThat(ready.skills()).singleElement().extracting(PinnedSkill::name).isEqualTo("Meeting summary");
-        assertCode(() -> publish.publish(ready.id(), ready.revision()), "agent.skill-needs-tool");
+        assertThat(publish.publish(ready.id(), ready.revision()).publishedVersion()).isEqualTo(1);
     }
 
     @Test
     void a_pin_to_a_skill_this_workspace_cannot_use_is_missing() {
         SkillView other = addSkill.create("Elsewhere");
         SkillView drafted = saveSkill.save(other.id(), other.revision(),
-                new SkillDefinition("Elsewhere", "When in another workspace.", "Do it.", List.of()));
+                new SkillDefinition("Elsewhere", "When in another workspace.", "Do it."));
         publishSkill.publish(drafted.id(), drafted.revision(), "");
         workspace = new FixedWorkspace(UUID.randomUUID());
         AgentView created = ready("Summarizer");
@@ -292,7 +292,7 @@ class AgentsTest {
     void a_skill_an_agent_follows_in_its_draft_or_live_version_is_not_deleted() {
         SkillView skill = addSkill.create("Acme style");
         SkillView drafted = saveSkill.save(skill.id(), skill.revision(), new SkillDefinition("Acme style",
-                "When writing for customers.", "Say customer, never user.", List.of()));
+                "When writing for customers.", "Say customer, never user."));
         SkillView v1 = publishSkill.publish(drafted.id(), drafted.revision(), "");
         AgentView created = ready("Summarizer");
         AgentView following = save.save(created.id(), created.revision(),
@@ -406,19 +406,17 @@ class AgentsTest {
     }
 
     @Test
-    void a_skill_that_needs_a_tool_switched_off_for_agents_says_so_and_the_tool_can_be_switched_on_again() {
+    void a_tool_switched_off_for_agents_says_so_and_the_tool_can_be_switched_on_again() {
         SwitchConxistTools tools = new SwitchConxistTools(book, switches, new ListToolUses(book));
-        SkillView skill = summarySkill();
         tools.set(AgentTool.GET_TRANSCRIPT, new ToolSwitch(false, true));
         AgentView created = create.create("Writer");
-        AgentView ready = save.save(created.id(), created.revision(), withSkills(
-                new AgentDefinition("Writer", "", "Write.", List.of(), List.of(), SONNET, List.of()),
-                List.of(new SkillPin(skill.id(), 1))));
+        AgentView ready = save.save(created.id(), created.revision(), new AgentDefinition("Writer", "", "Write.",
+                List.of(new SkillPin(summarySkill().id(), 1)), List.of(AgentTool.GET_TRANSCRIPT), SONNET, List.of()));
 
-        assertThat(ready.problems()).containsExactlyInAnyOrder("conxist-tool-unavailable", "skill-needs-tool");
+        assertThat(ready.problems()).containsExactly("conxist-tool-unavailable");
 
         tools.set(AgentTool.GET_TRANSCRIPT, new ToolSwitch(true, true));
-        assertThat(read.get(ready.id()).problems()).containsExactly("skill-needs-tool");
+        assertThat(read.get(ready.id()).problems()).isEmpty();
         // Already off, the Tuga switch alone changes without the in-use check.
         tools.set(AgentTool.LIST_SOURCES, new ToolSwitch(false, true));
         tools.set(AgentTool.LIST_SOURCES, new ToolSwitch(false, false));
@@ -441,11 +439,11 @@ class AgentsTest {
                 "Summarize the meeting.", d.skills(), List.of(AgentTool.GET_TRANSCRIPT), SONNET, List.of()));
     }
 
-    /** A published skill that needs the transcript tool. */
+    /** A published skill. */
     private SkillView summarySkill() {
         SkillView added = addSkill.create("Meeting summary");
         SkillView drafted = saveSkill.save(added.id(), added.revision(), new SkillDefinition("Meeting summary",
-                "When summarizing a meeting.", "Keep it short.", List.of(AgentTool.GET_TRANSCRIPT)));
+                "When summarizing a meeting.", "Keep it short."));
         return publishSkill.publish(drafted.id(), drafted.revision(), "");
     }
 

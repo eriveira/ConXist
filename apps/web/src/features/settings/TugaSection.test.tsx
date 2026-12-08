@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
 import type { DraftingChange, DraftingSettings } from '../../domain/drafting';
 import type { TugaChange, TugaSettings } from '../../domain/tuga';
-import { LLM_PROVIDERS, stubApi } from '../../testing';
+import { LLM_PROVIDERS, stubApi, choose } from '../../testing';
 import { SettingsPage } from './SettingsPage';
 
 const WORKSPACE = { id: 'w1', name: 'Acme Product', description: '', sourceCount: 0, createdAt: '2026-11-18T12:00:00Z' };
@@ -94,7 +94,7 @@ describe('Settings › Tuga', () => {
     expect(screen.getByRole('link', { name: 'Tuga' })).toHaveAttribute('aria-current', 'page');
     const model = within(card(/^Model/));
     expect(model.getByText(/Tuga uses where new agents start/)).toBeVisible();
-    await userEvent.selectOptions(model.getByLabelText('Model'), 'claude-opus-5-5');
+    await choose(model.getByLabelText('Model'), 'Claude Opus 5.5');
     await userEvent.click(model.getByRole('button', { name: 'Save' }));
     expect(await model.findByText('Saved')).toBeVisible();
     expect(puts()).toEqual([{ revision: 0, provider: 'anthropic', model: 'claude-opus-5-5', effort: 'MEDIUM', prompt: null }]);
@@ -136,7 +136,7 @@ describe('Settings › Tuga', () => {
     expect(drafting.getByRole('button', { name: 'Save' })).toBeDisabled();
 
     await userEvent.click(drafting.getByRole('radio', { name: 'A model of its own' }));
-    await userEvent.selectOptions(drafting.getByLabelText('Model'), 'claude-opus-5-5');
+    await choose(drafting.getByLabelText('Model'), 'Claude Opus 5.5');
     await userEvent.click(drafting.getByRole('checkbox', { name: 'Skills' }));
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(drafting.getByRole('button', { name: 'Save' }));

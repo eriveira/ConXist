@@ -10,8 +10,8 @@ import java.util.regex.Pattern;
 /**
  * Reads a SKILL.md, the format Claude Code, Codex and other tools use: a front matter block with {@code name} and
  * {@code description}, then the instructions in Markdown. The text is the team's own and becomes a draft the person
- * checks before anything uses it. Other front matter keys (for example allowed tools) are ignored: a skill never
- * grants tools; the tools it names in its instructions are listed as what it needs.
+ * checks before anything uses it. Other front matter keys (for example allowed tools) are ignored: a skill holds
+ * no tools (ADR 0051).
  */
 public final class SkillMarkdown {
 
@@ -53,8 +53,7 @@ public final class SkillMarkdown {
         if (name.isBlank()) {
             throw new InvalidSkill("import-unreadable", "The file has no name. Add a name: line or a # heading.");
         }
-        return new SkillDefinition(readable(name), front.getOrDefault("description", ""), instructions,
-                AgentTool.mentionedIn(instructions));
+        return new SkillDefinition(readable(name), front.getOrDefault("description", ""), instructions);
     }
 
     private static void keyValue(String line, Map<String, String> front) {

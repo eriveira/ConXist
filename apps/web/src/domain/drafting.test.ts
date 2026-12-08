@@ -42,9 +42,9 @@ describe('draftedAgent', () => {
 });
 
 describe('draftedSkill', () => {
-  it('takes the description and instructions, and keeps the name and needs', () => {
-    expect(draftedSkill({ name: 'Find duplicates', description: '', instructions: '', needs: ['X'] },
+  it('takes the description and instructions, and keeps the name', () => {
+    expect(draftedSkill({ name: 'Find duplicates', description: '', instructions: '' },
       { description: 'Use before filing.', instructions: '1. Search.' }))
-      .toEqual({ name: 'Find duplicates', description: 'Use before filing.', instructions: '1. Search.', needs: ['X'] });
+      .toEqual({ name: 'Find duplicates', description: 'Use before filing.', instructions: '1. Search.' });
   });
 });

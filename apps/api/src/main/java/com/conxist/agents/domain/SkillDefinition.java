@@ -1,18 +1,16 @@
 package com.conxist.agents.domain;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
  * A skill: a way of working written once (steps, rules, examples) that any agent can follow. It only adds
- * instructions; it never gives an agent access or tools. {@code needs} names the tools it expects the agent to have.
+ * instructions: it holds no tools. Tools are turned on only on an agent (ADR 0051).
  * The limits follow the SKILL.md format, so a skill written for another tool can be imported as it is.
  */
-public record SkillDefinition(String name, String description, String instructions, List<AgentTool> needs) {
+public record SkillDefinition(String name, String description, String instructions) {
 
     public static final int MAX_NAME_LENGTH = 64;
     public static final int MAX_DESCRIPTION_LENGTH = 1_024;
@@ -43,7 +41,6 @@ public record SkillDefinition(String name, String description, String instructio
         instructions = limited(Optional.ofNullable(instructions).map(String::stripTrailing).orElse(""),
                 MAX_INSTRUCTIONS_LENGTH, "instructions-too-long",
                 "Keep the instructions to " + MAX_INSTRUCTIONS_LENGTH + " characters.");
-        needs = distinct(needs);
     }
 
     /** What still stops this draft from being published. */
@@ -72,15 +69,5 @@ public record SkillDefinition(String name, String description, String instructio
 
     private static String stripped(String value) {
         return Optional.ofNullable(value).map(String::strip).orElse("");
-    }
-
-    private static List<AgentTool> distinct(List<AgentTool> values) {
-        if (values == null) {
-            return List.of();
-        }
-        if (values.stream().anyMatch(Objects::isNull)) {
-            throw new InvalidSkill("invalid", "Some fields are missing or not valid.");
-        }
-        return List.copyOf(new LinkedHashSet<>(values));
     }
 }

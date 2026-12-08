@@ -11,7 +11,7 @@ export function usePopover<Root extends HTMLElement = HTMLDivElement>() {
 
   useEffect(() => {
     if (!open) return;
-    root.current?.querySelector<HTMLElement>('[data-popover] button:not([disabled]), [data-popover] select')?.focus();
+    root.current?.querySelector<HTMLElement>('[data-popover] button:not([disabled])')?.focus();
     const closeOnOutsideClick = (event: MouseEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };

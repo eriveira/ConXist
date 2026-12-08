@@ -10,6 +10,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { FieldError } from '../agents/FormParts';
 import type { Selection } from './FlowBoard';
 import { boxName, boxText, type FlowContext, waitText } from './flowText';
+import { Select } from '../../components/Select';
 
 /**
  * Where Save to a folder saves (ADR 0046): the workspace's own storage, its R2 bucket and folder (`place`) or, with
@@ -164,13 +165,11 @@ function AgentFields({ graph, box, context, onChange, onOpenAgent }: BoxCardProp
     <>
       <div className="field">
         <label htmlFor={versionId}>{t('flows.panel.version')}</label>
-        <select id={versionId} value={step.version} onChange={(event) => setVersion(Number(event.target.value))}>
-          {versions.map((number) => (
-            <option key={number} value={number} disabled={number > agent.publishedVersion}>
-              {number === agent.publishedVersion ? t('flows.panel.versionLatest', { version: number }) : `v${number}`}
-            </option>
-          ))}
-        </select>
+        <Select id={versionId} value={step.version} onChange={setVersion}
+          options={versions.map((number) => ({
+            value: number, disabled: number > agent.publishedVersion,
+            label: number === agent.publishedVersion ? t('flows.panel.versionLatest', { version: number }) : `v${number}`,
+          }))} />
         <span className="hint">{t('flows.panel.versionHint')}</span>
       </div>
       {agent.publishedVersion > step.version && (
@@ -259,12 +258,10 @@ function GateFields({ graph, box, onChange }: BoxCardProps & { box: Box }) {
       </div>
       <div className="field">
         <label htmlFor={ids.wait}>{t('flows.gate.wait')}</label>
-        <select id={ids.wait} value={gate.waitHours} aria-describedby={ids.waitHint}
-          onChange={(event) => change({ waitHours: Number(event.target.value) })}>
-          {(GATE_WAITS as readonly number[]).includes(gate.waitHours) ? null
-            : <option value={gate.waitHours}>{waitText(gate.waitHours, t)}</option>}
-          {GATE_WAITS.map((hours) => <option key={hours} value={hours}>{waitText(hours, t)}</option>)}
-        </select>
+        <Select id={ids.wait} value={gate.waitHours} aria-describedby={ids.waitHint}
+          onChange={(waitHours) => change({ waitHours })}
+          options={[...((GATE_WAITS as readonly number[]).includes(gate.waitHours) ? [] : [gate.waitHours]), ...GATE_WAITS]
+            .map((hours) => ({ value: hours, label: waitText(hours, t) }))} />
         <span id={ids.waitHint} className="hint">{t('flows.gate.waitHint')}</span>
       </div>
     </>

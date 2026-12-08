@@ -4,11 +4,12 @@ import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
 import type { AgentSummary } from '../../domain/agents';
 import { SKILL_FILTERS, type SkillFilter, type SkillSummary, sortSkills, usersOf } from '../../domain/skills';
-import { toolLabel, useT } from '../../i18n/i18n';
+import { useT } from '../../i18n/i18n';
 import { NEW_SKILL_HREF, SKILLS_HREF, skillHref, useArrivalNotice } from '../../navigation';
 import { AgentStatePill } from '../agents/AgentStatePill';
 import { ImportSkillDialog } from './ImportSkillDialog';
 import { NewSkillDialog } from './NewSkillDialog';
+import { AgentsHead } from '../agents/AgentsHead';
 
 type ListState =
   | { status: 'loading' }
@@ -42,16 +43,12 @@ export function SkillsPage({ creating }: { creating: boolean }) {
 
   return (
     <section className="page agents-page" aria-labelledby="skills-title">
-      <div className="page-h">
-        <h1 id="skills-title">{t('skills.title')}</h1>
-        <div className="page-h-actions">
-          <button type="button" className="btn" onClick={() => setImporting(true)}>
-            <Icon name="upload" /> {t('skills.import')}
-          </button>
-          <a className="btn primary" href={NEW_SKILL_HREF}><Icon name="plus" /> {t('skills.new')}</a>
-        </div>
-        <p>{t('skills.lead')}</p>
-      </div>
+      <AgentsHead current="skills" titleId="skills-title" lead={t('skills.lead')}>
+        <button type="button" className="btn" onClick={() => setImporting(true)}>
+          <Icon name="upload" /> {t('skills.import')}
+        </button>
+        <a className="btn primary" href={NEW_SKILL_HREF}><Icon name="plus" /> {t('skills.new')}</a>
+      </AgentsHead>
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
       {state.status === 'loading' && <div className="page-state" role="status"><Icon name="sync" /> {t('skills.loading')}</div>}
       {state.status === 'error' && (
@@ -131,10 +128,6 @@ function SkillList({ skills, agents, filter, onFilter, showArchived, onShowArchi
                   </span>
                   {skill.description && <span className="agent-card-purpose">{skill.description}</span>}
                   <span className="agent-card-meta">
-                    {skill.needs.length > 0
-                      ? t('skills.needs', { tools: skill.needs.map((need) => toolLabel(t, need)).join(', ') })
-                      : t('skills.needsNothing')}
-                    {' · '}
                     {users > 0 ? t('skills.usedBy', { count: users }) : t('skills.notUsed')}
                   </span>
                 </span>

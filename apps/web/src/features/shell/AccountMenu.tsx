@@ -1,4 +1,6 @@
+import { useId } from 'react';
 import { Icon } from '../../components/Icon';
+import { Select } from '../../components/Select';
 import { usePopover } from '../../components/usePopover';
 import { useT } from '../../i18n/i18n';
 import type { Language } from '../../i18n/messages';
@@ -17,6 +19,8 @@ interface AccountMenuProps {
 export function AccountMenu({ theme, onTheme, language, onLanguage }: AccountMenuProps) {
   const t = useT();
   const popover = usePopover();
+  const themeId = useId();
+  const languageId = useId();
 
   return (
     <div className="account-menu" ref={popover.root} onKeyDown={popover.onKeyDown} onBlur={popover.onBlur}>
@@ -36,19 +40,16 @@ export function AccountMenu({ theme, onTheme, language, onLanguage }: AccountMen
       {popover.open && (
         <div className="menu account-panel" role="group" aria-label={t('account.button')} data-popover>
           <p className="account-note"><Icon name="lock" size={16} /> {t('account.local')}</p>
-          <label className="setting">
-            <span>{t('app.theme')}</span>
-            <select value={theme} onChange={(event) => onTheme(event.target.value as Theme)}>
-              {THEMES.map((id) => <option key={id} value={id}>{t(`app.theme.${id}`)}</option>)}
-            </select>
-          </label>
-          <label className="setting">
-            <span>{t('app.language')}</span>
-            <select value={language} onChange={(event) => onLanguage(event.target.value as Language)}>
-              <option value="en">English</option>
-              <option value="es">Español</option>
-            </select>
-          </label>
+          <div className="setting">
+            <label htmlFor={themeId}>{t('app.theme')}</label>
+            <Select id={themeId} className="sm" value={theme} onChange={onTheme}
+              options={THEMES.map((id) => ({ value: id, label: t(`app.theme.${id}`) }))} />
+          </div>
+          <div className="setting">
+            <label htmlFor={languageId}>{t('app.language')}</label>
+            <Select id={languageId} className="sm" value={language} onChange={onLanguage}
+              options={[{ value: 'en' as Language, label: 'English' }, { value: 'es' as Language, label: 'Español' }]} />
+          </div>
         </div>
       )}
     </div>

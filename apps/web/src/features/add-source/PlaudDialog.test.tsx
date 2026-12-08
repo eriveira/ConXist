@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { accessibilityViolations } from '../../a11y';
-import { stubApi } from '../../testing';
+import { stubApi, choose } from '../../testing';
 import { PlaudDialog } from './PlaudDialog';
 
 describe('PlaudDialog', () => {
@@ -310,7 +310,7 @@ describe('PlaudDialog', () => {
     await userEvent.type(screen.getByLabelText('Search'), 'meeting 1');
     // Every word must match: Meeting 01, 10 to 19 and 21.
     expect(screen.getAllByRole('checkbox', { name: /^Meeting/ })).toHaveLength(12);
-    await userEvent.selectOptions(screen.getByLabelText('Sort'), 'NAME_ZA');
+    await choose(screen.getByLabelText('Sort'), 'Name Z–A');
     const list = screen.getByRole('list', { name: '1–12 of 12' });
     expect(within(list).getAllByRole('checkbox')[0]).toHaveAccessibleName(/Meeting 21/);
     expect(within(list).queryByRole('checkbox', { name: /^Select all 3: / })).not.toBeInTheDocument();
