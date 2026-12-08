@@ -409,3 +409,51 @@ export function saveFolderProblem(typed: string, closed: readonly string[]): 'in
   }
   return closed.some((folder) => path.startsWith(folder)) ? 'closed' : null;
 }
+
+/**
+ * Where a box comes in the order ConXist works out from the lines (ADR 0053): nobody picks "in a row" or "side by
+ * side". A source starts; any other box runs once every box with a line into it has finished, so its step is one more
+ * than the latest of those. Boxes on the same step run side by side. A box that something it needs never reaches
+ * (nothing comes in, or a box before it gets nothing) is left out: it won't run until that is fixed.
+ */
+export interface OrderStep {
+  step: number;
+  /** The boxes with a line into it, in the order of the lines. */
+  after: string[];
+  /** Other boxes on the same step, which run at the same time as this one. */
+  alongside: string[];
+}
+
+export function flowOrder(graph: FlowGraph): Map<string, OrderStep> {
+  const into = new Map<string, string[]>();
+  graph.lines.forEach((line) => into.set(line.to, [...(into.get(line.to) ?? []), line.from]));
+  const steps = new Map<string, number>();
+  const stepOf = (id: string, seen: Set<string>): number | null => {
+    if (steps.has(id)) return steps.get(id) as number;
+    const box = boxOf(graph, id);
+    if (!box || seen.has(id)) return null;
+    if (box.kind === 'SOURCE') {
+      steps.set(id, 1);
+      return 1;
+    }
+    const before = into.get(id) ?? [];
+    if (before.length === 0) return null;
+    let latest = 0;
+    for (const each of before) {
+      const step = stepOf(each, new Set([...seen, id]));
+      if (step === null) return null;
+      latest = Math.max(latest, step);
+    }
+    steps.set(id, latest + 1);
+    return latest + 1;
+  };
+  graph.boxes.forEach((box) => stepOf(box.id, new Set()));
+  const order = new Map<string, OrderStep>();
+  graph.boxes.forEach((box) => {
+    const step = steps.get(box.id);
+    if (step === undefined) return;
+    const alongside = graph.boxes.filter((other) => other.id !== box.id && steps.get(other.id) === step).map((other) => other.id);
+    order.set(box.id, { step, after: into.get(box.id) ?? [], alongside });
+  });
+  return order;
+}

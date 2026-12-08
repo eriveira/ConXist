@@ -4,7 +4,7 @@ import type { AgentStatus, AgentSummary, VersionInfo } from './agents';
 export const SKILL_SOURCES = ['YOURS', 'IMPORTED'] as const;
 export type SkillSource = (typeof SKILL_SOURCES)[number];
 
-/** A way of working written once: when to use it and the steps. It holds no tools: only an agent does (ADR 0051). */
+/** A way of working written once: when to use it and the steps. It holds no tools: only an agent does (ADR 0053). */
 export interface SkillDefinition {
   name: string;
   description: string;

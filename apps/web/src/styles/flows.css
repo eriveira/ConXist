@@ -227,3 +227,8 @@
 .fbox-confirm p { margin: 0 0 12px; }
 
 /* The "to fix" count opens the list under the head. */
+
+/* Show order (ADR 0053): under each box, its step and what it runs beside or waits for. */
+.fbox-order { position: absolute; left: 0; top: calc(100% + 6px); width: max-content; max-width: 240px; margin: 0; padding: 2px 8px; border-radius: var(--cx-radius-pill); background: var(--cx-accent-soft); font-size: 12px; font-weight: 600; color: var(--cx-accent-text); pointer-events: none; }
+.fbox-order.never { color: var(--cx-warn-fg); }
+.flow-order-note { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; color: var(--cx-fg-muted); }
