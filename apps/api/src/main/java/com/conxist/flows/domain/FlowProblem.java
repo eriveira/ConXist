@@ -14,4 +14,6 @@ public record FlowProblem(String code, String boxId) {
     public static final String AGENT_NOT_PICKED = "agent-not-picked";
     public static final String AGENT_UNAVAILABLE = "agent-unavailable";
     public static final String FOLDER_NOT_PICKED = "folder-not-picked";
+    /** A gate with nothing after it holds nothing back. */
+    public static final String NOTHING_AFTER = "nothing-after";
 }

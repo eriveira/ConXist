@@ -2,14 +2,15 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEv
 import { Icon } from '../../components/Icon';
 import { type StorageFolderEntry, folderPath } from '../../domain/storage';
 import {
-  type Box, type FlowGraph, type Line, boxOf, changeBox, connect, disconnect, saveFolderProblem,
+  type Box, DEFAULT_GATE, type FlowGraph, GATE_WAITS, type GateSettings, type Line, MAX_GATE_LOOK_FOR, MAX_GATE_NAME, boxOf,
+  changeBox, connect, disconnect, saveFolderProblem,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { agentHref } from '../../navigation';
 import { FieldError } from '../agents/FormParts';
 import type { Selection } from './FlowBoard';
-import { boxName, boxText, type FlowContext } from './flowText';
+import { boxName, boxText, type FlowContext, waitText } from './flowText';
 
 /**
  * Where Save to a folder saves (ADR 0046): the workspace's own storage, its R2 bucket and folder (`place`) or, with
@@ -142,6 +143,7 @@ function BoxSettings(props: BoxCardProps & { box: Box }) {
         {box.kind === 'SOURCE' && <SourceFields {...props} />}
         {box.kind === 'AGENT' && <AgentFields {...props} />}
         {box.kind === 'SAVE' && <SaveFields {...props} />}
+        {box.kind === 'GATE' && <GateFields {...props} />}
         {(incoming.length > 0 || outgoing.length > 0 || targets.length > 0) && (
           <details className="flow-links">
             <summary>{t('flows.panel.lines', { count: incoming.length + outgoing.length })}</summary>
@@ -260,6 +262,55 @@ function SaveFields({ graph, box, storage, onChange }: BoxCardProps & { box: Box
         <span id={ids.hint} className="hint">{t('flows.save.folderHint')}</span>
       </div>
       <p className="hint">{t('flows.save.naming')}</p>
+    </>
+  );
+}
+
+/**
+ * A gate's settings (owner, 2026-12-07): what the person is asked, what to look for (shown to them, never to a model)
+ * and how long the run waits. Text applies when the field is left, like the folder of Save to a folder.
+ */
+function GateFields({ graph, box, onChange }: BoxCardProps & { box: Box }) {
+  const t = useT();
+  const ids = { name: useId(), lookFor: useId(), lookForHint: useId(), wait: useId(), waitHint: useId() };
+  const gate = box.gate ?? DEFAULT_GATE;
+  const [name, setName] = useState(gate.name);
+  const [lookFor, setLookFor] = useState(gate.lookFor);
+  useEffect(() => setName(gate.name), [gate.name]);
+  useEffect(() => setLookFor(gate.lookFor), [gate.lookFor]);
+  const change = (next: Partial<GateSettings>) => {
+    const changed = { ...gate, ...next };
+    if (changed.name !== gate.name || changed.lookFor !== gate.lookFor || changed.waitHours !== gate.waitHours) {
+      onChange(changeBox(graph, box.id, { gate: changed }));
+    }
+  };
+  return (
+    <>
+      <p className="muted">{t('flows.gate.what')}</p>
+      <div className="field">
+        <label htmlFor={ids.name}>{t('flows.gate.name')}</label>
+        <input id={ids.name} type="text" value={name} maxLength={MAX_GATE_NAME} autoComplete="off"
+          onChange={(event) => setName(event.target.value)}
+          onBlur={() => change({ name: name.trim() || DEFAULT_GATE.name })}
+          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); change({ name: name.trim() || DEFAULT_GATE.name }); } }} />
+      </div>
+      <div className="field">
+        <label htmlFor={ids.lookFor}>{t('flows.gate.lookFor')}</label>
+        <textarea id={ids.lookFor} rows={3} value={lookFor} maxLength={MAX_GATE_LOOK_FOR} aria-describedby={ids.lookForHint}
+          placeholder={t('flows.gate.lookForExample')}
+          onChange={(event) => setLookFor(event.target.value)} onBlur={() => change({ lookFor: lookFor.trim() })} />
+        <span id={ids.lookForHint} className="hint">{t('flows.gate.lookForHint')}</span>
+      </div>
+      <div className="field">
+        <label htmlFor={ids.wait}>{t('flows.gate.wait')}</label>
+        <select id={ids.wait} value={gate.waitHours} aria-describedby={ids.waitHint}
+          onChange={(event) => change({ waitHours: Number(event.target.value) })}>
+          {(GATE_WAITS as readonly number[]).includes(gate.waitHours) ? null
+            : <option value={gate.waitHours}>{waitText(gate.waitHours, t)}</option>}
+          {GATE_WAITS.map((hours) => <option key={hours} value={hours}>{waitText(hours, t)}</option>)}
+        </select>
+        <span id={ids.waitHint} className="hint">{t('flows.gate.waitHint')}</span>
+      </div>
     </>
   );
 }

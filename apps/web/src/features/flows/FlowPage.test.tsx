@@ -116,6 +116,46 @@ describe('FlowPage', () => {
     expect(sent.draft.runs).toEqual({ on: 'NEW_ITEMS', schedule: null, until: null });
   });
 
+  it('adds a gate after an agent, opens its card to name it, and saves what the person is asked', async () => {
+    const drawnFlow: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, lines: [{ from: 'b1', to: 'b2' }], boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 80, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      { id: 'b2', kind: 'AGENT', x: 380, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    ] }, problems: [] };
+    const calls = stubFlow(drawnFlow);
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add after Requirements analyst' }));
+    const menu = screen.getByRole('dialog', { name: 'Add after Requirements analyst' });
+    await userEvent.click(within(within(menu).getByRole('group', { name: 'A person' })).getByRole('button', { name: /Gate/ }));
+    expect(await screen.findByText('Check the answer added after Requirements analyst.')).toBeInTheDocument();
+
+    const card = screen.getByRole('dialog', { name: 'Check the answer' });
+    expect(card).toHaveTextContent('the run stops here until someone approves the answer, edits it then approves, or rejects it');
+    const asked = within(card).getByLabelText('What the person is asked');
+    await userEvent.clear(asked);
+    await userEvent.type(asked, 'Check the requirements{Enter}');
+    await userEvent.type(within(screen.getByRole('dialog', { name: 'Check the requirements' })).getByLabelText('What to look for (optional)'),
+      'Every requirement names who asked for it');
+    await userEvent.selectOptions(within(screen.getByRole('dialog', { name: 'Check the requirements' })).getByLabelText('Waits up to'), '1 day');
+    expect(screen.getByText('Check the requirements leads nowhere, so it holds nothing back. Connect it to the next box.')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Check the requirements' })).getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Gate: Check the requirements' })).toHaveTextContent('waits up to 1 day');
+
+    // A gate checks an agent's answer: from the source it can't be reached.
+    await userEvent.click(screen.getByRole('button', { name: 'Source: Plaud (Alex)' }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByText('Lines (1)'));
+    await userEvent.selectOptions(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByLabelText('Connect to'), 'Check the requirements');
+    expect(await screen.findByText(/Put an agent between the source and the gate/)).toBeInTheDocument();
+
+    await waitFor(() => {
+      const sent = JSON.parse(String(calls.filter((call) => call.key.startsWith('PUT')).at(-1)?.init?.body));
+      expect(sent.draft.boxes[2]).toMatchObject({ kind: 'GATE',
+        gate: { name: 'Check the requirements', lookFor: 'Every requirement names who asked for it', waitHours: 24 } });
+      expect(sent.draft.lines).toEqual([{ from: 'b1', to: 'b2' }, { from: 'b2', to: 'b3' }]);
+    });
+  });
+
   it('sets when the flow runs next to its name, and moves a box with the arrow keys', async () => {
     const withSource: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
       { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: 'requirements/' }, agent: null, save: null },

@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
  * @param x  from the canvas's left edge, in canvas units
  * @param y  from the canvas's top edge
  */
-public record Box(String id, BoxKind kind, int x, int y, SourceSettings source, AgentStep agent, SaveSettings save) {
+public record Box(String id, BoxKind kind, int x, int y, SourceSettings source, AgentStep agent, SaveSettings save,
+        GateSettings gate) {
 
     public static final int MAX_POSITION = 4_000;
     private static final Pattern ID = Pattern.compile("[A-Za-z0-9-]{1,40}");
@@ -28,6 +29,12 @@ public record Box(String id, BoxKind kind, int x, int y, SourceSettings source, 
         source = kind == BoxKind.SOURCE ? source : null;
         agent = kind == BoxKind.AGENT ? (agent == null ? AgentStep.NONE : agent) : null;
         save = kind == BoxKind.SAVE ? (save == null ? SaveSettings.EMPTY : save) : null;
+        gate = kind == BoxKind.GATE ? (gate == null ? GateSettings.DEFAULT : gate) : null;
+    }
+
+    /** A box of any kind but a gate. */
+    public Box(String id, BoxKind kind, int x, int y, SourceSettings source, AgentStep agent, SaveSettings save) {
+        this(id, kind, x, y, source, agent, save, null);
     }
 
     public static Box source(String id, int x, int y, SourceSettings source) {
@@ -40,5 +47,9 @@ public record Box(String id, BoxKind kind, int x, int y, SourceSettings source, 
 
     public static Box save(String id, int x, int y, SaveSettings save) {
         return new Box(id, BoxKind.SAVE, x, y, null, null, save);
+    }
+
+    public static Box gate(String id, int x, int y, GateSettings gate) {
+        return new Box(id, BoxKind.GATE, x, y, null, null, null, gate);
     }
 }

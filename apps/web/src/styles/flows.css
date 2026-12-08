@@ -22,7 +22,7 @@
 .flow-runs-card { left: 0; top: calc(100% + 8px); width: min(340px, calc(100vw - 32px)); }
 
 .flow-build { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.board-hint { margin: 0; font-size: 12.5px; color: var(--cx-fg-muted); }
+.board-hint { margin: 0 auto; max-width: 72ch; text-align: center; font-size: 12.5px; color: var(--cx-fg-muted); }
 .board-area { position: relative; min-width: 0; }
 .board-corner { position: absolute; left: 14px; top: 14px; z-index: 5; }
 .board-corner > .btn { background: var(--cx-surface-raised); box-shadow: var(--cx-shadow-card); }
@@ -53,6 +53,7 @@
 .flow-add-ic { width: 30px; height: 30px; flex: none; border-radius: var(--cx-radius-sm); display: grid; place-items: center; }
 .mitem.source .flow-add-ic { background: var(--cx-ok-bg); color: var(--cx-ok-fg); }
 .mitem.agent .flow-add-ic { background: var(--cx-accent-soft); color: var(--cx-accent-text); }
+.mitem.gate .flow-add-ic { background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
 .mitem.save .flow-add-ic { background: var(--cx-surface); color: var(--cx-fg-muted); border: 1px solid var(--cx-border); }
 .flow-add .menu-foot p { margin: 0; }
 .flow-add .menu-foot p + p { margin-top: 4px; }
@@ -86,6 +87,7 @@
 .fbox.source .fbox-head { border-left-color: var(--cx-success); }
 .fbox.agent .fbox-head { border-left-color: var(--cx-electric); }
 .fbox.save .fbox-head { border-left-color: var(--cx-edge); }
+.fbox.gate .fbox-head { border-left-color: var(--cx-warning); }
 .fbox.on .fbox-head { border-color: var(--cx-accent); border-left-color: var(--cx-accent); box-shadow: 0 0 0 2px var(--cx-accent-soft), var(--cx-shadow-card); }
 .fbox.flagged .fbox-head { border-style: dashed; }
 .flow-attention { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--cx-warn-fg); }

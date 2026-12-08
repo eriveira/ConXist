@@ -13,6 +13,7 @@ import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowRuns;
 import com.conxist.flows.domain.Line;
+import com.conxist.flows.domain.GateSettings;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
 import com.conxist.flows.domain.SourceSettings;
@@ -74,14 +75,17 @@ final class JsonFlowGraphs {
                         box.source().connectionId()),
                 box.agent() == null ? null : new StoredAgent(box.agent().agentId(), box.agent().version()),
                 box.save() == null ? null
-                        : new StoredSave(box.save().folder(), box.save().fileName(), box.save().ifTaken().name()));
+                        : new StoredSave(box.save().folder(), box.save().fileName(), box.save().ifTaken().name()),
+                box.gate() == null ? null
+                        : new StoredGate(box.gate().name(), box.gate().lookFor(), box.gate().waitHours()));
     }
 
     private static Box box(StoredBox stored) {
         return new Box(stored.id(), BoxKind.valueOf(stored.kind()), stored.x(), stored.y(),
                 stored.source() == null ? null : new SourceSettings(stored.source().sourceId(),
                         stored.source().folder(), stored.source().connectionId()),
-                agent(stored.agent()), save(stored.save()));
+                agent(stored.agent()), save(stored.save()), stored.gate() == null ? null
+                        : new GateSettings(stored.gate().name(), stored.gate().lookFor(), stored.gate().waitHours()));
     }
 
     private static AgentStep agent(StoredAgent agent) {
@@ -143,7 +147,12 @@ final class JsonFlowGraphs {
     record StoredRuns(String on, String repeats, String at, String until) {
     }
 
-    record StoredBox(String id, String kind, int x, int y, StoredSource source, StoredAgent agent, StoredSave save) {
+    /** {@code gate} is new with gates (2026-12-07); drawings saved before have none. */
+    record StoredBox(String id, String kind, int x, int y, StoredSource source, StoredAgent agent, StoredSave save,
+            StoredGate gate) {
+    }
+
+    record StoredGate(String name, String lookFor, int waitHours) {
     }
 
     /** {@code connectionId} is new in ADR 0045; drawings saved before have none. */

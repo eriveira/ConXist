@@ -1,5 +1,5 @@
 import type { AgentSummary } from '../../domain/agents';
-import type { Box, FlowProblem, FlowRuns } from '../../domain/flows';
+import { type Box, DEFAULT_GATE, type FlowProblem, type FlowRuns } from '../../domain/flows';
 import type { Source } from '../../domain/model';
 import type { Translate } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -51,9 +51,19 @@ export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
       sub: newer ? t('flows.box.newer', { version: agent.publishedVersion }) : '',
     };
   }
+  if (box.kind === 'GATE') {
+    const gate = box.gate ?? DEFAULT_GATE;
+    return { kind: t('flows.box.gate'), title: gate.name, sub: t('flows.box.gateSub', { wait: waitText(gate.waitHours, t) }) };
+  }
   const save = box.save;
   // The file name is ConXist's (ADR 0046), so the box says what it keeps rather than a pattern.
   return { kind: t('flows.box.save'), title: save?.folder ?? t('flows.box.pickFolder'), sub: t('flows.box.saveSub') };
+}
+
+/** How long a gate waits, as "4 hours" or "2 days". */
+export function waitText(hours: number, t: Translate): string {
+  if (hours % 24 === 0) return t(hours === 24 ? 'flows.gate.day' : 'flows.gate.days', { count: hours / 24 });
+  return t(hours === 1 ? 'flows.gate.hour' : 'flows.gate.hours', { count: hours });
 }
 
 /** A box's name in sentences, such as in "Meeting summarizer has nothing coming in". */
