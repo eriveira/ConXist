@@ -11,6 +11,12 @@ public interface AgentBriefs {
     Optional<AgentBrief> draft(UUID agentId);
 
     /**
+     * A published version of the agent, as a flow runs it (ADR 0054); empty when the agent or that version is not in
+     * the current workspace. Its problems are checked again now, so a tool switched off since it was published shows.
+     */
+    Optional<AgentBrief> version(UUID agentId, int version);
+
+    /**
      * The names of the current workspace's agents whose draft runs on this model, archived ones left out, by name. Settings
      * keeps such a model allowed (ADR 0014).
      */

@@ -345,6 +345,24 @@ public final class RunTools {
             this(toolNames, mcpTools, storageTools, reach, writes, false);
         }
 
+        /**
+         * This scope without the tools that change things, for a run nobody watches, such as a flow's (ADR 0054):
+         * ConXist's own meeting tools only read.
+         */
+        Scope readOnly() {
+            return new Scope(toolNames, mcpTools.stream().filter(tool -> !tool.changesThings()).toList(),
+                    storageTools.stream().filter(tool -> !tool.changesThings()).toList(), reach, new Writes(0, 0),
+                    tuga);
+        }
+
+        /** The names of the tools {@link #readOnly} leaves out, as the model would have seen them. */
+        List<String> changeTools() {
+            List<String> names = new ArrayList<>();
+            mcpTools.stream().filter(McpToolbox.OfferedTool::changesThings).forEach(tool -> names.add(tool.modelName()));
+            storageTools.stream().filter(AgentFiles.Tool::changesThings).forEach(tool -> names.add(tool.modelName()));
+            return List.copyOf(names);
+        }
+
         /** Without the workspace's storage. */
         Scope(List<String> toolNames, List<McpToolbox.OfferedTool> mcpTools) {
             this(toolNames, mcpTools, List.of(), new AgentFiles.Reach(List.of(), List.of()), new Writes(0, 0));

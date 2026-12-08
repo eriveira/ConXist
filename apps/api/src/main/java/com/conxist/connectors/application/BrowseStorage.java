@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import com.conxist.connectors.FolderFiles;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.connectors.domain.InvalidStorage;
 import com.conxist.connectors.application.StoragePlaces.Place;
@@ -32,7 +33,7 @@ import org.slf4j.LoggerFactory;
  * nothing: each call asks the storage again. Which folders agents can read is Capture's (ADR 0038), asked through
  * {@link StoredFileLabels}.
  */
-public final class BrowseStorage {
+public final class BrowseStorage implements FolderFiles {
 
     private static final Logger log = LoggerFactory.getLogger(BrowseStorage.class);
     public static final int PAGE = 100;
@@ -187,6 +188,17 @@ public final class BrowseStorage {
         log.info("Workspace {} put a file in its storage {} from the explorer ({} bytes)", place.workspaceId(),
                 place.name(), content.length);
         return new FileEntry(StoragePath.nameOf(finalPath), finalPath, content.length, null, null);
+    }
+
+    /** A flow's Save box (ADR 0054): the same checks as an upload from the explorer. */
+    @Override
+    public String put(String folder, String name, byte[] content, boolean replace) {
+        return upload(folder, name, content, replace ? IfExists.REPLACE : IfExists.KEEP_BOTH).path();
+    }
+
+    @Override
+    public boolean taken(String folder, String name) {
+        return exists(place(), StoragePath.folder(folder) + StoragePath.name(name));
     }
 
     /**

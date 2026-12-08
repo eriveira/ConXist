@@ -1,11 +1,13 @@
 package com.conxist.platform.adapter;
 
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 import com.conxist.platform.WorkspaceDirectory;
+import com.conxist.platform.WorkspaceScope;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -32,6 +34,11 @@ class RequestWorkspace implements CurrentWorkspace {
 
     @Override
     public UUID id() {
+        // Work a request started that runs after it, such as a flow run (ADR 0054).
+        Optional<UUID> scoped = WorkspaceScope.current();
+        if (scoped.isPresent()) {
+            return scoped.get();
+        }
         ServletRequestAttributes request = currentRequest();
         Object checked = request.getAttribute(CHECKED, RequestAttributes.SCOPE_REQUEST);
         if (checked instanceof UUID id) {
