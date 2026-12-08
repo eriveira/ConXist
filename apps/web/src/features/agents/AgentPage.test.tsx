@@ -81,6 +81,33 @@ describe('AgentPage', () => {
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
+  it('opened in a flow, shows one part at a time in tabs, with Try it last and a way back', async () => {
+    api(AGENT);
+    const onClose = vi.fn();
+    const { container } = render(<AgentPage agentId={ID} inFlow={{ onClose, version: 2 }} />);
+
+    expect(await screen.findByRole('heading', { name: 'Summarizer', level: 2 })).toBeInTheDocument();
+    expect(screen.getByText(/This flow uses v2\. What you change here goes to the agent’s draft/)).toBeInTheDocument();
+    const tabs = screen.getByRole('tablist', { name: 'Parts of the agent' });
+    expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent))
+      .toEqual(['What it is', 'Instructions', 'Skills', 'Tools', 'How it thinks', 'Try it']);
+    expect(screen.getByRole('region', { name: /What it is/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /Instructions/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Try it' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(tabs).getByRole('tab', { name: 'Instructions' }));
+    expect(screen.getByRole('region', { name: /Instructions/ })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /What it is/ })).not.toBeInTheDocument();
+    await userEvent.keyboard('{End}');
+    expect(within(tabs).getByRole('tab', { name: 'Try it' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'Try it' })).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    expect(screen.queryByRole('link', { name: 'Agents' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the flow' }));
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('saves changes as a draft after a pause, based on the revision it read', async () => {
     const calls = api(AGENT, {
       [`PUT /api/agents/${ID}/draft`]: (init) => {
