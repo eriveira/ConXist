@@ -1,5 +1,5 @@
 import {
-  type FlowGraph, NEW_FLOW_RUNS, addAfter, addBox, connect, draftBlockedBy, draftOf, fileNameProblem, flowProblems,
+  type FlowGraph, NEW_FLOW_RUNS, addAfter, addBox, changeBox, connect, draftBlockedBy, draftOf, fileNameProblem, flowProblems,
   freeSpot, newBox, placed, removeBox, runsOf, saveFolderProblem,
 } from './flows';
 
@@ -59,6 +59,24 @@ describe('flows', () => {
       .filter((problem) => problem.code === 'source-unavailable').map((problem) => problem.boxId);
     expect(unavailable(['s1', 'inbox/', 'c1'])).toEqual([]);
     expect(unavailable(['s1'])).toEqual(['b9', 'b10']);
+  });
+
+  it('puts a gate after an agent, never straight after a source, with one answer in and somewhere to go', () => {
+    const gate = newBox('b5', 'GATE', 560, 300);
+    expect(gate.gate).toEqual({ name: 'Check the answer', lookFor: '', waitHours: 48 });
+    const withGate = addBox(graph, gate);
+    expect(connect(withGate, 'b1', 'b5')).toBe('source-to-gate');
+    const checked = connect(withGate, 'b2', 'b5');
+    if (typeof checked === 'string') throw new Error(checked);
+    expect(connect(checked, 'b3', 'b5')).toBe('gate-takes-one');
+    const agents = [{ id: 'a1', status: 'ACTIVE' as const, publishedVersion: 2 }];
+    expect(flowProblems(checked, agents).filter((problem) => problem.boxId === 'b5'))
+      .toEqual([{ code: 'nothing-after', boxId: 'b5' }]);
+    const onToSave = connect(checked, 'b5', 'b4');
+    if (typeof onToSave === 'string') throw new Error(onToSave);
+    expect(flowProblems(onToSave, agents).filter((problem) => problem.boxId === 'b5')).toEqual([]);
+    const long = changeBox(withGate, 'b5', { gate: { name: 'x'.repeat(81), lookFor: '', waitHours: 48 } });
+    expect(draftBlockedBy({ name: 'Requirements', description: '', graph: long })).toBe('flows.gate.fix');
   });
 
   it('removes a box with its lines', () => {

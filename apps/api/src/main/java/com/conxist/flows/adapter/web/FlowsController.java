@@ -17,6 +17,7 @@ import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowRuns;
 import com.conxist.flows.domain.Line;
+import com.conxist.flows.domain.GateSettings;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
 import com.conxist.flows.domain.SourceSettings;
@@ -114,13 +115,14 @@ class FlowsController {
     }
 
     record BoxBody(@Size(max = MAX_ID_INPUT) String id, @NotNull BoxKind kind, int x, int y, @Valid SourceBody source,
-            @Valid AgentBody agent, @Valid SaveBody save) {
+            @Valid AgentBody agent, @Valid SaveBody save, @Valid GateBody gate) {
 
         Box toBox() {
             return new Box(id, kind, x, y, source == null ? null : new SourceSettings(source.sourceId(),
                     source.folder(), source.connectionId()),
                     agent == null ? null : new AgentStep(agent.agentId(), agent.version()),
-                    save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken()));
+                    save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken()),
+                    gate == null ? null : new GateSettings(gate.name(), gate.lookFor(), gate.waitHours()));
         }
     }
 
@@ -135,6 +137,9 @@ class FlowsController {
 
     record SaveBody(@Size(max = MAX_LINE_INPUT) String folder, @Size(max = MAX_LINE_INPUT) String fileName,
             SaveSettings.IfTaken ifTaken) {
+    }
+
+    record GateBody(@Size(max = MAX_LINE_INPUT) String name, @Size(max = MAX_TEXT_INPUT) String lookFor, int waitHours) {
     }
 
     record LineBody(@Size(max = MAX_ID_INPUT) String from, @Size(max = MAX_ID_INPUT) String to) {

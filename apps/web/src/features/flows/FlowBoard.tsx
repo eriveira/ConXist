@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import {
-  type Box, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, PORT_Y, addAfter, boxOf, canvasSize, changeBox, connect,
+  type Box, DEFAULT_GATE, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, PORT_Y, addAfter, boxOf, canvasSize, changeBox, connect,
   curve, freeSpot, inPort, newBox, nextBoxId, outPort, placed, refusal, removeBox,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
@@ -108,13 +108,14 @@ export function FlowBoard(props: FlowBoardProps) {
     const id = nextBoxId(graph);
     const box = choice.kind === 'SOURCE' ? newBox(id, 'SOURCE', spot.x, spot.y, { source: choice.source })
       : choice.kind === 'AGENT' ? newBox(id, 'AGENT', spot.x, spot.y, { agent: { agentId: choice.agentId, version: choice.version } })
-        : newBox(id, 'SAVE', spot.x, spot.y);
+        : choice.kind === 'GATE' ? newBox(id, 'GATE', spot.x, spot.y, { gate: { ...DEFAULT_GATE, name: t('flows.gate.defaultName') } })
+          : newBox(id, 'SAVE', spot.x, spot.y);
     const added = addAfter(graph, box, after?.id);
     onChange(added.graph, added.connected ? t('flows.addedAfter', { box: name(box), after: name(after) })
       : t('flows.added', { box: name(box) }));
     setAdding(null);
-    // Save to a folder needs its folder, so its card opens; anything else is ready, and takes focus.
-    if (box.kind === 'SAVE') onSelect({ box: id });
+    // Save to a folder needs its folder and a gate its name, so their card opens; anything else is ready, and takes focus.
+    if (box.kind === 'SAVE' || box.kind === 'GATE') onSelect({ box: id });
     else focusNext.current = id;
   }
 

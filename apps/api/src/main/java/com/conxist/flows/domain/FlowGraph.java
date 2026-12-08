@@ -79,11 +79,17 @@ public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
         if (from.kind() == BoxKind.SOURCE && to.kind() == BoxKind.SAVE) {
             return Optional.of("source-to-save");
         }
+        if (from.kind() == BoxKind.SOURCE && to.kind() == BoxKind.GATE) {
+            return Optional.of("source-to-gate");
+        }
         if (lines.contains(new Line(from.id(), to.id()))) {
             return Optional.of("twice");
         }
         if (to.kind() == BoxKind.SAVE && lines.stream().anyMatch(line -> line.to().equals(to.id()))) {
             return Optional.of("save-takes-one");
+        }
+        if (to.kind() == BoxKind.GATE && lines.stream().anyMatch(line -> line.to().equals(to.id()))) {
+            return Optional.of("gate-takes-one");
         }
         if (reaches(lines, to.id(), from.id())) {
             return Optional.of("loop");
@@ -114,6 +120,8 @@ public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
             case "source-to-save" -> "Save to a folder saves what an agent gave back. Put an agent between them.";
             case "twice" -> "These boxes are already connected.";
             case "save-takes-one" -> "Save to a folder takes one agent's answer. Add another Save to a folder.";
+            case "source-to-gate" -> "A gate checks what an agent gave back. Put an agent between them.";
+            case "gate-takes-one" -> "A gate checks one answer. Add another gate.";
             case "loop" -> "That would loop back. A flow only goes forward.";
             default -> "This line can't be drawn.";
         };
@@ -134,6 +142,9 @@ public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
             }
             if (box.kind() == BoxKind.SAVE && box.save().folder() == null) {
                 problems.add(new FlowProblem(FlowProblem.FOLDER_NOT_PICKED, box.id()));
+            }
+            if (box.kind() == BoxKind.GATE && lines.stream().noneMatch(line -> line.from().equals(box.id()))) {
+                problems.add(new FlowProblem(FlowProblem.NOTHING_AFTER, box.id()));
             }
         }
         return List.copyOf(problems);

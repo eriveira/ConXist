@@ -2,7 +2,8 @@ import { folderPath } from './storage';
 
 /**
  * A flow (ADR 0043, simplified in ADR 0044): boxes on a canvas joined by lines. Source boxes say what it reads, agent
- * boxes run a published version of an agent, and Save to a folder keeps an answer as a file. When it runs is set once,
+ * boxes run a published version of an agent, a gate holds an answer until a person checks it (owner, 2026-12-07), and
+ * Save to a folder keeps an answer as a file. When it runs is set once,
  * on the flow. Agents give back plain text (ADR 0023), so a line always carries text and only its two ends are
  * checked; {@link refusal} mirrors the API's check, so the canvas explains a line at once, and the API checks again.
  */
@@ -13,7 +14,7 @@ export const REPEATS = ['HOURLY', 'WEEKDAYS', 'DAILY', 'WEEKLY', 'MONTHLY'] as c
 export type Repeats = (typeof REPEATS)[number];
 export const IF_TAKEN = ['KEEP_BOTH', 'REPLACE'] as const;
 export type IfTaken = (typeof IF_TAKEN)[number];
-export type BoxKind = 'SOURCE' | 'AGENT' | 'SAVE';
+export type BoxKind = 'SOURCE' | 'AGENT' | 'SAVE' | 'GATE';
 
 export interface Schedule {
   repeats: Repeats;
@@ -56,6 +57,17 @@ export interface SaveSettings {
   ifTaken: IfTaken;
 }
 
+/**
+ * A gate: when flows run, the run stops here until a person approves the answer, edits it then approves, or rejects it;
+ * after `waitHours` with no answer it stops there, never going on by itself. `lookFor` is shown to the person, never to
+ * a model.
+ */
+export interface GateSettings {
+  name: string;
+  lookFor: string;
+  waitHours: number;
+}
+
 export interface Box {
   id: string;
   kind: BoxKind;
@@ -64,6 +76,8 @@ export interface Box {
   source: SourceSettings | null;
   agent: AgentStep | null;
   save: SaveSettings | null;
+  /** Only on a gate; drawings saved before gates have none. */
+  gate?: GateSettings | null;
 }
 
 export interface Line {
@@ -119,6 +133,11 @@ export const MAX_FLOW_DESCRIPTION = 500;
 export const MAX_BOXES = 60;
 export const MAX_LINES = 120;
 export const DEFAULT_FILE_NAME = '{date} {meeting}.md';
+export const MAX_GATE_NAME = 80;
+export const MAX_GATE_LOOK_FOR = 500;
+/** How long a gate may wait, as the card offers it: from 1 hour to 7 days. */
+export const GATE_WAITS = [1, 4, 8, 24, 48, 72, 120, 168] as const;
+export const DEFAULT_GATE: GateSettings = { name: 'Check the answer', lookFor: '', waitHours: 48 };
 export const MAX_FILE_NAME = 120;
 export const BOX_WIDTH = 200;
 export const BOX_HEIGHT = 76;
@@ -128,8 +147,8 @@ export const MAX_POSITION = 4000;
 /** One step of a box moved with the arrow keys, and the grid boxes snap to. */
 export const GRID = 20;
 
-export type Refusal = 'self' | 'into-source' | 'out-of-save' | 'source-to-save' | 'twice' | 'save-takes-one' | 'loop'
-  | 'too-many' | 'unknown-box';
+export type Refusal = 'self' | 'into-source' | 'out-of-save' | 'source-to-save' | 'source-to-gate' | 'twice'
+  | 'save-takes-one' | 'gate-takes-one' | 'loop' | 'too-many' | 'unknown-box';
 
 /** Why a line from `from` to `to` can't be drawn on this canvas, or null when it can. Mirrors the API. */
 export function refusal(graph: FlowGraph, from: Box, to: Box): Refusal | null {
@@ -137,8 +156,10 @@ export function refusal(graph: FlowGraph, from: Box, to: Box): Refusal | null {
   if (to.kind === 'SOURCE') return 'into-source';
   if (from.kind === 'SAVE') return 'out-of-save';
   if (from.kind === 'SOURCE' && to.kind === 'SAVE') return 'source-to-save';
+  if (from.kind === 'SOURCE' && to.kind === 'GATE') return 'source-to-gate';
   if (graph.lines.some((line) => line.from === from.id && line.to === to.id)) return 'twice';
   if (to.kind === 'SAVE' && graph.lines.some((line) => line.to === to.id)) return 'save-takes-one';
+  if (to.kind === 'GATE' && graph.lines.some((line) => line.to === to.id)) return 'gate-takes-one';
   if (reaches(graph, to.id, from.id)) return 'loop';
   if (graph.lines.length >= MAX_LINES) return 'too-many';
   return null;
@@ -181,6 +202,7 @@ export function newBox(id: string, kind: BoxKind, x: number, y: number, settings
     source: null,
     agent: kind === 'AGENT' ? { agentId: null, version: 0 } : null,
     save: kind === 'SAVE' ? { folder: null, fileName: DEFAULT_FILE_NAME, ifTaken: 'KEEP_BOTH' } : null,
+    ...(kind === 'GATE' ? { gate: { ...DEFAULT_GATE } } : {}),
     ...settings,
   };
 }
@@ -323,6 +345,9 @@ export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null, reada
     if (box.kind === 'SAVE' && !box.save?.folder) {
       problems.push({ code: 'folder-not-picked', boxId: box.id });
     }
+    if (box.kind === 'GATE' && !graph.lines.some((line) => line.from === box.id)) {
+      problems.push({ code: 'nothing-after', boxId: box.id });
+    }
   }
   return problems;
 }
@@ -343,6 +368,8 @@ export function draftBlockedBy(draft: FlowDraft): string | null {
   if (name > MAX_FLOW_NAME) return 'flows.name.tooLong';
   if ([...draft.description.trim()].length > MAX_FLOW_DESCRIPTION) return 'flows.description.tooLong';
   if (draft.graph.boxes.some((box) => box.save && fileNameProblem(box.save.fileName))) return 'flows.fileName.fix';
+  if (draft.graph.boxes.some((box) => box.gate && ([...box.gate.name.trim()].length > MAX_GATE_NAME
+    || [...box.gate.lookFor.trim()].length > MAX_GATE_LOOK_FOR))) return 'flows.gate.fix';
   return null;
 }
 

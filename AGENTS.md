@@ -213,7 +213,11 @@ does not show it for now, owner decision 2026-11-17).
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
   page has no Delete and no side panel, and its canvas is the page itself: no frame, no scroll of its own (owner, 2026-12-01). An agent box pins a published version ("vN is published", Use vN), read
   through the root port `AgentCards`; flows answer the root port `AgentUsers`, so an agent a flow uses can't be
-  deleted (its Delete dialog links the flow). Running, publishing flow versions, Runs and the "Changes in flows" agent
+  deleted (its Delete dialog links the flow). A Gate box (ADR 0048, owner 2026-12-07; group "A person" in Add, offered
+  on the blank canvas and after an agent or a gate) holds what a person is asked, what to look for and how long it waits
+  (1 hour to 7 days, 2 days to start), saved in the draft (`Box.gate`); a line from a source into a gate and a second
+  line into one are refused, and a gate that leads nowhere is `nothing-after`. It only draws and saves: what a run does
+  at a gate comes with running. Running, publishing flow versions, Runs and the "Changes in flows" agent
   setting come in the next steps (mock: `App/mocks/flows-v2/`).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's

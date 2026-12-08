@@ -12,6 +12,7 @@ export type ChoiceMark = { icon: IconName } | { logo: string | null };
 export type AddChoice =
   | { kind: 'SOURCE'; key: string; source: SourceSettings; name: string; sub: string; mark: ChoiceMark }
   | { kind: 'AGENT'; key: string; agentId: string; version: number; name: string; sub: string }
+  | { kind: 'GATE'; key: string; name: string; sub: string }
   | { kind: 'SAVE'; key: string; name: string; sub: string };
 
 export interface AddChoices {
@@ -23,14 +24,16 @@ export interface AddChoices {
 const GROUPS = [
   { kind: 'SOURCE', heading: 'flows.add.sources', icon: 'sources' },
   { kind: 'AGENT', heading: 'flows.add.agents', icon: 'agents' },
+  { kind: 'GATE', heading: 'flows.add.people', icon: 'check' },
   { kind: 'SAVE', heading: 'flows.add.ends', icon: 'download' },
 ] as const satisfies readonly { kind: AddChoice['kind']; heading: string; icon: IconName }[];
 
 /**
  * What can be added, grouped as the menu shows it (owner, 2026-12-01; skills stay out): every source the Sources page
  * lists (ADR 0045), each once: the sources ConXist keeps, the connections read live and the folders of the storage
- * agents can read; published active agents; and Save to a folder. After a box, only what can follow it: no source,
- * and Save to a folder only after an agent.
+ * agents can read; published active agents; a gate, where a person checks the answer (owner, 2026-12-07); and Save to
+ * a folder. After a box, only what can follow it: no source, and a gate or Save to a folder only after an agent or a
+ * gate.
  */
 export function addChoices(graph: FlowGraph, context: FlowContext, after: Box | undefined, t: Translate): AddChoices {
   const choices: AddChoice[] = [];
@@ -55,7 +58,8 @@ export function addChoices(graph: FlowGraph, context: FlowContext, after: Box | 
     choices.push({ kind: 'AGENT', key: `a:${agent.id}`, agentId: agent.id, version: agent.publishedVersion, name: agent.name,
       sub: t('flows.add.live', { version: agent.publishedVersion }) });
   });
-  if (!after || after.kind === 'AGENT') {
+  if (!after || after.kind === 'AGENT' || after.kind === 'GATE') {
+    choices.push({ kind: 'GATE', key: 'gate', name: t('flows.add.gate'), sub: t('flows.add.gateSub') });
     choices.push({ kind: 'SAVE', key: 'save', name: t('flows.box.saveTitle'), sub: t('flows.add.saveSub') });
   }
   const unpublished = agents.filter((agent) => agent.publishedVersion === 0).length;

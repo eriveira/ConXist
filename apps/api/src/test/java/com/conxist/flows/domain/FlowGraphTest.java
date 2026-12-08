@@ -62,6 +62,42 @@ class FlowGraphTest {
     }
 
     @Test
+    void a_gate_checks_one_agents_answer_and_holds_back_what_comes_after() {
+        Box check = Box.gate("check", 400, 0, null);
+        List<Box> boxes = List.of(start, summarizer, check, save);
+
+        FlowGraph checked = new FlowGraph(boxes, List.of(new Line("start", "summarizer"),
+                new Line("summarizer", "check"), new Line("check", "save")));
+        assertThat(checked.problems()).isEmpty();
+        assertThat(check.gate()).isEqualTo(new GateSettings("Check the answer", "", 48));
+
+        FlowGraph nothingAfter = new FlowGraph(boxes, List.of(new Line("start", "summarizer"),
+                new Line("summarizer", "check")));
+        assertThat(nothingAfter.problems()).extracting(FlowProblem::code, FlowProblem::boxId)
+                .containsExactly(tuple("nothing-after", "check"), tuple("nothing-in", "save"));
+
+        assertRefused(boxes, List.of(new Line("start", "check")), "flow.line.source-to-gate");
+        assertRefused(List.of(start, summarizer, writer, check), List.of(new Line("summarizer", "check"),
+                new Line("writer", "check")), "flow.line.gate-takes-one");
+        assertRefused(boxes, List.of(new Line("summarizer", "check"), new Line("check", "summarizer")),
+                "flow.line.loop");
+    }
+
+    @Test
+    void a_gate_waits_from_one_hour_to_seven_days_and_keeps_short_texts() {
+        assertThat(new GateSettings("  ", null, 0)).isEqualTo(GateSettings.DEFAULT);
+        assertThat(new GateSettings("Approve", " Names ", 1).lookFor()).isEqualTo("Names");
+        assertThat(new GateSettings("Approve", "", 168).waitHours()).isEqualTo(168);
+        assertThatThrownBy(() -> new GateSettings("Approve", "", 169))
+                .hasFieldOrPropertyWithValue("code", "flow.gate-wait-invalid");
+        assertThatThrownBy(() -> new GateSettings("x".repeat(81), "", 1))
+                .hasFieldOrPropertyWithValue("code", "flow.gate-name-invalid");
+        assertThatThrownBy(() -> new GateSettings("Approve", "x".repeat(501), 1))
+                .hasFieldOrPropertyWithValue("code", "flow.gate-look-for-invalid");
+        assertThat(Box.agent("a", 0, 0, null).gate()).isNull();
+    }
+
+    @Test
     void a_line_can_be_checked_before_it_is_drawn() {
         FlowGraph graph = new FlowGraph(List.of(start, summarizer, writer),
                 List.of(new Line("start", "summarizer"), new Line("summarizer", "writer")));

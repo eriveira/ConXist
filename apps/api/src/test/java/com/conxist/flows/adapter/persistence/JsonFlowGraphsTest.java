@@ -13,6 +13,7 @@ import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowRuns;
 import com.conxist.flows.domain.Line;
+import com.conxist.flows.domain.GateSettings;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
 import com.conxist.flows.domain.SourceSettings;
@@ -34,9 +35,11 @@ class JsonFlowGraphsTest {
                         Box.source("files", 20, 260, SourceSettings.folder("inbox/")),
                         Box.source("live", 20, 420, SourceSettings.connection(AGENT)),
                         Box.agent("agent", 260, 100, new AgentStep(AGENT, 2)),
+                        Box.gate("check", 380, 100, new GateSettings("Check the requirements",
+                                "Every requirement names who asked for it", 24)),
                         Box.save("save", 500, 100, new SaveSettings("requirements/", "{date}.md", null))),
                 List.of(new Line("meetings", "agent"), new Line("files", "agent"), new Line("live", "agent"),
-                        new Line("agent", "save")));
+                        new Line("agent", "check"), new Line("check", "save")));
 
         assertThat(graphs.read(graphs.write(graph))).isEqualTo(graph);
     }
