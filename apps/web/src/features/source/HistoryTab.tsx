@@ -76,11 +76,11 @@ export function HistoryTab({ source, onChanged }: HistoryTabProps) {
     <>
       <div className="toolbar">
         <p className="muted small">{t('history.lead')}</p>
-        <label className="show" htmlFor={showId}>
-          {t('history.show')}
+        <div className="show">
+          <label htmlFor={showId}>{t('history.show')}</label>
           <Select id={showId} className="sm" value={all ? 'all' : 'changes'} onChange={(next) => setAll(next === 'all')}
             options={[{ value: 'changes', label: t('history.show.changes') }, { value: 'all', label: t('history.show.all') }]} />
-        </label>
+        </div>
       </div>
       {notice && <p ref={noticeRef} tabIndex={-1} className="alert ok done-note"><Icon name="check" size={18} /><span>{notice}</span></p>}
       {load.state === 'loading' && (

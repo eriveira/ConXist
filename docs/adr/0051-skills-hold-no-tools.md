@@ -24,7 +24,8 @@ one was off. The mock, three rounds: https://claude.ai/artifact/TPQGttzdP66U3HtX
    nothing else.
 3. **Skills saved before keep working.** The tools a stored draft or version listed (`needs` in its jsonb) are ignored
    when read and dropped when the draft is next saved (`JsonSkillDefinitions`). No migration. Agents keep the tools
-   they have. SKILL.md import keeps ignoring `allowed-tools`.
+   they have, including read tools that adding a skill turned on before; they now show in the agent's Tools section
+   like any other, and a person can turn them off there. SKILL.md import keeps ignoring `allowed-tools`.
 4. **Skills sit under Agents.** The header menu loses Skills; the Agents page has two tabs, Agents and Skills
    (`#/agents`, `#/skills`). Skill links are unchanged.
 

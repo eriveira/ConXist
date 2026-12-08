@@ -2,6 +2,7 @@ package com.conxist.agents.adapter.persistence;
 
 import com.conxist.agents.domain.SkillDefinition;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -13,7 +14,9 @@ final class JsonSkillDefinitions {
 
     private static final int SHAPE = 1;
 
-    private final JsonMapper json = JsonMapper.builder().build();
+    /** Refuses a field it does not know, so a damaged row fails loudly; only the old {@code needs} is skipped. */
+    private final JsonMapper json = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
     String write(SkillDefinition definition) {
         return json.writeValueAsString(new Stored(SHAPE, definition.name(), definition.description(),
@@ -28,7 +31,7 @@ final class JsonSkillDefinitions {
         return new SkillDefinition(stored.name(), stored.description(), stored.instructions());
     }
 
-    @JsonIgnoreProperties(ignoreUnknown = true)
+    @JsonIgnoreProperties({"needs"})
     record Stored(int v, String name, String description, String instructions) {
     }
 }

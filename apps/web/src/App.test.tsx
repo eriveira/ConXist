@@ -97,7 +97,7 @@ describe('App', () => {
     expect(within(tabs).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 
     await userEvent.click(within(tabs).getByRole('link', { name: 'Skills' }));
-    expect(await screen.findByRole('heading', { name: 'Skills', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Import/ })).toBeInTheDocument();
     expect(within(screen.getByRole('navigation', { name: 'Agents and skills' })).getByRole('link', { name: 'Skills' }))
       .toHaveAttribute('aria-current', 'page');
     expect(within(menu).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');

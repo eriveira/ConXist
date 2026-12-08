@@ -24,4 +24,3 @@
 .select-option[aria-disabled="true"] { color: var(--cx-fg-muted); cursor: default; }
 .select-check { width: 18px; flex: none; display: grid; place-items: center; color: var(--cx-accent-text); }
 .select-label { min-width: 0; overflow-wrap: anywhere; }
-@media (prefers-reduced-motion: reduce) { .select-panel, .flow-more-menu, .roles-menu { animation: none; } }

@@ -66,16 +66,20 @@ describe('Select', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
-  it('jumps to an option by typing its first letters, open or closed', async () => {
+  it('opens on the option its first letters name, and changes nothing until one is picked', async () => {
     const changed = vi.fn();
     render(<Picker onChange={changed} />);
     const select = screen.getByRole('combobox', { name: 'Effort' });
     select.focus();
 
     await userEvent.keyboard('t');
-    expect(changed).toHaveBeenLastCalledWith('thorough');
-    await userEvent.keyboard('{ArrowDown}f{Enter}');
+    expect(changed).not.toHaveBeenCalled();
+    expect(select).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Thorough' }).id);
+    expect(screen.getByRole('option', { name: 'Thorough' })).toHaveClass('keyed');
+    await userEvent.keyboard('{Escape}f{Enter}');
     expect(changed).toHaveBeenLastCalledWith('fast');
+    await userEvent.keyboard('{End}');
+    expect(select).toHaveAttribute('aria-activedescendant', screen.getByRole('option', { name: 'Thorough' }).id);
   });
 
   it('closes when focus or a click goes elsewhere, without picking', async () => {

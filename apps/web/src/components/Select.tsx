@@ -46,6 +46,8 @@ export function Select<V extends string | number>({
   const typed = useRef(new TypeAhead());
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  /** True when the keyboard, not the pointer, moved to the active option: it then shows an outline too. */
+  const [keyed, setKeyed] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const place = useAnchoredPanel(open, close, button, list);
   const selected = options.findIndex((option) => option.value === value);
@@ -55,11 +57,16 @@ export function Select<V extends string | number>({
     if (open && active >= 0) document.getElementById(`${ownId}-option-${active}`)?.scrollIntoView?.({ block: 'nearest' });
   }, [open, active, ownId]);
 
-  function show(at: number) {
+  function show(at: number, byKeys: boolean) {
     if (options.length === 0) return;
-    typed.current.reset();
+    setKeyed(byKeys);
     setActive(usable(options, at) ? at : first(options));
     setOpen(true);
+  }
+
+  function move(index: number) {
+    setKeyed(true);
+    setActive(index);
   }
 
   function pick(index: number) {
@@ -76,12 +83,20 @@ export function Select<V extends string | number>({
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const { key } = event;
     if (!open) {
-      if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(key)) {
+      // Opening never changes the value: typing opens the list on the option found, and Enter or Space picks it.
+      const opens: Record<string, () => number> = {
+        ArrowDown: () => selected, ArrowUp: () => selected, Enter: () => selected, ' ': () => selected,
+        Home: () => first(options), End: () => last(options),
+      };
+      if (opens[key]) {
         event.preventDefault();
-        show(selected);
+        typed.current.reset();
+        show(opens[key](), true);
       } else if (searches(event)) {
+        event.preventDefault();
+        typed.current.reset();
         const found = find(key);
-        if (found >= 0 && options[found].value !== value) onChange(options[found].value);
+        show(found >= 0 ? found : selected, true);
       }
       return;
     }
@@ -92,7 +107,7 @@ export function Select<V extends string | number>({
     };
     if (moves[key]) {
       event.preventDefault();
-      setActive(moves[key]());
+      move(moves[key]());
     } else if (key === 'Enter' || (key === ' ' && !typed.current.typing())) {
       event.preventDefault();
       pick(active);
@@ -105,7 +120,7 @@ export function Select<V extends string | number>({
     } else if (searches(event)) {
       event.preventDefault();
       const found = find(key);
-      if (found >= 0) setActive(found);
+      if (found >= 0) move(found);
     }
   }
 
@@ -119,8 +134,8 @@ export function Select<V extends string | number>({
   const item = (index: number) => (
     <li key={index} id={optionId(index)} role="option" aria-selected={index === selected}
       aria-disabled={options[index].disabled || undefined}
-      className={index === active ? 'select-option active' : 'select-option'}
-      onMouseMove={() => { if (usable(options, index)) setActive(index); }} onClick={() => pick(index)}>
+      className={index !== active ? 'select-option' : keyed ? 'select-option active keyed' : 'select-option active'}
+      onMouseMove={() => { if (usable(options, index)) { setKeyed(false); setActive(index); } }} onClick={() => pick(index)}>
       <span className="select-check" aria-hidden="true">{index === selected && <Icon name="check" size={16} />}</span>
       <span className="select-label">{options[index].label}</span>
     </li>
@@ -133,13 +148,17 @@ export function Select<V extends string | number>({
         aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined}
         aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
         aria-label={aria['aria-label']} aria-describedby={aria['aria-describedby']} aria-invalid={aria['aria-invalid'] || undefined}
-        onClick={() => (open ? setOpen(false) : show(selected))} onKeyDown={onKeyDown} onBlur={close}>
+        onClick={() => {
+          // Safari leaves a clicked button without focus; the keys and the close on blur need it there.
+          button.current?.focus();
+          if (open) setOpen(false); else show(selected, false);
+        }} onKeyDown={onKeyDown} onBlur={close}>
         <span className={selected >= 0 ? 'select-value' : 'select-value placeholder'}>{shown}</span>
         <Icon name="down" size={16} />
       </button>
       {open && (
-        // Focus stays on the button: a press anywhere in the list (an option, a heading, the scroll bar) keeps it there,
-        // and a click in it never reaches a label around the Select, which would open the list again.
+        // Focus stays on the button: a press anywhere in the list (an option, a heading, the scroll bar) keeps it there.
+        // A click in it is never a label's click either, so a label around the Select can't open the list again.
         <ul ref={list} id={listId} role="listbox" className="select-panel"
           aria-labelledby={aria['aria-label'] ? undefined : buttonId} aria-label={aria['aria-label']}
           onMouseDown={(event) => event.preventDefault()} onClick={(event) => event.preventDefault()}

@@ -102,11 +102,11 @@ export function RecordingPicker({ signInId, picked, onPickedChange }: RecordingP
             onChange={(event) => { setRange({ ...range, to: event.target.value }); resetPage(); }} />
         </label>
       </div>
-      <label className="pick-field" htmlFor={ids.sort}>
-        {t('pick.sort')}
+      <div className="pick-field">
+        <label htmlFor={ids.sort}>{t('pick.sort')}</label>
         <Select id={ids.sort} className="sm" value={sort} onChange={(next) => { setSort(next); resetPage(); }}
           options={RECORDING_SORTS.map((option) => ({ value: option, label: t(`pick.sort.${option}`) }))} />
-      </label>
+      </div>
     </div>
   );
 
