@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { useNotice } from '../../components/useNotice';
@@ -20,6 +20,7 @@ import { AgentStatePill } from './AgentStatePill';
 import { AgentTestPanel, type RunBlock } from './AgentTestPanel';
 import { DeleteDialog } from './DeleteDialog';
 import { AgentVersionSummary, HistoryDialog } from './HistoryDialog';
+import { ShownSection } from './FormParts';
 import { SaveStatus } from './SaveStatus';
 import { type ActResult, blockedBy, useAgentEditor } from './useAgentEditor';
 
@@ -37,11 +38,17 @@ export type StorageChoice = { connection: StorageConnection; settings: AgentStor
 
 type Busy = 'publish' | 'archive' | null;
 
+/** The tabs of an agent opened inside a flow (ADR 0050): its five sections, then Try it. */
+const FLOW_TABS = ['agent.section.about', 'agent.section.instructions', 'agent.section.skills', 'agent.section.tools',
+  'agent.section.model', 'agent.test.title'] as const;
+const TRY_IT = FLOW_TABS.length;
+
 /**
  * One agent on one page: what it is, what it uses and how it works. Changes save as a draft on their own; Publish
- * makes the next numbered version, and History puts an earlier version back into the draft.
+ * makes the next numbered version, and History puts an earlier version back into the draft. Opened from a flow's
+ * agent box (`inFlow`, ADR 0050), the same agent shows inside the flow, one part at a time in tabs, with a way back.
  */
-export function AgentPage({ agentId }: { agentId: string }) {
+export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onClose: () => void; version: number } }) {
   const t = useT();
   const editor = useAgentEditor(agentId);
   const { state } = editor;
@@ -52,6 +59,8 @@ export function AgentPage({ agentId }: { agentId: string }) {
   const [actionProblem, setActionProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const [tab, setTab] = useState(1);
+  const tabsId = useId();
   const ready = state.status === 'ready';
 
   const loadChoices = useCallback(() => {
@@ -128,15 +137,28 @@ export function AgentPage({ agentId }: { agentId: string }) {
   const restore = async (number: number) => {
     if (await run(null, () => editor.restore(number), t('agent.restored', { version: number }))) setHistoryOpen(false);
   };
+  const Heading = inFlow ? 'h2' : 'h1';
+
+  /** Arrow keys, Home and End move between the tabs of an agent opened in a flow, as tabs do. */
+  function moveTab(event: KeyboardEvent<HTMLButtonElement>, current: number) {
+    const next = { ArrowRight: current % TRY_IT + 1, ArrowLeft: (current + TRY_IT - 2) % TRY_IT + 1, Home: 1, End: TRY_IT }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    setTab(next);
+    document.getElementById(`${tabsId}-tab-${next}`)?.focus();
+  }
+
   // A change on its way to the server would change the revision under the delete, so it waits for it.
   const canDelete = busy === null && save !== 'conflict' && save !== 'saving' && (save !== 'waiting' || blocked !== null);
 
   return (
-    <section className="page agent-page" aria-labelledby="agent-title">
-      <a className="back" href={AGENTS_HREF}><Icon name="back" size={16} /> {t('agent.back')}</a>
+    <section className={inFlow ? 'agent-page in-flow' : 'page agent-page'} aria-labelledby={`${tabsId}-title`}>
+      {inFlow
+        ? <button type="button" className="back link" onClick={inFlow.onClose}><Icon name="back" size={16} /> {t('flows.agent.back')}</button>
+        : <a className="back" href={AGENTS_HREF}><Icon name="back" size={16} /> {t('agent.back')}</a>}
       <div className="agent-head">
         <div className="agent-head-text">
-          <h1 id="agent-title" ref={headingRef} tabIndex={-1}>{draft.name.trim() || agent.draft.name}</h1>
+          <Heading id={`${tabsId}-title`} ref={headingRef} tabIndex={-1}>{draft.name.trim() || agent.draft.name}</Heading>
           <div className="agent-head-meta">
             <AgentStatePill agent={agent} />
             <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
@@ -167,6 +189,7 @@ export function AgentPage({ agentId }: { agentId: string }) {
           </button>
         </div>
       </div>
+      {inFlow && <p className="alert info"><Icon name="info" /> {t('flows.agent.pinned', { version: inFlow.version })}</p>}
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
       {archived && <p className="alert info"><Icon name="info" /> {t('agent.archived.note')}</p>}
       {(actionProblem ?? (problem !== null && save !== 'conflict' && save !== 'failed')) && (
@@ -181,15 +204,32 @@ export function AgentPage({ agentId }: { agentId: string }) {
           </div>
         </div>
       )}
-      <div className="agent-layout">
-        <AgentSections draft={draft} pinned={agent.skills} onChange={editor.edit} disabled={archived || save === 'conflict'}
-          choices={choices} onRetryChoices={loadChoices} />
-        <aside className="agent-side">
-          <AgentTestPanel agentId={agent.id} sources={choices.status === 'ready' ? choices.sources : null} block={runBlock}
-            provider={draft.model?.provider ?? null}
-            changes={choices.status === 'ready' ? [...(choices.mcps ? changingPicks(choices.mcps, draft.mcpTools) : []),
-              ...storageChanges(draft, t)] : []} />
-        </aside>
+      {inFlow && (
+        <div className="agent-tabs" role="tablist" aria-label={t('flows.agent.parts')}>
+          {FLOW_TABS.map((key, index) => (
+            <button key={key} type="button" role="tab" id={`${tabsId}-tab-${index + 1}`} aria-controls={`${tabsId}-panel`}
+              aria-selected={tab === index + 1} tabIndex={tab === index + 1 ? 0 : -1} onClick={() => setTab(index + 1)}
+              onKeyDown={(event) => moveTab(event, index + 1)}>
+              {t(key)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="agent-layout" {...(inFlow ? { role: 'tabpanel', id: `${tabsId}-panel`, 'aria-labelledby': `${tabsId}-tab-${tab}` } : {})}>
+        {(!inFlow || tab !== TRY_IT) && (
+          <ShownSection.Provider value={inFlow ? tab : null}>
+            <AgentSections draft={draft} pinned={agent.skills} onChange={editor.edit} disabled={archived || save === 'conflict'}
+              choices={choices} onRetryChoices={loadChoices} />
+          </ShownSection.Provider>
+        )}
+        {(!inFlow || tab === TRY_IT) && (
+          <aside className="agent-side">
+            <AgentTestPanel agentId={agent.id} sources={choices.status === 'ready' ? choices.sources : null} block={runBlock}
+              provider={draft.model?.provider ?? null}
+              changes={choices.status === 'ready' ? [...(choices.mcps ? changingPicks(choices.mcps, draft.mcpTools) : []),
+                ...storageChanges(draft, t)] : []} />
+          </aside>
+        )}
       </div>
       {historyOpen && (
         <HistoryDialog name={agent.draft.name} versions={agent.versions} publishedVersion={agent.publishedVersion}

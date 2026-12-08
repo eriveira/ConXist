@@ -6,6 +6,13 @@ import { type FlowView, NEW_FLOW_RUNS } from '../../domain/flows';
 import { stubApi } from '../../testing';
 import { FlowPage } from './FlowPage';
 
+// The agent's own page is tested on its own; here it only has to open in the flow and close again.
+vi.mock('../agents/AgentPage', () => ({
+  AgentPage: ({ agentId, inFlow }: { agentId: string; inFlow?: { onClose: () => void } }) => (
+    <section aria-label={`Agent ${agentId}`}><button type="button" onClick={inFlow?.onClose}>Back to the flow</button></section>
+  ),
+}));
+
 const FLOW_ID = '33333333-3333-3333-3333-333333333333';
 const ANALYST: AgentSummary = {
   id: '11111111-1111-1111-1111-111111111111', name: 'Requirements analyst', purpose: 'Finds requirements.',
@@ -191,6 +198,29 @@ describe('FlowPage', () => {
     expect(box('b1').style.width).toBe('200px');
     expect(box('b2').style.left).toBe('380px');
     expect(source).toHaveFocus();
+  });
+
+  it('opens an agent from its box inside the flow, and goes back to the box', async () => {
+    const drawnFlow: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, lines: [], boxes: [
+      { id: 'b2', kind: 'AGENT', x: 380, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    ] }, problems: [] };
+    const calls = stubFlow(drawnFlow);
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+    await userEvent.click(await screen.findByRole('button', { name: /^Agent.*: Requirements analyst$/ }));
+    const agentsLoads = () => calls.filter((call) => call.key === 'GET /api/agents').length;
+    const before = agentsLoads();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Open Requirements analyst' }));
+    const opened = screen.getByRole('dialog', { name: 'Agent Requirements analyst, open in this flow' });
+    expect(within(opened).getByRole('region', { name: `Agent ${ANALYST.id}` })).toBeInTheDocument();
+    expect(container.querySelector('.flow-build')).toHaveClass('agent-open');
+    expect(screen.queryByRole('link', { name: 'Open Requirements analyst' })).not.toBeInTheDocument();
+
+    await userEvent.click(within(opened).getByRole('button', { name: 'Back to the flow' }));
+    expect(screen.queryByRole('dialog', { name: /open in this flow/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Requirements analyst' })).toHaveFocus();
+    // A version published while it was open shows on the box: the agents load again.
+    await waitFor(() => expect(agentsLoads()).toBeGreaterThan(before));
   });
 
   it('sets when the flow runs next to its name, and moves a box with the arrow keys', async () => {

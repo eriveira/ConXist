@@ -7,7 +7,6 @@ import {
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
-import { agentHref } from '../../navigation';
 import { FieldError } from '../agents/FormParts';
 import type { Selection } from './FlowBoard';
 import { boxName, boxText, type FlowContext, waitText } from './flowText';
@@ -37,6 +36,8 @@ interface BoxCardProps {
   onChange: (graph: FlowGraph, notice?: string) => void;
   /** Done, Escape or a removal (`removed`): the card closes and focus goes back to the canvas. */
   onClose: (removed?: boolean) => void;
+  /** Opens the agent of an agent box inside the flow (ADR 0050). */
+  onOpenAgent?: (boxId: string, agentId: string) => void;
   /** Asks before the box leaves the flow. */
   onRemove: (boxId: string) => void;
 }
@@ -148,7 +149,7 @@ function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
     : <p className="muted">{t('flows.panel.readsSource')}</p>;
 }
 
-function AgentFields({ graph, box, context, onChange }: BoxCardProps & { box: Box }) {
+function AgentFields({ graph, box, context, onChange, onOpenAgent }: BoxCardProps & { box: Box }) {
   const t = useT();
   const versionId = useId();
   const step = box.agent;
@@ -179,7 +180,9 @@ function AgentFields({ graph, box, context, onChange }: BoxCardProps & { box: Bo
           </button>
         </p>
       )}
-      <a className="link" href={agentHref(agent.id)}>{t('flows.panel.openAgent', { name: agent.name })}</a>
+      <button type="button" className="link" data-open-agent onClick={() => onOpenAgent?.(box.id, agent.id)}>
+        {t('flows.panel.openAgent', { name: agent.name })}
+      </button>
     </>
   );
 }

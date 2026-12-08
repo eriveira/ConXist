@@ -173,7 +173,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
       </p>
       <FlowBoard graph={draft.graph} context={context} storage={workspace.status === 'ready' ? workspace.storage : NO_SAVE_STORAGE}
         flagged={flagged} selection={picked} disabled={locked} onSelect={setSelection}
-        onChange={locked ? () => undefined : change} onRefused={(message) => say(message, true)} />
+        onChange={locked ? () => undefined : change} onRefused={(message) => say(message, true)} onAgentClosed={loadWorkspace} />
     </section>
   );
 }

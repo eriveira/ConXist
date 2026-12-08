@@ -9,6 +9,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { BoxCard, type SaveStorage } from './BoxCard';
 import { type AddChoice, FlowAddMenu, addChoices } from './FlowAddMenu';
 import { boxName, boxText, type FlowContext } from './flowText';
+import { FlowAgent } from './FlowAgent';
 import { RemoveBoxConfirm } from './RemoveBoxConfirm';
 import { useGrowing } from './useGrowing';
 
@@ -29,6 +30,8 @@ interface FlowBoardProps {
   onChange: (graph: FlowGraph, notice?: string) => void;
   /** A line or a box the canvas refused, said in the person's language. */
   onRefused: (message: string) => void;
+  /** After an agent opened in the flow closes: its versions may have changed, so the agents load again. */
+  onAgentClosed?: () => void;
 }
 
 type Drag =
@@ -53,7 +56,7 @@ const ADD = '';
  * box moves with the arrow keys, L draws a line from it to the next box picked with Enter, and Tab reaches each line.
  */
 export function FlowBoard(props: FlowBoardProps) {
-  const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused } = props;
+  const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused, onAgentClosed } = props;
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -63,6 +66,8 @@ export function FlowBoard(props: FlowBoardProps) {
   const [removing, setRemoving] = useState<string | null>(null);
   /** From a keyboard (L on a box), the box a line is being drawn from, until the next box is picked. */
   const [linking, setLinking] = useState<string | null>(null);
+  /** The agent opened from its box, growing out of it over the flow (ADR 0050). */
+  const [agentOpen, setAgentOpen] = useState<{ box: string; agentId: string; version: number } | null>(null);
   // While the draft can't save, nothing is removed: an open confirmation closes.
   useEffect(() => { if (disabled) setRemoving(null); }, [disabled]);
   const opener = useRef<HTMLElement | null>(null);
@@ -267,7 +272,7 @@ export function FlowBoard(props: FlowBoardProps) {
   }
 
   return (
-    <div ref={root} className="flow-build">
+    <div ref={root} className={agentOpen ? 'flow-build agent-open' : 'flow-build'}>
       <div className="board-area">
         {!empty && (
           <div className="board-corner">
@@ -346,7 +351,8 @@ export function FlowBoard(props: FlowBoardProps) {
                   )}
                   {picked && (
                     <BoxCard graph={graph} selection={{ box: box.id }} context={context} storage={storage} disabled={disabled}
-                      inline onChange={onChange} onClose={closeCard} onRemove={askRemove} />
+                      inline onChange={onChange} onClose={closeCard} onRemove={askRemove}
+                      onOpenAgent={(boxId, agentId) => { setAdding(null); setAgentOpen({ box: boxId, agentId, version: box.agent?.version ?? 0 }); }} />
                   )}
                 </div>
               );
@@ -389,6 +395,16 @@ export function FlowBoard(props: FlowBoardProps) {
         )}
       </div>
       {!empty && <p id={keysId} className="board-hint">{t('flows.board.hint')}</p>}
+      {agentOpen && (
+        <FlowAgent agentId={agentOpen.agentId} version={agentOpen.version} name={context.agents.find((each) => each.id === agentOpen.agentId)?.name ?? ''}
+          box={() => board.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(agentOpen.box)}"]`) ?? null}
+          onClose={() => {
+            const opener = board.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(agentOpen.box)}"] [data-open-agent]`);
+            setAgentOpen(null);
+            onAgentClosed?.();
+            opener?.focus();
+          }} />
+      )}
     </div>
   );
 }
