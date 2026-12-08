@@ -99,11 +99,24 @@ describe('FlowPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'End: requirements/' })).toHaveFocus();
 
-    // From a keyboard, a source's card connects it, and a line that can't work says why.
+    // An open box shows only its settings: lines are drawn on the canvas.
     await userEvent.click(screen.getByRole('button', { name: 'Source: Plaud (Alex)' }));
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByText('Lines (1)'));
-    await userEvent.selectOptions(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByLabelText('Connect to'), 'Save to requirements/');
+    expect(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).queryByText(/Lines|Connect to/)).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+
+    // From a keyboard, L starts a line from a box, Enter on the next box ends it, and a line that can't work says why.
+    screen.getByRole('button', { name: 'Source: Plaud (Alex)' }).focus();
+    await userEvent.keyboard('l');
+    expect(screen.getByText('Pick the box to connect Plaud (Alex) to: Tab to it and press Enter. Escape stops.')).toBeInTheDocument();
+    screen.getByRole('button', { name: 'End: requirements/' }).focus();
+    await userEvent.keyboard('{Enter}');
     expect(await screen.findByText(/Put an agent between the source and Save to a folder/)).toBeInTheDocument();
+    expect(screen.queryByText(/Pick the box to connect/)).not.toBeInTheDocument();
+
+    // Each line is reached with Tab and opens its own card.
+    screen.getByRole('button', { name: 'Line from Plaud (Alex) to Requirements analyst' }).focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(within(screen.getByRole('dialog', { name: /Plaud \(Alex\).*Requirements analyst/ })).getByRole('button', { name: 'Done' }));
 
     await waitFor(() => expect(screen.getByText('Nothing to fix')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument());
@@ -143,9 +156,10 @@ describe('FlowPage', () => {
     expect(screen.getByRole('button', { name: 'Gate: Check the requirements' })).toHaveTextContent('waits up to 1 day');
 
     // A gate checks an agent's answer: from the source it can't be reached.
-    await userEvent.click(screen.getByRole('button', { name: 'Source: Plaud (Alex)' }));
-    await userEvent.click(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByText('Lines (1)'));
-    await userEvent.selectOptions(within(screen.getByRole('dialog', { name: 'Plaud (Alex)' })).getByLabelText('Connect to'), 'Check the requirements');
+    screen.getByRole('button', { name: 'Source: Plaud (Alex)' }).focus();
+    await userEvent.keyboard('l');
+    screen.getByRole('button', { name: 'Gate: Check the requirements' }).focus();
+    await userEvent.keyboard('{Enter}');
     expect(await screen.findByText(/Put an agent between the source and the gate/)).toBeInTheDocument();
 
     await waitFor(() => {

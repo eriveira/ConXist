@@ -50,7 +50,7 @@ const ADD = '';
  * that leads nowhere yet has a "+" to add the next piece already connected. A box's right dot is dragged to another
  * box's left dot to connect them, and a line that can't work is refused with the reason. A box clicked grows in place
  * into its settings while the boxes after it slide aside and the lines follow (ADR 0049); a line opens a small card on it. A box's remove button, its card or the Delete key asks before it leaves the flow. From a keyboard, a
- * box moves with the arrow keys and its card connects it.
+ * box moves with the arrow keys, L draws a line from it to the next box picked with Enter, and Tab reaches each line.
  */
 export function FlowBoard(props: FlowBoardProps) {
   const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused } = props;
@@ -61,6 +61,8 @@ export function FlowBoard(props: FlowBoardProps) {
   const [adding, setAdding] = useState<Adding | null>(null);
   /** The box whose removal is being asked about. */
   const [removing, setRemoving] = useState<string | null>(null);
+  /** From a keyboard (L on a box), the box a line is being drawn from, until the next box is picked. */
+  const [linking, setLinking] = useState<string | null>(null);
   // While the draft can't save, nothing is removed: an open confirmation closes.
   useEffect(() => { if (disabled) setRemoving(null); }, [disabled]);
   const opener = useRef<HTMLElement | null>(null);
@@ -193,6 +195,11 @@ export function FlowBoard(props: FlowBoardProps) {
       suppressClick.current = false;
       return;
     }
+    if (linking !== null) {
+      setLinking(null);
+      if (linking !== box.id) line(linking, box.id);
+      return;
+    }
     const picked = selection !== null && 'box' in selection && selection.box === box.id;
     onSelect(picked ? null : { box: box.id });
   }
@@ -209,6 +216,11 @@ export function FlowBoard(props: FlowBoardProps) {
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault();
       askRemove(box.id);
+    } else if ((event.key === 'l' || event.key === 'L') && !event.metaKey && !event.ctrlKey && !event.altKey && box.kind !== 'SAVE') {
+      // A line from a keyboard: L here, then Enter on the box it goes to.
+      event.preventDefault();
+      onSelect(null);
+      setLinking(box.id);
     }
   }
 
@@ -235,7 +247,7 @@ export function FlowBoard(props: FlowBoardProps) {
     if (target?.dataset.box) line(from, target.dataset.box);
   }
 
-  const connecting = drag?.kind === 'connect' ? boxOf(graph, drag.from) : undefined;
+  const connecting = drag?.kind === 'connect' ? boxOf(graph, drag.from) : linking !== null ? boxOf(graph, linking) : undefined;
   const isSelectedLine = (each: Line) => selection !== null && 'line' in selection
     && selection.line.from === each.from && selection.line.to === each.to;
   const pickedBox = selection && 'box' in selection ? boxOf(shown, selection.box) : undefined;
@@ -270,22 +282,25 @@ export function FlowBoard(props: FlowBoardProps) {
         )}
         <div className="board-wrap">
           <div ref={board} className="board" style={{ width: size.width, '--board-height': `${size.height}px` } as CSSProperties}
-            onPointerDown={(event) => { if (event.target === event.currentTarget) onSelect(null); }}>
-            <svg className="board-lines" width="100%" height="100%" aria-hidden="true">
+            onPointerDown={(event) => { if (event.target === event.currentTarget) { onSelect(null); setLinking(null); } }}
+            onKeyDown={(event) => { if (event.key === 'Escape' && linking !== null) { event.stopPropagation(); setLinking(null); } }}>
+            <svg className="board-lines" width="100%" height="100%">
               {shown.lines.map((each) => {
                 const from = boxOf(shown, each.from);
                 const to = boxOf(shown, each.to);
                 if (!from || !to) return null;
                 const d = curve(outPort(from, width(from)), inPort(to));
                 return (
-                  <g key={`${each.from}>${each.to}`} onClick={() => onSelect({ line: each })}>
+                  <g key={`${each.from}>${each.to}`} role="button" tabIndex={0}
+                    aria-label={t('flows.line.label', { from: name(from), to: name(to) })} onClick={() => onSelect({ line: each })}
+                    onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSelect({ line: each }); } }}>
                     <path className="line-hit" d={d} />
                     <path className={isSelectedLine(each) ? 'line on' : 'line'} d={d} />
                   </g>
                 );
               })}
               {drag?.kind === 'connect' && connecting && (
-                <path className="line drawing" d={curve(outPort(boxOf(shown, connecting.id) ?? connecting, width(connecting)), drag)} />
+                <path aria-hidden="true" className="line drawing" d={curve(outPort(boxOf(shown, connecting.id) ?? connecting, width(connecting)), drag)} />
               )}
             </svg>
             {shown.boxes.map((box) => {
@@ -331,7 +346,7 @@ export function FlowBoard(props: FlowBoardProps) {
                   )}
                   {picked && (
                     <BoxCard graph={graph} selection={{ box: box.id }} context={context} storage={storage} disabled={disabled}
-                      inline onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard} onRemove={askRemove} />
+                      inline onChange={onChange} onClose={closeCard} onRemove={askRemove} />
                   )}
                 </div>
               );
@@ -342,8 +357,13 @@ export function FlowBoard(props: FlowBoardProps) {
             )}
             {pickedLine && (
               <BoxCard graph={graph} selection={{ line: pickedLine }} context={context} storage={storage} disabled={disabled}
-                style={lineCardStyle()} onSelect={onSelect} onChange={onChange} onRefused={onRefused} onClose={closeCard}
+                style={lineCardStyle()} onChange={onChange} onClose={closeCard}
                 onRemove={askRemove} />
+            )}
+            {linking !== null && connecting && (
+              <p className="flow-linking" role="status" style={{ left: (boxOf(shown, connecting.id) ?? connecting).x, top: connecting.y - 48 }}>
+                {t('flows.linking', { box: name(connecting) })}
+              </p>
             )}
             {leaving && (
               <RemoveBoxConfirm name={name(leaving)} kind={leaving.kind} style={{ left: leaving.x, top: leaving.y + CONFIRM_TOP }}

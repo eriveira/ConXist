@@ -23,6 +23,11 @@ focus): https://claude.ai/artifact/WKDCGBhRjNBfHRk3TZvFY8 (source `App/mocks/flo
 3. **Motion.** Widening and sliding move together over 260 ms, eased out (`useGrowing`); the settings unfold with a
    clip. With reduced motion it opens and closes at once.
 
+4. **An open box holds only its own settings** (owner, 2026-12-08, "lets remove it"): its lines section (Lines, Comes
+   from, Connect to) is gone. Lines are drawn and removed on the canvas. From a keyboard, L on a box starts a line and
+   Enter on the next box ends it (Escape stops; a chip above the box says so), and each line is reached with Tab and
+   opens its card, which removes it.
+
 ## Consequences
 
 - The settings keep their dialog role and name, so keyboard use and screen readers work as before; focus goes back to

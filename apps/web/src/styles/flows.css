@@ -71,6 +71,13 @@
 .board-lines .line.drawing { stroke: var(--cx-accent); stroke-dasharray: 6 5; }
 .board-lines .line-hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; pointer-events: stroke; }
 .board-lines g:hover .line { stroke: var(--cx-accent); }
+.board-lines g { outline: none; }
+.board-lines g:focus-visible .line { stroke: var(--cx-accent); stroke-width: 4; }
+/* From a keyboard, while a line is being drawn from a box (L): what to do next, above that box. */
+.flow-linking {
+  position: absolute; z-index: 7; margin: 0; padding: 6px 12px; white-space: nowrap; font-size: 13px; font-weight: 600;
+  color: var(--cx-accent-text); background: var(--cx-accent-soft); border: 1px solid var(--cx-accent); border-radius: var(--cx-radius-pill);
+}
 
 .fbox { position: absolute; }
 .fbox-head {
@@ -154,11 +161,6 @@
 .flow-card .radio { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: 14px; cursor: pointer; }
 .flow-card .radio input { width: 18px; height: 18px; flex: none; accent-color: var(--cx-accent); }
 .flow-card .btn.small { min-height: 36px; padding: 0 10px; flex: none; }
-.flow-links { margin-top: 4px; border-top: 1px solid var(--cx-border); padding-top: 8px; }
-.flow-links summary { cursor: pointer; font-size: 13.5px; font-weight: 700; min-height: 32px; display: flex; align-items: center; }
-.flow-links ul { list-style: none; margin: 0 0 6px; padding: 0; }
-.flow-links li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
-.flow-links li .link { overflow-wrap: anywhere; text-align: left; }
 .flow-card .alert { font-size: 13.5px; }
 
 /* The list: each card has a ⋯ menu in its corner. */

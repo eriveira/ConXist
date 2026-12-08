@@ -206,8 +206,9 @@ does not show it for now, owner decision 2026-11-17).
   (arrow keys from a keyboard) and lines drawn from a box's right dot to another's left dot. A line carries the answer
   as plain text (ADR 0023), so only its ends are checked: `FlowGraph` refuses a line into a source, out of a save, from
   a source straight to a save, twice, a second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts`
-  mirrors it so the canvas says why at once. A box clicked grows in place into its settings while the boxes to its right slide aside and the lines follow (ADR 0049, owner 2026-12-07: `makeRoom`, display only), and a line opens a small card on it (version, folder, file name,
-  its lines with Connect to, Remove, Done). Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
+  mirrors it so the canvas says why at once. A box clicked grows in place into its settings while the boxes to its right slide aside and the lines follow (ADR 0049, owner 2026-12-07: `makeRoom`, display only), and a line opens a small card on it with Remove; an open box
+  holds only its own settings (version, folder, file name, Remove, Done), and from a keyboard L starts a line from a box
+  to the next box picked with Enter and Tab reaches each line (owner, 2026-12-08). Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
   `agent-unavailable`, `folder-not-picked`) are listed by name and outlined, not refused, and a flow with any shows "Needs attention" in the list (no counts): a draft saves on its own
   (`useDraftEditor`, 409 `flow.changed`). A box's corner remove button, its card's Remove and the Delete key ask before it leaves the
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
