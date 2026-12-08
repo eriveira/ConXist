@@ -128,7 +128,7 @@ class TugaDraftingIntegrationTest {
         String saved = mvc.perform(put("/api/skills/{id}/draft", id).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":" + revision + ",\"draft\":{"
                                 + "\"name\":\"" + name + "\",\"description\":\"Spots bug reports.\","
-                                + "\"instructions\":\"Ask for steps.\",\"needs\":[]}}"))
+                                + "\"instructions\":\"Ask for steps.\"}}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         mvc.perform(post("/api/skills/{id}/publish", id).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON)

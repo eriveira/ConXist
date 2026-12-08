@@ -76,12 +76,6 @@ final class InMemorySkills implements SkillRepository {
     }
 
     @Override
-    public List<SkillVersion> newestVersions(UUID workspaceId) {
-        return findAll(workspaceId).stream()
-                .flatMap(s -> version(workspaceId, s.id(), s.publishedVersion()).stream()).toList();
-    }
-
-    @Override
     public Optional<SkillVersion> version(UUID workspaceId, UUID skillId, int number) {
         return versions.stream().filter(v -> v.skillId().equals(skillId) && v.number() == number
                 && find(workspaceId, skillId).isPresent()).findFirst();

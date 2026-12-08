@@ -40,9 +40,6 @@ public interface SkillRepository {
     /** Number, note and date of every version of the workspace's skill, the newest first. */
     List<VersionInfo> versionInfos(UUID workspaceId, UUID skillId);
 
-    /** The newest published version of each of the workspace's skills. */
-    List<SkillVersion> newestVersions(UUID workspaceId);
-
     /** A version of the workspace's skill; empty when the skill belongs to another workspace. */
     Optional<SkillVersion> version(UUID workspaceId, UUID skillId, int number);
 }

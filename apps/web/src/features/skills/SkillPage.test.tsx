@@ -7,10 +7,6 @@ import { stubApi } from '../../testing';
 import { SkillPage } from './SkillPage';
 
 const ID = '11111111-1111-1111-1111-111111111111';
-const TOOLS = [
-  { id: 'LIST_MEETINGS', toolName: 'conxist.list_meetings', readOnly: true },
-  { id: 'GET_TRANSCRIPT', toolName: 'conxist.get_transcript', readOnly: true },
-];
 const DRAFT: SkillDefinition = {
   name: 'Acme style', description: 'When writing for customers.', instructions: 'Say customer, never user.',
 };
@@ -24,7 +20,6 @@ const AGENT = { id: '22222222-2222-2222-2222-222222222222', name: 'Analyst', ski
 function api(skill: Skill, routes: Parameters<typeof stubApi>[0] = {}) {
   return stubApi({
     [`GET /api/skills/${ID}`]: () => ({ body: skill }),
-    'GET /api/agents/tools': () => ({ body: TOOLS }),
     'GET /api/agents': () => ({ body: [AGENT] }),
     [`PUT /api/skills/${ID}/draft`]: (init) => {
       const { draft } = JSON.parse(String(init?.body)) as { draft: SkillDefinition };

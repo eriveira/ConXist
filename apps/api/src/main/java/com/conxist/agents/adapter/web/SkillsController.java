@@ -39,7 +39,6 @@ class SkillsController {
     /** Bounds what is read before the rules in SkillDefinition apply; those count characters, this UTF-16 units. */
     private static final int MAX_TEXT_INPUT = 50_000;
     private static final int MAX_LINE_INPUT = 3_000;
-    private static final int MAX_LIST_INPUT = 50;
 
     private final ListSkills listSkills;
     private final AddSkill addSkill;

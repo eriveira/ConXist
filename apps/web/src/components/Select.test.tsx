@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { accessibilityViolations } from '../a11y';
+import { Dialog } from './Dialog';
 import { Select, type SelectOption } from './Select';
 
 const OPTIONS: SelectOption<string>[] = [
@@ -101,5 +102,44 @@ describe('Select', () => {
     await userEvent.click(select);
     expect(screen.getByRole('group', { name: 'Plaud' })).toHaveTextContent('KickoffReview');
     expect(screen.getByRole('group', { name: 'Uploads' })).toHaveTextContent('Notes');
+  });
+
+  it('closes only its list on Escape inside a dialog, and the dialog stays open', async () => {
+    const closed = vi.fn();
+    render(
+      <Dialog title="Edit" subtitle="A tool" icon={null} closeLabel="Close" onClose={closed} step="one" footer={null}>
+        <Picker />
+      </Dialog>,
+    );
+    const select = screen.getByRole('combobox', { name: 'Effort' });
+    await userEvent.click(select);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(closed).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    expect(closed).toHaveBeenCalledOnce();
+  });
+
+  it('stays closed after a pick when a label wraps it', async () => {
+    const changed = vi.fn();
+    function Wrapped() {
+      const [value, setValue] = useState('balanced');
+      return (
+        <label htmlFor="sort">Sort
+          <Select id="sort" value={value} options={OPTIONS} onChange={(next) => { setValue(next); changed(next); }} />
+        </label>
+      );
+    }
+    render(<Wrapped />);
+    await userEvent.click(screen.getByRole('combobox', { name: /Sort/ }));
+    await userEvent.click(screen.getByRole('option', { name: 'Fast' }));
+    expect(changed).toHaveBeenCalledWith('fast');
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
+  it('does not open an empty list', async () => {
+    render(<Picker options={[]} start="" />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Effort' }));
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 });

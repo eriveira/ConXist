@@ -45,7 +45,7 @@ does not show it for now, owner decision 2026-11-17).
   free of React; screens live in `features`. Every pick-one list is `components/Select` (ADR 0052); no
   browser `<select>`.
 
-## Current state (2026-12-01)
+## Current state (2026-12-08)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
