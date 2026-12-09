@@ -206,7 +206,7 @@ class FlowRunnerTest {
         assertThat(runs.event(run, null, RunEvent.Kind.RUN_CUT_SHORT).detail()).containsEntry("running", List.of("b"));
         assertThat(com.conxist.flows.domain.CutShort.of(RunStatus.STOPPED, runs.events(run.id(), 0))).isTrue();
 
-        runs.reopen(run.id());
+        runs.reopen(WORKSPACE, run.id());
         runner.resume(run, "Product meetings", runs.boxes(run.id()), runs.events(run.id(), 0));
 
         assertThat(runs.status(run)).isEqualTo(RunStatus.DONE);
@@ -219,12 +219,39 @@ class FlowRunnerTest {
     }
 
     @Test
+    void a_run_continues_once_however_often_continue_is_asked() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        agents.beforeAnswer = agentId -> await(release);
+        pool = Executors.newFixedThreadPool(2);
+        FlowRun run = cutShort(new FlowGraph(List.of(source("src"), agent("a", READER)), List.of(new Line("src", "a"))),
+                Map.of("src", BoxState.DONE, "a", BoxState.RUNNING), library.meeting.toString());
+        FlowRunner runner = runner(pool);
+        runner.markCutShort();
+        runs.reopen(WORKSPACE, run.id());
+        runner.resume(run, "Product meetings", runs.boxes(run.id()), runs.events(run.id(), 0));
+
+        assertThat(runner.running(run.id())).isTrue();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> runs.reopen(WORKSPACE, run.id()))
+                .isInstanceOf(com.conxist.platform.Conflict.class);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> runner.resume(run, "Product meetings",
+                runs.boxes(run.id()), runs.events(run.id(), 0))).isInstanceOf(com.conxist.platform.Conflict.class);
+        // A run this ConXist runs is never taken for one a restart cut short.
+        assertThat(runner.markCutShort()).isZero();
+        release.countDown();
+        runs.awaitEnd(run);
+        assertThat(runs.status(run)).isEqualTo(RunStatus.DONE);
+        assertThat(agents.handed).hasSize(1);
+    }
+
+    @Test
     void a_box_after_a_source_reads_the_same_item_again_never_the_newest() {
         FlowRun kept = cutShort(new FlowGraph(List.of(source("src"), agent("a", READER), agent("b", WRITER)),
                 List.of(new Line("src", "a"), new Line("src", "b"))),
                 Map.of("src", BoxState.DONE, "a", BoxState.DONE, "b", BoxState.RUNNING), library.meeting.toString());
         resume(kept);
         assertThat(runs.status(kept)).isEqualTo(RunStatus.DONE);
+        assertThat(runs.events.get(kept.id()).stream().filter(e -> e.kind() == RunEvent.Kind.SOURCE_READ
+                && Boolean.TRUE.equals(e.detail().get("again")))).hasSize(1);
         assertThat(agents.handed).containsExactly("Kickoff|Ana: we need guest checkout.");
 
         FlowRun live = cutShort(new FlowGraph(List.of(Box.source("src", 20, 100, SourceSettings.connection(LIVE)),
@@ -282,7 +309,7 @@ class FlowRunnerTest {
     private void resume(FlowRun run) {
         FlowRunner runner = runner(Runnable::run);
         runner.markCutShort();
-        runs.reopen(run.id());
+        runs.reopen(WORKSPACE, run.id());
         runner.resume(run, "Product meetings", runs.boxes(run.id()), runs.events(run.id(), 0));
     }
 
@@ -496,20 +523,23 @@ class FlowRunnerTest {
         }
 
         @Override
-        public void reopen(UUID runId) {
+        public void reopen(UUID workspaceId, UUID runId) {
+            if (ended.get(runId) != RunStatus.STOPPED) {
+                throw new com.conxist.platform.Conflict("flow-run.already-running", "Running already.");
+            }
             ended.remove(runId);
             endings.put(runId, new CountDownLatch(1));
         }
 
         @Override
-        public int stopAllRunning(Instant at) {
-            List<UUID> running = runningIds();
-            running.forEach(id -> {
-                boxes.get(id).replaceAll((boxId, box) -> box.state() == BoxState.WAITING
-                        || box.state() == BoxState.RUNNING ? box.notRun() : box);
-                ended.put(id, RunStatus.STOPPED);
-            });
-            return running.size();
+        public boolean stopRunning(UUID runId, Instant at) {
+            if (ended.containsKey(runId)) {
+                return false;
+            }
+            boxes.get(runId).replaceAll((boxId, box) -> box.state() == BoxState.WAITING
+                    || box.state() == BoxState.RUNNING ? box.notRun() : box);
+            ended.put(runId, RunStatus.STOPPED);
+            return true;
         }
 
         @Override

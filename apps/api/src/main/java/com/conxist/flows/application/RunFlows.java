@@ -93,12 +93,13 @@ public final class RunFlows {
         if (run.startedAt().isBefore(book.clock().instant().minus(KEPT))) {
             throw new RuleViolation("flow-run.too-old", "This run is too old to go on. Run the flow again.");
         }
-        if (runs.running(workspaceId, flowId)) {
+        if (runner.running(runId) || runs.running(workspaceId, flowId)) {
             throw new Conflict("flow-run.already-running", "This flow is running already. Wait for it to end.");
         }
         List<BoxRun> before = runs.boxes(runId);
+        // Only one request reopens a STOPPED run; a second Continue gets a conflict here.
         book.inTransaction(() -> {
-            runs.reopen(runId);
+            runs.reopen(workspaceId, runId);
             return null;
         });
         FlowRun reopened = new FlowRun(run.id(), run.workspaceId(), run.flowId(), RunStatus.RUNNING, run.startedBy(),

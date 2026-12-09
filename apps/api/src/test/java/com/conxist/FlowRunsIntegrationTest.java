@@ -13,7 +13,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import com.conxist.flows.application.FlowRunRepository;
@@ -175,7 +174,7 @@ class FlowRunsIntegrationTest {
                 values (:id, :workspace, :flow, 'RUNNING', 'BY_HAND', now(), '{"v":2,"boxes":[],"lines":[]}', '{}')
                 """).param("id", runId).param("workspace", UUID.fromString(workspace))
                 .param("flow", UUID.fromString(flow)).update();
-        runs.stopAllRunning(Instant.now());
+        assertThat(runner.markCutShort()).isEqualTo(1);
         mvc.perform(get("/api/flows/{id}/runs/{run}", flow, runId).header(HEADER, workspace))
                 .andExpect(jsonPath("$.run.status").value("STOPPED"));
     }

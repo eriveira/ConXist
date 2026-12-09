@@ -39,14 +39,15 @@ public interface FlowRunRepository {
     List<UUID> runningIds();
 
     /**
-     * Sets a run RUNNING again, to continue it (ADR 0055).
+     * Sets a STOPPED run of the workspace RUNNING again, to continue it (ADR 0055). Only one request wins.
      *
-     * @throws com.conxist.platform.Conflict when another run of its flow is running
+     * @throws com.conxist.platform.Conflict when it is no longer STOPPED, or another run of its flow is running
      */
-    void reopen(UUID runId);
+    void reopen(UUID workspaceId, UUID runId);
 
-    /** Marks every run still RUNNING as STOPPED, and its unfinished boxes NOT_RUN: ConXist restarted under them. */
-    int stopAllRunning(Instant at);
+    /** Marks one run still RUNNING as STOPPED, and its unfinished boxes NOT_RUN; false when it was not running. */
+    boolean stopRunning(UUID runId, Instant at);
+
 
     /** Removes the workspace's runs that started before {@code before}. */
     int deleteStartedBefore(UUID workspaceId, Instant before);

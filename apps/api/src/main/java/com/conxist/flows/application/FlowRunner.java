@@ -29,6 +29,7 @@ import com.conxist.flows.domain.RunStatus;
 import com.conxist.flows.domain.SaveName;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.SourceSettings;
+import com.conxist.platform.Conflict;
 import com.conxist.platform.RuleViolation;
 import com.conxist.platform.WorkspaceScope;
 import com.conxist.runs.AgentRuns;
@@ -81,24 +82,37 @@ public final class FlowRunner {
      */
     void resume(FlowRun run, String flowName, List<BoxRun> before, List<RunEvent> log) {
         Execution execution = new Execution(run, flowName, before, log);
-        active.put(run.id(), execution);
+        if (active.putIfAbsent(run.id(), execution) != null) {
+            throw new Conflict("flow-run.already-running", "This flow is running already. Wait for it to end.");
+        }
         executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> execution.safely(execution::carryOn)));
     }
 
     /**
-     * At startup, every run still RUNNING was cut short by a restart: its log says which boxes were running, and it
-     * becomes STOPPED, so a person can continue it. Returns how many.
+     * At startup, every run still RUNNING that this ConXist did not start was cut short by a restart: its log says
+     * which boxes were running, and it becomes STOPPED, so a person can continue it. Returns how many.
      */
     public int markCutShort() {
-        List<UUID> cut = runs.runningIds();
-        for (UUID runId : cut) {
+        int cut = 0;
+        for (UUID runId : runs.runningIds()) {
+            if (active.containsKey(runId)) {
+                continue;
+            }
             List<String> wasRunning = runs.boxes(runId).stream().filter(box -> box.state() == BoxState.RUNNING)
                     .map(BoxRun::boxId).toList();
-            int seq = runs.events(runId, 0).stream().mapToInt(RunEvent::seq).max().orElse(0) + 1;
-            runs.addEvent(runId, new RunEvent(seq, clock.instant(), null, RunEvent.Kind.RUN_CUT_SHORT,
-                    Map.of("running", wasRunning)));
+            if (runs.stopRunning(runId, clock.instant())) {
+                int seq = runs.events(runId, 0).stream().mapToInt(RunEvent::seq).max().orElse(0) + 1;
+                runs.addEvent(runId, new RunEvent(seq, clock.instant(), null, RunEvent.Kind.RUN_CUT_SHORT,
+                        Map.of("running", wasRunning)));
+                cut++;
+            }
         }
-        return cut.isEmpty() ? 0 : runs.stopAllRunning(clock.instant());
+        return cut;
+    }
+
+    /** Whether this ConXist is running the run now. */
+    boolean running(UUID runId) {
+        return active.containsKey(runId);
     }
 
     /** Asks a run to stop: no new box starts, and boxes running finish. False when it is not running here. */
@@ -364,12 +378,7 @@ public final class FlowRunner {
                 read = new Given(meeting.title(), meeting.text());
                 item = Map.of("item", meeting.id());
             } else {
-                UUID sourceId = source.sourceId() != null ? source.sourceId()
-                        : Optional.ofNullable(folders.readingFolders(run.workspaceId(), List.of(source.folder()))
-                                .get(source.folder())).filter(StoredFileLabels.ReadingFolder::reading)
-                                .map(StoredFileLabels.ReadingFolder::sourceId)
-                                .orElseThrow(() -> new RuleViolation("flow-run.folder-not-read",
-                                        "Agents can't read this folder any more. Turn on \"Agents can read\" for it."));
+                UUID sourceId = keptSource(source);
                 MeetingLibrary.Entry newest = library.list(sourceId).stream().findFirst().orElseThrow(FlowRunner::empty);
                 MeetingLibrary.Text text = library.read(sourceId, newest.id()).orElseThrow(FlowRunner::empty);
                 read = new Given(text.title(), text.text());
@@ -388,29 +397,49 @@ public final class FlowRunner {
             return read;
         }
 
+        /** The kept source a source box reads: its own, or the upload source of a folder agents may read now. */
+        private UUID keptSource(SourceSettings source) {
+            return source.sourceId() != null ? source.sourceId()
+                    : Optional.ofNullable(folders.readingFolders(run.workspaceId(), List.of(source.folder()))
+                            .get(source.folder())).filter(StoredFileLabels.ReadingFolder::reading)
+                            .map(StoredFileLabels.ReadingFolder::sourceId)
+                            .orElseThrow(() -> new RuleViolation("flow-run.folder-not-read",
+                                    "Agents can't read this folder any more. Turn on \"Agents can read\" for it."));
+        }
+
         /**
-         * What a source box gave before a restart, read again: the same item, never the newest, so the boxes after it
-         * work on what the boxes before the restart worked on. The text was not kept with the run.
+         * What a source box gave before a restart, read again with the same checks as the first read: the same item,
+         * never the newest, so the boxes after it work on what the boxes before the restart worked on. The text was not
+         * kept with the run; the read is written in the log again.
          */
         private Given reread(String boxId) {
             Box box = boxes.get(boxId);
             Map<String, Object> item = read.get(boxId);
-            if (box.kind() != BoxKind.SOURCE || item == null || item.get("item") == null) {
-                throw new RuleViolation("flow-run.cannot-reread",
-                        "ConXist doesn't know which item this run read. Run the flow again.");
+            Object id = item == null ? null : item.get("item");
+            if (box.kind() != BoxKind.SOURCE || !(id instanceof String itemId) || itemId.isBlank()) {
+                throw cannotReread();
             }
-            String id = item.get("item").toString();
             String text;
             if (box.source().connectionId() != null) {
-                text = live.text(box.source().connectionId(), id).orElse(null);
+                text = live.text(box.source().connectionId(), itemId).orElse(null);
             } else {
-                UUID sourceId = UUID.fromString(item.get("sourceId").toString());
-                text = library.read(sourceId, UUID.fromString(id)).map(MeetingLibrary.Text::text).orElse(null);
+                UUID sourceId = keptSource(box.source());
+                UUID documentId;
+                try {
+                    documentId = UUID.fromString(itemId);
+                } catch (IllegalArgumentException malformed) {
+                    throw cannotReread();
+                }
+                if (!sourceId.toString().equals(item.get("sourceId"))) {
+                    // The folder now reads into another source: what this run read is not there any more.
+                    throw itemGone();
+                }
+                text = library.read(sourceId, documentId).map(MeetingLibrary.Text::text).orElse(null);
             }
             if (text == null || text.isBlank()) {
-                throw new RuleViolation("flow-run.source-item-gone",
-                        "What this run read before ConXist restarted is no longer there. Run the flow again.");
+                throw itemGone();
             }
+            event(boxId, RunEvent.Kind.SOURCE_READ, Map.of("characters", text.length(), "again", true));
             return new Given(ranOn, text);
         }
 
@@ -461,7 +490,12 @@ public final class FlowRunner {
         /** What came into a box: one box's text as it is, or each box's text under its name. */
         private Given input(Box box) {
             List<String> inputs = plan.inputs(box.id());
-            inputs.forEach(from -> given.computeIfAbsent(from, this::reread));
+            for (String from : inputs) {
+                if (!given.containsKey(from)) {
+                    // Read outside the map: a read can take a while, and other boxes write their answers meanwhile.
+                    given.putIfAbsent(from, reread(from));
+                }
+            }
             if (inputs.size() == 1) {
                 return given.get(inputs.get(0));
             }
@@ -482,6 +516,16 @@ public final class FlowRunner {
     private static long millis(BoxRun box) {
         return box.startedAt() == null || box.endedAt() == null ? 0
                 : box.endedAt().toEpochMilli() - box.startedAt().toEpochMilli();
+    }
+
+    private static RuleViolation cannotReread() {
+        return new RuleViolation("flow-run.cannot-reread",
+                "ConXist doesn't know which item this run read. Run the flow again.");
+    }
+
+    private static RuleViolation itemGone() {
+        return new RuleViolation("flow-run.source-item-gone",
+                "What this run read before ConXist restarted is no longer there. Run the flow again.");
     }
 
     private static RuleViolation empty() {

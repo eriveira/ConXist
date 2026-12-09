@@ -61,7 +61,8 @@ export function eventText(event: RunEvent, name: (id: string) => string, t: Tran
         : t('flows.log.RUN_CONTINUED');
     }
     case 'SOURCE_READ':
-      return t('flows.log.SOURCE_READ', { count: number(detail.characters) });
+      return t(detail.again === true ? 'flows.log.SOURCE_READ.again' : 'flows.log.SOURCE_READ',
+        { count: number(detail.characters) });
     case 'BOX_STARTED': {
       const alongside = strings(detail.alongside);
       return alongside.length > 0 ? t('flows.log.BOX_STARTED.alongside', { boxes: names(alongside, name, t) })
