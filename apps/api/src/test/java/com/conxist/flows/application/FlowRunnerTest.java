@@ -333,7 +333,7 @@ class FlowRunnerTest {
     }
 
     private FlowRunner runner(java.util.concurrent.Executor executor) {
-        return new FlowRunner(runs, agents, library, new FlowRunFakes.Live(), new FlowRunFakes.NoFolders(), files, executor,
+        return new FlowRunner(runs, runs, agents, library, new FlowRunFakes.Live(), new FlowRunFakes.NoFolders(), files, executor,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

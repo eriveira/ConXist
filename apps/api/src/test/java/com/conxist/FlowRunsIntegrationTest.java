@@ -312,6 +312,28 @@ class FlowRunsIntegrationTest {
                 .andExpect(jsonPath("$.text").value("A short answer from the fake model."))
                 .andExpect(jsonPath("$.lookFor").value("Wrong names"))
                 .andExpect(jsonPath("$.decision").doesNotExist());
+        // Another workspace can't read, answer or stop this gate's run.
+        String other = workspace("Not theirs");
+        mvc.perform(get("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, other)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        // An edit can't be empty, and a reason has a limit.
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\",\"text\":\"  \"}"))
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.code").value("flow-gate.answer-empty"));
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REJECT\",\"reason\":\"" + "x".repeat(501) + "\"}"))
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.code").value("flow-gate.reason-too-long"));
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/nope", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isNotFound());
 
         mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -346,14 +368,32 @@ class FlowRunsIntegrationTest {
 
         String unanswered = draftRun(workspace, flow);
         waitForEnd(workspace, flow, unanswered);
-        jdbc.sql("update flow_gate_checks set waits_until = now() - interval '1 minute' where run_id = :id")
+        jdbc.sql("update flow_gate_checks set asked_at = now() - interval '2 hours',"
+                        + " waits_until = now() - interval '1 minute' where run_id = :id")
                 .param("id", UUID.fromString(unanswered)).update();
+        // Out of time, a gate takes no answer, whether or not the clock marked it yet.
+        String late = mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, unanswered)
+                        .header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(late, "$.code")).isIn("flow-gate.expired", "flow-gate.answered");
         // What the clock does once a minute; it may have done it already.
         runFlows.goOnAnswered();
         String expired = waitForEnd(workspace, flow, unanswered);
         assertThat((String) JsonPath.read(expired, "$.run.status")).isEqualTo("STOPPED");
         assertThat((String) JsonPath.read(expired, "$.run.gates")).isEqualTo("EXPIRED");
         assertThat((List<String>) JsonPath.read(expired, "$.events[*].kind")).contains("GATE_EXPIRED");
+
+        // A person may stop a run that waits: the gate stops asking.
+        String waitingRun = draftRun(workspace, flow);
+        waitForEnd(workspace, flow, waitingRun);
+        mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, waitingRun).header(HEADER, workspace))
+                .andExpect(status().is2xxSuccessful());
+        String stoppedWaiting = waitForEnd(workspace, flow, waitingRun);
+        assertThat((String) JsonPath.read(stoppedWaiting, "$.run.status")).isEqualTo("STOPPED");
+        assertThat((List<String>) JsonPath.read(stoppedWaiting, "$.boxes[?(@.boxId=='gate')].state"))
+                .containsExactly("NOT_RUN");
+        mvc.perform(get("/api/flows/waiting").header(HEADER, workspace)).andExpect(jsonPath("$").isEmpty());
     }
 
     private String draftRun(String workspace, String flow) throws Exception {

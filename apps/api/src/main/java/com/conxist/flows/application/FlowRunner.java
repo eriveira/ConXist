@@ -15,6 +15,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import com.conxist.capture.MeetingLibrary;
 import com.conxist.connectors.FolderFiles;
@@ -47,13 +48,18 @@ import org.slf4j.LoggerFactory;
  *
  * <p>A gate asks a person (ADR 0059). Once nothing else runs, the run waits: it is WAITING, no thread waits with it,
  * and this ConXist forgets it until a person answers, the gate's time runs out or a person stops it; each of those
- * picks the run up again from what was kept. {@link #lock} keeps a run from being picked up while it starts to wait.
+ * picks the run up again from what was kept. The run's lock ({@link #lockFor}) keeps a run from being picked up while
+ * it starts to wait, and an answer from crossing a stop.
  */
 public final class FlowRunner {
 
     private static final Logger log = LoggerFactory.getLogger(FlowRunner.class);
 
+    /** How many locks runs share: two runs rarely wait on each other's. */
+    private static final int LOCKS = 64;
+
     private final FlowRunRepository runs;
+    private final GateChecks gates;
     private final AgentRuns agents;
     private final MeetingLibrary library;
     private final LiveMeetings live;
@@ -62,12 +68,13 @@ public final class FlowRunner {
     private final Executor executor;
     private final Clock clock;
     private final Map<UUID, Execution> active = new ConcurrentHashMap<>();
-    /** Held while a run starts to wait, or is picked up again, so the two never cross. */
-    private final Object lock = new Object();
+    /** Held while a run starts to wait, is picked up again or is answered, so these never cross. One per run's hash. */
+    private final Object[] locks = new Object[LOCKS];
 
-    public FlowRunner(FlowRunRepository runs, AgentRuns agents, MeetingLibrary library, LiveMeetings live,
+    public FlowRunner(FlowRunRepository runs, GateChecks gates, AgentRuns agents, MeetingLibrary library, LiveMeetings live,
             StoredFileLabels folders, FolderFiles files, Executor executor, Clock clock) {
         this.runs = runs;
+        this.gates = gates;
         this.agents = agents;
         this.library = library;
         this.live = live;
@@ -75,6 +82,13 @@ public final class FlowRunner {
         this.files = files;
         this.executor = executor;
         this.clock = clock;
+        for (int i = 0; i < LOCKS; i++) {
+            locks[i] = new Object();
+        }
+    }
+
+    private Object lockFor(UUID runId) {
+        return locks[Math.floorMod(runId.hashCode(), LOCKS)];
     }
 
     /** Starts a run already kept with every box WAITING; returns at once. */
@@ -90,8 +104,8 @@ public final class FlowRunner {
      * source a box still needs reads the same item it read before.
      */
     void resume(FlowRun run, String flowName, List<BoxRun> before, List<RunEvent> log) {
-        Execution execution = new Execution(run, flowName, before, log, runs.gates(run.id()));
-        synchronized (lock) {
+        Execution execution = new Execution(run, flowName, before, log, gates.of(run.id()));
+        synchronized (lockFor(run.id())) {
             if (active.putIfAbsent(run.id(), execution) != null) {
                 throw new Conflict("flow-run.already-running", "This flow is running already. Wait for it to end.");
             }
@@ -101,28 +115,53 @@ public final class FlowRunner {
 
     /**
      * A gate of the run was answered, or ran out of time (ADR 0059): the run goes on from it, picked up again from what
-     * was kept when it waited. Does nothing when the run no longer waits or runs.
+     * was kept when it waited. False, doing nothing, when the run no longer waits or runs.
      */
-    void goOn(FlowRun run, String flowName) {
+    boolean goOn(FlowRun run, String flowName) {
         Execution execution = pickUp(run, flowName);
-        if (execution != null) {
-            executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> execution.safely(execution::goOn)));
+        if (execution == null) {
+            return false;
+        }
+        executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> execution.safely(execution::goOn)));
+        return true;
+    }
+
+    /**
+     * A person's answer to a gate of the run, taken only while the run is not stopping: a stop and an answer never
+     * cross. False when the run stops, or the gate took no answer ({@code decide} said no).
+     */
+    boolean answer(UUID runId, BooleanSupplier decide) {
+        synchronized (lockFor(runId)) {
+            Execution execution = active.get(runId);
+            if (execution != null && execution.isStopping()) {
+                return false;
+            }
+            return decide.getAsBoolean();
         }
     }
 
-    /** The run as this ConXist runs it, or picked up again when it waits; null when it does neither. */
+    /** The run as this ConXist runs it, or picked up again when it waits; null when it does neither or has ended. */
     private Execution pickUp(FlowRun run, String flowName) {
-        synchronized (lock) {
+        synchronized (lockFor(run.id())) {
             Execution execution = active.get(run.id());
-            if (execution != null || !runs.wake(run.id(), clock.instant())) {
-                return execution;
+            if (execution != null) {
+                return execution.hasEnded() ? null : execution;
             }
-            // As kept now: what it ran on was read after the run that was handed here was loaded.
-            FlowRun kept = runs.find(run.workspaceId(), run.flowId(), run.id()).orElse(run);
-            Execution woken = new Execution(kept.reopened(), flowName, runs.boxes(run.id()), runs.events(run.id(), 0),
-                    runs.gates(run.id()));
-            active.put(run.id(), woken);
-            return woken;
+            if (!runs.wake(run.id(), clock.instant())) {
+                return null;
+            }
+            try {
+                // As kept now: what it ran on was read after the run that was handed here was loaded.
+                FlowRun kept = runs.find(run.workspaceId(), run.flowId(), run.id()).orElse(run);
+                Execution woken = new Execution(kept.reopened(), flowName, runs.boxes(run.id()),
+                        runs.events(run.id(), 0), gates.of(run.id()));
+                active.put(run.id(), woken);
+                return woken;
+            } catch (RuntimeException broken) {
+                // It could not be picked up: it waits again, and the clock tries once more.
+                runs.park(run.id(), clock.instant());
+                throw broken;
+            }
         }
     }
 
@@ -139,6 +178,8 @@ public final class FlowRunner {
             List<String> wasRunning = runs.boxes(runId).stream().filter(box -> box.state() == BoxState.RUNNING)
                     .map(BoxRun::boxId).toList();
             if (runs.stopRunning(runId, clock.instant())) {
+                // Gates still asking stop asking; an answer already given stays, so Continue can apply it.
+                gates.cancelPending(runId, clock.instant());
                 int seq = runs.events(runId, 0).stream().mapToInt(RunEvent::seq).max().orElse(0) + 1;
                 runs.addEvent(runId, new RunEvent(seq, clock.instant(), null, RunEvent.Kind.RUN_CUT_SHORT,
                         Map.of("running", wasRunning)));
@@ -159,7 +200,7 @@ public final class FlowRunner {
      */
     boolean stop(FlowRun run, String flowName) {
         Execution execution;
-        synchronized (lock) {
+        synchronized (lockFor(run.id())) {
             execution = pickUp(run, flowName);
             if (execution == null || !execution.stopping()) {
                 return false;
@@ -228,6 +269,10 @@ public final class FlowRunner {
                 } else if (box.state() == BoxState.ASKING) {
                     states.put(box.boxId(), BoxState.ASKING);
                     asked.put(box.boxId(), box.startedAt());
+                } else if (box.state() == BoxState.NOT_RUN && approvedNotApplied(checks.get(box.boxId()))) {
+                    // Approved, then a restart came before the run went on from it: it goes on from it now.
+                    states.put(box.boxId(), BoxState.ASKING);
+                    asked.put(box.boxId(), checks.get(box.boxId()).askedAt());
                 } else if (box.state() == BoxState.NOT_RUN && stoppedRun(checks.get(box.boxId()))) {
                     states.put(box.boxId(), BoxState.NOT_RUN);
                     stoppedAtGate = true;
@@ -251,8 +296,12 @@ public final class FlowRunner {
 
         /** Whether a gate's answer kept what comes after it from running. */
         private static boolean stoppedRun(GateCheck gate) {
-            return gate != null && gate.decision() != null && gate.decision() != GateCheck.Decision.CANCELLED
+            return gate != null && !gate.pending() && gate.decision() != GateCheck.Decision.CANCELLED
                     && !gate.decision().goesOn();
+        }
+
+        private static boolean approvedNotApplied(GateCheck gate) {
+            return gate != null && gate.decision() == GateCheck.Decision.APPROVED;
         }
 
         void carryOn() {
@@ -261,7 +310,8 @@ public final class FlowRunner {
                 from = plan.ready(states);
             }
             event(null, RunEvent.Kind.RUN_CONTINUED, Map.of("by", FlowRun.BY_HAND, "from", from));
-            next();
+            // A gate approved before the restart gives its answer first.
+            goOn();
         }
 
         /**
@@ -303,6 +353,14 @@ public final class FlowRunner {
             next();
         }
 
+        synchronized boolean isStopping() {
+            return stopping;
+        }
+
+        synchronized boolean hasEnded() {
+            return ended;
+        }
+
         /** Marks the run stopping; false when it was stopping or had ended already. */
         synchronized boolean stopping() {
             if (stopping || ended) {
@@ -324,12 +382,12 @@ public final class FlowRunner {
         void goOn() {
             List<GateCheck> answering = new ArrayList<>();
             boolean waits;
-            List<GateCheck> gates = runs.gates(run.id());
+            List<GateCheck> checks = gates.of(run.id());
             synchronized (this) {
                 waits = ended;
                 if (!waits) {
-                    for (GateCheck gate : gates) {
-                        if (gate.decision() == null || gate.decision() == GateCheck.Decision.CANCELLED
+                    for (GateCheck gate : checks) {
+                        if (gate.pending() || gate.decision() == GateCheck.Decision.CANCELLED
                                 || states.get(gate.boxId()) != BoxState.ASKING) {
                             continue;
                         }
@@ -466,7 +524,7 @@ public final class FlowRunner {
             Instant until = now.plus(Duration.ofHours(boxes.get(id).gate().waitHours()));
             asked.put(id, now);
             runs.saveBox(run.id(), new BoxRun(id, BoxState.ASKING, now, null, null, null, null, 0));
-            runs.ask(run.id(), run.workspaceId(), id, now, until);
+            gates.ask(run.id(), run.workspaceId(), id, now, until);
             event(id, RunEvent.Kind.GATE_ASKED, Map.of("until", until.toString()));
         }
 
@@ -488,8 +546,10 @@ public final class FlowRunner {
                     });
                     left.forEach(id -> states.put(id, BoxState.NOT_RUN));
                 }
-                status = stopping || stoppedAtGate ? RunStatus.STOPPED
-                        : states.containsValue(BoxState.FAILED) ? RunStatus.FAILED : RunStatus.DONE;
+                // A person's stop says most; then a box that failed; then a gate that kept the rest from running.
+                status = stopping ? RunStatus.STOPPED
+                        : states.containsValue(BoxState.FAILED) ? RunStatus.FAILED
+                        : stoppedAtGate ? RunStatus.STOPPED : RunStatus.DONE;
             }
             if (waits) {
                 park();
@@ -499,7 +559,7 @@ public final class FlowRunner {
                 runs.saveBox(run.id(), BoxRun.waiting(id).notRun());
                 event(id, RunEvent.Kind.BOX_NOT_RUN, stopping ? Map.of("stopped", true) : Map.of());
             });
-            runs.cancelGates(run.id(), clock.instant());
+            gates.cancelPending(run.id(), clock.instant());
             runs.end(run.id(), status, clock.instant());
             event(null, RunEvent.Kind.RUN_ENDED, Map.of("status", status.name()));
             active.remove(run.id());
@@ -511,8 +571,8 @@ public final class FlowRunner {
          * log line is written before it lets go, so what picks it up numbers its lines after it.
          */
         private void park() {
-            List<String> gates = new ArrayList<>();
-            synchronized (lock) {
+            List<String> asking = new ArrayList<>();
+            synchronized (lockFor(run.id())) {
                 synchronized (this) {
                     if (ended || running > 0 || stopping || !states.containsValue(BoxState.ASKING)) {
                         return;
@@ -520,11 +580,11 @@ public final class FlowRunner {
                     ended = true;
                     states.forEach((id, state) -> {
                         if (state == BoxState.ASKING) {
-                            gates.add(id);
+                            asking.add(id);
                         }
                     });
                 }
-                event(null, RunEvent.Kind.RUN_WAITING, Map.of("gates", gates));
+                event(null, RunEvent.Kind.RUN_WAITING, Map.of("gates", asking));
                 runs.park(run.id(), clock.instant());
                 active.remove(run.id());
             }

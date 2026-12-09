@@ -41,6 +41,11 @@ export function setRequestWorkspace(workspaceId: string | null): void {
   currentWorkspace = workspaceId;
 }
 
+/** The workspace requests act for now, or null. */
+export function requestWorkspace(): string | null {
+  return currentWorkspace;
+}
+
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (currentWorkspace) headers.set(WORKSPACE_HEADER, currentWorkspace);

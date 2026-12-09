@@ -20,14 +20,17 @@ gate's time runs out. Mock: `App/mocks/flows-gates-v2/` ("Gates that work v1").
    runs, the run becomes WAITING (`RUN_WAITING`) and this ConXist lets it go: no thread, no model call, no tokens.
 2. **What picks it up again is what was kept.** A person's answer, the clock, or Stop picks a waiting run up: it is
    set RUNNING again (only one request wins, `FlowRunRepository.wake`), rebuilt from its boxes, log and gate checks
-   (finished boxes keep their answers), and goes on from the gate. `FlowRunner` holds one lock while a run starts to
-   wait or is picked up, so the two never cross. A waiting run is not RUNNING, so a restart leaves it waiting; a run
-   cut short while a gate asked (another line was running) cancels the check and asks again when it continues.
+   (finished boxes keep their answers), and goes on from the gate. `FlowRunner` holds the run's lock (one of 64,
+   shared by hash) while a run starts to wait, is picked up or is answered, so these never cross; a run that can't be
+   picked up waits again. A waiting run is not RUNNING, so a restart leaves it waiting; a run cut short while a gate
+   asked (another line was running) cancels the check and asks again when it continues, and a gate approved just
+   before the restart keeps its approval and gives its answer when the run continues.
 3. **Approve, edit then approve, reject.** `POST /api/flows/{id}/runs/{run}/gates/{box}` with `APPROVE` (and the edited
-   text, if any) or `REJECT` (and a reason, if any) is taken only while that gate asks (`flow-gate.answered`
-   otherwise; one answer wins). Approved, the gate is DONE and gives the boxes after it what came in, or the person's
+   text, if any) or `REJECT` (and a reason, if any) is taken only while that gate asks, before its time runs out, in a
+   run of the same workspace that goes on and is not stopping (`flow-gate.expired` or `flow-gate.answered` otherwise;
+   one answer wins, in one update in `GateChecks.decide`). Approved, the gate is DONE and gives the boxes after it what came in, or the person's
    edit; the original stays as the box before's answer. Rejected, the gate does not run and neither do the boxes after
-   it; the run ends STOPPED. The edit and the reason are sealed (ADR 0004); the reason is never sent to a model, and
+   it; the run ends STOPPED, unless a box failed, which says more: then it ends FAILED (a person's Stop says most). The edit and the reason are sealed (ADR 0004); the reason is never sent to a model, and
    the log names no customer data. Anyone in the workspace may answer until sign-in; the log says "someone in this
    workspace".
 4. **A gate never approves by itself.** A clock (`GateClock`, once a minute) marks EXPIRED the checks past their time
@@ -48,8 +51,9 @@ gate's time runs out. Mock: `App/mocks/flows-gates-v2/` ("Gates that work v1").
 
 ## Consequences
 
-- Migration V42 adds WAITING and ASKING, `flow_runs.waiting_since` and `waited_ms`, and `flow_gate_checks`; it needs the
-  owner's go to apply.
+- Migration V42 adds WAITING and ASKING, `flow_runs.waiting_since` and `waited_ms`, and `flow_gate_checks` (tied to its
+  run and the run's workspace by one key, with checks that an edit goes only with an approval and a reason only with a
+  reject); it needs the owner's go to apply. Gate checks have their own port, `GateChecks` (`JdbcGateChecks`).
 - Notifications stay in the app; email comes with email in Capture. Who answered is kept once sign-in exists.
 - Sending a rejected answer back to its agent comes with the Review loop (slice 9). Allow a change (slice 6) asks a
   person through the same Waiting for approval list.

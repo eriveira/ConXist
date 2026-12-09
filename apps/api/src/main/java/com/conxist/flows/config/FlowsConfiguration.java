@@ -18,6 +18,7 @@ import com.conxist.flows.application.FlowRunRepository;
 import com.conxist.flows.application.FlowRunner;
 import com.conxist.flows.application.FlowVersionRepository;
 import com.conxist.flows.application.FlowVersions;
+import com.conxist.flows.application.GateChecks;
 import com.conxist.flows.application.FlowsUsingAgents;
 import com.conxist.flows.application.ListFlows;
 import com.conxist.flows.application.ReadFlow;
@@ -78,14 +79,14 @@ class FlowsConfiguration {
     }
 
     @Bean
-    FlowRunner flowRunner(FlowRunRepository runs, AgentRuns agents, MeetingLibrary library, LiveMeetings live,
+    FlowRunner flowRunner(FlowRunRepository runs, GateChecks gates, AgentRuns agents, MeetingLibrary library, LiveMeetings live,
             StoredFileLabels folders, FolderFiles files, ExecutorService flowRunThreads, Clock clock) {
-        return new FlowRunner(runs, agents, library, live, folders, files, flowRunThreads, clock);
+        return new FlowRunner(runs, gates, agents, library, live, folders, files, flowRunThreads, clock);
     }
 
     @Bean
-    RunFlows runFlows(FlowBook book, FlowRunRepository runs, FlowRunner runner) {
-        return new RunFlows(book, runs, runner);
+    RunFlows runFlows(FlowBook book, FlowRunRepository runs, GateChecks gates, FlowRunner runner) {
+        return new RunFlows(book, runs, gates, runner);
     }
 
     @Bean

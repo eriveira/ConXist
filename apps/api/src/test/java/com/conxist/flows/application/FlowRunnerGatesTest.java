@@ -173,6 +173,118 @@ class FlowRunnerGatesTest {
         assertThat(runs.parked).containsKey(run.id());
     }
 
+    @Test
+    void a_gate_answered_while_other_boxes_run_goes_on_without_waiting() {
+        FlowRunner runner = runner();
+        FlowRun run = run(new FlowGraph(List.of(source("src"), agent("a", READER), gate("gate"), save("save"),
+                agent("b", WRITER)),
+                List.of(new Line("src", "a"), new Line("a", "gate"), new Line("gate", "save"), new Line("src", "b"))));
+        agents.beforeAnswer = agentId -> {
+            if (agentId.equals(WRITER)) {
+                assertThat(runner.answer(run.id(), () -> runs.decide(run.id(), "gate", GateCheck.Decision.APPROVED,
+                        null, null, NOW))).isTrue();
+                assertThat(runner.goOn(run, FLOW)).isTrue();
+            }
+        };
+        runner.start(run, FLOW);
+
+        assertThat(runs.parked).doesNotContainKey(run.id());
+        assertThat(runs.status(run)).isEqualTo(RunStatus.DONE);
+        assertThat(runs.states(run)).containsEntry("gate", BoxState.DONE).containsEntry("save", BoxState.DONE)
+                .containsEntry("b", BoxState.DONE);
+        assertThat(files.saved).hasSize(1);
+    }
+
+    @Test
+    void two_gates_ask_together_and_the_run_waits_until_both_are_answered() {
+        FlowRun run = run(new FlowGraph(List.of(source("src"), agent("a", READER), gate("g1"), gate("g2"),
+                save("save"), agent("b", WRITER)),
+                List.of(new Line("src", "a"), new Line("a", "g1"), new Line("a", "g2"), new Line("g1", "save"),
+                        new Line("g2", "b"))));
+        runner().start(run, FLOW);
+        assertThat(runs.event(run, null, RunEvent.Kind.RUN_WAITING).detail().get("gates"))
+                .isEqualTo(List.of("g1", "g2"));
+
+        runs.decide(run.id(), "g1", GateCheck.Decision.APPROVED, null, null, NOW);
+        runner().goOn(run, FLOW);
+
+        assertThat(runs.parked).containsKey(run.id());
+        assertThat(runs.status(run)).isNull();
+        assertThat(runs.states(run)).containsEntry("save", BoxState.DONE).containsEntry("g2", BoxState.ASKING);
+
+        runs.decide(run.id(), "g2", GateCheck.Decision.REJECTED, null, null, NOW);
+        runner().goOn(run, FLOW);
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.STOPPED);
+        assertThat(runs.states(run)).containsEntry("b", BoxState.NOT_RUN);
+        assertThat(agents.handed).hasSize(1);
+    }
+
+    @Test
+    void an_approval_a_restart_kept_from_going_on_is_applied_when_the_run_continues() {
+        FlowRun run = checked();
+        runs.addEvent(run.id(), new RunEvent(1, NOW, null, RunEvent.Kind.RUN_STARTED, Map.of("by", "BY_HAND")));
+        runs.saveBox(run.id(), new BoxRun("src", BoxState.DONE, NOW, NOW, null, null, null, 0));
+        runs.saveBox(run.id(), new BoxRun("ag", BoxState.DONE, NOW, NOW, "Answer of " + READER, null, null, 0));
+        runs.saveBox(run.id(), new BoxRun("gate", BoxState.ASKING, NOW, null, null, null, null, 0));
+        runs.ask(run.id(), WORKSPACE, "gate", NOW, NOW.plus(Duration.ofHours(48)));
+        runs.decide(run.id(), "gate", GateCheck.Decision.APPROVED, "Checked.", null, NOW);
+        assertThat(runner().markCutShort()).isEqualTo(1);
+        assertThat(runs.gate(run, "gate").decision()).isEqualTo(GateCheck.Decision.APPROVED);
+
+        runs.reopen(WORKSPACE, run.id());
+        runner().resume(run.reopened(), FLOW, runs.boxes(run.id()), runs.events(run.id(), 0));
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.DONE);
+        assertThat(runs.states(run)).containsEntry("gate", BoxState.DONE).containsEntry("save", BoxState.DONE);
+        assertThat(files.saved).containsExactly("requirements/2026-12-08 Flow run.md=Checked.");
+    }
+
+    @Test
+    void an_answer_never_crosses_a_stop() {
+        FlowRunner runner = runner();
+        FlowRun run = run(new FlowGraph(List.of(source("src"), agent("a", READER), gate("gate"), save("save"),
+                agent("b", WRITER)),
+                List.of(new Line("src", "a"), new Line("a", "gate"), new Line("gate", "save"), new Line("src", "b"))));
+        agents.beforeAnswer = agentId -> {
+            if (agentId.equals(WRITER)) {
+                assertThat(runner.stop(run, FLOW)).isTrue();
+                assertThat(runner.answer(run.id(), () -> runs.decide(run.id(), "gate", GateCheck.Decision.APPROVED,
+                        null, null, NOW))).isFalse();
+            }
+        };
+        runner.start(run, FLOW);
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.STOPPED);
+        assertThat(runs.gate(run, "gate").decision()).isEqualTo(GateCheck.Decision.CANCELLED);
+        assertThat(files.saved).isEmpty();
+    }
+
+    @Test
+    void a_box_that_failed_says_more_than_a_gate_rejected() {
+        FlowRun run = run(new FlowGraph(List.of(source("src"), agent("a", READER), gate("gate"), save("save"),
+                agent("b", WRITER)),
+                List.of(new Line("src", "a"), new Line("a", "gate"), new Line("gate", "save"), new Line("src", "b"))));
+        agents.failing = WRITER;
+        runner().start(run, FLOW);
+        assertThat(runs.parked).containsKey(run.id());
+
+        runs.decide(run.id(), "gate", GateCheck.Decision.REJECTED, null, null, NOW);
+        runner().goOn(run, FLOW);
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.FAILED);
+    }
+
+    @Test
+    void a_gate_out_of_time_takes_no_answer() {
+        FlowRun run = checked();
+        runner().start(run, FLOW);
+
+        assertThat(runs.decide(run.id(), "gate", GateCheck.Decision.APPROVED, null, null,
+                NOW.plus(Duration.ofHours(48)))).isFalse();
+        assertThat(runs.gate(run, "gate").pending()).isTrue();
+    }
+
     /** source, agent, gate, save. */
     private FlowRun checked() {
         return run(new FlowGraph(List.of(source("src"), agent("ag", READER), gate("gate"), save("save")),
@@ -190,7 +302,7 @@ class FlowRunnerGatesTest {
     }
 
     private FlowRunner runner() {
-        return new FlowRunner(runs, agents, library, new FlowRunFakes.Live(), new FlowRunFakes.NoFolders(), files,
+        return new FlowRunner(runs, runs, agents, library, new FlowRunFakes.Live(), new FlowRunFakes.NoFolders(), files,
                 Runnable::run, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

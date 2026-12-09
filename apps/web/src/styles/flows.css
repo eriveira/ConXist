@@ -304,7 +304,7 @@
 .gate-look { margin: 0; padding: 8px 12px; border-radius: var(--cx-radius-md); background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
 .gate-text {
   margin: 0; max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--cx-border);
-  border-radius: var(--cx-radius-md); background: var(--cx-bg-alt); white-space: pre-wrap; overflow-wrap: anywhere;
+  border-radius: var(--cx-radius-md); background: var(--cx-surface); color: var(--cx-fg); white-space: pre-wrap; overflow-wrap: anywhere;
   font-family: var(--cx-font); font-size: 14px; line-height: 1.5;
 }
 textarea.gate-text { max-height: none; min-height: 220px; resize: vertical; }

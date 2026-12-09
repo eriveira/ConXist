@@ -137,8 +137,8 @@ final class FlowRunFakes {
         }
     }
 
-    /** Keeps runs in memory, as the adapter would in PostgreSQL. */
-    static final class Runs implements FlowRunRepository {
+    /** Keeps runs and their gate checks in memory, as the adapters would in PostgreSQL. */
+    static final class Runs implements FlowRunRepository, GateChecks {
 
         final Map<UUID, Map<String, BoxRun>> boxes = new ConcurrentHashMap<>();
         final Map<UUID, List<RunEvent>> events = new ConcurrentHashMap<>();
@@ -230,7 +230,6 @@ final class FlowRunFakes {
             boxes.get(runId).replaceAll((boxId, box) -> box.state() == BoxState.WAITING
                     || box.state() == BoxState.RUNNING || box.state() == BoxState.ASKING ? box.notRun() : box);
             ended.put(runId, RunStatus.STOPPED);
-            cancelGates(runId, at);
             return true;
         }
 
@@ -251,10 +250,11 @@ final class FlowRunFakes {
         }
 
         @Override
-        public synchronized boolean decide(UUID runId, String boxId, GateCheck.Decision decision, String answer,
-                String reason, Instant at) {
+        public synchronized boolean decide(UUID workspaceId, UUID runId, String boxId, GateCheck.Decision decision,
+                String answer, String reason, Instant at) {
             GateCheck gate = gates.getOrDefault(runId, Map.of()).get(boxId);
-            if (gate == null || !gate.pending()) {
+            boolean person = decision == GateCheck.Decision.APPROVED || decision == GateCheck.Decision.REJECTED;
+            if (gate == null || !gate.pending() || person && !gate.waitsUntil().isAfter(at)) {
                 return false;
             }
             gates.get(runId).put(boxId, new GateCheck(boxId, gate.askedAt(), gate.waitsUntil(), decision, answer,
@@ -263,18 +263,27 @@ final class FlowRunFakes {
         }
 
         @Override
-        public void cancelGates(UUID runId, Instant at) {
-            gates.getOrDefault(runId, Map.of()).keySet()
-                    .forEach(boxId -> decide(runId, boxId, GateCheck.Decision.CANCELLED, null, null, at));
+        public synchronized void cancelPending(UUID runId, Instant at) {
+            Map<String, GateCheck> asked = gates.get(runId);
+            if (asked != null) {
+                asked.replaceAll((boxId, gate) -> gate.pending() ? new GateCheck(boxId, gate.askedAt(),
+                        gate.waitsUntil(), GateCheck.Decision.CANCELLED, null, null, at) : gate);
+            }
+        }
+
+        /** A person's answer, as {@link #decide} takes it from the app. */
+        boolean decide(UUID runId, String boxId, GateCheck.Decision decision, String answer, String reason,
+                Instant at) {
+            return decide(kept.get(runId).workspaceId(), runId, boxId, decision, answer, reason, at);
         }
 
         @Override
-        public List<GateCheck> gates(UUID runId) {
+        public List<GateCheck> of(UUID runId) {
             return List.copyOf(gates.getOrDefault(runId, Map.of()).values());
         }
 
         @Override
-        public List<AskingGate> asking(UUID workspaceId) {
+        public List<AskingGate> asking(UUID workspaceId, Instant now) {
             return List.of();
         }
 

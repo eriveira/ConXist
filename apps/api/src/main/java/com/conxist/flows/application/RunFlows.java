@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -25,12 +26,16 @@ import com.conxist.platform.Conflict;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 import com.conxist.platform.WorkspaceScope;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Run now, the flow's runs, and one run with its log (ADR 0054). A flow runs only when nothing needs attention, one run
  * at a time, a run waiting at a gate included; runs are kept 90 days. A person answers a gate here (ADR 0059).
  */
 public final class RunFlows {
+
+    private static final Logger log = LoggerFactory.getLogger(RunFlows.class);
 
     /** How long runs are kept. */
     public static final Duration KEPT = Duration.ofDays(90);
@@ -39,11 +44,13 @@ public final class RunFlows {
 
     private final FlowBook book;
     private final FlowRunRepository runs;
+    private final GateChecks gates;
     private final FlowRunner runner;
 
-    public RunFlows(FlowBook book, FlowRunRepository runs, FlowRunner runner) {
+    public RunFlows(FlowBook book, FlowRunRepository runs, GateChecks gates, FlowRunner runner) {
         this.book = book;
         this.runs = runs;
+        this.gates = gates;
         this.runner = runner;
     }
 
@@ -152,22 +159,28 @@ public final class RunFlows {
                     throw new RuleViolation("flow-gate.answer-empty", "Write the answer to pass on, or approve it as it is.");
                 }
                 if (answer.text().length() > GateCheck.MAX_ANSWER_LENGTH) {
-                    throw new RuleViolation("flow-gate.answer-too-long",
-                            "An edited answer can have up to 150,000 characters.");
+                    throw new RuleViolation("flow-gate.answer-too-long", "An edited answer can have up to "
+                            + String.format(Locale.ROOT, "%,d", GateCheck.MAX_ANSWER_LENGTH) + " characters.");
                 }
                 edited = answer.text();
             }
         } else if (answer.reason() != null && !answer.reason().isBlank()) {
             reason = answer.reason().strip();
             if (reason.length() > GateCheck.MAX_REASON_LENGTH) {
-                throw new RuleViolation("flow-gate.reason-too-long", "Give a reason of up to 500 characters.");
+                throw new RuleViolation("flow-gate.reason-too-long",
+                        "Give a reason of up to " + GateCheck.MAX_REASON_LENGTH + " characters.");
             }
         }
-        boolean asking = goesOn(run) && runs.boxes(runId).stream()
-                .anyMatch(box -> box.boxId().equals(gate.id()) && box.state() == BoxState.ASKING);
         GateCheck.Decision decision = answer.approve() ? GateCheck.Decision.APPROVED : GateCheck.Decision.REJECTED;
-        if (!asking || !runs.decide(runId, gate.id(), decision, edited, reason, book.clock().instant())) {
-            throw new Conflict("flow-gate.answered", "This check was answered already, or its run ended.");
+        Instant now = book.clock().instant();
+        String edit = edited;
+        String why = reason;
+        // Taken only while the gate asks, in time, in a run that goes on and is not stopping (GateChecks.decide).
+        if (!runner.answer(runId, () -> gates.decide(run.workspaceId(), runId, gate.id(), decision, edit, why, now))) {
+            boolean late = gates.of(runId).stream().anyMatch(one -> one.boxId().equals(gate.id()) && one.pending()
+                    && !one.waitsUntil().isAfter(now));
+            throw late ? new Conflict("flow-gate.expired", "No one answered this check in time, so its run stopped.")
+                    : new Conflict("flow-gate.answered", "This check was answered already, or its run ended.");
         }
         runner.goOn(run, flow.name());
     }
@@ -176,7 +189,7 @@ public final class RunFlows {
     public GateView gate(UUID flowId, UUID runId, String boxId) {
         FlowRun run = load(flowId, runId);
         Box gate = gateBox(run, boxId);
-        GateCheck check = runs.gates(runId).stream().filter(one -> one.boxId().equals(gate.id())).findFirst()
+        GateCheck check = gates.of(runId).stream().filter(one -> one.boxId().equals(gate.id())).findFirst()
                 .orElseThrow(() -> new NotFound("flow-gate.not-asked", "This gate has not asked anyone yet."));
         return new GateView(gate.id(), gate.gate().name(), gate.gate().lookFor(), check.askedAt(), check.waitsUntil(),
                 check.decision(), check.decidedAt(), cameIn(run, gate.id()), check.answer(), check.reason());
@@ -186,8 +199,10 @@ public final class RunFlows {
     public List<Waiting> waiting() {
         UUID workspaceId = book.workspaceId();
         Map<UUID, String> names = new LinkedHashMap<>();
-        return runs.asking(workspaceId).stream().flatMap(one -> {
-            Optional<FlowRun> run = runs.find(workspaceId, one.flowId(), one.runId());
+        Map<UUID, Optional<FlowRun>> kept = new LinkedHashMap<>();
+        return gates.asking(workspaceId, book.clock().instant()).stream().flatMap(one -> {
+            Optional<FlowRun> run = kept.computeIfAbsent(one.runId(),
+                    id -> runs.find(workspaceId, one.flowId(), id));
             Box gate = run.flatMap(found -> found.graph().boxes().stream()
                     .filter(box -> box.id().equals(one.boxId()) && box.kind() == BoxKind.GATE).findFirst())
                     .orElse(null);
@@ -206,15 +221,19 @@ public final class RunFlows {
      * workspace: what a clock calls once a minute. Also picks up a run whose answer a restart kept from going on.
      */
     public int goOnAnswered() {
-        Map<UUID, FlowRunRepository.AskingGate> byRun = new LinkedHashMap<>();
-        runs.answeredOrExpired(book.clock().instant()).forEach(one -> byRun.putIfAbsent(one.runId(), one));
+        Map<UUID, GateChecks.AskingGate> byRun = new LinkedHashMap<>();
+        gates.answeredOrExpired(book.clock().instant()).forEach(one -> byRun.putIfAbsent(one.runId(), one));
         int picked = 0;
-        for (FlowRunRepository.AskingGate one : byRun.values()) {
-            picked += WorkspaceScope.run(one.workspaceId(), () -> runs.find(one.workspaceId(), one.flowId(), one.runId())
-                    .flatMap(run -> book.flows().find(one.workspaceId(), one.flowId()).map(flow -> {
-                        runner.goOn(run, flow.name());
-                        return 1;
-                    })).orElse(0));
+        for (GateChecks.AskingGate one : byRun.values()) {
+            try {
+                picked += WorkspaceScope.run(one.workspaceId(), () -> runs.find(one.workspaceId(), one.flowId(),
+                        one.runId()).flatMap(run -> book.flows().find(one.workspaceId(), one.flowId())
+                        .map(flow -> runner.goOn(run, flow.name()) ? 1 : 0)).orElse(0));
+            } catch (RuntimeException broken) {
+                // One run that can't go on keeps no other from going on; the next tick tries it again.
+                log.warn("Workspace {}: flow run {} could not go on from its gate: {}", one.workspaceId(), one.runId(),
+                        broken.getClass().getSimpleName());
+            }
         }
         return picked;
     }
@@ -223,13 +242,13 @@ public final class RunFlows {
     public List<RunSummary> list(UUID flowId) {
         book.load(flowId);
         return runs.list(book.workspaceId(), flowId, MAX_LISTED).stream()
-                .map(run -> summary(run, runs.boxes(run.id()), runs.gates(run.id()))).toList();
+                .map(run -> summary(run, runs.boxes(run.id()), gates.of(run.id()))).toList();
     }
 
     /** One run with its boxes and the log lines after {@code afterSeq} (0 for all), so the app can follow it live. */
     public RunView read(UUID flowId, UUID runId, int afterSeq) {
         FlowRun run = load(flowId, runId);
-        return view(run, runs.boxes(runId), runs.gates(runId), runs.events(runId, Math.max(0, afterSeq)));
+        return view(run, runs.boxes(runId), gates.of(runId), runs.events(runId, Math.max(0, afterSeq)));
     }
 
     /** What one box of a run gave the next: customer data, shown to the person only. */

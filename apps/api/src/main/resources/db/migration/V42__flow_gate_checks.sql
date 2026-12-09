@@ -17,8 +17,11 @@ alter table flow_box_runs drop constraint flow_box_runs_state_check;
 alter table flow_box_runs add constraint flow_box_runs_state_check
     check (state in ('WAITING', 'RUNNING', 'ASKING', 'DONE', 'FAILED', 'NOT_RUN'));
 
+-- A gate check's workspace is its run's: kept on the check for the Waiting for approval list, and tied to the run's.
+alter table flow_runs add constraint flow_runs_id_workspace_uq unique (id, workspace_id);
+
 create table flow_gate_checks (
-    run_id       uuid        not null references flow_runs (id) on delete cascade,
+    run_id       uuid        not null,
     box_id       text        not null,
     workspace_id uuid        not null,
     asked_at     timestamptz not null,
@@ -29,7 +32,12 @@ create table flow_gate_checks (
     answer       bytea,
     reason       bytea,
     decided_at   timestamptz,
-    primary key (run_id, box_id)
+    primary key (run_id, box_id),
+    foreign key (run_id, workspace_id) references flow_runs (id, workspace_id) on delete cascade,
+    check (waits_until > asked_at),
+    check ((decision is null) = (decided_at is null)),
+    check (answer is null or decision = 'APPROVED'),
+    check (reason is null or decision = 'REJECTED')
 );
 -- What waits for a person in a workspace, and what runs out of time.
 create index flow_gate_checks_waiting_idx on flow_gate_checks (workspace_id, asked_at) where decision is null;
