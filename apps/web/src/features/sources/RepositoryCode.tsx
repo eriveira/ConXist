@@ -11,7 +11,7 @@ type Folder = { state: 'loading' } | { state: 'failed'; problem: string } | { st
 type File = { state: 'none' } | { state: 'loading'; path: string } | { state: 'failed'; path: string; problem: string } | { state: 'ready'; file: RepoFile };
 
 /**
- * A repository's code on one branch (ADR 0053): a folder's files beside the open one, with the folders above it as a
+ * A repository's code on one branch (ADR 0055): a folder's files beside the open one, with the folders above it as a
  * path to go back up. A file is shown as plain text, never run or rendered.
  */
 export function RepositoryCode({ server, repo, branch }: { server: McpServer; repo: string; branch: string }) {

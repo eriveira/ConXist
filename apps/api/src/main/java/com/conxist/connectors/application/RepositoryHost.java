@@ -3,7 +3,7 @@ package com.conxist.connectors.application;
 import java.util.List;
 
 /**
- * What a code host says about the repositories a sign-in may read (ADR 0053): for GitHub, the ones its owner gave
+ * What a code host says about the repositories a sign-in may read (ADR 0055): for GitHub, the ones its owner gave
  * ConXist's GitHub App. The names and descriptions are the host's data, shown as text and never followed.
  */
 public interface RepositoryHost {

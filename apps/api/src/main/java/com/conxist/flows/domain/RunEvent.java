@@ -1,0 +1,43 @@
+package com.conxist.flows.domain;
+
+import java.time.Instant;
+import java.util.Map;
+
+/**
+ * One line of a run's log (ADR 0054): what ConXist did, never what a model said. The app words it from its kind.
+ *
+ * @param boxId  the box it is about, or null for the run as a whole
+ * @param detail small facts for the wording, such as a tool's name or a count; can name files, so it is kept sealed
+ */
+public record RunEvent(int seq, Instant at, String boxId, Kind kind, Map<String, Object> detail) {
+
+    public enum Kind {
+        RUN_STARTED,
+        /** A source box read its newest item. */
+        SOURCE_READ,
+        /** A box started; {@code alongside} names the boxes that run at the same time. */
+        BOX_STARTED,
+        /** Part of what a box needs arrived; {@code for} names the boxes it still waits for. */
+        BOX_WAITING,
+        /** An agent has tools that change things, which a flow does not offer ({@code tools}). */
+        TOOLS_LEFT_OUT,
+        /** An agent called a tool ({@code name}, {@code ok}, {@code refused}). */
+        TOOL_CALLED,
+        /** The data asked for things the agent did not do ({@code count}). */
+        REQUESTS_FOUND,
+        /** A Save box wrote its file ({@code path}). */
+        FILE_SAVED,
+        BOX_DONE,
+        /** {@code code} and {@code message}. */
+        BOX_FAILED,
+        /** {@code after}: the box whose failure, or the stop, kept it from running. */
+        BOX_NOT_RUN,
+        STOP_ASKED,
+        /** {@code status}. */
+        RUN_ENDED
+    }
+
+    public RunEvent {
+        detail = detail == null ? Map.of() : Map.copyOf(detail);
+    }
+}

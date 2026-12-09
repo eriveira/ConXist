@@ -11,7 +11,7 @@ import java.util.Set;
  * @param name    what the list calls it
  * @param group   the list's group: what the server gives the workspace
  * @param address the server's MCP address; a server a workspace added at this address gets the view
- * @param offered the tools of the server ConXist offers a workspace; empty offers every tool it lists (ADR 0053: a
+ * @param offered the tools of the server ConXist offers a workspace; empty offers every tool it lists (ADR 0055: a
  *                repository's merge, push and delete are never offered)
  */
 public record SupportedServer(String id, String name, Group group, URI address, Set<String> offered) {
@@ -19,7 +19,7 @@ public record SupportedServer(String id, String name, Group group, URI address, 
     public enum Group {
         /** It has content a person can look through. */
         SOURCES,
-        /** Code repositories (ADR 0053): code, pull requests and commits a person and agents read. */
+        /** Code repositories (ADR 0055): code, pull requests and commits a person and agents read. */
         REPOSITORIES
     }
 
@@ -34,7 +34,7 @@ public record SupportedServer(String id, String name, Group group, URI address, 
 
     /**
      * The roles it starts in when a person adds it: what its group gives. A source is never a tool unless a person says
-     * so; a repository is added with the tools the person ticked for agents, so it starts as both (ADR 0053).
+     * so; a repository is added with the tools the person ticked for agents, so it starts as both (ADR 0055).
      */
     public Set<ConnectionRole> startRoles() {
         return switch (group) {

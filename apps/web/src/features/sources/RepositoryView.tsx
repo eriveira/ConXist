@@ -17,7 +17,7 @@ type Tab = 'code' | 'pulls' | 'commits';
 const TABS: Tab[] = ['code', 'pulls', 'commits'];
 
 /**
- * A repository connection's view (ADR 0053): the repositories its owner gave ConXist, one at a time, with its branch,
+ * A repository connection's view (ADR 0055): the repositories its owner gave ConXist, one at a time, with its branch,
  * and tabs for the code, the pull requests and the commits, read live. Nothing is kept; whatever a repository holds is
  * shown as plain text and never followed.
  */

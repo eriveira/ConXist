@@ -1,5 +1,5 @@
 import type { AgentSummary } from '../../domain/agents';
-import { type Box, DEFAULT_GATE, type FlowProblem, type FlowRuns } from '../../domain/flows';
+import { type Box, DEFAULT_GATE, type FlowProblem, type FlowRuns, type OrderStep } from '../../domain/flows';
 import type { Source } from '../../domain/model';
 import type { Translate } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -85,4 +85,16 @@ export function runsText(runs: FlowRuns, t: Translate): string {
     ? t(`flows.repeats.short.${runs.schedule.repeats}` as MessageKey, { at: runs.schedule.at })
     : t(`flows.runs.${runs.on}` as MessageKey);
   return runs.until ? t('flows.runs.until', { when, date: runs.until }) : when;
+}
+
+/** What Show order says under a box (ADR 0053): its step, and what runs beside it or what it waits for. */
+export function orderText(box: Box, step: OrderStep | undefined, name: (id: string) => string, t: Translate): string {
+  if (!step) return t('flows.order.never');
+  const list = (ids: string[]) => (ids.length <= 2 ? ids.map(name).join(t('flows.order.and')) : t('flows.order.boxes', { count: ids.length }));
+  const head = `${step.step} · `;
+  if (box.kind === 'SOURCE') return head + t('flows.order.starts');
+  if (step.after.length > 1) return head + t('flows.order.waits', { boxes: list(step.after) });
+  if (box.kind === 'GATE') return head + t('flows.order.gate', { box: name(step.after[0]) });
+  if (step.alongside.length > 0) return head + t('flows.order.alongside', { boxes: list(step.alongside) });
+  return head + t('flows.order.after', { box: name(step.after[0]) });
 }

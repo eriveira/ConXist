@@ -227,3 +227,74 @@
 .fbox-confirm p { margin: 0 0 12px; }
 
 /* The "to fix" count opens the list under the head. */
+
+/* Show order (ADR 0053): under each box, its step and what it runs beside or waits for. */
+.fbox-order { position: absolute; left: 0; top: calc(100% + 6px); width: max-content; max-width: 240px; margin: 0; padding: 2px 8px; border-radius: var(--cx-radius-pill); background: var(--cx-accent-soft); font-size: 12px; font-weight: 600; color: var(--cx-accent-text); pointer-events: none; }
+.fbox-order.never { color: var(--cx-warn-fg); }
+.flow-order-note { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; color: var(--cx-fg-muted); }
+
+/* Running a flow (ADR 0054, mock "Running flows v2"): Run now, Build and Runs, a run on the canvas and its log beside. */
+.flow-run-why { margin: -4px 0 0; font-size: 13px; color: var(--cx-fg-muted); }
+.flow-tabs { margin: 8px 0 12px; }
+.flow-panel { min-width: 0; }
+.flow-run-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; }
+.flow-run-bar h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.flow-run-bar .muted { font-weight: 400; color: var(--cx-fg-muted); }
+.flow-run-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.flow-run-wrap.no-log { grid-template-columns: minmax(0, 1fr); }
+.runs-empty, .runs-kept { color: var(--cx-fg-muted); font-size: 14px; }
+
+.run-log {
+  display: flex; flex-direction: column; min-width: 0; max-height: 600px; position: sticky; top: 12px;
+  background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md);
+}
+.run-log-head { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--cx-border); }
+.run-log-head h2 { margin: 0; font-size: 14px; flex: 1; }
+.run-log-live { font-size: 12px; font-weight: 700; color: var(--cx-accent-text); }
+.run-log-filter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; font-size: 13px; background: var(--cx-accent-soft); color: var(--cx-accent-text); }
+.run-log ol { list-style: none; margin: 0; padding: 6px; overflow: auto; display: grid; gap: 2px; align-content: start; }
+.run-log li button {
+  display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; width: 100%; padding: 8px; text-align: left;
+  font: inherit; font-size: 13.5px; line-height: 1.35; color: var(--cx-fg); background: none; border: 0; border-radius: var(--cx-radius-sm);
+}
+.run-log li button:hover, .run-log li button.on { background: var(--cx-accent-soft); }
+.run-log time { white-space: nowrap; font-family: var(--cx-font-mono); font-size: 12px; color: var(--cx-fg-muted); padding-top: 1px; }
+.run-log .who { display: block; font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere; }
+.run-log .what { overflow-wrap: anywhere; }
+.run-log li.refused .what { color: var(--cx-err-fg); }
+.run-log li.ok .what { color: var(--cx-ok-fg); }
+.run-log-answer { padding: 10px 14px; border-top: 1px solid var(--cx-border); display: grid; gap: 8px; }
+.run-log-answer p { margin: 0; font-size: 13px; }
+.run-log-text { margin: 0; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+
+/* A run on the canvas: each box says where it is; a line moves into the box at work, is solid once delivered, grey if unused. */
+.board-lines .line.run-live { stroke: var(--cx-accent); stroke-width: 3; stroke-dasharray: 8 6; animation: run-dash .8s linear infinite; }
+.board-lines .line.run-done { stroke: var(--cx-accent); stroke-width: 2.5; }
+.board-lines .line.run-off { stroke: var(--cx-edge); stroke-dasharray: 2 5; }
+@keyframes run-dash { to { stroke-dashoffset: -28; } }
+.fbox[class*="run-"] .fbox-head { cursor: pointer; }
+.fbox.run-running .fbox-head { border-color: var(--cx-accent); animation: run-pulse 1.6s ease-in-out infinite; }
+.fbox.run-done .fbox-head { border-color: var(--cx-accent); }
+.fbox.run-failed .fbox-head { border-color: var(--cx-err-fg); border-left-color: var(--cx-err-fg); }
+.fbox.run-not-run .fbox-head, .fbox.run-not-run .fbox-state { opacity: .55; }
+.fbox.lit .fbox-head { box-shadow: 0 0 0 3px var(--cx-accent-soft), var(--cx-shadow-card); }
+.fbox .fbox-head[aria-pressed="true"] { border-color: var(--cx-accent); box-shadow: 0 0 0 3px var(--cx-accent), var(--cx-shadow-card); }
+@keyframes run-pulse { 50% { box-shadow: 0 0 0 5px var(--cx-accent-soft), var(--cx-shadow-card); } }
+.fbox-state {
+  position: absolute; left: 0; top: calc(100% + 6px); display: inline-flex; align-items: center; gap: 6px;
+  width: max-content; max-width: 240px; margin: 0; padding: 2px 8px; border-radius: var(--cx-radius-pill);
+  font-size: 12px; font-weight: 600; background: var(--cx-surface-raised); border: 1px solid var(--cx-border); color: var(--cx-fg-muted);
+}
+.fbox.run-running .fbox-state { color: var(--cx-accent-text); background: var(--cx-accent-soft); border-color: var(--cx-accent); }
+.fbox.run-done .fbox-state { color: var(--cx-ok-fg); background: var(--cx-ok-bg); border-color: transparent; }
+.fbox.run-failed .fbox-state { color: var(--cx-err-fg); background: var(--cx-err-bg); border-color: transparent; }
+.fbox-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--cx-accent); animation: run-blink 1.2s ease-in-out infinite; }
+@keyframes run-blink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) {
+  .board-lines .line.run-live, .fbox.run-running .fbox-head, .fbox-pulse { animation: none; }
+}
+@media (max-width: 960px) {
+  /* The log goes under the canvas. */
+  .flow-run-wrap { grid-template-columns: minmax(0, 1fr); }
+  .run-log { position: static; max-height: 420px; }
+}

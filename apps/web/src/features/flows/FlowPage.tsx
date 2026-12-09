@@ -1,18 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
+import { type RunView, cutShort } from '../../domain/flowRuns';
 import {
-  type FlowDraft, type FlowGraph, type FlowView, boxOf, draftBlockedBy, draftOf, flowProblems, sameDraft,
+  type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, sameDraft,
 } from '../../domain/flows';
-import { useT } from '../../i18n/i18n';
+import { useLanguage, useT } from '../../i18n/i18n';
+import { problemMessage } from '../../i18n/problems';
 import type { MessageKey } from '../../i18n/messages';
 import { FLOWS_HREF } from '../../navigation';
 import { SaveStatus } from '../agents/SaveStatus';
 import { useDraftEditor } from '../agents/useDraftEditor';
 import { type SaveStorage, NO_SAVE_STORAGE } from './BoxCard';
 import { FlowBoard, type Selection } from './FlowBoard';
+import { RunLog } from './RunLog';
 import { RunsControl } from './RunsControl';
+import { RunsList, STATUS_TONE } from './RunsList';
+import { runBoxName, stateText } from './runText';
+import { useFlowRun } from './useFlowRun';
 import { type FlowContext, problemLine } from './flowText';
 
 interface FlowItem {
@@ -30,6 +36,8 @@ const EDITOR = {
   same: sameDraft,
 };
 
+type Tab = 'build' | 'runs';
+
 type Workspace = { status: 'loading' }
   | { status: 'ready'; context: FlowContext; storage: SaveStorage; agentsFailed: boolean;
     /** What flows can read, by `sourceKey`, or null when part of it could not load (the API checks them then). */
@@ -46,7 +54,22 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const { state } = editor;
   const [workspace, setWorkspace] = useState<Workspace>({ status: 'loading' });
   const [selection, setSelection] = useState<Selection>(null);
+  /** Show order (ADR 0053): off to start, so the canvas stays quiet while it is drawn. */
+  const [showOrder, setShowOrder] = useState(false);
   const [said, setSaid] = useState<{ text: string; refused: boolean } | null>(null);
+  const language = useLanguage();
+  const tabsId = useId();
+  const [tab, setTab] = useState<Tab>('build');
+  /** The run shown on the canvas with its log (ADR 0054), or null while the flow is drawn. */
+  const [runId, setRunId] = useState<string | null>(null);
+  const [started, setStarted] = useState<RunView | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [runProblem, setRunProblem] = useState<string | null>(null);
+  const [logHidden, setLogHidden] = useState(false);
+  const [lit, setLit] = useState<string | null>(null);
+  const [only, setOnly] = useState<string | null>(null);
+  const { run: followed, retry: retryRun } = useFlowRun(flowId, runId, started);
   const sayTimer = useRef<number | undefined>(undefined);
 
   const loadWorkspace = useCallback(() => {
@@ -99,7 +122,40 @@ export function FlowPage({ flowId }: { flowId: string }) {
     // context is rebuilt each render; its agents only change with the workspace.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph, workspace]);
+  const order = useMemo(() => (showOrder && graph ? flowOrder(graph) : null), [showOrder, graph]);
   const flagged = useMemo(() => new Set(problems.flatMap((problem) => (problem.boxId ? [problem.boxId] : []))), [problems]);
+
+  const openRun = (id: string | null, view: RunView | null = null) => {
+    setStarted(view);
+    setRunId(id);
+    setLit(null);
+    setOnly(null);
+    setStopping(false);
+    setLogHidden(false);
+    setTab('build');
+  };
+
+  const runNow = () => {
+    setStarting(true);
+    setRunProblem(null);
+    api.runFlow(flowId).then((view) => openRun(view.run.id, view))
+      .catch((error: unknown) => setRunProblem(problemMessage(error, t)))
+      .finally(() => setStarting(false));
+  };
+
+  const stopRun = () => {
+    if (!runId) return;
+    setStopping(true);
+    api.stopFlowRun(flowId, runId).catch(() => setStopping(false));
+  };
+
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const next: Tab = event.key === 'Home' ? 'build' : event.key === 'End' ? 'runs' : tab === 'build' ? 'runs' : 'build';
+    setTab(next);
+    document.getElementById(`${tabsId}-${next}`)?.focus();
+  };
 
   if (state.status === 'loading') {
     return <div className="page-state" role="status"><Icon name="sync" /> {t('flow.loading')}</div>;
@@ -129,51 +185,142 @@ export function FlowPage({ flowId }: { flowId: string }) {
   // A box picked then removed (here or in another tab) is no longer picked.
   const picked = selection && 'box' in selection && !boxOf(draft.graph, selection.box) ? null : selection;
 
+  const view = runId && followed.status === 'ready' ? followed.view : null;
+  const running = view?.run.status === 'RUNNING';
+  const hasGate = draft.graph.boxes.some((box) => box.kind === 'GATE');
+  const runBlocked: MessageKey | null = problems.length > 0 ? 'flows.run.blocked.problems'
+    : hasGate ? 'flows.run.blocked.gate' : save !== 'saved' ? 'flows.run.blocked.saving' : null;
+  const runName = (boxId: string) => (view ? runBoxName(view, boxId, context, t) : boxId);
+  const when = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
+  const drawing = runId === null;
+
   return (
     <section className="page flow-page" aria-labelledby="flow-title">
       <a className="back" href={FLOWS_HREF}><Icon name="back" size={16} /> {t('flow.back')}</a>
       <div className="flow-head">
         <h1 id="flow-title">{draft.name.trim() || item.view.name}</h1>
-        <RunsControl runs={draft.graph.runs} disabled={locked} onChange={(runs) => change({ ...draft.graph, runs })} />
+        <RunsControl runs={draft.graph.runs} disabled={locked || !drawing} onChange={(runs) => change({ ...draft.graph, runs })} />
+        {drawing && tab === 'build' && draft.graph.boxes.length > 0 && (
+          <button type="button" className="btn" aria-pressed={showOrder} onClick={() => setShowOrder((on) => !on)}>
+            <Icon name="flow" size={16} /> {t(showOrder ? 'flows.order.hide' : 'flows.order.show')}
+          </button>
+        )}
+        {!drawing && view && (
+          <button type="button" className="btn" aria-pressed={!logHidden} onClick={() => setLogHidden((hidden) => !hidden)}>
+            {t(logHidden ? 'flows.log.show' : 'flows.log.hide')}
+          </button>
+        )}
+        {draft.graph.boxes.length > 0 && (running ? (
+          <>
+            <button type="button" className="btn primary" disabled><Icon name="sync" size={16} /> {t('flows.run.running')}</button>
+            <button type="button" className="btn" disabled={stopping} onClick={stopRun}>
+              <Icon name="close" size={16} /> {t('flows.run.stop')}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="btn primary" disabled={starting || runBlocked !== null}
+            aria-describedby={`${tabsId}-run-why`} onClick={runNow}>
+            <Icon name="spark" size={16} /> {t(starting ? 'flows.run.starting' : drawing ? 'flows.run.now' : 'flows.run.again')}
+          </button>
+        ))}
+        {!drawing && (
+          <button type="button" className="btn" onClick={() => openRun(null)}>
+            <Icon name="back" size={16} /> {t('flows.run.back')}
+          </button>
+        )}
         <div className="flow-head-meta">
           {/* What is left to fix is named in the list below, not counted here (owner, 2026-12-01). */}
-          {draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="live">{t('flows.ready')}</Pill>}
+          {drawing && draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="live">{t('flows.ready')}</Pill>}
           <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
             onReload={() => void editor.reload()} />
         </div>
       </div>
       {item.view.description && <p className="flow-lead">{item.view.description}</p>}
-      {blocked && save === 'waiting' && <p className="alert info"><Icon name="info" /> {t(blocked as MessageKey)}</p>}
-      {workspace.status === 'ready' && workspace.agentsFailed && (
-        <p className="alert info" role="status"><Icon name="info" /> {t('flow.agentsFailed')}
-          <button type="button" className="link" onClick={() => { setWorkspace({ status: 'loading' }); loadWorkspace(); }}>
-            {t('sources.retry')}
-          </button>
+      {draft.graph.boxes.length > 0 && !running && (
+        <p id={`${tabsId}-run-why`} className="flow-run-why">
+          {t(runBlocked && !starting ? runBlocked : 'flows.run.hint')}
         </p>
       )}
-      {problems.length > 0 && draft.graph.boxes.length > 0 && (
-        <section className="alert info flow-checks" aria-labelledby="flow-checks-title">
-          <h2 id="flow-checks-title"><Icon name="info" /> {t('flow.checks.title')}</h2>
-          <ul>
-            {problems.map((each, index) => (
-              <li key={`${each.code}-${each.boxId ?? index}`}>
-                {problemLine(each, each.boxId ? boxOf(draft.graph, each.boxId) : undefined, context, t)}
-                {each.boxId && (
-                  <button type="button" className="link" onClick={() => show(each.boxId as string)}>
-                    {t('flow.checks.show')}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <p className={said?.refused ? 'flow-said refused' : 'flow-said'} role="status" aria-live="polite">
-        {said && <><Icon name={said.refused ? 'alert' : 'check'} size={16} /> {said.text}</>}
-      </p>
-      <FlowBoard graph={draft.graph} context={context} storage={workspace.status === 'ready' ? workspace.storage : NO_SAVE_STORAGE}
-        flagged={flagged} selection={picked} disabled={locked} onSelect={setSelection}
-        onChange={locked ? () => undefined : change} onRefused={(message) => say(message, true)} onAgentClosed={loadWorkspace} />
+      {runProblem && <p className="alert error" role="alert"><Icon name="alert" /> {runProblem}</p>}
+      <div className="tabs flow-tabs" role="tablist" aria-label={draft.name.trim() || item.view.name}>
+        {(['build', 'runs'] as const).map((id) => (
+          <button key={id} id={`${tabsId}-${id}`} type="button" role="tab" className="tab" aria-selected={tab === id}
+            aria-controls={`${tabsId}-panel`} tabIndex={tab === id ? 0 : -1} onClick={() => setTab(id)} onKeyDown={onTabKey}>
+            {t(id === 'build' ? 'flows.tab.build' : 'flows.tab.runs')}
+          </button>
+        ))}
+      </div>
+      <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="flow-panel">
+        {tab === 'runs' && <RunsList key={runId ?? 'none'} flowId={flowId} onOpen={(id) => openRun(id)} />}
+        {tab === 'build' && !drawing && followed.status === 'loading' && (
+          <p className="page-state" role="status"><Icon name="sync" /> {t('flow.loading')}</p>
+        )}
+        {tab === 'build' && !drawing && followed.status === 'error' && (
+          <p className="alert error" role="alert"><Icon name="alert" /> {t('flows.run.loadFailed')}
+            <button type="button" className="link" onClick={retryRun}>{t('sources.retry')}</button>
+          </p>
+        )}
+        {tab === 'build' && view && (
+          <>
+            <div className="flow-run-bar">
+              <h2>{t('flows.run.title', { when: when.format(new Date(view.run.startedAt)) })}
+                {view.run.ranOn && <span className="muted"> {t('flows.run.ranOn', { title: view.run.ranOn })}</span>}
+              </h2>
+              <Pill tone={STATUS_TONE[view.run.status]}>{t(`flows.run.status.${view.run.status}`)}</Pill>
+            </div>
+            {cutShort(view) && <p className="alert info"><Icon name="info" /> {t('flows.run.cutShort')}</p>}
+            <div className={logHidden ? 'flow-run-wrap no-log' : 'flow-run-wrap'}>
+              <FlowBoard graph={view.graph} context={context} storage={NO_SAVE_STORAGE} flagged={NO_FLAGS} selection={null}
+                disabled onSelect={() => undefined} onChange={() => undefined} onRefused={() => undefined}
+                run={{ view, lit, only, note: (boxId) => stateText(view, boxId, runName, t),
+                  onPick: (boxId) => { setOnly((was) => (was === boxId ? null : boxId)); setLit(boxId); } }} />
+              {!logHidden && (
+                <RunLog flowId={flowId} view={view} name={runName} only={only} lit={lit} onLight={setLit}
+                  onShowAll={() => setOnly(null)} />
+              )}
+            </div>
+          </>
+        )}
+        {tab === 'build' && drawing && (
+          <>
+            {blocked && save === 'waiting' && <p className="alert info"><Icon name="info" /> {t(blocked as MessageKey)}</p>}
+            {workspace.status === 'ready' && workspace.agentsFailed && (
+              <p className="alert info" role="status"><Icon name="info" /> {t('flow.agentsFailed')}
+                <button type="button" className="link" onClick={() => { setWorkspace({ status: 'loading' }); loadWorkspace(); }}>
+                  {t('sources.retry')}
+                </button>
+              </p>
+            )}
+            {problems.length > 0 && draft.graph.boxes.length > 0 && (
+              <section className="alert info flow-checks" aria-labelledby="flow-checks-title">
+                <h2 id="flow-checks-title"><Icon name="info" /> {t('flow.checks.title')}</h2>
+                <ul>
+                  {problems.map((each, index) => (
+                    <li key={`${each.code}-${each.boxId ?? index}`}>
+                      {problemLine(each, each.boxId ? boxOf(draft.graph, each.boxId) : undefined, context, t)}
+                      {each.boxId && (
+                        <button type="button" className="link" onClick={() => show(each.boxId as string)}>
+                          {t('flow.checks.show')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {order && <p className="flow-order-note"><Icon name="info" size={16} /> {t('flows.order.note')}</p>}
+            <p className={said?.refused ? 'flow-said refused' : 'flow-said'} role="status" aria-live="polite">
+              {said && <><Icon name={said.refused ? 'alert' : 'check'} size={16} /> {said.text}</>}
+            </p>
+            <FlowBoard graph={draft.graph} context={context} storage={workspace.status === 'ready' ? workspace.storage : NO_SAVE_STORAGE}
+              flagged={flagged} selection={picked} disabled={locked} onSelect={setSelection}
+              onChange={locked ? () => undefined : change} onRefused={(message) => say(message, true)} onAgentClosed={loadWorkspace}
+              order={order} />
+          </>
+        )}
+      </div>
     </section>
   );
 }
+
+const NO_FLAGS: ReadonlySet<string> = new Set();

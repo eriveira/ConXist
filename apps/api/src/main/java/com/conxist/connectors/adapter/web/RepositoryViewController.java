@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * A repository connection's view in Sources (ADR 0053): code, pull requests and commits read live from the
+ * A repository connection's view in Sources (ADR 0055): code, pull requests and commits read live from the
  * repository's MCP server. The answers are customer data: never cached by the browser, never kept. A repository is
  * named {@code owner/name} in the {@code repo} parameter.
  */

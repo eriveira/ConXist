@@ -1,4 +1,4 @@
-# 0053. Repositories: GitHub through ConXist's own GitHub App, with a view in Sources
+# 0055. Repositories: GitHub through ConXist's own GitHub App, with a view in Sources
 
 - Status: Proposed (owner picked the goal and the sign-in on 2026-12-09; accepted with the pull request)
 - Date: 2026-12-09

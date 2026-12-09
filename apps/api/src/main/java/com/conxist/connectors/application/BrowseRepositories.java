@@ -18,7 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * A repository connection's view in Sources (ADR 0053): a person looks through the code, pull requests and commits of
+ * A repository connection's view in Sources (ADR 0055): a person looks through the code, pull requests and commits of
  * the repositories the connection was given. Each look calls the server's read tools the workspace allowed, through
  * the same toolbox runs use; nothing is kept, and nothing a repository holds is ever followed as an instruction.
  */
@@ -27,7 +27,7 @@ public final class BrowseRepositories {
     public static final String GITHUB = "github";
     /**
      * The tools of GitHub's MCP server ConXist offers: reads only, as ConXist's GitHub App may only read. Opening a pull
-     * request or commenting, and never merging, pushing or deleting, come with a later decision (ADR 0053).
+     * request or commenting, and never merging, pushing or deleting, come with a later decision (ADR 0055).
      */
     public static final Set<String> GITHUB_TOOLS = Set.of("get_file_contents", "list_branches", "list_commits",
             "get_commit", "list_pull_requests", "pull_request_read", "search_code", "list_tags", "get_me");

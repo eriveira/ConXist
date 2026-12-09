@@ -3,7 +3,7 @@ package com.conxist.connectors.application;
 import java.util.List;
 
 /**
- * Reads what a repository's MCP server answers (ADR 0053) into what its view shows. Each method throws when the
+ * Reads what a repository's MCP server answers (ADR 0055) into what its view shows. Each method throws when the
  * answer is not what the tool returns, so the view says so instead of showing half of it.
  */
 public interface RepositoryAnswers {

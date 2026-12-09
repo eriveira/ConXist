@@ -50,7 +50,7 @@ final class McpOAuth {
         this.presets = presets;
     }
 
-    /** ConXist's own app for this sign-in, when it is one (ADR 0053); it sends its secret and no resource. */
+    /** ConXist's own app for this sign-in, when it is one (ADR 0055); it sends its secret and no resource. */
     private Optional<PresetSignIn> preset(McpGateway.SignIn signIn) {
         // Bound to the server it is for too: a server that names GitHub's client id and token endpoint as its own
         // never gets ConXist's secret used for it, nor the token it would bring.

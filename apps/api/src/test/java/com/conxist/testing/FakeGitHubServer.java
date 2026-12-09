@@ -22,7 +22,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * A stand-in for GitHub on localhost (ADR 0053): ConXist's GitHub App's sign-in pages ({@code /login/oauth/...},
+ * A stand-in for GitHub on localhost (ADR 0055): ConXist's GitHub App's sign-in pages ({@code /login/oauth/...},
  * approving at once, PKCE-checked, refusing with 200 and an error as GitHub does), GitHub's MCP server ({@code /mcp},
  * read tools and a few it should never offer), and the REST API's app installations ({@code /api/...}). One
  * installation gives the app two repositories, {@code acme/web-app} and {@code acme/api}.

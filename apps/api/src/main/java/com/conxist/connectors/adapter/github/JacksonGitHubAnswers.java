@@ -9,7 +9,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * GitHub's MCP server's answers (ADR 0053): JSON as GitHub's REST API gives it, in full or in the server's shorter
+ * GitHub's MCP server's answers (ADR 0055): JSON as GitHub's REST API gives it, in full or in the server's shorter
  * shapes, so each field is read where either puts it. A file comes as a line about the download, then its text.
  */
 public final class JacksonGitHubAnswers implements RepositoryAnswers {

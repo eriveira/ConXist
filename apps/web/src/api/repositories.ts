@@ -1,7 +1,7 @@
 import type { Commit, PullSummary, PullView, RepoEntry, RepoFile, Repositories } from '../domain/repositories';
 import { mcpPath, request } from './client';
 
-/** A repository connection's view (ADR 0053): read live from its server, never kept. */
+/** A repository connection's view (ADR 0055): read live from its server, never kept. */
 export const repositoryApi = {
   repositories: (serverId: string) => request<Repositories>(`${mcpPath(serverId)}/repo`),
   branches: (serverId: string, repo: string) =>

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,6 +62,7 @@ final class ToolLoop {
     private Ended ended;
     private ModelPort.Turn checked;
     private final List<TestRunResult.Step> steps = new ArrayList<>();
+    private final Consumer<TestRunResult.Step> onStep;
     private final FoundRequests found = new FoundRequests();
     private final CopyGuard guard;
     private int turns;
@@ -71,6 +73,14 @@ final class ToolLoop {
     private long outputTokens;
 
     ToolLoop(Setup setup, RunTools tools, Clock clock, ToolRunner runner) {
+        this(setup, tools, clock, runner, step -> {
+        });
+    }
+
+    /** @param onStep told of each step as it ends, such as a flow run's log (ADR 0054) */
+    ToolLoop(Setup setup, RunTools tools, Clock clock, ToolRunner runner,
+            Consumer<TestRunResult.Step> onStep) {
+        this.onStep = onStep;
         this.setup = setup;
         this.runner = runner;
         this.tools = tools;
@@ -140,7 +150,7 @@ final class ToolLoop {
             turns++;
             inputTokens += turn.inputTokens();
             outputTokens += turn.outputTokens();
-            steps.add(new TestRunResult.Step("MODEL", setup.call().choice().id(), turn.stop().name(), true, null,
+            step(new TestRunResult.Step("MODEL", setup.call().choice().id(), turn.stop().name(), true, null,
                     since(asked)));
             asked = null;
             switch (turn.stop()) {
@@ -219,7 +229,7 @@ final class ToolLoop {
             // A storage call ConXist stopped before it reached the storage (ADR 0037): a refused step, like the copy guard's.
             refused++;
             long millis = since(at);
-            steps.add(new TestRunResult.Step("TOOL", call.name(), ids(call.input()), false, called.refusal(), millis));
+            step(new TestRunResult.Step("TOOL", call.name(), ids(call.input()), false, called.refusal(), millis));
             logCall(call, "storage-refused", millis);
             return result;
         }
@@ -232,7 +242,7 @@ final class ToolLoop {
         }
         toolText += result.content().length();
         long millis = since(at);
-        steps.add(new TestRunResult.Step("TOOL", call.name(), ids(call.input()), !result.error(), null, millis));
+        step(new TestRunResult.Step("TOOL", call.name(), ids(call.input()), !result.error(), null, millis));
         logCall(call, result.error() ? errorCode(result) : "ok", millis);
         return result;
     }
@@ -246,7 +256,7 @@ final class ToolLoop {
         toolCalls++;
         refused++;
         long millis = since(at);
-        steps.add(new TestRunResult.Step("TOOL", call.name(), ids(call.input()), false, toPerson, millis));
+        step(new TestRunResult.Step("TOOL", call.name(), ids(call.input()), false, toPerson, millis));
         logCall(call, code, millis);
         return new ModelPort.ToolResult(call.id(), "Error " + code + ": " + toModel, true);
     }
@@ -295,4 +305,9 @@ final class ToolLoop {
     }
 
     private static final int MAX_DETAIL = 160;
+
+    private void step(TestRunResult.Step step) {
+        steps.add(step);
+        onStep.accept(step);
+    }
 }

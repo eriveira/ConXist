@@ -1,0 +1,232 @@
+package com.conxist;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import com.conxist.flows.application.FlowRunRepository;
+import com.conxist.testing.FakePlaudConfiguration;
+import com.conxist.testing.FakePlaudMcpServer;
+import com.jayway.jsonpath.JsonPath;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.util.UriComponentsBuilder;
+
+/**
+ * Run now end to end (ADR 0054): a flow reads the newest transcribed recording of a live Plaud connection, runs a
+ * published agent on it with the fake Claude, and saves the answer in the workspace's own storage, while the app
+ * follows its log. What came from customer data is sealed, and each workspace sees only its own runs.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import({PostgresContainerConfiguration.class, FakePlaudConfiguration.class})
+class FlowRunsIntegrationTest {
+
+    private static final String HEADER = WorkspaceHeaderConfiguration.HEADER;
+
+    @TempDir
+    static Path uploads;
+
+    @DynamicPropertySource
+    static void storage(DynamicPropertyRegistry registry) {
+        registry.add("conxist.capture.storage-root", () -> uploads.toString());
+    }
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    FakePlaudMcpServer plaud;
+
+    @Autowired
+    JdbcClient jdbc;
+
+    @Autowired
+    FlowRunRepository runs;
+
+    @Test
+    void a_flow_runs_now_on_the_newest_recording_and_its_log_shows_each_step() throws Exception {
+        String workspace = workspace("Runs now");
+        String connection = addPlaud(workspace);
+        String agent = publishedAgent(workspace);
+        String flow = flow(workspace, connection, agent);
+
+        String started = mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.run.status").value("RUNNING"))
+                .andExpect(jsonPath("$.labels.agent").value("Summary v1"))
+                .andExpect(jsonPath("$.graph.boxes.length()").value(3))
+                .andReturn().getResponse().getContentAsString();
+        String run = JsonPath.read(started, "$.run.id");
+
+        String ended = waitForEnd(workspace, flow, run);
+        assertThat((String) JsonPath.read(ended, "$.run.status")).isEqualTo("DONE");
+        assertThat((String) JsonPath.read(ended, "$.run.ranOn")).isEqualTo("Weekly product sync");
+        assertThat((List<String>) JsonPath.read(ended, "$.boxes[*].state")).containsOnly("DONE");
+        // A source's text stays in Plaud; only the agent's answer is kept.
+        mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/src/answer", flow, run).header(HEADER, workspace))
+                .andExpect(status().isNotFound());
+        List<String> kinds = JsonPath.read(ended, "$.events[*].kind");
+        assertThat(kinds).startsWith("RUN_STARTED").endsWith("RUN_ENDED").contains("SOURCE_READ", "BOX_STARTED",
+                "FILE_SAVED", "BOX_DONE");
+        int last = ((List<Integer>) JsonPath.read(ended, "$.events[*].seq")).getLast();
+        mvc.perform(get("/api/flows/{id}/runs/{run}", flow, run).header(HEADER, workspace).param("after",
+                        String.valueOf(last)))
+                .andExpect(jsonPath("$.events").isEmpty());
+
+        mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/agent/answer", flow, run).header(HEADER, workspace))
+                .andExpect(jsonPath("$.text").value("A short answer from the fake model."));
+        mvc.perform(get("/api/storage/files").header(HEADER, workspace).param("path", "summaries/"))
+                .andExpect(jsonPath("$.files[0].name").value(org.hamcrest.Matchers.endsWith(" Weekly product sync.md")));
+        mvc.perform(get("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].status").value("DONE"))
+                .andExpect(jsonPath("$[0].done").value(3));
+
+        // Sealed at rest: neither the answer nor the title is in the database as text.
+        byte[] answer = jdbc.sql("select answer from flow_box_runs where run_id = :id and box_id = 'agent'")
+                .param("id", UUID.fromString(run)).query(byte[].class).single();
+        byte[] ranOn = jdbc.sql("select ran_on from flow_runs where id = :id")
+                .param("id", UUID.fromString(run)).query(byte[].class).single();
+        assertThat(new String(answer, StandardCharsets.ISO_8859_1)).doesNotContain("short answer");
+        assertThat(new String(ranOn, StandardCharsets.ISO_8859_1)).doesNotContain("Weekly");
+
+        String other = workspace("Someone else");
+        mvc.perform(get("/api/flows/{id}/runs/{run}", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/agent/answer", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/flows/{id}/runs", flow).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, workspace))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("flow-run.not-running"));
+    }
+
+    @Test
+    void a_flow_that_needs_attention_does_not_run_and_a_run_cut_short_by_a_restart_is_stopped() throws Exception {
+        String workspace = workspace("Not ready");
+        String flow = JsonPath.read(mvc.perform(post("/api/flows").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Empty\",\"description\":\"\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("flow-run.empty"));
+
+        UUID runId = UUID.randomUUID();
+        jdbc.sql("""
+                insert into flow_runs (id, workspace_id, flow_id, status, started_by, started_at, graph, labels)
+                values (:id, :workspace, :flow, 'RUNNING', 'BY_HAND', now(), '{"v":2,"boxes":[],"lines":[]}', '{}')
+                """).param("id", runId).param("workspace", UUID.fromString(workspace))
+                .param("flow", UUID.fromString(flow)).update();
+        runs.stopAllRunning(Instant.now());
+        mvc.perform(get("/api/flows/{id}/runs/{run}", flow, runId).header(HEADER, workspace))
+                .andExpect(jsonPath("$.run.status").value("STOPPED"));
+    }
+
+    private String waitForEnd(String workspace, String flow, String run) throws Exception {
+        for (int tries = 0; tries < 150; tries++) {
+            String body = mvc.perform(get("/api/flows/{id}/runs/{run}", flow, run).header(HEADER, workspace))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            if (!"RUNNING".equals(JsonPath.read(body, "$.run.status"))) {
+                return body;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("The run did not end");
+    }
+
+    private String flow(String workspace, String connection, String agent) throws Exception {
+        String flow = JsonPath.read(mvc.perform(post("/api/flows").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Product meetings\",\"description\":\"\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":1,"name":"Product meetings","description":"","draft":{"runs":{"on":"BY_HAND"},
+                                "boxes":[
+                                {"id":"src","kind":"SOURCE","x":20,"y":100,"source":{"connectionId":"%s"}},
+                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
+                                {"id":"save","kind":"SAVE","x":500,"y":100,"save":{"folder":"summaries"}}],
+                                "lines":[{"from":"src","to":"agent"},{"from":"agent","to":"save"}]}}
+                                """.formatted(connection, agent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.problems").isEmpty());
+        return flow;
+    }
+
+    private String publishedAgent(String workspace) throws Exception {
+        String agent = JsonPath.read(mvc.perform(post("/api/agents").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Summary\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"revision":1,"draft":{"name":"Summary","purpose":"","instructions":"Sum it up.",
+                                "skills":[],"tools":["GET_TRANSCRIPT"],
+                                "model":{"provider":"anthropic","model":"claude-haiku-5-5","effort":"LOW"}}}
+                                """))
+                .andExpect(jsonPath("$.problems").isEmpty());
+        mvc.perform(post("/api/agents/{id}/publish", agent).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2}"))
+                .andExpect(jsonPath("$.publishedVersion").value(1));
+        return agent;
+    }
+
+    private String addPlaud(String workspace) throws Exception {
+        String started = mvc.perform(post("/api/mcps/connections").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"" + plaud.mcpUrl() + "\"}"))
+                .andExpect(jsonPath("$.status").value("SIGNING_IN"))
+                .andReturn().getResponse().getContentAsString();
+        signIn(JsonPath.read(started, "$.signInUrl"));
+        String connection = JsonPath.read(started, "$.id");
+        return JsonPath.read(mvc.perform(post("/api/mcps").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectionId\":\"" + connection + "\",\"name\":\"Plaud\",\"allowedTools\":"
+                                + "[\"list_files\",\"get_transcript\"]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    /** Plaud's sign-in page approves at once; this follows it back to ConXist's callback. */
+    private void signIn(String signInUrl) throws Exception {
+        HttpResponse<Void> page = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
+                .send(HttpRequest.newBuilder(URI.create(signInUrl)).build(), HttpResponse.BodyHandlers.discarding());
+        assertThat(page.statusCode()).isEqualTo(302);
+        var back = UriComponentsBuilder.fromUriString(page.headers().firstValue("Location").orElseThrow()).build();
+        var callback = get("/api/mcps/callback");
+        back.getQueryParams().forEach((name, values) -> callback.queryParam(name,
+                java.net.URLDecoder.decode(values.getFirst(), StandardCharsets.UTF_8)));
+        mvc.perform(callback).andExpect(status().isOk());
+    }
+
+    private String workspace(String name) throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/workspaces").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"" + name + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+}

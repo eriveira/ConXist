@@ -2,13 +2,14 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import { Icon } from '../../components/Icon';
 import {
   type Box, DEFAULT_GATE, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, OPEN_BOX_WIDTH, PORT_Y, addAfter, boxOf, canvasSize,
-  changeBox, connect, curve, freeSpot, inPort, makeRoom, newBox, nextBoxId, outPort, placed, refusal, removeBox,
+  changeBox, connect, curve, freeSpot, inPort, makeRoom, newBox, nextBoxId, type OrderStep, outPort, placed, refusal, removeBox,
 } from '../../domain/flows';
+import { type RunView, linePaint, stateOf } from '../../domain/flowRuns';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { BoxCard, type SaveStorage } from './BoxCard';
 import { type AddChoice, FlowAddMenu, addChoices } from './FlowAddMenu';
-import { boxName, boxText, type FlowContext } from './flowText';
+import { boxName, boxText, type FlowContext, orderText } from './flowText';
 import { FlowAgent } from './FlowAgent';
 import { RemoveBoxConfirm } from './RemoveBoxConfirm';
 import { useGrowing } from './useGrowing';
@@ -32,6 +33,25 @@ interface FlowBoardProps {
   onRefused: (message: string) => void;
   /** After an agent opened in the flow closes: its versions may have changed, so the agents load again. */
   onAgentClosed?: () => void;
+  /** With Show order on (ADR 0053): where each box comes in the order the lines give; a box missing from it won't run. */
+  order?: ReadonlyMap<string, OrderStep> | null;
+  /**
+   * A run shown on the canvas (ADR 0054): each box says where it is, the lines show the work, and nothing can be
+   * changed. Picking a box shows only its log lines.
+   */
+  run?: RunPaint | null;
+}
+
+/** What the canvas needs to show a run. */
+export interface RunPaint {
+  view: RunView;
+  /** The line under each box, such as "Waiting for Decision logger". */
+  note: (boxId: string) => string;
+  /** The box lit from the log. */
+  lit: string | null;
+  /** The box whose log lines alone show. */
+  only: string | null;
+  onPick: (boxId: string) => void;
 }
 
 type Drag =
@@ -56,7 +76,7 @@ const ADD = '';
  * box moves with the arrow keys, L draws a line from it to the next box picked with Enter, and Tab reaches each line.
  */
 export function FlowBoard(props: FlowBoardProps) {
-  const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused, onAgentClosed } = props;
+  const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused, onAgentClosed, order, run } = props;
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -262,6 +282,7 @@ export function FlowBoard(props: FlowBoardProps) {
   const menu = adding && addChoices(graph, context, after, t);
   const menuLabel = after ? t('flows.add.after', { box: name(after) }) : t('flows.add');
   const empty = graph.boxes.length === 0;
+  const view = run?.view;
 
   function lineCardStyle() {
     const from = pickedLine && boxOf(shown, pickedLine.from);
@@ -274,7 +295,7 @@ export function FlowBoard(props: FlowBoardProps) {
   return (
     <div ref={root} className={agentOpen ? 'flow-build agent-open' : 'flow-build'}>
       <div className="board-area">
-        {!empty && (
+        {!empty && !run && (
           <div className="board-corner">
             <button type="button" className="btn" data-add-opener aria-haspopup="dialog" aria-expanded={adding?.from === 'corner'}
               disabled={disabled} onClick={() => (adding ? closeAdd() : openAdd({ from: 'corner' }))}>
@@ -295,6 +316,9 @@ export function FlowBoard(props: FlowBoardProps) {
                 const to = boxOf(shown, each.to);
                 if (!from || !to) return null;
                 const d = curve(outPort(from, width(from)), inPort(to));
+                if (view) {
+                  return <path key={`${each.from}>${each.to}`} aria-hidden="true" className={`line run-${linePaint(view, each.from, each.to)}`} d={d} />;
+                }
                 return (
                   <g key={`${each.from}>${each.to}`} role="button" tabIndex={0}
                     aria-label={t('flows.line.label', { from: name(from), to: name(to) })} onClick={() => onSelect({ line: each })}
@@ -308,7 +332,30 @@ export function FlowBoard(props: FlowBoardProps) {
                 <path aria-hidden="true" className="line drawing" d={curve(outPort(boxOf(shown, connecting.id) ?? connecting, width(connecting)), drag)} />
               )}
             </svg>
-            {shown.boxes.map((box) => {
+            {view && run && shown.boxes.map((box) => {
+              const text = boxText(box, context, t);
+              const state = stateOf(view, box.id);
+              return (
+                <div key={box.id} data-box={box.id}
+                  className={`fbox ${box.kind.toLowerCase()} run-${state.toLowerCase().replace('_', '-')}${run.lit === box.id ? ' lit' : ''}`}
+                  style={{ left: box.x, top: box.y, width: BOX_WIDTH }}>
+                  {box.kind !== 'SOURCE' && <span className="port in" aria-hidden="true" />}
+                  <button type="button" className="fbox-head" aria-pressed={run.only === box.id}
+                    aria-label={t('flows.box.label', { kind: text.kind, title: text.title })}
+                    onClick={() => run.onPick(box.id)}>
+                    <span className="k">{text.kind}</span>
+                    <b>{text.title}</b>
+                    <small>{text.sub || ' '}</small>
+                  </button>
+                  {box.kind !== 'SAVE' && <span className="port out" aria-hidden="true" />}
+                  <p className="fbox-state">
+                    {state === 'RUNNING' && <span className="fbox-pulse" aria-hidden="true" />}
+                    {run.note(box.id)}
+                  </p>
+                </div>
+              );
+            })}
+            {!run && shown.boxes.map((box) => {
               const text = boxText(box, context, t);
               const target = connecting && box.kind !== 'SOURCE' ? (refusal(graph, connecting, box) ? 'no' : 'ok') : '';
               const picked = pickedBox?.id === box.id;
@@ -348,6 +395,11 @@ export function FlowBoard(props: FlowBoardProps) {
                       onClick={() => (adding ? closeAdd() : openAdd({ from: 'box', after: box.id }))}>
                       <Icon name="plus" size={18} />
                     </button>
+                  )}
+                  {order && !picked && (
+                    <p className={order.has(box.id) ? 'fbox-order' : 'fbox-order never'}>
+                      {orderText(box, order.get(box.id), (id) => name(boxOf(graph, id)), t)}
+                    </p>
                   )}
                   {picked && (
                     <BoxCard graph={graph} selection={{ box: box.id }} context={context} storage={storage} disabled={disabled}
@@ -394,7 +446,7 @@ export function FlowBoard(props: FlowBoardProps) {
           </div>
         )}
       </div>
-      {!empty && <p id={keysId} className="board-hint">{t('flows.board.hint')}</p>}
+      {!empty && !run && <p id={keysId} className="board-hint">{t('flows.board.hint')}</p>}
       {agentOpen && (
         <FlowAgent agentId={agentOpen.agentId} version={agentOpen.version} name={context.agents.find((each) => each.id === agentOpen.agentId)?.name ?? ''}
           box={() => board.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(agentOpen.box)}"]`) ?? null}

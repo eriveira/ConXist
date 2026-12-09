@@ -206,7 +206,7 @@ mark { background: var(--cx-warn-bg); color: var(--cx-fg); border-radius: var(--
 .storage-upload .file-choice label { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
 @media (max-width: 720px) { .storage-table .hide-sm { display: none; } }
 
-/* A repository's view (ADR 0053): repository and branch pickers, the path, plain-text files and diffs. */
+/* A repository's view (ADR 0055): repository and branch pickers, the path, plain-text files and diffs. */
 .repo-bar { gap: 10px; }
 .repo-bar .select { min-width: min(260px, 100%); }
 .repo-crumbs { margin: 14px 0 0; font-size: 14px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }

@@ -32,7 +32,7 @@ public final class McpCatalogue {
     }
 
     /**
-     * What the server lists, less the tools ConXist doesn't offer for it (ADR 0053), so a tool it never offers is never
+     * What the server lists, less the tools ConXist doesn't offer for it (ADR 0055), so a tool it never offers is never
      * kept, shown or called.
      */
     public McpGateway.ServerFacts offered(URI address, McpGateway.ServerFacts facts) {
@@ -42,7 +42,7 @@ public final class McpCatalogue {
 
     /**
      * Whether ConXist offers this tool of the server now: checked at every call too, so a tool kept before ConXist
-     * stopped offering it is never called (ADR 0053).
+     * stopped offering it is never called (ADR 0055).
      */
     public boolean offers(McpServer server, String tool) {
         return at(server.address()).map(supported -> supported.offers(tool)).orElse(true);

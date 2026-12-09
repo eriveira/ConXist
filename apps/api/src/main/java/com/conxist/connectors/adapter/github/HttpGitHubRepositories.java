@@ -13,7 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The repositories a person gave ConXist's GitHub App (ADR 0053), from GitHub's REST API with the person's own
+ * The repositories a person gave ConXist's GitHub App (ADR 0055), from GitHub's REST API with the person's own
  * sign-in: every installation of the app they can see, and its repositories. Only GitHub's API address is called, and
  * never through a redirect.
  */

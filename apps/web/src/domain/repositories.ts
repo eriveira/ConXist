@@ -1,4 +1,4 @@
-/** A repository connection's view in Sources (ADR 0053): code, pull requests and commits, read live. */
+/** A repository connection's view in Sources (ADR 0055): code, pull requests and commits, read live. */
 
 export interface Repository {
   /** owner/name, as the host gives it: shown as text only. */

@@ -34,6 +34,11 @@ class AllowModelTest {
         }
 
         @Override
+        public Optional<AgentBrief> version(UUID agentId, int version) {
+            return Optional.empty();
+        }
+
+        @Override
         public List<String> usingModel(String provider, String model) {
             return users.getOrDefault(provider + "/" + model, List.of());
         }

@@ -12,7 +12,7 @@ type List = { state: 'loading' } | { state: 'failed'; problem: string } | { stat
 type Open = { state: 'none' } | { state: 'loading'; number: number } | { state: 'failed'; number: number; problem: string } | { state: 'ready'; view: PullView };
 
 /**
- * A repository's pull requests (ADR 0053), open or closed, with the picked one beside them: what it says, its branches,
+ * A repository's pull requests (ADR 0055), open or closed, with the picked one beside them: what it says, its branches,
  * and its changes as a diff. Read only: nothing here approves, merges or comments.
  */
 export function RepositoryPulls({ server, repo }: { server: McpServer; repo: string }) {

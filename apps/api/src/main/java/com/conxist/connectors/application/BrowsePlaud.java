@@ -3,9 +3,11 @@ package com.conxist.connectors.application;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import com.conxist.connectors.LiveMeetings;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
@@ -20,7 +22,7 @@ import org.slf4j.LoggerFactory;
  * Each look calls Plaud's read tools, the ones the workspace allowed, through the same toolbox runs use; nothing is
  * kept, and nothing Plaud answers is ever followed as an instruction.
  */
-public final class BrowsePlaud {
+public final class BrowsePlaud implements LiveMeetings {
 
     public static final String VIEW = "plaud";
     public static final int PAGE_SIZE = 20;
@@ -77,6 +79,41 @@ public final class BrowsePlaud {
         }
         String answer = call(serverId, "get_transcript", arguments);
         return read(() -> answers.transcript(answer));
+    }
+
+    /** Transcript pages read for one flow run at most; a longer one is cut at {@link #MAX_CHARACTERS} anyway. */
+    static final int MAX_TRANSCRIPT_PAGES = 50;
+
+    /**
+     * The newest recording Plaud has written a transcript for, with that transcript, for a flow that runs on this
+     * connection (ADR 0054); recordings still being transcribed are passed over.
+     */
+    @Override
+    public Optional<Meeting> newest(UUID serverId) {
+        for (PlaudAnswers.Meeting meeting : meetings(serverId, 1).meetings()) {
+            PlaudAnswers.TranscriptPage first = transcript(serverId, meeting.id(), null);
+            if (first != null) {
+                return Optional.of(new Meeting(meeting.id(), meeting.title(), meeting.recordedAt(),
+                        text(serverId, meeting.id(), first)));
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The transcript from its first page on, one line per speaker turn, cut at {@link #MAX_CHARACTERS}. */
+    private String text(UUID serverId, String fileId, PlaudAnswers.TranscriptPage first) {
+        StringBuilder text = new StringBuilder();
+        PlaudAnswers.TranscriptPage page = first;
+        for (int read = 1; page != null; read++) {
+            page.lines().forEach(line -> text.append(line.speaker() == null || line.speaker().isBlank() ? ""
+                    : line.speaker() + ": ").append(line.text()).append('\n'));
+            String next = page.next();
+            if (next == null || next.isEmpty() || read >= MAX_TRANSCRIPT_PAGES || text.length() >= MAX_CHARACTERS) {
+                break;
+            }
+            page = transcript(serverId, fileId, next);
+        }
+        return text.length() > MAX_CHARACTERS ? text.substring(0, MAX_CHARACTERS) : text.toString().strip();
     }
 
     /** An answer ConXist can't read is said plainly, never shown half-read. */

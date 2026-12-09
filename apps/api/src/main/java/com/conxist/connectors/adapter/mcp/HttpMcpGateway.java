@@ -67,7 +67,7 @@ public final class HttpMcpGateway implements McpGateway {
      * @param allowLoopback lets plain http on this computer through, for tests and the local fake only
      * @param faviconService asks a public favicon service, with the host name only, when a server's site has no icon
      * @param redirectUri   ConXist's callback for the servers' sign-in pages
-     * @param presets       sign-ins ConXist registered itself, for servers that let no app register (ADR 0053: GitHub)
+     * @param presets       sign-ins ConXist registered itself, for servers that let no app register (ADR 0055: GitHub)
      */
     public HttpMcpGateway(RestClient http, boolean allowLoopback, boolean faviconService, URI redirectUri, Clock clock,
             List<PresetSignIn> presets) {
@@ -184,7 +184,7 @@ public final class HttpMcpGateway implements McpGateway {
             if ("text".equals(type)) {
                 text.append(item.path("text").asString("")).append('\n');
             } else if ("resource".equals(type) && item.path("resource").path("text").isString()) {
-                // An embedded text resource, such as a file a repository's server reads (ADR 0053).
+                // An embedded text resource, such as a file a repository's server reads (ADR 0055).
                 text.append(item.path("resource").path("text").asString("")).append('\n');
             }
         }

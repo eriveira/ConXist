@@ -59,7 +59,7 @@ public class FakePlaudConfiguration {
         return new FakeR2Server();
     }
 
-    /** GitHub, signed in through a fake of ConXist's GitHub App (ADR 0053): two repositories, logged at start. */
+    /** GitHub, signed in through a fake of ConXist's GitHub App (ADR 0055): two repositories, logged at start. */
     @Bean(destroyMethod = "close")
     FakeGitHubServer fakeGitHub() throws IOException {
         FakeGitHubServer github = new FakeGitHubServer();

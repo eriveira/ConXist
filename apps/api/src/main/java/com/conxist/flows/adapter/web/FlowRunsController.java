@@ -1,0 +1,58 @@
+package com.conxist.flows.adapter.web;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import com.conxist.flows.application.RunFlows;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Run now, a flow's runs and one run's live log (ADR 0054). The app follows a run by asking for the log lines after
+ * the last one it has.
+ */
+@RestController
+@RequestMapping("/api/flows/{flowId}/runs")
+class FlowRunsController {
+
+    private final RunFlows runFlows;
+
+    FlowRunsController(RunFlows runFlows) {
+        this.runFlows = runFlows;
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    RunFlows.RunView start(@PathVariable UUID flowId) {
+        return runFlows.start(flowId);
+    }
+
+    @GetMapping
+    List<RunFlows.RunSummary> list(@PathVariable UUID flowId) {
+        return runFlows.list(flowId);
+    }
+
+    @GetMapping("/{runId}")
+    RunFlows.RunView get(@PathVariable UUID flowId, @PathVariable UUID runId,
+            @RequestParam(defaultValue = "0") int after) {
+        return runFlows.read(flowId, runId, after);
+    }
+
+    @PostMapping("/{runId}/stop")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void stop(@PathVariable UUID flowId, @PathVariable UUID runId) {
+        runFlows.stop(flowId, runId);
+    }
+
+    /** What one box gave the next: customer data, for the person only. */
+    @GetMapping("/{runId}/boxes/{boxId}/answer")
+    Map<String, String> answer(@PathVariable UUID flowId, @PathVariable UUID runId, @PathVariable String boxId) {
+        return Map.of("text", runFlows.answer(flowId, runId, boxId));
+    }
+}

@@ -4,7 +4,7 @@ import java.net.URI;
 
 /**
  * A sign-in ConXist registered with a server's owner, used in place of registering itself (RFC 7591), which some
- * servers don't offer (ADR 0053: GitHub's MCP server, through ConXist's own GitHub App). The secret is sent only to
+ * servers don't offer (ADR 0055: GitHub's MCP server, through ConXist's own GitHub App). The secret is sent only to
  * the token endpoint, for this server's sign-in only, and never stored with a connection or printed.
  *
  * @param server the MCP server's address it signs in to

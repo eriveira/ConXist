@@ -223,6 +223,128 @@ describe('FlowPage', () => {
     await waitFor(() => expect(agentsLoads()).toBeGreaterThan(before));
   });
 
+  it('shows the order ConXist works out from the lines only when asked, side by side and waiting for both', async () => {
+    const agent = (id: string, x: number, y: number) => ({ id, kind: 'AGENT' as const, x, y, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null });
+    const drawnFlow: FlowView = { ...EMPTY, problems: [], draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 200, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      agent('b2', 300, 100), agent('b3', 300, 300), agent('b4', 560, 200), agent('b5', 560, 420),
+    ], lines: [{ from: 'b1', to: 'b2' }, { from: 'b1', to: 'b3' }, { from: 'b2', to: 'b4' }, { from: 'b3', to: 'b4' }] } };
+    stubFlow(drawnFlow);
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+
+    const toggle = await screen.findByRole('button', { name: 'Show order' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('1 · Starts here')).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Hide order' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('1 · Starts here')).toBeInTheDocument();
+    expect(screen.getAllByText('2 · Runs at the same time as Requirements analyst')).toHaveLength(2);
+    expect(screen.getByText('3 · Waits for Requirements analyst and Requirements analyst')).toBeInTheDocument();
+    expect(screen.getByText('Won’t run: nothing reaches it')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide order' }));
+    expect(screen.queryByText('1 · Starts here')).not.toBeInTheDocument();
+  });
+
+  it('runs now, shows each box and line at work with the log beside, and keeps the run in Runs', async () => {
+    const graph = { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'src', kind: 'SOURCE' as const, x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      { id: 'ag', kind: 'AGENT' as const, x: 300, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    ], lines: [{ from: 'src', to: 'ag' }] };
+    const box = (boxId: string, state: string) => ({ boxId, state, startedAt: '2026-12-08T10:42:00Z',
+      endedAt: state === 'DONE' ? '2026-12-08T10:42:36Z' : null, failure: null, message: null, toolCalls: 0, answered: state === 'DONE' });
+    const summary = { id: 'r1', status: 'RUNNING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
+      ranOn: 'Sprint 14 planning', done: 1, failed: 0, boxes: 2 };
+    const started = { run: summary, graph, labels: { ag: 'Requirements analyst v2' },
+      boxes: [box('src', 'DONE'), box('ag', 'RUNNING')], events: [
+        { seq: 1, at: '2026-12-08T10:42:00Z', boxId: null, kind: 'RUN_STARTED', detail: { by: 'BY_HAND' } },
+        { seq: 2, at: '2026-12-08T10:42:01Z', boxId: 'src', kind: 'SOURCE_READ', detail: { characters: 1200 } },
+        { seq: 3, at: '2026-12-08T10:42:02Z', boxId: 'ag', kind: 'TOOL_CALLED', detail: { name: 'list_files', ok: true } },
+        { seq: 4, at: '2026-12-08T10:42:03Z', boxId: 'ag', kind: 'TOOLS_LEFT_OUT', detail: { tools: ['storage_write_file'] } },
+      ] };
+    const ended = { ...started, run: { ...summary, status: 'DONE', endedAt: '2026-12-08T10:42:36Z', done: 2 },
+      boxes: [box('src', 'DONE'), box('ag', 'DONE')], events: [
+        { seq: 5, at: '2026-12-08T10:42:36Z', boxId: 'ag', kind: 'BOX_DONE', detail: { millis: 36000, toolCalls: 1 } },
+        { seq: 6, at: '2026-12-08T10:42:36Z', boxId: null, kind: 'RUN_ENDED', detail: { status: 'DONE' } },
+      ] };
+    const drawn: FlowView = { ...EMPTY, problems: [], draft: graph };
+    stubFlow(drawn);
+    const routes = vi.mocked(fetch).getMockImplementation();
+    vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${path}`;
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      if (key === `POST /api/flows/${FLOW_ID}/runs`) return json(started, 201);
+      if (key === `GET /api/flows/${FLOW_ID}/runs/r1?after=4`) return json(ended);
+      if (key === `GET /api/flows/${FLOW_ID}/runs/r1?after=0`) return json({ ...ended, events: [...started.events, ...ended.events] });
+      if (key === `GET /api/flows/${FLOW_ID}/runs`) return json([ended.run]);
+      if (key === `GET /api/flows/${FLOW_ID}/runs/r1/boxes/ag/answer`) return json({ text: 'Guest checkout is needed.' });
+      return routes!(path, init);
+    }));
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+
+    const run = await screen.findByRole('button', { name: 'Run now' });
+    await waitFor(() => expect(run).toBeEnabled());
+    expect(screen.getByText(/runs the flow once on each source’s newest item/)).toBeInTheDocument();
+    await userEvent.click(run);
+
+    expect(await screen.findByRole('heading', { name: 'What is happening' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Running…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
+    expect(screen.getByText('Running · 1 tool so far')).toBeInTheDocument();
+    expect(screen.getByText('Read the newest item: 1200 characters.')).toBeInTheDocument();
+    expect(screen.getByText('Left out storage_write_file: in a flow, agents use only ConXist’s own tools that read.')).toBeInTheDocument();
+    expect(container.querySelector('.line.run-live')).not.toBeNull();
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    // Read again until it ends: the new lines are added, and the line it carried is solid.
+    expect(await screen.findByText('Run done.', undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'What happened' })).toBeInTheDocument();
+    expect(screen.getAllByText('Done · 36 s')).toHaveLength(2);
+    expect(container.querySelector('.line.run-done')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Run again' })).toBeEnabled();
+
+    // A box picked on the canvas shows only its lines, and what it gave on request.
+    await userEvent.click(screen.getByRole('button', { name: 'Agent · v2: Requirements analyst' }));
+    expect(screen.getByText('Only Requirements analyst v2')).toBeInTheDocument();
+    expect(screen.queryByText('Run done.')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show what it gave' }));
+    expect(await screen.findByText('Guest checkout is needed.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all' }));
+    expect(screen.getByText('Run done.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide log' }));
+    expect(screen.queryByRole('heading', { name: 'What happened' })).not.toBeInTheDocument();
+
+    // Back to the drawing, then the run again from Runs.
+    await userEvent.click(screen.getByRole('button', { name: 'Back to the drawing' }));
+    expect(screen.getByRole('button', { name: 'Show order' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Runs' }));
+    const row = (await screen.findByText('Sprint 14 planning')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Done')).toBeInTheDocument();
+    expect(within(row).getByText('2 of 2 done')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(within(row).getByRole('button', { name: /^Open/ }));
+    expect(await screen.findByRole('heading', { name: 'What happened' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('says why a flow can’t run yet instead of running it', async () => {
+    const withGate: FlowView = { ...EMPTY, problems: [], draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'src', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      { id: 'ag', kind: 'AGENT', x: 300, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+      { id: 'g', kind: 'GATE', x: 560, y: 120, source: null, agent: null, save: null,
+        gate: { name: 'Check it', lookFor: '', waitHours: 48 } },
+    ], lines: [{ from: 'src', to: 'ag' }, { from: 'ag', to: 'g' }] } };
+    stubFlow(withGate);
+    render(<FlowPage flowId={FLOW_ID} />);
+
+    const run = await screen.findByRole('button', { name: 'Run now' });
+    await waitFor(() => expect(run).toHaveAccessibleDescription(/A flow with a person’s check can’t run yet|Fix what this flow lists/));
+    expect(run).toBeDisabled();
+  });
+
   it('sets when the flow runs next to its name, and moves a box with the arrow keys', async () => {
     const withSource: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
       { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: 'requirements/' }, agent: null, save: null },

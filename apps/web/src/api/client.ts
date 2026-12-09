@@ -22,6 +22,7 @@ import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentT
 import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 import type { FlowDraft, FlowSummary, FlowView } from '../domain/flows';
+import type { RunSummary, RunView } from '../domain/flowRuns';
 
 /** A request the API refused. `detail` is plain language written for the person using the app. */
 export class ApiError extends Error {
@@ -340,6 +341,17 @@ export const api = {
     putJson<FlowView>(flowPath(flowId), { revision, name: draft.name, description: draft.description, draft: draft.graph }),
   deleteFlow: (flowId: string, revision: number) =>
     request<void>(`${flowPath(flowId)}?revision=${revision}`, { method: 'DELETE' }),
+  /** Runs the flow now on each source's newest item (ADR 0054); the run goes on after the page closes. */
+  runFlow: (flowId: string) => postJson<RunView>(`${flowPath(flowId)}/runs`, {}),
+  flowRuns: (flowId: string) => request<RunSummary[]>(`${flowPath(flowId)}/runs`),
+  /** One run, with only the log lines after `after`, so the app can follow it live. */
+  flowRun: (flowId: string, runId: string, after = 0) =>
+    request<RunView>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}?after=${after}`),
+  stopFlowRun: (flowId: string, runId: string) =>
+    request<void>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/stop`, { method: 'POST' }),
+  /** What one box of a run gave the next: customer data, shown to the person only. */
+  flowRunAnswer: (flowId: string, runId: string, boxId: string) =>
+    request<{ text: string }>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/boxes/${encodeURIComponent(boxId)}/answer`),
   agents: () => request<AgentSummary[]>('/api/agents'),
   agentTools: () => request<AgentToolInfo[]>('/api/agents/tools'),
   agentToolUses: () => request<AgentToolUse[]>('/api/agents/tools/uses'),

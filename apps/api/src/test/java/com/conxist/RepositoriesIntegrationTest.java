@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Repositories end to end (ADR 0053): GitHub is added from the list, signed in through ConXist's own GitHub App, its
+ * Repositories end to end (ADR 0055): GitHub is added from the list, signed in through ConXist's own GitHub App, its
  * tools offered without merge, push or delete, and its view reads the code, pull requests and commits of the
  * repositories the app was given, live from the fake GitHub.
  */

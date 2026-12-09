@@ -210,7 +210,8 @@ does not show it for now, owner decision 2026-11-17).
   a source straight to a save, twice, a second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts`
   mirrors it so the canvas says why at once. A box clicked grows in place into its settings while the boxes to its right slide aside and the lines follow (ADR 0049, owner 2026-12-07: `makeRoom`, display only), and a line opens a small card on it with Remove; an open box
   holds only its own settings (version, folder, file name, Remove, Done), and from a keyboard L starts a line from a box
-  to the next box picked with Enter and Tab reaches each line (owner, 2026-12-08). An agent box's Open grows into the agent's own page over the faded flow, one part per tab with Try it last, and Back or Escape shrinks it into the box; the flow then reads its agents again (ADR 0050, owner 2026-12-08). Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
+  to the next box picked with Enter and Tab reaches each line (owner, 2026-12-08). An agent box's Open grows into the agent's own page over the faded flow, one part per tab with Try it last, and Back or Escape shrinks it into the box; the flow then reads its agents again (ADR 0050, owner 2026-12-08). Show order (ADR 0055) puts under each box its step from the lines (`flowOrder`: a source starts, a box runs once all
+  boxes into it finish, same step = at the same time, unreachable = Won't run), off to start, nothing saved. Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
   `agent-unavailable`, `folder-not-picked`) are listed by name and outlined, not refused, and a flow with any shows "Needs attention" in the list (no counts): a draft saves on its own
   (`useDraftEditor`, 409 `flow.changed`). A box's corner remove button, its card's Remove and the Delete key ask before it leaves the
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
@@ -219,10 +220,19 @@ does not show it for now, owner decision 2026-11-17).
   deleted (its Delete dialog links the flow). A Gate box (ADR 0048, owner 2026-12-07; group "A person" in Add, offered
   on the blank canvas and after an agent or a gate) holds what a person is asked, what to look for and how long it waits
   (1 hour to 7 days, 2 days to start), saved in the draft (`Box.gate`); a line from a source into a gate and a second
-  line into one are refused, and a gate that leads nowhere is `nothing-after`. It only draws and saves: what a run does
-  at a gate comes with running. Running, publishing flow versions, Runs and the "Changes in flows" agent
-  setting come in the next steps (mock: `App/mocks/flows-v2/`).
-- Repositories (ADR 0053, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
+  line into one are refused, and a gate that leads nowhere is `nothing-after`. It only draws and saves: a flow with a gate can't run
+  yet. Run now (ADR 0054, V40 `flow_runs`, `flow_box_runs`, `flow_run_events`, sealed, kept 90 days) runs the saved
+  drawing once on each source's newest item (`LiveMeetings` for a live Plaud connection: the newest transcribed
+  recording), one run at a time and only when nothing needs attention: `RunPlan` runs boxes ready together at the same
+  time on virtual threads, as their workspace (`platform.WorkspaceScope`), an agent box runs its pinned version through
+  the root port `runs.AgentRuns` with only ConXist's own tools that read (no MCP or API tool, nothing that changes files;
+  the log names those left out), Save writes through `connectors.FolderFiles` (`SaveForFlows`: never a source's or reading
+  folder; time added to a taken name); a source's text is not kept with the run. The app shows a run on the same canvas (box states, moving
+  lines, reduce motion respected) with ConXist's own log on the right, followed every second with `?after=`; Build and
+  Runs tabs; Stop starts no new box; a run cut short by a restart is STOPPED. Continuing after a restart, publishing flow
+  versions, human gates, automatic starts and the "Changes in flows" agent setting come next (mock:
+  `App/mocks/flows-runs-v2/`).
+- Repositories (ADR 0055, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
   new Add group, Repositories, shown only once ConXist's own GitHub App is set (`conxist.connectors.github.*`,
   `CONXIST_GITHUB_APP_CLIENT_ID`/`_CLIENT_SECRET`/`_SLUG`). GitHub's MCP server has no client registration, so its
   sign-in is ConXist's app (`HttpMcpGateway.PresetSignIn`; the secret only goes to the token endpoint). It plays Source

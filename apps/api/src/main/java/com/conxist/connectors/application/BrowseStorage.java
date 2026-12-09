@@ -189,6 +189,11 @@ public final class BrowseStorage {
         return new FileEntry(StoragePath.nameOf(finalPath), finalPath, content.length, null, null);
     }
 
+    /** Whether a file of that name is in the folder now. */
+    public boolean taken(String rawFolder, String rawName) {
+        return exists(place(), StoragePath.folder(rawFolder) + StoragePath.name(rawName));
+    }
+
     /**
      * Writes a file for an agent (ADR 0037), replacing one at that path, and says whether it did. The caller checked
      * the agent may write there; this still never writes in ConXist's own folder or over a file a document holds.
