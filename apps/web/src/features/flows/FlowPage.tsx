@@ -2,27 +2,28 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
-import type { RunView } from '../../domain/flowRuns';
+import { type RunView, goesOn } from '../../domain/flowRuns';
 import { nextVersion } from '../../domain/flowVersions';
 import {
   type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, sameDraft,
 } from '../../domain/flows';
-import { useLanguage, useT } from '../../i18n/i18n';
+import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import type { MessageKey } from '../../i18n/messages';
-import { FLOWS_HREF } from '../../navigation';
+import { FLOWS_HREF, runIdOf } from '../../navigation';
 import { SaveStatus } from '../agents/SaveStatus';
 import { useDraftEditor } from '../agents/useDraftEditor';
 import { type SaveStorage, NO_SAVE_STORAGE } from './BoxCard';
 import { FlowBoard, type Selection } from './FlowBoard';
 import { PublishDialog } from './PublishDialog';
 import { RunButton } from './RunButton';
-import { CutShortBar, FlowChecks } from './FlowBars';
-import { RunLog } from './RunLog';
+import { FlowChecks } from './FlowBars';
+import { RunPanel } from './RunPanel';
 import { RunsControl } from './RunsControl';
-import { RunsList, STATUS_TONE } from './RunsList';
-import { runBoxName, stateText } from './runText';
+import { RunsList } from './RunsList';
+import { runBoxName } from './runText';
 import { useFlowRun } from './useFlowRun';
+import { waitingChanged } from './useWaiting';
 import { DraftChangedBar, OpenVersionBar } from './VersionBars';
 import { VersionsDialog } from './VersionsDialog';
 import { useFlowVersions } from './useFlowVersions';
@@ -46,8 +47,6 @@ const EDITOR = {
 type Tab = 'build' | 'runs';
 type Doing = 'publish' | 'versions' | 'discard' | null;
 
-const hasGate = (graph: FlowGraph | null) => !!graph && graph.boxes.some((box) => box.kind === 'GATE');
-
 type Workspace = { status: 'loading' }
   | { status: 'ready'; context: FlowContext; storage: SaveStorage; agentsFailed: boolean;
     /** What flows can read, by `sourceKey`, or null when part of it could not load (the API checks them then). */
@@ -67,19 +66,19 @@ export function FlowPage({ flowId }: { flowId: string }) {
   /** Show order (ADR 0053): off to start, so the canvas stays quiet while it is drawn. */
   const [showOrder, setShowOrder] = useState(false);
   const [said, setSaid] = useState<{ text: string; refused: boolean } | null>(null);
-  const language = useLanguage();
   const tabsId = useId();
   const [tab, setTab] = useState<Tab>('build');
-  /** The run shown on the canvas with its log (ADR 0054), or null while the flow is drawn. */
-  const [runId, setRunId] = useState<string | null>(null);
+  /**
+   * The run shown on the canvas with its log (ADR 0054), or null while the flow is drawn. The address can name one,
+   * from Waiting for approval (ADR 0059).
+   */
+  const [runId, setRunId] = useState<string | null>(() => runIdOf(window.location.hash));
   const [started, setStarted] = useState<RunView | null>(null);
   const [starting, setStarting] = useState(false);
   const [continuing, setContinuing] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [runProblem, setRunProblem] = useState<string | null>(null);
   const [logHidden, setLogHidden] = useState(false);
-  const [lit, setLit] = useState<string | null>(null);
-  const [only, setOnly] = useState<string | null>(null);
   const { run: followed, retry: retryRun } = useFlowRun(flowId, runId, started);
   const [doing, setDoing] = useState<Doing>(null);
   const sayTimer = useRef<number | undefined>(undefined);
@@ -148,8 +147,6 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const openRun = (id: string | null, view: RunView | null = null) => {
     setStarted(view);
     setRunId(id);
-    setLit(null);
-    setOnly(null);
     setStopping(false);
     setLogHidden(false);
     versions.close();
@@ -176,7 +173,8 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const stopRun = () => {
     if (!runId) return;
     setStopping(true);
-    api.stopFlowRun(flowId, runId).catch(() => setStopping(false));
+    // A waiting run stops at once; read it again rather than wait for the next read (ADR 0059).
+    api.stopFlowRun(flowId, runId).then(() => { waitingChanged(); retryRun(); }).catch(() => setStopping(false));
   };
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -217,19 +215,17 @@ export function FlowPage({ flowId }: { flowId: string }) {
 
   const view = runId && followed.status === 'ready' ? followed.view : null;
   const running = view?.run.status === 'RUNNING';
+  // A run waiting at a gate goes on too: one run at a time, and Stop stops it (ADR 0059).
+  const goingOn = view ? goesOn(view.run.status) : false;
   const { liveVersion, live, changed } = item.view;
   const draftBlocked: MessageKey | null = problems.length > 0 ? 'flows.run.blocked.problems'
-    : hasGate(draft.graph) ? 'flows.run.blocked.gate' : save !== 'saved' ? 'flows.run.blocked.saving' : null;
-  const liveBlocked: MessageKey | null = hasGate(live) ? 'flows.run.blocked.gate' : null;
-  const runWhy = liveVersion > 0
-    ? (liveBlocked ? t(liveBlocked) : t('flows.run.liveNote', { version: liveVersion }))
-    : t(draftBlocked ?? 'flows.run.draftNote');
+    : save !== 'saved' ? 'flows.run.blocked.saving' : null;
+  const runWhy = liveVersion > 0 ? t('flows.run.liveNote', { version: liveVersion }) : t(draftBlocked ?? 'flows.run.draftNote');
   const publishBlocked = problems.length > 0 ? t('flows.publish.blocked.problems')
     : save !== 'saved' ? t('flows.publish.blocked.saving')
       : liveVersion > 0 && !changed ? t('flows.publish.blocked.same', { version: liveVersion }) : null;
   const restorable = save === 'saved' && !locked;
   const runName = (boxId: string) => (view ? runBoxName(view, boxId, context, t) : boxId);
-  const when = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
   const drawing = runId === null;
   const editing = drawing && tab === 'build' && viewing === null;
 
@@ -249,15 +245,17 @@ export function FlowPage({ flowId }: { flowId: string }) {
             {t(logHidden ? 'flows.log.show' : 'flows.log.hide')}
           </button>
         )}
-        {draft.graph.boxes.length > 0 && (running ? (
+        {draft.graph.boxes.length > 0 && (goingOn ? (
           <>
-            <button type="button" className="btn primary" disabled><Icon name="sync" size={16} /> {t('flows.run.running')}</button>
+            {running && (
+              <button type="button" className="btn primary" disabled><Icon name="sync" size={16} /> {t('flows.run.running')}</button>
+            )}
             <button type="button" className="btn" disabled={stopping} onClick={stopRun}>
               <Icon name="close" size={16} /> {t('flows.run.stop')}
             </button>
           </>
         ) : (
-          <RunButton liveVersion={liveVersion} starting={starting} liveBlocked={liveBlocked !== null}
+          <RunButton liveVersion={liveVersion} starting={starting}
             draftBlocked={draftBlocked !== null} describedBy={`${tabsId}-run-why`} onRun={runNow} />
         ))}
         {editing && draft.graph.boxes.length > 0 && (
@@ -287,7 +285,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
         </div>
       </div>
       {item.view.description && <p className="flow-lead">{item.view.description}</p>}
-      {draft.graph.boxes.length > 0 && !running && (
+      {draft.graph.boxes.length > 0 && !goingOn && (
         <p id={`${tabsId}-run-why`} className="flow-run-why">
           {runWhy}
         </p>
@@ -314,23 +312,12 @@ export function FlowPage({ flowId }: { flowId: string }) {
         )}
         {tab === 'build' && view && (
           <>
-            <div className="flow-run-bar">
-              <h2>{t('flows.run.title', { when: when.format(new Date(view.run.startedAt)) })}
-                {view.run.ranOn && <span className="muted"> {t('flows.run.ranOn', { title: view.run.ranOn })}</span>}
-              </h2>
-              <Pill tone={STATUS_TONE[view.run.status]}>{t(`flows.run.status.${view.run.status}`)}</Pill>
-            </div>
-            <CutShortBar view={view} name={runName} busy={starting} continuing={continuing} onContinue={carryOn} />
-            <div className={logHidden ? 'flow-run-wrap no-log' : 'flow-run-wrap'}>
-              <FlowBoard graph={view.graph} context={context} storage={NO_SAVE_STORAGE} flagged={NO_FLAGS} selection={null}
-                disabled onSelect={() => undefined} onChange={() => undefined} onRefused={() => undefined}
-                run={{ view, lit, only, note: (boxId) => stateText(view, boxId, runName, t),
-                  onPick: (boxId) => { setOnly((was) => (was === boxId ? null : boxId)); setLit(boxId); } }} />
-              {!logHidden && (
-                <RunLog flowId={flowId} view={view} name={runName} only={only} lit={lit} onLight={setLit}
-                  onShowAll={() => setOnly(null)} />
-              )}
-            </div>
+            <p className={said?.refused ? 'flow-said refused' : 'flow-said'} role="status" aria-live="polite">
+              {said && <><Icon name={said.refused ? 'alert' : 'check'} size={16} /> {said.text}</>}
+            </p>
+            <RunPanel key={view.run.id} flowId={flowId} flowName={draft.name.trim() || item.view.name} view={view}
+              context={context} name={runName} logHidden={logHidden} busy={starting} continuing={continuing}
+              onContinue={carryOn} onAnswered={(notice) => { say(notice); waitingChanged(); retryRun(); }} />
           </>
         )}
         {tab === 'build' && drawing && viewing && (

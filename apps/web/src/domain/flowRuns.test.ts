@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  type RunView, continuesFrom, cutShort, finishedBoxes, lastSeq, linePaint, mergeRun, seconds, toolsSoFar, waitingFor,
+  type RunView, afterGate, goesOn, hoursLeft, continuesFrom, cutShort, finishedBoxes, lastSeq, linePaint, mergeRun, seconds, toolsSoFar, waitingFor,
   wasRunning,
 } from './flowRuns';
 
 const view = (over: Partial<RunView> = {}): RunView => ({
   run: { id: 'r1', status: 'RUNNING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
-    ranOn: 'Kickoff', version: 1, done: 1, failed: 0, boxes: 4 },
+    ranOn: 'Kickoff', version: 1, done: 1, failed: 0, boxes: 4, waitedMillis: 0, gates: null },
   graph: { runs: { on: 'BY_HAND', schedule: null, until: null }, boxes: [], lines: [] },
   labels: {},
+  gates: [],
   boxes: [
     { boxId: 'src', state: 'DONE', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: true },
     { boxId: 'a', state: 'RUNNING', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: false },
@@ -73,5 +74,26 @@ describe('flow runs', () => {
     expect(continuesFrom(cut)).toEqual(['a']);
     expect(wasRunning(cut, 'a')).toBe(true);
     expect(wasRunning(cut, 'join')).toBe(false);
+  });
+
+  it('holds the line out of a gate asking a person, and names the boxes its lines lead to (ADR 0059)', () => {
+    const asking = view({
+      graph: { runs: { on: 'BY_HAND', schedule: null, until: null }, boxes: [],
+        lines: [{ from: 'a', to: 'gate' }, { from: 'gate', to: 'save' }, { from: 'gate', to: 'notify' }] },
+      boxes: [
+        { boxId: 'a', state: 'DONE', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: true },
+        { boxId: 'gate', state: 'ASKING', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: false },
+        { boxId: 'save', state: 'WAITING', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: false },
+      ],
+    });
+    expect(linePaint(asking, 'a', 'gate')).toBe('done');
+    expect(linePaint(asking, 'gate', 'save')).toBe('held');
+    expect(afterGate(asking.graph, 'gate')).toEqual(['save', 'notify']);
+    expect(goesOn('WAITING')).toBe(true);
+    expect(goesOn('STOPPED')).toBe(false);
+    const now = Date.parse('2026-12-08T10:00:00Z');
+    expect(hoursLeft('2026-12-10T10:00:00Z', now)).toBe(48);
+    expect(hoursLeft('2026-12-08T10:20:00Z', now)).toBe(1);
+    expect(hoursLeft('2026-12-08T09:00:00Z', now)).toBe(0);
   });
 });

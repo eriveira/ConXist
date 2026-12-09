@@ -14,6 +14,7 @@ import com.conxist.flows.application.FlowRunRepository;
 import com.conxist.flows.domain.BoxRun;
 import com.conxist.flows.domain.BoxState;
 import com.conxist.flows.domain.FlowRun;
+import com.conxist.flows.domain.GateCheck;
 import com.conxist.flows.domain.RunEvent;
 import com.conxist.flows.domain.RunStatus;
 import com.conxist.platform.Conflict;
@@ -25,7 +26,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Flow runs in PostgreSQL (V40). Answers, what a run ran on and each log line's details are sealed, each bound to its
+ * Flow runs in PostgreSQL (V40, V42). Answers, gates' edited answers and reasons, what a run ran on and each log line's details are sealed, each bound to its
  * run (and box or line), so a sealed value can't be moved to another row (ADR 0004).
  */
 @Repository
@@ -33,7 +34,7 @@ class JdbcFlowRunRepository implements FlowRunRepository {
 
     private static final String RUN_COLUMNS = """
             id, workspace_id, flow_id, status, started_by, started_at, ended_at, graph::text as graph,
-            labels::text as labels, ran_on, version""";
+            labels::text as labels, ran_on, version, waited_ms""";
     private static final TypeReference<Map<String, String>> LABELS = new TypeReference<>() {
     };
     private static final TypeReference<LinkedHashMap<String, Object>> DETAIL = new TypeReference<>() {
@@ -189,15 +190,15 @@ class JdbcFlowRunRepository implements FlowRunRepository {
     }
 
     @Override
-    public boolean running(UUID workspaceId, UUID flowId) {
+    public Optional<RunStatus> busy(UUID workspaceId, UUID flowId) {
         return jdbc.sql("""
-                select exists (select 1 from flow_runs
-                               where workspace_id = :workspaceId and flow_id = :flowId and status = 'RUNNING')
+                select status from flow_runs
+                where workspace_id = :workspaceId and flow_id = :flowId and status in ('RUNNING', 'WAITING')
                 """)
                 .param("workspaceId", workspaceId)
                 .param("flowId", flowId)
-                .query(Boolean.class)
-                .single();
+                .query((row, n) -> RunStatus.valueOf(row.getString("status")))
+                .optional();
     }
 
     @Override
@@ -226,13 +227,143 @@ class JdbcFlowRunRepository implements FlowRunRepository {
 
     @Override
     public boolean stopRunning(UUID runId, Instant at) {
-        jdbc.sql("update flow_box_runs set state = 'NOT_RUN' where run_id = :id and state in ('WAITING', 'RUNNING')")
+        jdbc.sql("""
+                update flow_box_runs set state = 'NOT_RUN'
+                where run_id = :id and state in ('WAITING', 'RUNNING', 'ASKING')
+                """)
                 .param("id", runId)
                 .update();
+        cancelGates(runId, at);
         return jdbc.sql("update flow_runs set status = 'STOPPED', ended_at = :at where id = :id and status = 'RUNNING'")
                 .param("at", Timestamp.from(at))
                 .param("id", runId)
                 .update() == 1;
+    }
+
+    @Override
+    public void park(UUID runId, Instant at) {
+        jdbc.sql("update flow_runs set status = 'WAITING', waiting_since = :at where id = :id and status = 'RUNNING'")
+                .param("at", Timestamp.from(at))
+                .param("id", runId)
+                .update();
+    }
+
+    @Override
+    public boolean wake(UUID runId, Instant at) {
+        return jdbc.sql("""
+                update flow_runs set status = 'RUNNING',
+                    waited_ms = waited_ms
+                        + greatest(0, floor(extract(epoch from (cast(:at as timestamptz) - waiting_since)) * 1000))::bigint,
+                    waiting_since = null
+                where id = :id and status = 'WAITING'
+                """)
+                .param("at", Timestamp.from(at))
+                .param("id", runId)
+                .update() == 1;
+    }
+
+    @Override
+    public void ask(UUID runId, UUID workspaceId, String boxId, Instant at, Instant until) {
+        jdbc.sql("""
+                insert into flow_gate_checks (run_id, box_id, workspace_id, asked_at, waits_until)
+                values (:runId, :boxId, :workspaceId, :at, :until)
+                on conflict (run_id, box_id) do update set asked_at = excluded.asked_at,
+                    waits_until = excluded.waits_until, decision = null, answer = null, reason = null, decided_at = null
+                """)
+                .param("runId", runId)
+                .param("boxId", boxId)
+                .param("workspaceId", workspaceId)
+                .param("at", Timestamp.from(at))
+                .param("until", Timestamp.from(until))
+                .update();
+    }
+
+    @Override
+    public boolean decide(UUID runId, String boxId, GateCheck.Decision decision, String answer, String reason,
+            Instant at) {
+        return jdbc.sql("""
+                update flow_gate_checks set decision = :decision, answer = :answer, reason = :reason, decided_at = :at
+                where run_id = :runId and box_id = :boxId and decision is null
+                """)
+                .param("decision", decision.name())
+                .param("answer", answer == null ? null : seal(answer, runId, "gate-answer:" + boxId))
+                .param("reason", reason == null ? null : seal(reason, runId, "gate-reason:" + boxId))
+                .param("at", Timestamp.from(at))
+                .param("runId", runId)
+                .param("boxId", boxId)
+                .update() == 1;
+    }
+
+    @Override
+    public void cancelGates(UUID runId, Instant at) {
+        jdbc.sql("""
+                update flow_gate_checks set decision = 'CANCELLED', decided_at = :at
+                where run_id = :runId and decision is null
+                """)
+                .param("at", Timestamp.from(at))
+                .param("runId", runId)
+                .update();
+    }
+
+    @Override
+    public List<GateCheck> gates(UUID runId) {
+        return jdbc.sql("""
+                select box_id, asked_at, waits_until, decision, answer, reason, decided_at
+                from flow_gate_checks where run_id = :runId order by asked_at
+                """)
+                .param("runId", runId)
+                .query((row, n) -> {
+                    String boxId = row.getString("box_id");
+                    String decision = row.getString("decision");
+                    byte[] answer = row.getBytes("answer");
+                    byte[] reason = row.getBytes("reason");
+                    return new GateCheck(boxId, row.getTimestamp("asked_at").toInstant(),
+                            row.getTimestamp("waits_until").toInstant(),
+                            decision == null ? null : GateCheck.Decision.valueOf(decision),
+                            answer == null ? null : open(answer, runId, "gate-answer:" + boxId),
+                            reason == null ? null : open(reason, runId, "gate-reason:" + boxId),
+                            instant(row.getTimestamp("decided_at")));
+                })
+                .list();
+    }
+
+    @Override
+    public List<AskingGate> asking(UUID workspaceId) {
+        return jdbc.sql("""
+                select g.workspace_id, r.flow_id, g.run_id, g.box_id, g.asked_at, g.waits_until
+                from flow_gate_checks g
+                join flow_runs r on r.id = g.run_id and r.workspace_id = g.workspace_id
+                join flow_box_runs b on b.run_id = g.run_id and b.box_id = g.box_id
+                where g.workspace_id = :workspaceId and g.decision is null
+                  and r.status in ('RUNNING', 'WAITING') and b.state = 'ASKING'
+                order by g.asked_at
+                """)
+                .param("workspaceId", workspaceId)
+                .query((row, n) -> askingGate(row))
+                .list();
+    }
+
+    @Override
+    public List<AskingGate> answeredOrExpired(Instant now) {
+        jdbc.sql("""
+                update flow_gate_checks g set decision = 'EXPIRED', decided_at = :now
+                from flow_runs r
+                where r.id = g.run_id and g.decision is null and g.waits_until <= :now
+                  and r.status in ('RUNNING', 'WAITING')
+                """)
+                .param("now", Timestamp.from(now))
+                .update();
+        return jdbc.sql("""
+                select g.workspace_id, r.flow_id, g.run_id, g.box_id, g.asked_at, g.waits_until
+                from flow_gate_checks g
+                join flow_runs r on r.id = g.run_id and r.workspace_id = g.workspace_id
+                join flow_box_runs b on b.run_id = g.run_id and b.box_id = g.box_id
+                where g.decision in ('APPROVED', 'REJECTED', 'EXPIRED')
+                  and r.status in ('RUNNING', 'WAITING') and b.state = 'ASKING'
+                order by g.decided_at
+                """)
+                .query((row, n) -> askingGate(row))
+                .list();
     }
 
     @Override
@@ -250,7 +381,14 @@ class JdbcFlowRunRepository implements FlowRunRepository {
                 RunStatus.valueOf(row.getString("status")), row.getString("started_by"),
                 row.getTimestamp("started_at").toInstant(), instant(row.getTimestamp("ended_at")),
                 graphs.read(row.getString("graph")), json.readValue(row.getString("labels"), LABELS),
-                ranOn == null ? null : open(ranOn, id, "ran-on"), row.getObject("version", Integer.class));
+                ranOn == null ? null : open(ranOn, id, "ran-on"), row.getObject("version", Integer.class),
+                row.getLong("waited_ms"));
+    }
+
+    private static AskingGate askingGate(ResultSet row) throws SQLException {
+        return new AskingGate(row.getObject("workspace_id", UUID.class), row.getObject("flow_id", UUID.class),
+                row.getObject("run_id", UUID.class), row.getString("box_id"), row.getTimestamp("asked_at").toInstant(),
+                row.getTimestamp("waits_until").toInstant());
     }
 
     private byte[] seal(String text, UUID runId, String what) {

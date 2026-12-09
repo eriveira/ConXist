@@ -7,7 +7,7 @@ import { useLanguage, useT } from '../../i18n/i18n';
 import { tookText } from './runText';
 
 export const STATUS_TONE: Record<RunStatus, PillTone> = {
-  RUNNING: 'busy', DONE: 'live', FAILED: 'error', STOPPED: 'info',
+  RUNNING: 'busy', WAITING: 'ask', DONE: 'live', FAILED: 'error', STOPPED: 'info',
 };
 
 /**
@@ -48,14 +48,21 @@ export function RunsList({ flowId, onOpen }: { flowId: string; onOpen: (runId: s
           <tbody>
             {runs.map((run) => {
               const took = seconds(run.startedAt, run.endedAt);
+              const working = took === null ? null : Math.max(0, took - Math.round(run.waitedMillis / 1000));
               return (
                 <tr key={run.id}>
                   <td className="when">{when.format(new Date(run.startedAt))}</td>
                   <td>{run.ranOn ?? <span className="muted">{t('flows.runs.notYet')}</span>}</td>
                   <td>{run.version === null ? t('flows.run.ofDraft') : t('flows.run.versionOf', { version: run.version })}</td>
-                  <td><Pill tone={STATUS_TONE[run.status]}>{t(`flows.run.status.${run.status}`)}</Pill></td>
+                  <td>
+                    <Pill tone={STATUS_TONE[run.status]}>{t(`flows.run.status.${run.status}`)}</Pill>
+                    {/* How a gate ended it (ADR 0059); a run still waiting says so in its status. */}
+                    {run.gates && run.gates !== 'ASKING' && <span className="muted"> {t(`flows.runs.gates.${run.gates}`)}</span>}
+                  </td>
                   <td>{t('flows.runs.boxesDone', { done: run.done, total: run.boxes })}</td>
-                  <td>{took === null ? '' : tookText(took, t)}</td>
+                  <td>{took === null ? '' : run.waitedMillis > 0 && working !== null
+                    ? t('flows.runs.tookWorking', { took: tookText(took, t), working: tookText(working, t) })
+                    : tookText(took, t)}</td>
                   <td>
                     <button type="button" className="btn" onClick={() => onOpen(run.id)}
                       aria-label={`${t('flows.runs.open')}: ${t('flows.run.title', { when: when.format(new Date(run.startedAt)) })}`}>

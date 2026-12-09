@@ -257,8 +257,8 @@ describe('FlowPage', () => {
     const box = (boxId: string, state: string) => ({ boxId, state, startedAt: '2026-12-08T10:42:00Z',
       endedAt: state === 'DONE' ? '2026-12-08T10:42:36Z' : null, failure: null, message: null, toolCalls: 0, answered: state === 'DONE' });
     const summary = { id: 'r1', status: 'RUNNING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
-      ranOn: 'Sprint 14 planning', version: 2, done: 1, failed: 0, boxes: 2 };
-    const started = { run: summary, graph, labels: { ag: 'Requirements analyst v2' },
+      ranOn: 'Sprint 14 planning', version: 2, done: 1, failed: 0, boxes: 2, waitedMillis: 0, gates: null };
+    const started = { run: summary, graph, labels: { ag: 'Requirements analyst v2' }, gates: [],
       boxes: [box('src', 'DONE'), box('ag', 'RUNNING')], events: [
         { seq: 1, at: '2026-12-08T10:42:00Z', boxId: null, kind: 'RUN_STARTED', detail: { by: 'BY_HAND' } },
         { seq: 2, at: '2026-12-08T10:42:01Z', boxId: 'src', kind: 'SOURCE_READ', detail: { characters: 1200 } },
@@ -342,13 +342,13 @@ describe('FlowPage', () => {
     const box = (boxId: string, state: string) => ({ boxId, state, startedAt: '2026-12-08T10:42:00Z',
       endedAt: state === 'DONE' ? '2026-12-08T10:42:36Z' : null, failure: null, message: null, toolCalls: 0, answered: state === 'DONE' });
     const summary = { id: 'r1', status: 'STOPPED', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z',
-      endedAt: '2026-12-08T10:43:00Z', ranOn: 'Sprint 14 planning', version: null, done: 1, failed: 0, boxes: 2 };
+      endedAt: '2026-12-08T10:43:00Z', ranOn: 'Sprint 14 planning', version: null, done: 1, failed: 0, boxes: 2, waitedMillis: 0, gates: null };
     const events = [
       { seq: 1, at: '2026-12-08T10:42:00Z', boxId: null, kind: 'RUN_STARTED', detail: { by: 'BY_HAND' } },
       { seq: 2, at: '2026-12-08T10:42:01Z', boxId: 'src', kind: 'SOURCE_READ', detail: { characters: 1200 } },
       { seq: 3, at: '2026-12-08T10:43:00Z', boxId: null, kind: 'RUN_CUT_SHORT', detail: { running: ['ag'] } },
     ];
-    const cut = { run: summary, graph, labels: { ag: 'Requirements analyst v2' },
+    const cut = { run: summary, graph, labels: { ag: 'Requirements analyst v2' }, gates: [],
       boxes: [box('src', 'DONE'), box('ag', 'NOT_RUN')], events };
     const continued = { ...cut, run: { ...summary, status: 'RUNNING', endedAt: null },
       boxes: [box('src', 'DONE'), box('ag', 'RUNNING')], events: [...events,
@@ -462,7 +462,7 @@ describe('FlowPage', () => {
     render(<FlowPage flowId={FLOW_ID} />);
 
     const run = await screen.findByRole('button', { name: 'Run the draft' });
-    await waitFor(() => expect(run).toHaveAccessibleDescription(/A flow with a person’s check can’t run yet|Fix what this flow lists/));
+    await waitFor(() => expect(run).toHaveAccessibleDescription(/Fix what this flow lists/));
     expect(run).toBeDisabled();
   });
 

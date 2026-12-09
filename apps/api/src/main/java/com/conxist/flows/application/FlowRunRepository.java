@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import com.conxist.flows.domain.BoxRun;
 import com.conxist.flows.domain.FlowRun;
+import com.conxist.flows.domain.GateCheck;
 import com.conxist.flows.domain.RunEvent;
 import com.conxist.flows.domain.RunStatus;
 
@@ -32,8 +33,8 @@ public interface FlowRunRepository {
     /** The run's log lines after {@code afterSeq}, in order. */
     List<RunEvent> events(UUID runId, int afterSeq);
 
-    /** Whether one of the flow's runs is running now. */
-    boolean running(UUID workspaceId, UUID flowId);
+    /** The flow's run that is running or waiting at a gate now, if any: one at a time (ADR 0059). */
+    Optional<RunStatus> busy(UUID workspaceId, UUID flowId);
 
     /** The runs still RUNNING, in every workspace: at startup, ConXist restarted under them. */
     List<UUID> runningIds();
@@ -45,10 +46,51 @@ public interface FlowRunRepository {
      */
     void reopen(UUID workspaceId, UUID runId);
 
-    /** Marks one run still RUNNING as STOPPED, and its unfinished boxes NOT_RUN; false when it was not running. */
+    /**
+     * Marks one run still RUNNING as STOPPED, its unfinished boxes NOT_RUN and its gates still asking CANCELLED; false
+     * when it was not running.
+     */
     boolean stopRunning(UUID runId, Instant at);
 
+    /** A RUNNING run waits for a person: nothing runs until a gate is answered (ADR 0059). */
+    void park(UUID runId, Instant at);
+
+    /**
+     * Sets a WAITING run RUNNING again and adds how long it waited. Only one request wins: false when it no longer
+     * waits.
+     */
+    boolean wake(UUID runId, Instant at);
+
+    /** A gate of the run asks a person until {@code until}; a gate asked before, in a run cut short, asks again. */
+    void ask(UUID runId, UUID workspaceId, String boxId, Instant at, Instant until);
+
+    /**
+     * Answers a gate still asking. Only one answer wins: false when it was answered, ran out of time or was cancelled
+     * first.
+     *
+     * @param answer the text edited before approving, or null; sealed
+     * @param reason why it was rejected, or null; sealed
+     */
+    boolean decide(UUID runId, String boxId, GateCheck.Decision decision, String answer, String reason, Instant at);
+
+    /** Cancels the run's gates still asking: the run stopped. */
+    void cancelGates(UUID runId, Instant at);
+
+    List<GateCheck> gates(UUID runId);
+
+    /** The workspace's gates asking a person, oldest first, in runs still running or waiting. */
+    List<AskingGate> asking(UUID workspaceId);
+
+    /**
+     * In every workspace: marks EXPIRED the gates whose time ran out, and returns the runs with a gate answered that
+     * has not gone on yet, waiting or running, so each goes on.
+     */
+    List<AskingGate> answeredOrExpired(Instant now);
 
     /** Removes the workspace's runs that started before {@code before}. */
     int deleteStartedBefore(UUID workspaceId, Instant before);
+
+    /** A gate asking, or answered, in a run of a flow. */
+    record AskingGate(UUID workspaceId, UUID flowId, UUID runId, String boxId, Instant askedAt, Instant waitsUntil) {
+    }
 }

@@ -18,6 +18,7 @@ import { draftingEn, draftingEs } from './draftingMessages';
 import { toolsEn, toolsEs } from './toolsMessages';
 import { flowApiEn, flowApiEs } from './flowApiMessages';
 import { flowEn, flowEs } from './flowMessages';
+import { gateEn, gateEs } from './gateMessages';
 
 const en = {
   ...pickerEn,
@@ -25,7 +26,7 @@ const en = {
   ...editEn,
   ...shellEn,
   ...agentEn,
-  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...browseEn, ...storageEn, ...connectionEn, ...draftingEn, ...toolsEn, ...flowEn, ...flowApiEn,
+  ...skillEn, ...runEn, ...deleteEn, ...settingsEn, ...mcpEn, ...integrationEn, ...guardrailsEn, ...tugaEn, ...browseEn, ...storageEn, ...connectionEn, ...draftingEn, ...toolsEn, ...flowEn, ...flowApiEn, ...gateEn,
   'app.theme': 'Theme',
   'app.theme.system': 'System',
   'app.theme.light': 'Light', 'app.theme.dark': 'Dark',
@@ -189,7 +190,7 @@ const es: Messages = {
   ...editEs,
   ...shellEs,
   ...agentEs,
-  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...browseEs, ...storageEs, ...connectionEs, ...draftingEs, ...toolsEs, ...flowEs, ...flowApiEs,
+  ...skillEs, ...runEs, ...deleteEs, ...settingsEs, ...mcpEs, ...integrationEs, ...guardrailsEs, ...tugaEs, ...browseEs, ...storageEs, ...connectionEs, ...draftingEs, ...toolsEs, ...flowEs, ...flowApiEs, ...gateEs,
   'app.theme': 'Tema',
   'app.theme.system': 'Sistema',
   'app.theme.light': 'Claro', 'app.theme.dark': 'Oscuro',

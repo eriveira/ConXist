@@ -2,11 +2,17 @@ import type { FlowGraph } from './flows';
 
 /** Flow runs (ADR 0054), as the API keeps them: Run now, the flow's runs, and one run with its log. */
 
-export type RunStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'STOPPED';
-export type BoxState = 'WAITING' | 'RUNNING' | 'DONE' | 'FAILED' | 'NOT_RUN';
+/** WAITING: nothing runs until a person answers a gate (ADR 0059). */
+export type RunStatus = 'RUNNING' | 'WAITING' | 'DONE' | 'FAILED' | 'STOPPED';
+/** ASKING: a gate waiting for a person. */
+export type BoxState = 'WAITING' | 'RUNNING' | 'ASKING' | 'DONE' | 'FAILED' | 'NOT_RUN';
 export type RunEventKind = 'RUN_STARTED' | 'RUN_CUT_SHORT' | 'RUN_CONTINUED' | 'SOURCE_READ' | 'BOX_STARTED' | 'BOX_WAITING' | 'TOOLS_LEFT_OUT'
   | 'TOOL_CALLED' | 'REQUESTS_FOUND' | 'FILE_SAVED' | 'BOX_DONE' | 'BOX_FAILED' | 'BOX_NOT_RUN' | 'STOP_ASKED'
-  | 'RUN_ENDED';
+  | 'GATE_ASKED' | 'RUN_WAITING' | 'GATE_APPROVED' | 'GATE_REJECTED' | 'GATE_EXPIRED' | 'RUN_ENDED';
+/** How a gate was answered: EXPIRED when no one answered in time, CANCELLED when its run stopped. */
+export type GateDecision = 'APPROVED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED';
+/** How a run's gates went, for the Runs list: the one that says most. */
+export type GateOutcome = 'ASKING' | 'EXPIRED' | 'REJECTED' | 'APPROVED_EDITED' | 'APPROVED';
 
 export interface RunSummary {
   id: string;
@@ -21,6 +27,48 @@ export interface RunSummary {
   done: number;
   failed: number;
   boxes: number;
+  /** How long it waited at gates for a person, apart from its working time. */
+  waitedMillis: number;
+  /** Null when no gate asked. */
+  gates: GateOutcome | null;
+}
+
+/** A gate of a run: when it asked, until when it waits, and how it was answered. No customer data. */
+export interface GateState {
+  boxId: string;
+  askedAt: string;
+  waitsUntil: string;
+  decision: GateDecision | null;
+  edited: boolean;
+  decidedAt: string | null;
+}
+
+/** A gate for the person who checks it, with what came into it (customer data). */
+export interface GateView {
+  boxId: string;
+  name: string;
+  lookFor: string;
+  askedAt: string;
+  waitsUntil: string;
+  decision: GateDecision | null;
+  decidedAt: string | null;
+  text: string | null;
+  /** The person's edit, when they approved one. */
+  answer: string | null;
+  reason: string | null;
+}
+
+/** A gate asking a person, in the Waiting for approval list. */
+export interface WaitingGate {
+  flowId: string;
+  flowName: string;
+  runId: string;
+  version: number | null;
+  ranOn: string | null;
+  boxId: string;
+  gateName: string;
+  askedAt: string;
+  waitsUntil: string;
 }
 
 export interface BoxRun {
@@ -51,11 +99,12 @@ export interface RunView {
   /** What each agent box was called when it ran, such as "Summary v2". */
   labels: Record<string, string>;
   boxes: BoxRun[];
+  gates: GateState[];
   events: RunEvent[];
 }
 
-/** How a line looks while a run shows: carrying work now, delivered, or not used. */
-export type LinePaint = 'live' | 'done' | 'off';
+/** How a line looks while a run shows: carrying work now, delivered, held at a gate asking a person, or not used. */
+export type LinePaint = 'live' | 'done' | 'held' | 'off';
 
 /** A newer read of a run, joined to what the app has: the boxes and summary replaced, the new log lines added. */
 export function mergeRun(before: RunView | null, next: RunView): RunView {
@@ -79,6 +128,7 @@ export function stateOf(view: RunView, boxId: string): BoxState {
 export function linePaint(view: RunView, from: string, to: string): LinePaint {
   const source = stateOf(view, from);
   const target = stateOf(view, to);
+  if (source === 'ASKING') return 'held';
   if (source !== 'DONE') return 'off';
   if (target === 'RUNNING') return 'live';
   return target === 'NOT_RUN' ? 'off' : 'done';
@@ -137,4 +187,26 @@ export function continuesFrom(view: RunView): string[] {
 /** The boxes of a run that finished. */
 export function finishedBoxes(view: RunView): string[] {
   return view.graph.boxes.map((box) => box.id).filter((id) => stateOf(view, id) === 'DONE');
+}
+
+/** Whether a run goes on: it runs, or waits at a gate for a person. */
+export function goesOn(status: RunStatus): boolean {
+  return status === 'RUNNING' || status === 'WAITING';
+}
+
+export function gateOf(view: RunView, boxId: string): GateState | undefined {
+  return view.gates.find((gate) => gate.boxId === boxId);
+}
+
+/**
+ * The boxes a gate's lines lead to: they get the text next if it is approved, and don't run if it is rejected. Worked
+ * out from the drawing, with no model (ADR 0059).
+ */
+export function afterGate(graph: FlowGraph, gateId: string): string[] {
+  return graph.lines.filter((line) => line.from === gateId).map((line) => line.to);
+}
+
+/** Whole hours left until `until`, from `now`; 0 once it passed. */
+export function hoursLeft(until: string, now: number): number {
+  return Math.max(0, Math.ceil((Date.parse(until) - now) / 3_600_000));
 }

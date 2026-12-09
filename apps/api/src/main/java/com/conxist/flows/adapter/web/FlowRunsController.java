@@ -4,10 +4,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.conxist.flows.application.RunFlows;
+import com.conxist.platform.RuleViolation;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -54,6 +56,28 @@ class FlowRunsController {
     @PostMapping("/{runId}/continue")
     RunFlows.RunView carryOn(@PathVariable UUID flowId, @PathVariable UUID runId) {
         return runFlows.carryOn(flowId, runId);
+    }
+
+    /** A gate of the run, with what came into it, for the person who checks it (ADR 0059). */
+    @GetMapping("/{runId}/gates/{boxId}")
+    RunFlows.GateView gate(@PathVariable UUID flowId, @PathVariable UUID runId, @PathVariable String boxId) {
+        return runFlows.gate(flowId, runId, boxId);
+    }
+
+    /** A person approves, edits then approves, or rejects what came into a gate; the run goes on from it. */
+    @PostMapping("/{runId}/gates/{boxId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void decide(@PathVariable UUID flowId, @PathVariable UUID runId, @PathVariable String boxId,
+            @RequestBody GateRequest request) {
+        if (!"APPROVE".equals(request.decision()) && !"REJECT".equals(request.decision())) {
+            throw new RuleViolation("flow-gate.decision-invalid", "Approve or reject the answer.");
+        }
+        runFlows.decide(flowId, runId, boxId, new RunFlows.GateAnswer(
+                "APPROVE".equals(request.decision()), request.text(), request.reason()));
+    }
+
+    /** {@code decision} is APPROVE or REJECT; {@code text} an edit to approve; {@code reason} why it was rejected. */
+    record GateRequest(String decision, String text, String reason) {
     }
 
     /** What one box gave the next: customer data, for the person only. */

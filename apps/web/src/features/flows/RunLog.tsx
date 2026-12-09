@@ -27,6 +27,7 @@ export function RunLog({ flowId, view, name, only, lit, onLight, onShowAll }: Ru
   const t = useT();
   const language = useLanguage();
   const live = view.run.status === 'RUNNING';
+  const waits = view.run.status === 'WAITING';
   const shown = only ? view.events.filter((event) => event.boxId === only) : view.events;
   const time = new Intl.DateTimeFormat(language, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const answered = only !== null && view.boxes.some((box) => box.boxId === only && box.answered);
@@ -34,7 +35,7 @@ export function RunLog({ flowId, view, name, only, lit, onLight, onShowAll }: Ru
   return (
     <aside className="run-log" aria-labelledby="run-log-title">
       <div className="run-log-head">
-        <h2 id="run-log-title">{t(live ? 'flows.log.live' : 'flows.log.past')}</h2>
+        <h2 id="run-log-title">{t(live || waits ? 'flows.log.live' : 'flows.log.past')}</h2>
         {live && <span className="run-log-live"><span aria-hidden="true">●</span> {t('flows.log.liveBadge')}</span>}
       </div>
       {only && (
@@ -52,7 +53,7 @@ export function RunLog({ flowId, view, name, only, lit, onLight, onShowAll }: Ru
               <time dateTime={event.at}>{time.format(new Date(event.at))}</time>
               <span>
                 <span className="who">{event.boxId ? name(event.boxId) : t('flows.log.flow')}</span>
-                <span className="what">{eventText(event, name, t)}</span>
+                <span className="what">{eventText(event, name, t, language)}</span>
               </span>
             </button>
           </li>
@@ -96,6 +97,8 @@ function tone(event: RunEvent): string | undefined {
   if (event.kind === 'BOX_FAILED' || (event.kind === 'TOOL_CALLED' && (event.detail.ok === false || event.detail.refused))) {
     return 'refused';
   }
-  if (event.kind === 'BOX_DONE' || (event.kind === 'RUN_ENDED' && event.detail.status === 'DONE')) return 'ok';
+  if (event.kind === 'BOX_DONE' || event.kind === 'GATE_APPROVED'
+    || (event.kind === 'RUN_ENDED' && event.detail.status === 'DONE')) return 'ok';
+  if (event.kind === 'GATE_ASKED' || event.kind === 'RUN_WAITING') return 'asks';
   return undefined;
 }

@@ -6,8 +6,6 @@ interface RunButtonProps {
   /** The live version, or 0 while the flow was never published: then Run runs the draft. */
   liveVersion: number;
   starting: boolean;
-  /** Whether the live version can't run now; the page says why beside the button. */
-  liveBlocked: boolean;
   /** Whether the draft can't run now; the page says why beside the button. */
   draftBlocked: boolean;
   describedBy: string;
@@ -18,7 +16,7 @@ interface RunButtonProps {
  * Run now (ADR 0058): the button runs the live version; its menu also offers Run the draft, to try changes before
  * they are published. A flow never published has only the draft to run.
  */
-export function RunButton({ liveVersion, starting, liveBlocked, draftBlocked, describedBy, onRun }: RunButtonProps) {
+export function RunButton({ liveVersion, starting, draftBlocked, describedBy, onRun }: RunButtonProps) {
   const t = useT();
   const menu = useMenu();
   if (liveVersion === 0) {
@@ -31,7 +29,7 @@ export function RunButton({ liveVersion, starting, liveBlocked, draftBlocked, de
   }
   return (
     <div className="flow-run-split" ref={menu.root} onKeyDown={menu.onKeyDown} onBlur={menu.onBlur}>
-      <button type="button" className="btn primary" disabled={starting || liveBlocked} aria-describedby={describedBy}
+      <button type="button" className="btn primary" disabled={starting} aria-describedby={describedBy}
         onClick={() => onRun(false)}>
         <Icon name="spark" size={16} /> {starting ? t('flows.run.starting') : t('flows.run.live', { version: liveVersion })}
       </button>
@@ -41,8 +39,7 @@ export function RunButton({ liveVersion, starting, liveBlocked, draftBlocked, de
       </button>
       {menu.open && (
         <div className="flow-more-menu flow-run-menu" role="menu" aria-label={t('flows.run.menu')}>
-          <button role="menuitem" type="button" tabIndex={-1} aria-disabled={liveBlocked}
-            onClick={liveBlocked ? undefined : menu.choose(() => onRun(false))}>
+          <button role="menuitem" type="button" tabIndex={-1} onClick={menu.choose(() => onRun(false))}>
             <b>{t('flows.run.live', { version: liveVersion })}</b>
             <span>{t('flows.run.liveHint')}</span>
           </button>

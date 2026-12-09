@@ -36,6 +36,12 @@
 }
 .main-nav a:hover { color: var(--cx-fg); }
 .main-nav a[aria-current="page"] { color: var(--cx-fg); border-bottom-color: var(--cx-accent); }
+/* What waits for approval, on Flows (ADR 0059). */
+.nav-badge {
+  display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: var(--cx-radius-pill); background: var(--cx-warn-bg); color: var(--cx-warn-fg);
+  font-size: 12px; font-weight: 700;
+}
 
 /* account */
 .account-menu { position: relative; margin-left: auto; flex: none; }

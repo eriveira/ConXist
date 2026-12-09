@@ -6,14 +6,16 @@ import type { Translate } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { MESSAGES } from '../../i18n/messages';
 import { type FlowContext, boxName } from './flowText';
+import { gateStateText } from './gateText';
 
 /** What a box of a run is called: its agent's name and version as it ran, else what the canvas calls it now. */
 export function runBoxName(view: RunView, boxId: string, context: FlowContext, t: Translate): string {
   return view.labels[boxId] ?? boxName(boxOf(view.graph, boxId), context, t);
 }
 
-/** A time a box or a run took: "36 s", or "2 min 5 s". */
+/** A time a box or a run took: "36 s", "2 min 5 s", or "3 h 10 min" for a run that waited for a person. */
 export function tookText(total: number, t: Translate): string {
+  if (total >= 3600) return t('flows.time.hours', { hours: Math.floor(total / 3600), minutes: Math.floor((total % 3600) / 60) });
   return total < 60 ? t('flows.time.seconds', { count: total })
     : t('flows.time.minutes', { minutes: Math.floor(total / 60), seconds: total % 60 });
 }
@@ -21,7 +23,11 @@ export function tookText(total: number, t: Translate): string {
 /** The line under a box on the canvas while a run shows: Waiting for X, Running with its tools so far, Done in 36 s. */
 export function stateText(view: RunView, boxId: string, name: (id: string) => string, t: Translate): string {
   const box = view.boxes.find((each) => each.boxId === boxId);
-  switch (stateOf(view, boxId)) {
+  const state = stateOf(view, boxId);
+  // A gate that asked says how it was answered, or how long it still waits (ADR 0059).
+  const gate = state === 'WAITING' ? null : gateStateText(view, boxId, Date.now(), t);
+  if (gate) return gate;
+  switch (state) {
     case 'WAITING': {
       const still = waitingFor(view, boxId);
       return still.length > 0 ? t('flows.state.waitingFor', { boxes: names(still, name, t) }) : t('flows.state.WAITING');
@@ -48,7 +54,7 @@ export function failureText(box: Pick<BoxRun, 'failure' | 'message'>, t: Transla
 }
 
 /** One log line, worded from what ConXist did; never from what a model said. */
-export function eventText(event: RunEvent, name: (id: string) => string, t: Translate): string {
+export function eventText(event: RunEvent, name: (id: string) => string, t: Translate, language = 'en'): string {
   const detail = event.detail;
   switch (event.kind) {
     case 'RUN_STARTED':
@@ -93,6 +99,16 @@ export function eventText(event: RunEvent, name: (id: string) => string, t: Tran
       return detail.stopped ? t('flows.log.BOX_NOT_RUN.stopped') : t('flows.log.BOX_NOT_RUN');
     case 'STOP_ASKED':
       return t('flows.log.STOP_ASKED');
+    case 'GATE_ASKED':
+      return t('flows.log.GATE_ASKED', { until: untilText(detail.until, language) });
+    case 'RUN_WAITING':
+      return t('flows.log.RUN_WAITING');
+    case 'GATE_APPROVED':
+      return t(detail.edited === true ? 'flows.log.GATE_APPROVED.edited' : 'flows.log.GATE_APPROVED');
+    case 'GATE_REJECTED':
+      return t('flows.log.GATE_REJECTED');
+    case 'GATE_EXPIRED':
+      return t('flows.log.GATE_EXPIRED');
     case 'RUN_ENDED': {
       const status = detail.status === 'FAILED' || detail.status === 'STOPPED' ? detail.status : 'DONE';
       return t(`flows.log.RUN_ENDED.${status}`);
@@ -107,6 +123,13 @@ export function names(ids: string[], name: (id: string) => string, t: Translate)
   const all = ids.map(name);
   if (all.length <= 1) return all.join('');
   return `${all.slice(0, -1).join(', ')} ${t('flows.order.and')} ${all[all.length - 1]}`;
+}
+
+/** When a gate stops waiting, as a date and time in the person's language. */
+function untilText(value: unknown, language: string): string {
+  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(at) ? '' : new Intl.DateTimeFormat(language, { weekday: 'short', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit' }).format(new Date(at));
 }
 
 function strings(value: unknown): string[] {
