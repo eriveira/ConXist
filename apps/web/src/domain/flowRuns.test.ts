@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { type RunView, cutShort, lastSeq, linePaint, mergeRun, seconds, toolsSoFar, waitingFor } from './flowRuns';
+
+const view = (over: Partial<RunView> = {}): RunView => ({
+  run: { id: 'r1', status: 'RUNNING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
+    ranOn: 'Kickoff', done: 1, failed: 0, boxes: 4 },
+  graph: { runs: { on: 'BY_HAND', schedule: null, until: null }, boxes: [], lines: [] },
+  labels: {},
+  boxes: [
+    { boxId: 'src', state: 'DONE', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: true },
+    { boxId: 'a', state: 'RUNNING', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: false },
+    { boxId: 'b', state: 'DONE', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: true },
+    { boxId: 'join', state: 'WAITING', startedAt: null, endedAt: null, failure: null, message: null, toolCalls: 0, answered: false },
+  ],
+  events: [
+    { seq: 1, at: '2026-12-08T10:42:00Z', boxId: null, kind: 'RUN_STARTED', detail: { by: 'BY_HAND' } },
+    { seq: 2, at: '2026-12-08T10:42:01Z', boxId: 'a', kind: 'TOOL_CALLED', detail: { name: 'list_files', ok: true } },
+    { seq: 3, at: '2026-12-08T10:42:02Z', boxId: 'join', kind: 'BOX_WAITING', detail: { for: ['a'] } },
+  ],
+  ...over,
+});
+
+describe('flow runs', () => {
+  it('paints a line moving into the box working on it, solid once delivered, grey when not used', () => {
+    expect(linePaint(view(), 'src', 'a')).toBe('live');
+    expect(linePaint(view(), 'b', 'join')).toBe('done');
+    expect(linePaint(view(), 'src', 'b')).toBe('done');
+    expect(linePaint(view(), 'a', 'join')).toBe('off');
+  });
+
+  it('says what a box still waits for and how many tools a box called so far', () => {
+    expect(waitingFor(view(), 'join')).toEqual(['a']);
+    expect(toolsSoFar(view(), 'a')).toBe(1);
+  });
+
+  it('adds only new log lines when a run is read again', () => {
+    const next = view({ events: [{ seq: 3, at: '2026-12-08T10:42:02Z', boxId: 'join', kind: 'BOX_WAITING', detail: {} },
+      { seq: 4, at: '2026-12-08T10:42:03Z', boxId: 'a', kind: 'BOX_DONE', detail: {} }] });
+    const merged = mergeRun(view(), next);
+    expect(merged.events.map((event) => event.seq)).toEqual([1, 2, 3, 4]);
+    expect(lastSeq(merged)).toBe(4);
+    expect(mergeRun(null, next)).toBe(next);
+  });
+
+  it('tells a run a restart cut short from one a person stopped, and times in whole seconds', () => {
+    expect(cutShort(view({ run: { ...view().run, status: 'STOPPED' } }))).toBe(true);
+    expect(cutShort(view({ run: { ...view().run, status: 'STOPPED' },
+      events: [{ seq: 1, at: '', boxId: null, kind: 'STOP_ASKED', detail: {} }] }))).toBe(false);
+    expect(seconds('2026-12-08T10:42:00Z', '2026-12-08T10:42:36.4Z')).toBe(36);
+    expect(seconds('2026-12-08T10:42:00Z', null)).toBeNull();
+  });
+});

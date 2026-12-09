@@ -90,6 +90,11 @@ class StartTestRunTest {
         }
 
         @Override
+        public Optional<AgentBrief> version(UUID agentId, int version) {
+            return Optional.ofNullable(agents.get(agentId));
+        }
+
+        @Override
         public List<String> usingModel(String provider, String model) {
             return List.of();
         }
@@ -479,6 +484,54 @@ class StartTestRunTest {
                         false, new TestRunResult.Refusal(AgentFiles.Result.WRITES_USED, null)));
         assertThat(model.requests.get(3).exchanges().get(2).results().get(0).content())
                 .startsWith("Error storage-refused");
+    }
+
+    @Test
+    void a_flow_runs_a_published_version_with_only_conxists_tools_that_read_and_tells_each_step_as_it_ends() {
+        UUID server = UUID.randomUUID();
+        mcpAnswers.put(server + "/search", new McpToolbox.Result("Found.", false));
+        agents.put(AGENT_ID, new AgentBrief(AGENT_ID, "Digest", "Writes digests", "Write the digest.", List.of(),
+                "anthropic", "claude-sonnet-5-5", "MEDIUM", List.of(), List.of(), false,
+                List.of(new AgentBrief.McpTool(server, "search")),
+                new AgentBrief.Storage(List.of("read_file", "write_file"), List.of(SOURCE_ID + "/"),
+                        List.of("agents/"))));
+        model.then(request -> tools(call("storage_read_file", Map.of("path", SOURCE_ID + "/pricing.txt"))));
+        // Not offered, so it is refused like any tool the agent does not have.
+        model.then(request -> tools(call("storage_write_file", Map.of("path", "agents/digest.md", "text", "x"))));
+        model.then(request -> answer("Digest."));
+        List<com.conxist.runs.AgentRuns.Step> told = new java.util.ArrayList<>();
+        RunPublishedAgent flows = new RunPublishedAgent(briefs, new RunTools(catalog, library, mcp, files), providers,
+                limits, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), clock, runner());
+
+        com.conxist.runs.AgentRuns.Result result = flows.run(AGENT_ID, 3, "Weekly sync", "Ana: we need guest checkout.",
+                told::add);
+
+        assertThat(model.requests.get(0).tools()).extracting(ModelPort.ToolSpec::name)
+                .contains("storage_read_file").doesNotContain("storage_write_file")
+                .noneMatch(name -> name.contains("search"));
+        // An outside tool, even one that reads, sends what it is given out of ConXist with nobody watching.
+        assertThat(result.leftOut()).hasSize(2).contains("storage_write_file")
+                .anyMatch(name -> name.contains("search"));
+        assertThat(result.answered()).isTrue();
+        assertThat(result.answer()).isEqualTo("Digest.");
+        assertThat(storageCalls).containsExactly("read_file " + SOURCE_ID + "/pricing.txt left 0 max 0 write [agents/]");
+        assertThat(told).extracting(com.conxist.runs.AgentRuns.Step::kind).contains("MODEL", "TOOL");
+        assertThat(told).filteredOn(step -> step.name().equals("storage_write_file"))
+                .extracting(com.conxist.runs.AgentRuns.Step::ok).containsExactly(false);
+        assertThat(result.steps()).hasSameSizeAs(told);
+    }
+
+    @Test
+    void a_flow_refuses_a_version_that_cannot_run_now() {
+        agents.put(AGENT_ID, new AgentBrief(AGENT_ID, "Digest", "Writes digests", "Write the digest.", List.of(),
+                "anthropic", "claude-sonnet-5-5", "MEDIUM", List.of(), List.of("model-unavailable"), false));
+        RunPublishedAgent flows = new RunPublishedAgent(briefs, new RunTools(catalog, library, mcp, files), providers,
+                limits, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), clock, runner());
+
+        assertThatThrownBy(() -> flows.run(AGENT_ID, 1, "Weekly sync", "Text", step -> {
+        })).isInstanceOf(RuleViolation.class).hasMessageContaining("model-unavailable");
+        assertThatThrownBy(() -> flows.run(UUID.randomUUID(), 1, "Weekly sync", "Text", step -> {
+        })).isInstanceOf(com.conxist.platform.NotFound.class);
     }
 
     @Test

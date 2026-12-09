@@ -23,6 +23,8 @@ import com.conxist.runs.application.ModelDefaultsRepository;
 import com.conxist.runs.application.ProviderModelLists;
 import com.conxist.runs.application.RunTools;
 import com.conxist.runs.application.RunLimitsRepository;
+import com.conxist.runs.AgentRuns;
+import com.conxist.runs.application.RunPublishedAgent;
 import com.conxist.runs.application.StartTestRun;
 import com.conxist.runs.application.ToolRunner;
 import com.conxist.runs.application.DraftingSettingsRepository;
@@ -107,6 +109,14 @@ class RunsConfiguration {
             WorkspaceVariables variables, Clock clock, ToolRunner runner) {
         return new StartTestRun(agents, library, tools, providers, limits, guardrails, workspace, variables, clock,
                 runner);
+    }
+
+    /** Runs published agent versions for flows, with reading tools only (ADR 0054). */
+    @Bean
+    AgentRuns agentRuns(AgentBriefs agents, RunTools tools, LlmProviders providers, WorkspaceRunLimits limits,
+            WorkspaceGuardrails guardrails, CurrentWorkspace workspace, WorkspaceVariables variables, Clock clock,
+            ToolRunner runner) {
+        return new RunPublishedAgent(agents, tools, providers, limits, guardrails, workspace, variables, clock, runner);
     }
 
     @Bean

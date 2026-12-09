@@ -32,7 +32,14 @@ public final class ReadAgentBriefs implements AgentBriefs {
 
     @Override
     public Optional<AgentBrief> draft(UUID agentId) {
-        return book.agents().find(book.workspaceId(), agentId).map(this::brief);
+        return book.agents().find(book.workspaceId(), agentId).map(agent -> brief(agent, agent.draft()));
+    }
+
+    @Override
+    public Optional<AgentBrief> version(UUID agentId, int version) {
+        UUID workspaceId = book.workspaceId();
+        return book.agents().find(workspaceId, agentId).flatMap(agent -> book.agents()
+                .version(workspaceId, agentId, version).map(published -> brief(agent, published.definition())));
     }
 
     @Override
@@ -88,8 +95,7 @@ public final class ReadAgentBriefs implements AgentBriefs {
         }
     }
 
-    private AgentBrief brief(Agent agent) {
-        AgentDefinition draft = agent.draft();
+    private AgentBrief brief(Agent agent, AgentDefinition draft) {
         Optional<AgentModel> model = Optional.ofNullable(draft.model());
         List<AgentBrief.Skill> followed = draft.skills().stream()
                 .flatMap(pin -> skills.pinned(pin).stream().flatMap(pinned ->

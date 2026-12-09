@@ -1,0 +1,43 @@
+package com.conxist.flows.application;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import com.conxist.flows.domain.BoxRun;
+import com.conxist.flows.domain.FlowRun;
+import com.conxist.flows.domain.RunEvent;
+import com.conxist.flows.domain.RunStatus;
+
+/** Keeps flow runs (ADR 0054). What came from customer data is sealed by the adapter. */
+public interface FlowRunRepository {
+
+    void insert(FlowRun run, List<BoxRun> boxes);
+
+    void saveBox(UUID runId, BoxRun box);
+
+    void addEvent(UUID runId, RunEvent event);
+
+    void ranOn(UUID runId, String ranOn);
+
+    void end(UUID runId, RunStatus status, Instant at);
+
+    Optional<FlowRun> find(UUID workspaceId, UUID flowId, UUID runId);
+
+    /** The flow's runs, newest first, at most {@code max}. */
+    List<FlowRun> list(UUID workspaceId, UUID flowId, int max);
+
+    List<BoxRun> boxes(UUID runId);
+
+    /** The run's log lines after {@code afterSeq}, in order. */
+    List<RunEvent> events(UUID runId, int afterSeq);
+
+    /** Whether one of the flow's runs is running now. */
+    boolean running(UUID workspaceId, UUID flowId);
+
+    /** Marks every run still RUNNING as STOPPED, and its unfinished boxes NOT_RUN: ConXist restarted under them. */
+    int stopAllRunning(Instant at);
+
+    /** Removes the workspace's runs that started before {@code before}. */
+    int deleteStartedBefore(UUID workspaceId, Instant before);
+}

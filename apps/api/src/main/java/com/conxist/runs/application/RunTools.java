@@ -345,6 +345,24 @@ public final class RunTools {
             this(toolNames, mcpTools, storageTools, reach, writes, false);
         }
 
+        /**
+         * This scope for a run nobody watches, such as a flow's (ADR 0054): ConXist's own tools that read, and none that
+         * changes files or leaves ConXist. Every MCP server's and API's tool is left out, since what it is sent leaves
+         * ConXist with nobody there to see it, whatever the server says of it.
+         */
+        Scope inFlow() {
+            return new Scope(toolNames, List.of(), storageTools.stream().filter(tool -> !tool.changesThings()).toList(),
+                    reach, new Writes(0, 0), tuga);
+        }
+
+        /** The names of the tools {@link #inFlow} leaves out, as the model would have seen them. */
+        List<String> leftOutInFlow() {
+            List<String> names = new ArrayList<>();
+            mcpTools.forEach(tool -> names.add(tool.modelName()));
+            storageTools.stream().filter(AgentFiles.Tool::changesThings).forEach(tool -> names.add(tool.modelName()));
+            return List.copyOf(names);
+        }
+
         /** Without the workspace's storage. */
         Scope(List<String> toolNames, List<McpToolbox.OfferedTool> mcpTools) {
             this(toolNames, mcpTools, List.of(), new AgentFiles.Reach(List.of(), List.of()), new Writes(0, 0));
