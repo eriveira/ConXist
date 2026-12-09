@@ -38,13 +38,32 @@ final class McpOAuth {
     private final URI redirectUri;
     private final JsonMapper json;
     private final Clock clock;
+    private final List<HttpMcpGateway.PresetSignIn> presets;
 
-    McpOAuth(RestClient http, AddressGuard guard, URI redirectUri, JsonMapper json, Clock clock) {
+    McpOAuth(RestClient http, AddressGuard guard, URI redirectUri, JsonMapper json, Clock clock,
+            List<HttpMcpGateway.PresetSignIn> presets) {
         this.http = http;
         this.guard = guard;
         this.redirectUri = redirectUri;
         this.json = json;
         this.clock = clock;
+        this.presets = presets;
+    }
+
+    /** ConXist's own app for this sign-in, when it is one (ADR 0053); it sends its secret and no resource. */
+    private Optional<HttpMcpGateway.PresetSignIn> preset(McpGateway.SignIn signIn) {
+        return presets.stream().filter(one -> one.clientId().equals(signIn.clientId())
+                && one.tokenEndpoint().equals(signIn.tokenEndpoint())).findFirst();
+    }
+
+    private void identify(McpGateway.SignIn signIn, MultiValueMap<String, String> form) {
+        form.add("client_id", signIn.clientId());
+        Optional<HttpMcpGateway.PresetSignIn> preset = preset(signIn);
+        if (preset.isPresent()) {
+            form.add("client_secret", preset.get().clientSecret());
+        } else {
+            form.add("resource", signIn.resource().toString());
+        }
     }
 
     /** The server's sign-in, with ConXist registered as a client; empty when it offers none ConXist can use. */
@@ -86,8 +105,10 @@ final class McpOAuth {
                 .queryParam("redirect_uri", redirectUri.toString())
                 .queryParam("state", state)
                 .queryParam("code_challenge", challenge(verifier))
-                .queryParam("code_challenge_method", "S256")
-                .queryParam("resource", signIn.resource().toString());
+                .queryParam("code_challenge_method", "S256");
+        if (preset(signIn).isEmpty()) {
+            url.queryParam("resource", signIn.resource().toString());
+        }
         if (signIn.scope() != null) {
             url.queryParam("scope", signIn.scope());
         }
@@ -99,9 +120,8 @@ final class McpOAuth {
         form.add("grant_type", "authorization_code");
         form.add("code", code);
         form.add("redirect_uri", redirectUri.toString());
-        form.add("client_id", signIn.clientId());
         form.add("code_verifier", verifier);
-        form.add("resource", signIn.resource().toString());
+        identify(signIn, form);
         return token(signIn, form);
     }
 
@@ -109,8 +129,7 @@ final class McpOAuth {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "refresh_token");
         form.add("refresh_token", refreshToken);
-        form.add("client_id", signIn.clientId());
-        form.add("resource", signIn.resource().toString());
+        identify(signIn, form);
         return token(signIn, form);
     }
 
@@ -118,6 +137,10 @@ final class McpOAuth {
         URI endpoint = guard.check(signIn.tokenEndpoint().toString());
         JsonNode answer = send(http.post().uri(endpoint).contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .accept(MediaType.APPLICATION_JSON).body(form), true);
+        if (answer != null && answer.hasNonNull("error")) {
+            // Some servers (GitHub) refuse a code or a refresh with 200 and an error.
+            throw new McpGateway.SignInRefused("token request refused");
+        }
         String access = answer == null ? "" : answer.path("access_token").asString("");
         if (access.isEmpty() || access.length() > 16_000) {
             throw new McpGateway.Unreachable("token answer without a usable token");

@@ -116,7 +116,7 @@ public final class ManageMcpServers {
     public McpViews.CheckView check(UUID serverId) {
         McpServer server = load(serverId);
         try {
-            McpGateway.ServerFacts facts = listWithRefresh(server);
+            McpGateway.ServerFacts facts = catalogue.offered(server.address(), listWithRefresh(server));
             List<String> added = server.newIn(facts.tools());
             McpServer listed = server.listed(facts.tools(), facts.icon(), clock.instant());
             servers.update(listed);

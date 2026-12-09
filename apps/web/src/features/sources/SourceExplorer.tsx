@@ -6,6 +6,7 @@ import { useT } from '../../i18n/i18n';
 import { SOURCES_HREF, mcpHref } from '../../navigation';
 import { McpLogo } from '../mcps/McpParts';
 import { PlaudView } from './PlaudView';
+import { RepositoryView } from './RepositoryView';
 
 type Load = { state: 'loading' } | { state: 'gone' } | { state: 'failed' } | { state: 'ready'; server: McpServer };
 
@@ -60,7 +61,7 @@ export function SourceExplorer({ serverId }: { serverId: string }) {
         <McpLogo name={server.name} icon={server.icon} />
         <div className="grow">
           <h2 id="explorer-title" ref={title} tabIndex={-1}>{server.name}</h2>
-          <p className="muted small">{isSource && server.view ? t('plaud.lead') : t('explore.notSource')}</p>
+          <p className="muted small">{isSource && server.view ? t(server.view === 'github' ? 'repo.lead' : 'plaud.lead') : t('explore.notSource')}</p>
         </div>
         <a className="btn sm ghost" href={mcpHref(server.id)} aria-label={t('explore.settingsLabel', { name: server.name })}>
           <Icon name="settings" size={16} /> {t('plaud.settings')}
@@ -68,6 +69,7 @@ export function SourceExplorer({ serverId }: { serverId: string }) {
         {close}
       </div>
       {isSource && server.view === 'plaud' && <PlaudView server={server} />}
+      {isSource && server.view === 'github' && <RepositoryView server={server} />}
     </aside>
   );
 }

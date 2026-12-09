@@ -59,6 +59,7 @@ public final class HttpMcpGateway implements McpGateway {
     private final AddressGuard guard;
     private final boolean faviconService;
     private final McpOAuth oauth;
+    private final List<PresetSignIn> presets;
     private final JsonMapper json = JsonMapper.builder().build();
 
     /**
@@ -66,12 +67,34 @@ public final class HttpMcpGateway implements McpGateway {
      * @param allowLoopback lets plain http on this computer through, for tests and the local fake only
      * @param faviconService asks a public favicon service, with the host name only, when a server's site has no icon
      * @param redirectUri   ConXist's callback for the servers' sign-in pages
+     * @param presets       sign-ins ConXist registered itself, for servers that let no app register (ADR 0053: GitHub)
      */
-    public HttpMcpGateway(RestClient http, boolean allowLoopback, boolean faviconService, URI redirectUri, Clock clock) {
+    public HttpMcpGateway(RestClient http, boolean allowLoopback, boolean faviconService, URI redirectUri, Clock clock,
+            List<PresetSignIn> presets) {
         this.http = http;
         this.faviconService = faviconService;
         this.guard = new AddressGuard(allowLoopback);
-        this.oauth = new McpOAuth(http, guard, redirectUri, json, clock);
+        this.presets = List.copyOf(presets);
+        this.oauth = new McpOAuth(http, guard, redirectUri, json, clock, this.presets);
+    }
+
+    /**
+     * A sign-in ConXist registered with a server's owner, used in place of registering itself (RFC 7591), which some
+     * servers don't offer (ADR 0053: GitHub's MCP server, through ConXist's own GitHub App). The secret is sent only to
+     * the token endpoint and never stored with a connection.
+     *
+     * @param server the MCP server's address it signs in to
+     */
+    public record PresetSignIn(URI server, URI authorizationEndpoint, URI tokenEndpoint, String clientId,
+            String clientSecret) {
+
+        boolean isFor(URI address) {
+            return withoutSlash(server.toString()).equalsIgnoreCase(withoutSlash(address.toString()));
+        }
+
+        private static String withoutSlash(String value) {
+            return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+        }
     }
 
     @Override
@@ -113,6 +136,13 @@ public final class HttpMcpGateway implements McpGateway {
 
     @Override
     public Optional<SignIn> signInFor(URI address) {
+        Optional<PresetSignIn> preset = presets.stream().filter(one -> one.isFor(address)).findFirst();
+        if (preset.isPresent()) {
+            log.info("MCP server on {} signs in through ConXist's own app", address.getHost());
+            return Optional.of(new SignIn(preset.get().authorizationEndpoint().resolve("/").toString(),
+                    preset.get().authorizationEndpoint(), preset.get().tokenEndpoint(), preset.get().clientId(), address,
+                    null));
+        }
         Optional<SignIn> signIn = oauth.discover(address);
         log.info("MCP server on {} {}", address.getHost(),
                 signIn.isPresent() ? "offers a sign-in ConXist can use" : "offers no sign-in ConXist can use");
@@ -168,8 +198,12 @@ public final class HttpMcpGateway implements McpGateway {
         }
         StringBuilder text = new StringBuilder();
         for (JsonNode item : result.path("content")) {
-            if ("text".equals(item.path("type").asString(""))) {
+            String type = item.path("type").asString("");
+            if ("text".equals(type)) {
                 text.append(item.path("text").asString("")).append('\n');
+            } else if ("resource".equals(type) && item.path("resource").path("text").isString()) {
+                // An embedded text resource, such as a file a repository's server reads (ADR 0053).
+                text.append(item.path("resource").path("text").asString("")).append('\n');
             }
         }
         if (text.isEmpty() && result.has("structuredContent")) {

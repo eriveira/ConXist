@@ -38,4 +38,14 @@ class SupportedServerTest {
         assertThat(plaud.playable()).containsExactlyInAnyOrder(ConnectionRole.SOURCE, ConnectionRole.TOOL);
         assertThat(plaud.startRoles()).containsExactly(ConnectionRole.SOURCE);
     }
+
+    @Test
+    void a_repository_starts_as_a_source_and_a_tool_and_offers_only_its_listed_tools() {
+        SupportedServer github = new SupportedServer("github", "GitHub", SupportedServer.Group.REPOSITORIES,
+                URI.create("https://api.githubcopilot.com/mcp/"), java.util.Set.of("get_file_contents"));
+        assertThat(github.startRoles()).containsExactlyInAnyOrder(ConnectionRole.SOURCE, ConnectionRole.TOOL);
+        assertThat(github.offers("get_file_contents")).isTrue();
+        assertThat(github.offers("merge_pull_request")).isFalse();
+        assertThat(plaud.offers("anything")).isTrue();
+    }
 }

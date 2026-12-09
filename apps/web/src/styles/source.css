@@ -205,3 +205,19 @@ mark { background: var(--cx-warn-bg); color: var(--cx-fg); border-radius: var(--
 .storage-upload .file-choice { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px; font-size: 13.5px; }
 .storage-upload .file-choice label { display: inline-flex; gap: 6px; align-items: center; min-height: 32px; }
 @media (max-width: 720px) { .storage-table .hide-sm { display: none; } }
+
+/* A repository's view (ADR 0053): repository and branch pickers, the path, plain-text files and diffs. */
+.repo-bar { gap: 10px; }
+.repo-bar .select { min-width: min(260px, 100%); }
+.repo-crumbs { margin: 14px 0 0; font-size: 14px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }
+.repo-crumbs [aria-current] { color: var(--cx-fg); font-weight: 700; }
+.row.static { cursor: default; }
+.row.static:hover { background: none; }
+.row .t svg { vertical-align: -3px; margin-right: 4px; color: var(--cx-fg-muted); }
+.repo-text { margin: 12px 0 0; padding: 12px 14px; background: var(--cx-surface); border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-sm); font: 13px/1.55 var(--cx-font-mono); color: var(--cx-fg); white-space: pre; overflow: auto;
+  max-height: 560px; tab-size: 4; }
+.repo-diff .dl { display: block; padding: 0 6px; margin: 0 -6px; }
+.repo-diff .add { background: var(--cx-ok-bg); color: var(--cx-ok-fg); }
+.repo-diff .del { background: var(--cx-err-bg); color: var(--cx-err-fg); }
+.repo-diff .hunk { color: var(--cx-fg-muted); }

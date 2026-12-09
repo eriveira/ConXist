@@ -11,26 +11,41 @@ import java.util.Set;
  * @param name    what the list calls it
  * @param group   the list's group: what the server gives the workspace
  * @param address the server's MCP address; a server a workspace added at this address gets the view
+ * @param offered the tools of the server ConXist offers a workspace; empty offers every tool it lists (ADR 0053: a
+ *                repository's merge, push and delete are never offered)
  */
-public record SupportedServer(String id, String name, Group group, URI address) {
+public record SupportedServer(String id, String name, Group group, URI address, Set<String> offered) {
 
     public enum Group {
         /** It has content a person can look through. */
-        SOURCES
+        SOURCES,
+        /** Code repositories (ADR 0053): code, pull requests and commits a person and agents read. */
+        REPOSITORIES
+    }
+
+    public SupportedServer(String id, String name, Group group, URI address) {
+        this(id, name, group, address, Set.of());
     }
 
     /** The roles it can play (ADR 0032): a source has a view, and its tools may serve agents too. */
     public Set<ConnectionRole> playable() {
-        return switch (group) {
-            case SOURCES -> Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL);
-        };
+        return Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL);
     }
 
-    /** The roles it starts in when a person adds it: what its group gives, never a tool unless a person says so. */
+    /**
+     * The roles it starts in when a person adds it: what its group gives. A source is never a tool unless a person says
+     * so; a repository is added with the tools the person ticked for agents, so it starts as both (ADR 0053).
+     */
     public Set<ConnectionRole> startRoles() {
         return switch (group) {
             case SOURCES -> Set.of(ConnectionRole.SOURCE);
+            case REPOSITORIES -> Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL);
         };
+    }
+
+    /** Whether ConXist offers this tool of the server to a workspace. */
+    public boolean offers(String tool) {
+        return offered.isEmpty() || offered.contains(tool);
     }
 
     public SupportedServer {
@@ -38,6 +53,7 @@ public record SupportedServer(String id, String name, Group group, URI address) 
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(group, "group");
         Objects.requireNonNull(address, "address");
+        offered = Set.copyOf(Objects.requireNonNull(offered, "offered"));
     }
 
     /**
