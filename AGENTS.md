@@ -140,7 +140,9 @@ does not show it for now, owner decision 2026-11-17).
 - Variables (ADR 0018, owner 2026-11-27): Settings › Variables replaces Topics. A name (letters, digits, underscores,
   starting with a letter; unique ignoring case) and a value up to 2,000 characters, up to 100 per workspace, edited in
   place. Agents' and skills' instructions use one as `{{name}}`; a run puts the value in its place, and a name the
-  workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
+  workspace lacks stays as written (the agent and skill pages say so). Typing `{{` in an agent's purpose or
+  instructions, or a skill's instructions, lists the workspace's variables to pick from (`components/VariableTextarea`,
+  owner 2026-12-09). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
 - Storage (ADR 0033, owner 2026-11-29): a workspace connects one Cloudflare R2 bucket (and folder) from Settings ›
   Connections › Add › Keep files, with an R2 API token for that bucket, in three steps (owner, 2026-11-29): the key,

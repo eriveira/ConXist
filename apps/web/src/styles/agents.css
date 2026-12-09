@@ -172,3 +172,15 @@
 .folder-add { display: flex; gap: 8px; flex-wrap: wrap; }
 .folder-add input { flex: 1 1 200px; min-width: 0; }
 .tool-fold-more { justify-self: start; display: inline-flex; align-items: center; min-height: 24px; font-size: 13px; font-weight: 600; }
+
+/* Instructions that suggest the workspace's variables while {{ is typed (owner, 2026-12-09). */
+.variable-field { position: relative; }
+.variable-suggest {
+  position: absolute; z-index: 30; margin: 0; padding: 6px; list-style: none; width: 320px; max-width: calc(100% - 8px);
+  background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md);
+  box-shadow: var(--cx-shadow-pop);
+}
+.variable-suggest .select-option { justify-content: space-between; min-height: 40px; }
+.variable-suggest code { font-family: var(--cx-font-mono); font-size: 13.5px; }
+.variable-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cx-fg-muted); font-size: 13px; }
+.variable-none { padding: 8px 10px; font-size: 14px; color: var(--cx-fg-muted); }
