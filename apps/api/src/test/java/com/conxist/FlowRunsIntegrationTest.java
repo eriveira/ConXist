@@ -303,7 +303,9 @@ class FlowRunsIntegrationTest {
                 .andExpect(jsonPath("$[0].flowName").value("Product meetings"))
                 .andExpect(jsonPath("$[0].gateName").value("Check the summary"))
                 .andExpect(jsonPath("$[0].runId").value(run));
-        mvc.perform(get("/api/flows/waiting").header(HEADER, workspace("Someone else")))
+        // Another workspace sees none of it, nor can it read, answer or stop this gate's run.
+        String other = workspace("Not theirs");
+        mvc.perform(get("/api/flows/waiting").header(HEADER, other))
                 .andExpect(jsonPath("$").isEmpty());
         mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
                 .andExpect(status().isConflict())
@@ -312,8 +314,6 @@ class FlowRunsIntegrationTest {
                 .andExpect(jsonPath("$.text").value("A short answer from the fake model."))
                 .andExpect(jsonPath("$.lookFor").value("Wrong names"))
                 .andExpect(jsonPath("$.decision").doesNotExist());
-        // Another workspace can't read, answer or stop this gate's run.
-        String other = workspace("Not theirs");
         mvc.perform(get("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, other))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, other)
