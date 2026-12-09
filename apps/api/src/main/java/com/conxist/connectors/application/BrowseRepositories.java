@@ -10,6 +10,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.domain.ConnectionRole;
+import com.conxist.connectors.domain.McpAuth;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
@@ -38,7 +39,7 @@ public final class BrowseRepositories {
     private final McpCredentials credentials;
     private final RepositoryHost host;
     private final Map<String, RepositoryTools> hosts;
-    private final Map<String, String> chooseAddresses;
+    private final Map<String, ChooseAt> chooseAddresses;
     private final CurrentWorkspace workspace;
     private final Clock clock;
 
@@ -49,7 +50,7 @@ public final class BrowseRepositories {
      */
     public BrowseRepositories(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox,
             McpCredentials credentials, RepositoryHost host, List<RepositoryTools> hosts,
-            Map<String, String> chooseAddresses, CurrentWorkspace workspace, Clock clock) {
+            Map<String, ChooseAt> chooseAddresses, CurrentWorkspace workspace, Clock clock) {
         this.servers = servers;
         this.catalogue = catalogue;
         this.toolbox = toolbox;
@@ -62,6 +63,17 @@ public final class BrowseRepositories {
         this.clock = clock;
     }
 
+    /**
+     * Where a person changes, on the host, which repositories ConXist may read: one place for a connection that signed
+     * in through ConXist's own app, another for a pasted token (ADR 0060). Empty where there is none.
+     */
+    public record ChooseAt(String signedIn, String token) {
+
+        String forAuth(McpAuth auth) {
+            return auth == McpAuth.TOKEN ? token : signedIn;
+        }
+    }
+
     /** @param chooseAddress where to change, on the host, which repositories ConXist may read; empty when nowhere */
     public record Repositories(List<RepositoryHost.Repository> repositories, String chooseAddress) {
     }
@@ -69,20 +81,27 @@ public final class BrowseRepositories {
     /** The repositories the connection's sign-in reads. */
     public Repositories repositories(UUID serverId) {
         Source source = source(serverId);
-        String choose = chooseAddresses.getOrDefault(source.tools().id(), "");
+        McpServer server = source.server();
+        ChooseAt at = chooseAddresses.get(source.tools().id());
+        String choose = at == null ? "" : at.forAuth(server.auth());
         Optional<List<RepositoryHost.Repository>> listed =
                 read(() -> source.tools().repositories(caller(source)));
-        return new Repositories(listed.orElseGet(() -> fromHost(source.server())), choose);
+        return new Repositories(listed.orElseGet(() -> fromHost(server)), choose);
     }
 
-    /** GitHub's: the repositories its owner gave ConXist's app, read with the connection's own token. */
+    /**
+     * GitHub's, read with the connection's own token: the repositories its owner gave ConXist's app, or those a pasted
+     * token was given (ADR 0060).
+     */
     private List<RepositoryHost.Repository> fromHost(McpServer server) {
+        RepositoryHost.Access access = server.auth() == McpAuth.TOKEN
+                ? RepositoryHost.Access.TOKEN : RepositoryHost.Access.APP;
         String used = credentials.bearer(server);
         try {
             try {
-                return host.repositories(used);
+                return host.repositories(used, access);
             } catch (McpGateway.SignInRefused refused) {
-                return host.repositories(credentials.refreshed(server, used));
+                return host.repositories(credentials.refreshed(server, used), access);
             }
         } catch (McpGateway.SignInRefused refused) {
             servers.markStatus(server.workspaceId(), server.id(), McpServer.Status.SIGN_IN_NEEDED, clock.instant());

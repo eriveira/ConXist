@@ -13,8 +13,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The repositories a person gave ConXist's GitHub App (ADR 0055), from GitHub's REST API with the person's own
- * sign-in: every installation of the app they can see, and its repositories. Only GitHub's API address is called, and
+ * The repositories a GitHub connection reads, from GitHub's REST API with the connection's own token: through
+ * ConXist's GitHub App (ADR 0055), every installation of the app the person can see and its repositories; with a
+ * pasted fine-grained token (ADR 0060), the repositories the token was given. Only GitHub's API address is called, and
  * never through a redirect.
  */
 public final class HttpGitHubRepositories implements RepositoryHost {
@@ -36,7 +37,24 @@ public final class HttpGitHubRepositories implements RepositoryHost {
     }
 
     @Override
-    public List<Repository> repositories(String bearer) {
+    public List<Repository> repositories(String bearer, Access access) {
+        return access == Access.TOKEN ? ofToken(bearer) : ofApp(bearer);
+    }
+
+    /** {@code /user/repos} answers, for a fine-grained token, only the repositories it was given. */
+    private List<Repository> ofToken(String bearer) {
+        List<Repository> repositories = new ArrayList<>();
+        for (int page = 1; page <= MAX_PAGES && repositories.size() < MAX_REPOSITORIES; page++) {
+            JsonNode listed = get(bearer, "/user/repos", page);
+            addAll(repositories, listed);
+            if (listed.size() < PER_PAGE) {
+                break;
+            }
+        }
+        return repositories;
+    }
+
+    private List<Repository> ofApp(String bearer) {
         List<Repository> repositories = new ArrayList<>();
         JsonNode installations = get(bearer, "/user/installations", 1).path("installations");
         int seen = 0;
@@ -48,20 +66,24 @@ public final class HttpGitHubRepositories implements RepositoryHost {
             for (int page = 1; page <= MAX_PAGES && repositories.size() < MAX_REPOSITORIES; page++) {
                 JsonNode listed = get(bearer, "/user/installations/" + id + "/repositories", page)
                         .path("repositories");
-                for (JsonNode repository : listed) {
-                    String name = repository.path("full_name").asString("");
-                    if (!name.isEmpty() && repositories.size() < MAX_REPOSITORIES) {
-                        repositories.add(new Repository(name, repository.path("private").asBoolean(true),
-                                repository.path("default_branch").asString("main"),
-                                repository.path("description").asString("")));
-                    }
-                }
+                addAll(repositories, listed);
                 if (listed.size() < PER_PAGE) {
                     break;
                 }
             }
         }
         return repositories;
+    }
+
+    private static void addAll(List<Repository> repositories, JsonNode listed) {
+        for (JsonNode repository : listed) {
+            String name = repository.path("full_name").asString("");
+            if (!name.isEmpty() && repositories.size() < MAX_REPOSITORIES) {
+                repositories.add(new Repository(name, repository.path("private").asBoolean(true),
+                        repository.path("default_branch").asString("main"),
+                        repository.path("description").asString("")));
+            }
+        }
     }
 
     private JsonNode get(String bearer, String path, int page) {

@@ -60,6 +60,11 @@ public record ConnectorsProperties(
             return signIn.resolve("/apps/" + appSlug.strip() + "/installations/new");
         }
 
+        /** Where a person makes a fine-grained token and changes the repositories it reads (ADR 0060). */
+        public URI tokens() {
+            return signIn.resolve("/settings/personal-access-tokens");
+        }
+
         /** Never prints the secret. */
         @Override
         public String toString() {

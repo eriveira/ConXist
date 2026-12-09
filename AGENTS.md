@@ -248,14 +248,15 @@ does not show it for now, owner decision 2026-11-17).
   canvas and restores it into the draft; `FlowsUsingAgents` also counts the live version's agents. Allow a change,
   automatic starts (live version only) and the "Changes in flows" agent setting come next (mock:
   `App/mocks/flows-runs-v2/`).
-- Repositories (ADR 0055 and ADR 0057, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
-  new Add group, Repositories, shown only once ConXist's own GitHub App is set (`conxist.connectors.github.*`,
-  `CONXIST_GITHUB_APP_CLIENT_ID`/`_CLIENT_SECRET`/`_SLUG`). GitHub's MCP server has no client registration, so its
-  sign-in is ConXist's app (`HttpMcpGateway.PresetSignIn`; the secret only goes to the token endpoint). It plays Source
+- Repositories (ADR 0055, ADR 0057 and ADR 0060, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
+  new Add group, Repositories, always shown (ADR 0060). GitHub's MCP server has no client registration, so connecting
+  asks for a pasted fine-grained read-only token, with GitHub's steps in the token step (`AddMcpDialog`); when ConXist's
+  own GitHub App is set (`conxist.connectors.github.*`, `CONXIST_GITHUB_APP_CLIENT_ID`/`_CLIENT_SECRET`/`_SLUG`) it
+  signs in through the app instead (`HttpMcpGateway.PresetSignIn`; the secret only goes to the token endpoint). It plays Source
   and Tool from the start; only the tools in `GitHubRepositoryTools.TOOLS` are offered (no merge, push or delete).
-  Its view (`RepositoryView`, `/api/mcps/{id}/repo...`) lists the repositories the app was given (REST
-  `/user/installations`), with Code, Pull requests and Commits read live as plain text. `mvn spring-boot:test-run` runs
-  a fake GitHub with `acme/web-app` and `acme/api`. Bitbucket Cloud (ADR 0057) is a supported server in the same group
+  Its view (`RepositoryView`, `/api/mcps/{id}/repo...`) lists the repositories the app or the token was given (REST
+  `/user/installations`, or `/user/repos` for a token), with Code, Pull requests and Commits read live as plain text. `mvn spring-boot:test-run` runs
+  a fake GitHub with `acme/web-app` and `acme/api` (`CONXIST_FAKE_GITHUB_APP=false`: no app, token `github_pat_fake...`). Bitbucket Cloud (ADR 0057) is a supported server in the same group
   at Atlassian's MCP address with `?tools=all` (every tool by name; `SupportedServer.isAt` matches the query, the token
   is asked for the address without it), signed in to each person's own Atlassian organization, always offered. Only
   `BitbucketRepositoryTools.TOOLS` (reads) are offered, kept while the tool list is read (`McpGateway.list(..., keep)`)

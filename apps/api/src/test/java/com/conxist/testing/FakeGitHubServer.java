@@ -25,13 +25,16 @@ import tools.jackson.databind.json.JsonMapper;
  * A stand-in for GitHub on localhost (ADR 0055): ConXist's GitHub App's sign-in pages ({@code /login/oauth/...},
  * approving at once, PKCE-checked, refusing with 200 and an error as GitHub does), GitHub's MCP server ({@code /mcp},
  * read tools and a few it should never offer), and the REST API's app installations ({@code /api/...}). One
- * installation gives the app two repositories, {@code acme/web-app} and {@code acme/api}.
+ * installation gives the app two repositories, {@code acme/web-app} and {@code acme/api}. A pasted fine-grained token
+ * (ADR 0060), {@link #TOKEN}, works too, and was given {@code acme/web-app} only ({@code /api/user/repos}).
  */
 public final class FakeGitHubServer implements AutoCloseable {
 
     public static final String CLIENT_ID = "Iv1.fakeconxist";
     public static final String CLIENT_SECRET = "fake-github-app-secret";
     public static final String APP_SLUG = "conxist-fake";
+    /** The fine-grained token a person pastes; any token starting with this works. */
+    public static final String TOKEN = "github_pat_fake";
 
     private final HttpServer server;
     private final JsonMapper json = JsonMapper.builder().build();
@@ -46,6 +49,7 @@ public final class FakeGitHubServer implements AutoCloseable {
         server.createContext("/login/oauth/access_token", this::token);
         server.createContext("/mcp", this::mcp);
         server.createContext("/api/user/installations", this::installations);
+        server.createContext("/api/user/repos", this::tokenRepositories);
         server.start();
     }
 
@@ -114,7 +118,23 @@ public final class FakeGitHubServer implements AutoCloseable {
 
     private boolean signedIn(HttpExchange exchange) {
         String auth = exchange.getRequestHeaders().getFirst("Authorization");
-        return auth != null && auth.startsWith("Bearer ") && accessTokens.contains(auth.substring(7));
+        return auth != null && auth.startsWith("Bearer ")
+                && (accessTokens.contains(auth.substring(7)) || pasted(exchange));
+    }
+
+    private static boolean pasted(HttpExchange exchange) {
+        String auth = exchange.getRequestHeaders().getFirst("Authorization");
+        return auth != null && auth.startsWith("Bearer " + TOKEN);
+    }
+
+    /** A fine-grained token lists only the repositories it was given; the app's token can't list installations. */
+    private void tokenRepositories(HttpExchange exchange) throws IOException {
+        if (!pasted(exchange)) {
+            send(exchange, 401, "application/json", "{\"message\":\"Bad credentials\"}");
+            return;
+        }
+        send(exchange, 200, "application/json", json.writeValueAsString(List.of(Map.of("full_name", "acme/web-app",
+                "private", true, "default_branch", "main", "description", "The web app"))));
     }
 
     private void installations(HttpExchange exchange) throws IOException {

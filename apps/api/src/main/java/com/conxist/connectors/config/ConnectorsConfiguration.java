@@ -120,11 +120,10 @@ class ConnectorsConfiguration {
         List<SupportedServer> supported = new ArrayList<>();
         supported.add(new SupportedServer(BrowsePlaud.VIEW, "Plaud", SupportedServer.Group.SOURCES,
                 properties.plaudAddress()));
-        if (properties.github().configured()) {
-            RepositoryTools github = new GitHubRepositoryTools();
-            supported.add(new SupportedServer(github.id(), "GitHub", SupportedServer.Group.REPOSITORIES,
-                    properties.github().address(), github.offered()));
-        }
+        // Always offered (ADR 0060): through ConXist's own app when it is set, else with a token the person pastes.
+        RepositoryTools github = new GitHubRepositoryTools();
+        supported.add(new SupportedServer(github.id(), "GitHub", SupportedServer.Group.REPOSITORIES,
+                properties.github().address(), github.offered()));
         RepositoryTools bitbucket = new BitbucketRepositoryTools();
         supported.add(new SupportedServer(bitbucket.id(), "Bitbucket", SupportedServer.Group.REPOSITORIES,
                 properties.bitbucketAddress(), bitbucket.offered(), BitbucketRepositoryTools.READ_SCOPES));
@@ -137,15 +136,19 @@ class ConnectorsConfiguration {
         return new BrowsePlaud(servers, catalogue, toolbox, new JacksonPlaudAnswers(), workspace);
     }
 
-    /** A repository connection's view in Sources: GitHub through ConXist's own GitHub App (ADR 0055), Bitbucket (ADR 0057). */
+    /**
+     * A repository connection's view in Sources: GitHub through ConXist's own GitHub App (ADR 0055) or a pasted token
+     * (ADR 0060), Bitbucket (ADR 0057).
+     */
     @Bean
     BrowseRepositories browseRepositories(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox,
             McpCredentials credentials, CurrentWorkspace workspace, ConnectorsProperties properties, Clock clock) {
         ConnectorsProperties.GitHub github = properties.github();
-        // Without the app GitHub is not offered, so nothing asks where to choose its repositories; Bitbucket reads every
-        // repository the person may, so it has no such place.
-        Map<String, String> choose = github.configured()
-                ? Map.of(GitHubRepositoryTools.ID, github.chooseRepositories().toString()) : Map.of();
+        // A token's repositories are changed on GitHub's token page; the app's, where it is installed. Bitbucket reads
+        // every repository the person may, so it has no such place.
+        Map<String, BrowseRepositories.ChooseAt> choose = Map.of(GitHubRepositoryTools.ID,
+                new BrowseRepositories.ChooseAt(github.configured() ? github.chooseRepositories().toString() : "",
+                        github.tokens().toString()));
         return new BrowseRepositories(servers, catalogue, toolbox, credentials,
                 new HttpGitHubRepositories(noRedirects(properties), github.api()),
                 List.of(new GitHubRepositoryTools(), new BitbucketRepositoryTools()), choose, workspace, clock);

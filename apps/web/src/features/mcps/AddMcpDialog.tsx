@@ -14,6 +14,10 @@ import { McpPickList } from './McpPickList';
 
 /** How often the dialog asks whether the person finished on the server's sign-in page. */
 export const MCP_SIGN_IN_POLL_MS = 1_500;
+/** GitHub's page for a new fine-grained token (ADR 0060): the person picks the repositories and read-only access. */
+export const GITHUB_NEW_TOKEN_ADDRESS = 'https://github.com/settings/personal-access-tokens/new';
+/** The supported server ConXist connects with a pasted GitHub token when its own GitHub App isn't set. */
+const GITHUB = 'github';
 /** After this many failed asks in a row the dialog stops and says so. */
 const MAX_POLL_FAILURES = 5;
 
@@ -48,6 +52,8 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   const started = useRef(false);
   const ids = { address: useId(), token: useId(), name: useId(), help: useId(), error: useId() };
   const [listed, setListed] = useState<string | null>(null);
+  const [listedId, setListedId] = useState<string | null>(null);
+  const github = listedId === GITHUB || server?.view === GITHUB;
   // A server from the list goes by its name; one added by its address, by its host.
   const host = listed ?? server?.name ?? hostOf(server?.address ?? address.trim());
 
@@ -95,6 +101,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   function pick(supported: SupportedServer) {
     setAddress(supported.address);
     setListed(supported.name);
+    setListedId(supported.id);
     void connect(null, { kind: 'pick' }, supported.address);
   }
 
@@ -201,7 +208,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   if (step.kind === 'pick') {
     body = (
       <McpPickList alert={alert} onPick={pick} onClose={onClose} onStorage={onStorage}
-        onOwn={() => { setError(null); setListed(null); setStep({ kind: 'address' }); }} />
+        onOwn={() => { setError(null); setListed(null); setListedId(null); setStep({ kind: 'address' }); }} />
     );
     footer = (
       <>
@@ -287,14 +294,27 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     body = (
       <form id={tokenForm} className="m-body" onSubmit={(event) => void submitToken(event, current)}>
         <h3>{t('mcp.token.title', { host })}</h3>
-        {current.asked && <p>{t('mcp.token.help')}</p>}
+        {github ? (
+          <>
+            <p>{t('mcp.token.github.lead')}</p>
+            <ol className="mcp-how">
+              <li>{t('mcp.token.github.how1')}</li>
+              <li>{t('mcp.token.github.how2')}</li>
+              <li>{t('mcp.token.github.how3')}</li>
+              <li>{t('mcp.token.github.how4')}</li>
+            </ol>
+            <a className="btn mcp-open" href={GITHUB_NEW_TOKEN_ADDRESS} target="_blank" rel="noopener noreferrer">
+              {t('mcp.token.github.open')} <span aria-hidden="true">↗</span>
+            </a>
+          </>
+        ) : current.asked && <p>{t('mcp.token.help')}</p>}
         <div className="field">
           <label htmlFor={ids.token}>{t('mcp.token.label')}</label>
           <input id={ids.token} className="input" type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true"
             spellCheck={false} value={token} maxLength={8000} disabled={busy}
             aria-invalid={error ? true : undefined} aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
             onChange={(event) => { setToken(event.target.value); setError(null); }} />
-          <small id={ids.help} className="hint">{t('mcp.token.hint')}</small>
+          <small id={ids.help} className="hint">{t(github ? 'mcp.token.github.hint' : 'mcp.token.hint')}</small>
           {alert}
         </div>
         {current.connection?.status === 'SIGNING_IN' && (

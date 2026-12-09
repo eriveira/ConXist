@@ -1,6 +1,6 @@
 # 0055. Repositories: GitHub through ConXist's own GitHub App, with a view in Sources
 
-- Status: Accepted (owner, 2026-12-09: the goal, the sign-in, and starting as Source and Tool)
+- Status: Accepted (owner, 2026-12-09: the goal, the sign-in, and starting as Source and Tool); amended by ADR 0060 (GitHub always shown, a pasted token without the app)
 - Date: 2026-12-09
 - Deciders: owner, Claude
 - Follows: ADR 0030 (supported sources, each with its own view), ADR 0032 (connections with roles), ADR 0022 (tools
