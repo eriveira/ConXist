@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.conxist.flows.application.CreateFlow;
 import com.conxist.flows.application.DeleteFlow;
 import com.conxist.flows.application.FlowSummary;
+import com.conxist.flows.application.FlowVersions;
 import com.conxist.flows.application.FlowView;
 import com.conxist.flows.application.ListFlows;
 import com.conxist.flows.application.ReadFlow;
@@ -51,14 +52,16 @@ class FlowsController {
     private final ReadFlow readFlow;
     private final SaveFlow saveFlow;
     private final DeleteFlow deleteFlow;
+    private final FlowVersions versions;
 
     FlowsController(CreateFlow createFlow, ListFlows listFlows, ReadFlow readFlow, SaveFlow saveFlow,
-            DeleteFlow deleteFlow) {
+            DeleteFlow deleteFlow, FlowVersions versions) {
         this.createFlow = createFlow;
         this.listFlows = listFlows;
         this.readFlow = readFlow;
         this.saveFlow = saveFlow;
         this.deleteFlow = deleteFlow;
+        this.versions = versions;
     }
 
     @GetMapping
@@ -88,6 +91,34 @@ class FlowsController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID flowId, @RequestParam long revision) {
         deleteFlow.delete(flowId, revision);
+    }
+
+    /** Keeps the draft as the next version, if the flow is still at {@code revision} (ADR 0057). */
+    @PostMapping("/{flowId}/publish")
+    FlowView publish(@PathVariable UUID flowId, @Valid @RequestBody PublishRequest request) {
+        return versions.publish(flowId, request.revision(), request.note());
+    }
+
+    @GetMapping("/{flowId}/versions")
+    List<FlowVersions.VersionSummary> versions(@PathVariable UUID flowId) {
+        return versions.list(flowId);
+    }
+
+    @GetMapping("/{flowId}/versions/{number}")
+    FlowVersions.VersionView version(@PathVariable UUID flowId, @PathVariable int number) {
+        return versions.read(flowId, number);
+    }
+
+    /** Puts a version into the draft; the live one throws the draft's changes away. */
+    @PostMapping("/{flowId}/versions/{number}/restore")
+    FlowView restore(@PathVariable UUID flowId, @PathVariable int number, @Valid @RequestBody RestoreRequest request) {
+        return versions.restore(flowId, number, request.revision());
+    }
+
+    record PublishRequest(@NotNull Long revision, @Size(max = MAX_LINE_INPUT) String note) {
+    }
+
+    record RestoreRequest(@NotNull Long revision) {
     }
 
     record CreateRequest(@Size(max = MAX_LINE_INPUT) String name, @Size(max = MAX_TEXT_INPUT) String description) {

@@ -139,6 +139,8 @@ export function useDraftEditor<T extends Drafted<D>, D>(id: string, options: Dra
     edit,
     act,
     reload: load,
+    /** Shows an item an action returned outside `act`, such as a flow just published, as saved. */
+    replace: show,
     /** Tries the save again after it failed. */
     retry: () => void flush(),
   };

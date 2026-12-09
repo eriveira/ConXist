@@ -20,6 +20,7 @@ import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowProblem;
+import com.conxist.flows.domain.FlowVersion;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.FlowRuns;
@@ -56,7 +57,8 @@ class FlowsTest {
             new SourceSummary(UPLOADS, SourceCategory.CAPTURE, Provider.UPLOAD, "Uploads", "", Instant.EPOCH)));
     private final List<UUID> connections = new ArrayList<>(List.of(PLAUD_LIVE));
     private final Map<String, Boolean> reading = new HashMap<>(Map.of("contracts/", true, "old/", false));
-    private final FlowBook book = new FlowBook(repository, () -> workspace.id(), () -> List.copyOf(cards),
+    private final InMemoryVersions versions = new InMemoryVersions();
+    private final FlowBook book = new FlowBook(repository, versions, () -> workspace.id(), () -> List.copyOf(cards),
             new SourceCatalog() {
                 @Override
                 public List<SourceSummary> list() {
@@ -101,7 +103,8 @@ class FlowsTest {
     private final ReadFlow read = new ReadFlow(book);
     private final SaveFlow save = new SaveFlow(book);
     private final DeleteFlow delete = new DeleteFlow(book);
-    private final FlowsUsingAgents users = new FlowsUsingAgents(repository);
+    private final FlowsUsingAgents users = new FlowsUsingAgents(repository, versions);
+    private final FlowVersions publishing = new FlowVersions(book);
 
     @Test
     void a_new_flow_opens_on_an_empty_canvas_that_needs_a_source() {
@@ -242,6 +245,63 @@ class FlowsTest {
                 List.of(new Line("start", "agent"), new Line("agent", "save")));
     }
 
+    @Test
+    void publish_keeps_the_draft_as_the_next_version_and_the_draft_says_when_it_changed() {
+        FlowView flow = create.create("Product meetings", null);
+        assertThat(flow.liveVersion()).isZero();
+        assertThat(flow.changed()).isTrue();
+        assertThatThrownBy(() -> publishing.publish(flow.id(), flow.revision(), null))
+                .hasFieldOrPropertyWithValue("code", "flow-version.empty");
+        FlowView drawn = save.save(flow.id(), flow.revision(), flow.name(), "", drawing(SUMMARIZER, 3));
+
+        FlowView v1 = publishing.publish(flow.id(), drawn.revision(), " First version ");
+        assertThat(v1.liveVersion()).isEqualTo(1);
+        assertThat(v1.changed()).isFalse();
+        assertThat(v1.live()).isEqualTo(drawn.draft());
+        assertThatThrownBy(() -> publishing.publish(flow.id(), v1.revision(), null)).isInstanceOf(Conflict.class)
+                .hasFieldOrPropertyWithValue("code", "flow-version.nothing-new");
+
+        // Moving a box is not work: nothing to publish. Another agent version is.
+        FlowGraph moved = new FlowGraph(drawn.draft().runs(), drawn.draft().boxes().stream()
+                .map(box -> new Box(box.id(), box.kind(), box.x() + 40, box.y(), box.source(), box.agent(), box.save(),
+                        box.gate())).toList(), drawn.draft().lines());
+        FlowView after = save.save(flow.id(), v1.revision(), flow.name(), "", moved);
+        assertThat(after.changed()).isFalse();
+        assertThat(list.list().getFirst().liveVersion()).isEqualTo(1);
+        assertThat(list.list().getFirst().changed()).isFalse();
+        FlowView edited = save.save(flow.id(), after.revision(), flow.name(), "", drawing(SUMMARIZER, 2));
+        assertThat(edited.changed()).isTrue();
+        assertThat(list.list().getFirst().changed()).isTrue();
+
+        FlowView v2 = publishing.publish(flow.id(), edited.revision(), "Use v2");
+        assertThat(v2.liveVersion()).isEqualTo(2);
+        assertThat(publishing.list(flow.id())).extracting(FlowVersions.VersionSummary::number).containsExactly(2, 1);
+        assertThat(publishing.list(flow.id()).getLast().note()).isEqualTo("First version");
+        assertThat(publishing.read(flow.id(), 1).graph()).isEqualTo(drawn.draft());
+    }
+
+    @Test
+    void a_version_restores_into_the_draft_and_publish_waits_for_problems_and_the_revision() {
+        FlowView flow = create.create("Product meetings", null);
+        FlowView drawn = save.save(flow.id(), flow.revision(), flow.name(), "", drawing(SUMMARIZER, 3));
+        FlowView v1 = publishing.publish(flow.id(), drawn.revision(), null);
+        FlowView broken = save.save(flow.id(), v1.revision(), flow.name(), "", drawing(ARCHIVED, 2));
+        assertThatThrownBy(() -> publishing.publish(flow.id(), broken.revision(), null))
+                .hasFieldOrPropertyWithValue("code", "flow-version.needs-attention");
+        assertThatThrownBy(() -> publishing.restore(flow.id(), 1, v1.revision())).isInstanceOf(Conflict.class)
+                .hasFieldOrPropertyWithValue("code", "flow.changed");
+
+        FlowView restored = publishing.restore(flow.id(), 1, broken.revision());
+        assertThat(restored.draft()).isEqualTo(drawn.draft());
+        assertThat(restored.changed()).isFalse();
+        assertThatThrownBy(() -> publishing.read(flow.id(), 7)).hasFieldOrPropertyWithValue("code",
+                "flow-version.not-found");
+
+        // An agent the live version runs is used, even once the draft no longer runs it.
+        save.save(flow.id(), restored.revision(), flow.name(), "", FlowGraph.EMPTY);
+        assertThat(users.using(workspace.id(), SUMMARIZER)).hasSize(1);
+    }
+
     private static final class InMemoryFlows implements FlowRepository {
 
         private final Map<UUID, Flow> flows = new HashMap<>();
@@ -286,6 +346,51 @@ class FlowsTest {
         public boolean delete(UUID workspaceId, UUID flowId, long expectedRevision) {
             return find(workspaceId, flowId).filter(flow -> flow.revision() == expectedRevision)
                     .map(flow -> flows.remove(flowId) != null).orElse(false);
+        }
+    }
+
+    private static final class InMemoryVersions implements FlowVersionRepository {
+
+        private final List<FlowVersion> kept = new ArrayList<>();
+
+        @Override
+        public void insert(FlowVersion version) {
+            if (find(version.workspaceId(), version.flowId(), version.number()).isPresent()) {
+                throw new Conflict("flow.changed", "Taken");
+            }
+            kept.add(version);
+        }
+
+        @Override
+        public Optional<FlowVersion> live(UUID workspaceId, UUID flowId) {
+            return kept.stream().filter(v -> v.workspaceId().equals(workspaceId) && v.flowId().equals(flowId))
+                    .max(Comparator.comparingInt(FlowVersion::number));
+        }
+
+        @Override
+        public Map<UUID, FlowVersion> live(UUID workspaceId) {
+            Map<UUID, FlowVersion> live = new HashMap<>();
+            kept.stream().filter(v -> v.workspaceId().equals(workspaceId))
+                    .forEach(v -> live.merge(v.flowId(), v, (a, b) -> a.number() > b.number() ? a : b));
+            return live;
+        }
+
+        @Override
+        public Optional<FlowVersion> find(UUID workspaceId, UUID flowId, int number) {
+            return kept.stream().filter(v -> v.workspaceId().equals(workspaceId) && v.flowId().equals(flowId)
+                    && v.number() == number).findFirst();
+        }
+
+        @Override
+        public List<Published> list(UUID workspaceId, UUID flowId) {
+            return kept.stream().filter(v -> v.workspaceId().equals(workspaceId) && v.flowId().equals(flowId))
+                    .sorted(Comparator.comparingInt(FlowVersion::number).reversed())
+                    .map(v -> new Published(v.number(), v.note(), v.publishedAt())).toList();
+        }
+
+        @Override
+        public Map<Integer, Integer> runCounts(UUID workspaceId, UUID flowId) {
+            return Map.of();
         }
     }
 }

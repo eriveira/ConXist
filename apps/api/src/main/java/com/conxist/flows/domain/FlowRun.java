@@ -9,13 +9,26 @@ import java.util.UUID;
  *
  * @param labels what each box was called when the run started, by box id
  * @param ranOn  what the run ran on, such as the newest meeting's title (customer data); null until a source read it
+ * @param version the flow version it ran (ADR 0057); null when it ran the draft
  */
 public record FlowRun(UUID id, UUID workspaceId, UUID flowId, RunStatus status, String startedBy, Instant startedAt,
-        Instant endedAt, FlowGraph graph, Map<String, String> labels, String ranOn) {
+        Instant endedAt, FlowGraph graph, Map<String, String> labels, String ranOn, Integer version) {
 
     public static final String BY_HAND = "BY_HAND";
 
     public FlowRun {
         labels = Map.copyOf(labels);
+    }
+
+    /** A run of the draft. */
+    public FlowRun(UUID id, UUID workspaceId, UUID flowId, RunStatus status, String startedBy, Instant startedAt,
+            Instant endedAt, FlowGraph graph, Map<String, String> labels, String ranOn) {
+        this(id, workspaceId, flowId, status, startedBy, startedAt, endedAt, graph, labels, ranOn, null);
+    }
+
+    /** The same run, RUNNING again: continued after a restart (ADR 0056). */
+    public FlowRun reopened() {
+        return new FlowRun(id, workspaceId, flowId, RunStatus.RUNNING, startedBy, startedAt, null, graph, labels, ranOn,
+                version);
     }
 }

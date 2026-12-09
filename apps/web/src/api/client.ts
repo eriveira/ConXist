@@ -23,6 +23,7 @@ import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../doma
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 import type { FlowDraft, FlowSummary, FlowView } from '../domain/flows';
 import type { RunSummary, RunView } from '../domain/flowRuns';
+import type { VersionSummary, VersionView } from '../domain/flowVersions';
 
 /** A request the API refused. `detail` is plain language written for the person using the app. */
 export class ApiError extends Error {
@@ -341,8 +342,20 @@ export const api = {
     putJson<FlowView>(flowPath(flowId), { revision, name: draft.name, description: draft.description, draft: draft.graph }),
   deleteFlow: (flowId: string, revision: number) =>
     request<void>(`${flowPath(flowId)}?revision=${revision}`, { method: 'DELETE' }),
-  /** Runs the flow now on each source's newest item (ADR 0054); the run goes on after the page closes. */
-  runFlow: (flowId: string) => postJson<RunView>(`${flowPath(flowId)}/runs`, {}),
+  /**
+   * Runs the flow now on each source's newest item (ADR 0054): its live version, or the saved draft when `draft` is
+   * true (ADR 0057). The run goes on after the page closes.
+   */
+  runFlow: (flowId: string, draft = false) =>
+    postJson<RunView>(`${flowPath(flowId)}/runs${draft ? '?draft=true' : ''}`, {}),
+  /** Keeps the draft, at `revision`, as the next version, which goes live (ADR 0057). */
+  publishFlow: (flowId: string, revision: number, note: string) =>
+    postJson<FlowView>(`${flowPath(flowId)}/publish`, { revision, note }),
+  flowVersions: (flowId: string) => request<VersionSummary[]>(`${flowPath(flowId)}/versions`),
+  flowVersion: (flowId: string, version: number) => request<VersionView>(`${flowPath(flowId)}/versions/${version}`),
+  /** Puts a version's drawing into the draft, if the draft is still at `revision`. Nothing is published. */
+  restoreFlowVersion: (flowId: string, version: number, revision: number) =>
+    postJson<FlowView>(`${flowPath(flowId)}/versions/${version}/restore`, { revision }),
   flowRuns: (flowId: string) => request<RunSummary[]>(`${flowPath(flowId)}/runs`),
   /** One run, with only the log lines after `after`, so the app can follow it live. */
   flowRun: (flowId: string, runId: string, after = 0) =>

@@ -3,6 +3,7 @@ import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
 import { type RunView, continuesFrom, cutShort, finishedBoxes } from '../../domain/flowRuns';
+import { type VersionView, nextVersion } from '../../domain/flowVersions';
 import {
   type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, sameDraft,
 } from '../../domain/flows';
@@ -14,11 +15,14 @@ import { SaveStatus } from '../agents/SaveStatus';
 import { useDraftEditor } from '../agents/useDraftEditor';
 import { type SaveStorage, NO_SAVE_STORAGE } from './BoxCard';
 import { FlowBoard, type Selection } from './FlowBoard';
+import { PublishDialog } from './PublishDialog';
+import { RunButton } from './RunButton';
 import { RunLog } from './RunLog';
 import { RunsControl } from './RunsControl';
 import { RunsList, STATUS_TONE } from './RunsList';
 import { names, runBoxName, stateText } from './runText';
 import { useFlowRun } from './useFlowRun';
+import { VersionsDialog } from './VersionsDialog';
 import { type FlowContext, problemLine } from './flowText';
 
 interface FlowItem {
@@ -37,6 +41,9 @@ const EDITOR = {
 };
 
 type Tab = 'build' | 'runs';
+type Doing = 'publish' | 'versions' | 'discard' | null;
+
+const hasGate = (graph: FlowGraph | null) => !!graph && graph.boxes.some((box) => box.kind === 'GATE');
 
 type Workspace = { status: 'loading' }
   | { status: 'ready'; context: FlowContext; storage: SaveStorage; agentsFailed: boolean;
@@ -71,6 +78,11 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const [lit, setLit] = useState<string | null>(null);
   const [only, setOnly] = useState<string | null>(null);
   const { run: followed, retry: retryRun } = useFlowRun(flowId, runId, started);
+  const [doing, setDoing] = useState<Doing>(null);
+  /** A published version shown read-only on the canvas (ADR 0057), or null while the draft is shown. */
+  const [viewing, setViewing] = useState<VersionView | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const [versionProblem, setVersionProblem] = useState<string | null>(null);
   const sayTimer = useRef<number | undefined>(undefined);
 
   const loadWorkspace = useCallback(() => {
@@ -133,13 +145,14 @@ export function FlowPage({ flowId }: { flowId: string }) {
     setOnly(null);
     setStopping(false);
     setLogHidden(false);
+    setViewing(null);
     setTab('build');
   };
 
-  const runNow = () => {
+  const runNow = (draft: boolean) => {
     setStarting(true);
     setRunProblem(null);
-    api.runFlow(flowId).then((view) => openRun(view.run.id, view))
+    api.runFlow(flowId, draft).then((view) => openRun(view.run.id, view))
       .catch((error: unknown) => setRunProblem(problemMessage(error, t)))
       .finally(() => setStarting(false));
   };
@@ -197,12 +210,34 @@ export function FlowPage({ flowId }: { flowId: string }) {
 
   const view = runId && followed.status === 'ready' ? followed.view : null;
   const running = view?.run.status === 'RUNNING';
-  const hasGate = draft.graph.boxes.some((box) => box.kind === 'GATE');
-  const runBlocked: MessageKey | null = problems.length > 0 ? 'flows.run.blocked.problems'
-    : hasGate ? 'flows.run.blocked.gate' : save !== 'saved' ? 'flows.run.blocked.saving' : null;
+  const { liveVersion, live, changed } = item.view;
+  const draftBlocked: MessageKey | null = problems.length > 0 ? 'flows.run.blocked.problems'
+    : hasGate(draft.graph) ? 'flows.run.blocked.gate' : save !== 'saved' ? 'flows.run.blocked.saving' : null;
+  const liveBlocked: MessageKey | null = hasGate(live) ? 'flows.run.blocked.gate' : null;
+  const runWhy = liveVersion > 0
+    ? (liveBlocked ? t(liveBlocked) : t('flows.run.liveNote', { version: liveVersion }))
+    : t(draftBlocked ?? 'flows.run.draftNote');
+  const publishBlocked = problems.length > 0 ? t('flows.publish.blocked.problems')
+    : save !== 'saved' ? t('flows.publish.blocked.saving')
+      : liveVersion > 0 && !changed ? t('flows.publish.blocked.same', { version: liveVersion }) : null;
+  const restore = (version: number, notice: string) => {
+    setRestoring(true);
+    setVersionProblem(null);
+    api.restoreFlowVersion(flowId, version, item.revision)
+      .then((restored) => { editor.replace(itemOf(restored)); setViewing(null); setDoing(null); say(notice); })
+      .catch((error: unknown) => setVersionProblem(problemMessage(error, t)))
+      .finally(() => setRestoring(false));
+  };
+  const openVersion = (version: number) => {
+    setDoing(null);
+    setVersionProblem(null);
+    api.flowVersion(flowId, version).then(setViewing)
+      .catch((error: unknown) => setVersionProblem(problemMessage(error, t)));
+  };
   const runName = (boxId: string) => (view ? runBoxName(view, boxId, context, t) : boxId);
   const when = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
   const drawing = runId === null;
+  const editing = drawing && tab === 'build' && viewing === null;
 
   return (
     <section className="page flow-page" aria-labelledby="flow-title">
@@ -210,7 +245,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
       <div className="flow-head">
         <h1 id="flow-title">{draft.name.trim() || item.view.name}</h1>
         <RunsControl runs={draft.graph.runs} disabled={locked || !drawing} onChange={(runs) => change({ ...draft.graph, runs })} />
-        {drawing && tab === 'build' && draft.graph.boxes.length > 0 && (
+        {editing && draft.graph.boxes.length > 0 && (
           <button type="button" className="btn" aria-pressed={showOrder} onClick={() => setShowOrder((on) => !on)}>
             <Icon name="flow" size={16} /> {t(showOrder ? 'flows.order.hide' : 'flows.order.show')}
           </button>
@@ -228,11 +263,21 @@ export function FlowPage({ flowId }: { flowId: string }) {
             </button>
           </>
         ) : (
-          <button type="button" className="btn primary" disabled={starting || runBlocked !== null}
-            aria-describedby={`${tabsId}-run-why`} onClick={runNow}>
-            <Icon name="spark" size={16} /> {t(starting ? 'flows.run.starting' : drawing ? 'flows.run.now' : 'flows.run.again')}
-          </button>
+          <RunButton liveVersion={liveVersion} starting={starting} liveBlocked={liveBlocked !== null}
+            draftBlocked={draftBlocked !== null} describedBy={`${tabsId}-run-why`} onRun={runNow} />
         ))}
+        {editing && draft.graph.boxes.length > 0 && (
+          <>
+            <button type="button" className="btn" disabled={publishBlocked !== null || locked}
+              aria-describedby={publishBlocked ? `${tabsId}-publish-why` : undefined} onClick={() => setDoing('publish')}>
+              {t('flows.publish.button', { version: nextVersion(liveVersion) })}
+            </button>
+            {publishBlocked && <span id={`${tabsId}-publish-why`} className="sr-only">{publishBlocked}</span>}
+          </>
+        )}
+        {drawing && (
+          <button type="button" className="btn" onClick={() => setDoing('versions')}>{t('flows.versions.button')}</button>
+        )}
         {!drawing && (
           <button type="button" className="btn" onClick={() => openRun(null)}>
             <Icon name="back" size={16} /> {t('flows.run.back')}
@@ -240,7 +285,9 @@ export function FlowPage({ flowId }: { flowId: string }) {
         )}
         <div className="flow-head-meta">
           {/* What is left to fix is named in the list below, not counted here (owner, 2026-12-01). */}
-          {drawing && draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="live">{t('flows.ready')}</Pill>}
+          {liveVersion > 0 && <Pill tone="live">{t('flows.version.live', { version: liveVersion })}</Pill>}
+          {editing && liveVersion > 0 && changed && <Pill tone="busy">{t('flows.version.changed')}</Pill>}
+          {editing && draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="info">{t('flows.ready')}</Pill>}
           <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
             onReload={() => void editor.reload()} />
         </div>
@@ -248,10 +295,11 @@ export function FlowPage({ flowId }: { flowId: string }) {
       {item.view.description && <p className="flow-lead">{item.view.description}</p>}
       {draft.graph.boxes.length > 0 && !running && (
         <p id={`${tabsId}-run-why`} className="flow-run-why">
-          {t(runBlocked && !starting ? runBlocked : 'flows.run.hint')}
+          {runWhy}
         </p>
       )}
       {runProblem && <p className="alert error" role="alert"><Icon name="alert" /> {runProblem}</p>}
+      {versionProblem && <p className="alert error" role="alert"><Icon name="alert" /> {versionProblem}</p>}
       <div className="tabs flow-tabs" role="tablist" aria-label={draft.name.trim() || item.view.name}>
         {(['build', 'runs'] as const).map((id) => (
           <button key={id} id={`${tabsId}-${id}`} type="button" role="tab" className="tab" aria-selected={tab === id}
@@ -307,8 +355,49 @@ export function FlowPage({ flowId }: { flowId: string }) {
             </div>
           </>
         )}
-        {tab === 'build' && drawing && (
+        {tab === 'build' && drawing && viewing && (
           <>
+            <div className="alert info flow-version-bar">
+              <Icon name="info" />
+              <div>
+                <h2>{t('flows.versions.viewing', { version: viewing.number, when: when.format(new Date(viewing.publishedAt)) })}</h2>
+                {viewing.note && <p>{viewing.note}</p>}
+                <p>{t('flows.versions.readOnly')}</p>
+              </div>
+              <button type="button" className="btn primary" disabled={restoring || save !== 'saved' || locked}
+                onClick={() => restore(viewing.number, t('flows.versions.restored', { version: viewing.number }))}>
+                {t(restoring ? 'flows.versions.restoring' : 'flows.versions.restore')}
+              </button>
+              <button type="button" className="btn" onClick={() => setViewing(null)}>
+                <Icon name="back" size={16} /> {t('flows.versions.back')}
+              </button>
+            </div>
+            <FlowBoard graph={viewing.graph} context={context} storage={NO_SAVE_STORAGE} flagged={NO_FLAGS} selection={null}
+              disabled onSelect={() => undefined} onChange={() => undefined} onRefused={() => undefined} />
+          </>
+        )}
+        {tab === 'build' && drawing && !viewing && (
+          <>
+            {liveVersion > 0 && changed && (
+              <div className="alert info flow-version-bar">
+                <Icon name="info" />
+                <p>{doing === 'discard' ? t('flows.version.discardAsk', { version: liveVersion })
+                  : t('flows.version.banner', { version: liveVersion })}</p>
+                {doing === 'discard' ? (
+                  <>
+                    <button type="button" className="btn danger" disabled={restoring || save !== 'saved' || locked}
+                      onClick={() => restore(liveVersion, t('flows.version.discarded', { version: liveVersion }))}>
+                      {t('flows.version.discardYes')}
+                    </button>
+                    <button type="button" className="btn" onClick={() => setDoing(null)}>{t('flows.version.keep')}</button>
+                  </>
+                ) : (
+                  <button type="button" className="btn" disabled={locked} onClick={() => setDoing('discard')}>
+                    {t('flows.version.discard')}
+                  </button>
+                )}
+              </div>
+            )}
             {blocked && save === 'waiting' && <p className="alert info"><Icon name="info" /> {t(blocked as MessageKey)}</p>}
             {workspace.status === 'ready' && workspace.agentsFailed && (
               <p className="alert info" role="status"><Icon name="info" /> {t('flow.agentsFailed')}
@@ -345,6 +434,19 @@ export function FlowPage({ flowId }: { flowId: string }) {
           </>
         )}
       </div>
+      {doing === 'publish' && (
+        <PublishDialog name={draft.name.trim() || item.view.name} liveVersion={liveVersion} live={live} draft={draft.graph}
+          context={context} publish={(note) => api.publishFlow(flowId, item.revision, note)}
+          onPublished={(published) => {
+            editor.replace(itemOf(published));
+            setDoing(null);
+            say(t('flows.publish.done', { version: published.liveVersion }));
+          }}
+          onClose={() => setDoing(null)} />
+      )}
+      {doing === 'versions' && (
+        <VersionsDialog flowId={flowId} liveVersion={liveVersion} onOpen={openVersion} onClose={() => setDoing(null)} />
+      )}
     </section>
   );
 }

@@ -8,11 +8,12 @@ import { FlowsPage } from './FlowsPage';
 
 const FLOW: FlowSummary = {
   id: '33333333-3333-3333-3333-333333333333', name: 'Client requirements', description: 'From each client meeting.',
-  runs: 'NEW_ITEMS', sources: 1, agents: 2, problems: 1, revision: 4, updatedAt: '2026-12-01T10:00:00Z',
+  runs: 'NEW_ITEMS', sources: 1, agents: 2, problems: 1, liveVersion: 2, changed: true, revision: 4, updatedAt: '2026-12-01T10:00:00Z',
 };
 const COPY_ID = '55555555-5555-5555-5555-555555555555';
 const VIEW: FlowView = {
-  id: FLOW.id, name: FLOW.name, description: FLOW.description, revision: 4, problems: [], createdAt: '', updatedAt: '',
+  id: FLOW.id, name: FLOW.name, description: FLOW.description, revision: 4, problems: [], liveVersion: 0, live: null,
+  changed: false, createdAt: '', updatedAt: '',
   draft: {
     runs: { on: 'SCHEDULE', schedule: { repeats: 'DAILY', at: '08:00:00' }, until: null },
     boxes: [{ id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: 'inbox/' }, agent: null, save: null }],

@@ -23,7 +23,8 @@ const PLAUD = { id: '66666666-6666-6666-6666-666666666666', category: 'CAPTURE',
 const UPLOADS = { ...PLAUD, id: '77777777-7777-7777-7777-777777777777', provider: 'UPLOAD', name: 'Old uploads' };
 const EMPTY: FlowView = {
   id: FLOW_ID, name: 'Client requirements', description: '', draft: { runs: NEW_FLOW_RUNS, boxes: [], lines: [] }, revision: 1,
-  problems: [{ code: 'source-missing', boxId: null }], createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
+  problems: [{ code: 'source-missing', boxId: null }], liveVersion: 0, live: null, changed: false,
+  createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
 };
 
 function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>) => { status?: number; body: unknown }) {
@@ -256,7 +257,7 @@ describe('FlowPage', () => {
     const box = (boxId: string, state: string) => ({ boxId, state, startedAt: '2026-12-08T10:42:00Z',
       endedAt: state === 'DONE' ? '2026-12-08T10:42:36Z' : null, failure: null, message: null, toolCalls: 0, answered: state === 'DONE' });
     const summary = { id: 'r1', status: 'RUNNING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
-      ranOn: 'Sprint 14 planning', done: 1, failed: 0, boxes: 2 };
+      ranOn: 'Sprint 14 planning', version: 2, done: 1, failed: 0, boxes: 2 };
     const started = { run: summary, graph, labels: { ag: 'Requirements analyst v2' },
       boxes: [box('src', 'DONE'), box('ag', 'RUNNING')], events: [
         { seq: 1, at: '2026-12-08T10:42:00Z', boxId: null, kind: 'RUN_STARTED', detail: { by: 'BY_HAND' } },
@@ -269,7 +270,7 @@ describe('FlowPage', () => {
         { seq: 5, at: '2026-12-08T10:42:36Z', boxId: 'ag', kind: 'BOX_DONE', detail: { millis: 36000, toolCalls: 1 } },
         { seq: 6, at: '2026-12-08T10:42:36Z', boxId: null, kind: 'RUN_ENDED', detail: { status: 'DONE' } },
       ] };
-    const drawn: FlowView = { ...EMPTY, problems: [], draft: graph };
+    const drawn: FlowView = { ...EMPTY, problems: [], draft: graph, liveVersion: 2, live: graph };
     stubFlow(drawn);
     const routes = vi.mocked(fetch).getMockImplementation();
     vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
@@ -284,9 +285,11 @@ describe('FlowPage', () => {
     }));
     const { container } = render(<FlowPage flowId={FLOW_ID} />);
 
-    const run = await screen.findByRole('button', { name: 'Run now' });
+    const run = await screen.findByRole('button', { name: 'Run v2' });
     await waitFor(() => expect(run).toBeEnabled());
-    expect(screen.getByText(/runs the flow once on each source’s newest item/)).toBeInTheDocument();
+    expect(screen.getByText(/runs v2 once on each source’s newest item/)).toBeInTheDocument();
+    expect(screen.getByText('v2 live')).toBeInTheDocument();
+    expect(screen.queryByText('Draft · changes not published')).not.toBeInTheDocument();
     await userEvent.click(run);
 
     expect(await screen.findByRole('heading', { name: 'What is happening' })).toBeInTheDocument();
@@ -303,7 +306,7 @@ describe('FlowPage', () => {
     expect(screen.getByRole('heading', { name: 'What happened' })).toBeInTheDocument();
     expect(screen.getAllByText('Done · 36 s')).toHaveLength(2);
     expect(container.querySelector('.line.run-done')).not.toBeNull();
-    expect(screen.getByRole('button', { name: 'Run again' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Run v2' })).toBeEnabled();
 
     // A box picked on the canvas shows only its lines, and what it gave on request.
     await userEvent.click(screen.getByRole('button', { name: 'Agent · v2: Requirements analyst' }));
@@ -324,6 +327,7 @@ describe('FlowPage', () => {
     const row = (await screen.findByText('Sprint 14 planning')).closest('tr') as HTMLElement;
     expect(within(row).getByText('Done')).toBeInTheDocument();
     expect(within(row).getByText('2 of 2 done')).toBeInTheDocument();
+    expect(within(row).getByText('v2')).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(within(row).getByRole('button', { name: /^Open/ }));
     expect(await screen.findByRole('heading', { name: 'What happened' })).toBeInTheDocument();
@@ -338,7 +342,7 @@ describe('FlowPage', () => {
     const box = (boxId: string, state: string) => ({ boxId, state, startedAt: '2026-12-08T10:42:00Z',
       endedAt: state === 'DONE' ? '2026-12-08T10:42:36Z' : null, failure: null, message: null, toolCalls: 0, answered: state === 'DONE' });
     const summary = { id: 'r1', status: 'STOPPED', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z',
-      endedAt: '2026-12-08T10:43:00Z', ranOn: 'Sprint 14 planning', done: 1, failed: 0, boxes: 2 };
+      endedAt: '2026-12-08T10:43:00Z', ranOn: 'Sprint 14 planning', version: null, done: 1, failed: 0, boxes: 2 };
     const events = [
       { seq: 1, at: '2026-12-08T10:42:00Z', boxId: null, kind: 'RUN_STARTED', detail: { by: 'BY_HAND' } },
       { seq: 2, at: '2026-12-08T10:42:01Z', boxId: 'src', kind: 'SOURCE_READ', detail: { characters: 1200 } },
@@ -383,6 +387,70 @@ describe('FlowPage', () => {
     expect(await screen.findByText('Run done.', undefined, { timeout: 3000 })).toBeInTheDocument();
   });
 
+  it('publishes the draft as the next version, runs the draft from the menu, and opens and restores a version', async () => {
+    const source = { id: 'src', kind: 'SOURCE' as const, x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null };
+    const agent = { id: 'ag', kind: 'AGENT' as const, x: 300, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null };
+    const live = { runs: NEW_FLOW_RUNS, boxes: [source], lines: [] };
+    const graph = { runs: NEW_FLOW_RUNS, boxes: [source, agent], lines: [{ from: 'src', to: 'ag' }] };
+    const drawn: FlowView = { ...EMPTY, problems: [], draft: graph, liveVersion: 1, live, changed: true };
+    const published: FlowView = { ...drawn, revision: 2, liveVersion: 2, live: graph, changed: false };
+    const restored: FlowView = { ...drawn, revision: 3, draft: live, liveVersion: 2, live: graph, changed: true };
+    stubFlow(drawn);
+    const routes = vi.mocked(fetch).getMockImplementation();
+    const posted: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${path}`;
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      if (init?.method === 'POST') posted.push(`${path} ${String(init.body)}`);
+      if (key === `POST /api/flows/${FLOW_ID}/publish`) return json(published);
+      if (key === `POST /api/flows/${FLOW_ID}/runs?draft=true`) return json({ message: 'stop here', code: 'flow-run.already-running' }, 409);
+      if (key === `GET /api/flows/${FLOW_ID}/versions`) return json([
+        { number: 2, note: 'Add the analyst', publishedAt: '2026-12-09T10:00:00Z', runs: 0 },
+        { number: 1, note: '', publishedAt: '2026-12-08T10:00:00Z', runs: 3 },
+      ]);
+      if (key === `GET /api/flows/${FLOW_ID}/versions/1`) return json({ number: 1, note: '', publishedAt: '2026-12-08T10:00:00Z', graph: live });
+      if (key === `POST /api/flows/${FLOW_ID}/versions/1/restore`) return json(restored);
+      return routes!(path, init);
+    }));
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+
+    // The draft holds changes since v1: the banner says Run uses v1 until Publish.
+    expect(await screen.findByText('Draft · changes not published')).toBeInTheDocument();
+    expect(screen.getByText(/The draft differs from v1/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish v2' }));
+    const dialog = screen.getByRole('dialog', { name: 'Publish v2 of Client requirements' });
+    expect(within(dialog).getByText('Requirements analyst added')).toBeInTheDocument();
+    expect(within(dialog).getByText('Lines: 1 drawn, 0 taken away')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.type(within(dialog).getByLabelText(/What changed/), 'Add the analyst');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish v2' }));
+    expect(await screen.findByText('v2 is live.')).toBeInTheDocument();
+    expect(posted).toContain(`/api/flows/${FLOW_ID}/publish {"revision":1,"note":"Add the analyst"}`);
+    expect(screen.getByText('v2 live')).toBeInTheDocument();
+    expect(screen.queryByText(/The draft differs/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish v3' })).toBeDisabled();
+
+    // The menu next to Run v2 runs the draft instead.
+    await userEvent.click(screen.getByRole('button', { name: 'More ways to run' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: /Run the draft/ }));
+    expect(await screen.findByText('This flow is running already. Wait for it to end.')).toBeInTheDocument();
+    expect(posted.some((line) => line.startsWith(`/api/flows/${FLOW_ID}/runs?draft=true`))).toBe(true);
+
+    // Versions lists each one; v1 opens read-only on the canvas and restores into the draft.
+    await userEvent.click(screen.getByRole('button', { name: 'Versions' }));
+    const versions = screen.getByRole('dialog', { name: 'Flow versions' });
+    expect(await within(versions).findByText('Add the analyst')).toBeInTheDocument();
+    expect(within(versions).getByText('Live')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(within(versions).getByRole('button', { name: 'Open on the canvas: v1' }));
+    expect(await screen.findByRole('heading', { name: /^v1, published/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Publish/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Restore into the draft' }));
+    expect(await screen.findByText('v1 is in the draft. Publish to make it live.')).toBeInTheDocument();
+    expect(posted).toContain(`/api/flows/${FLOW_ID}/versions/1/restore {"revision":2}`);
+    expect(screen.getByText('Draft · changes not published')).toBeInTheDocument();
+  });
+
   it('says why a flow can’t run yet instead of running it', async () => {
     const withGate: FlowView = { ...EMPTY, problems: [], draft: { runs: NEW_FLOW_RUNS, boxes: [
       { id: 'src', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
@@ -393,7 +461,7 @@ describe('FlowPage', () => {
     stubFlow(withGate);
     render(<FlowPage flowId={FLOW_ID} />);
 
-    const run = await screen.findByRole('button', { name: 'Run now' });
+    const run = await screen.findByRole('button', { name: 'Run the draft' });
     await waitFor(() => expect(run).toHaveAccessibleDescription(/A flow with a person’s check can’t run yet|Fix what this flow lists/));
     expect(run).toBeDisabled();
   });

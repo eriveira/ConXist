@@ -305,3 +305,24 @@
 .flow-cut-short p { margin: 0; }
 .flow-cut-short p + p { margin-top: 4px; }
 .flow-cut-short .btn { flex: none; }
+
+/* Flow versions (ADR 0057): Run vN with a menu that also runs the draft, the banner, Publish's list and Versions. */
+.flow-run-split { position: relative; display: inline-flex; }
+.flow-run-split > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.flow-run-split > .flow-run-more { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 1px; padding-inline: 10px; }
+.flow-run-menu { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 280px; max-width: min(360px, 90vw); }
+.flow-run-menu [role="menuitem"] { display: grid; gap: 2px; text-align: left; }
+.flow-run-menu [role="menuitem"] span { font-size: 13px; color: var(--cx-fg-muted); }
+.flow-run-menu [role="menuitem"][aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+.flow-version-bar { flex-wrap: wrap; align-items: center; margin: 0 0 10px; }
+.flow-version-bar > div, .flow-version-bar > p { flex: 1 1 260px; min-width: 0; margin: 0; }
+.flow-version-bar h2 { margin: 0; font-size: 15px; }
+.flow-version-bar div p { margin: 2px 0 0; }
+.flow-version-bar .btn { flex: none; }
+.flow-changes { margin: 0 0 14px; padding-left: 20px; display: grid; gap: 4px; }
+.flow-versions { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.flow-versions li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px;
+  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); }
+.flow-version-text { flex: 1 1 240px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.flow-version-text .muted { color: var(--cx-fg-muted); font-size: 13px; }
+.flow-version-note { flex-basis: 100%; overflow-wrap: anywhere; }

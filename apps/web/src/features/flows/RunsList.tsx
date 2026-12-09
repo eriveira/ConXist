@@ -38,6 +38,7 @@ export function RunsList({ flowId, onOpen }: { flowId: string; onOpen: (runId: s
             <tr>
               <th scope="col">{t('flows.runs.started')}</th>
               <th scope="col">{t('flows.runs.ranOn')}</th>
+              <th scope="col">{t('flows.runs.version')}</th>
               <th scope="col">{t('flows.runs.status')}</th>
               <th scope="col">{t('flows.runs.boxes')}</th>
               <th scope="col">{t('flows.runs.took')}</th>
@@ -51,6 +52,7 @@ export function RunsList({ flowId, onOpen }: { flowId: string; onOpen: (runId: s
                 <tr key={run.id}>
                   <td className="when">{when.format(new Date(run.startedAt))}</td>
                   <td>{run.ranOn ?? <span className="muted">{t('flows.runs.notYet')}</span>}</td>
+                  <td>{run.version === null ? t('flows.run.ofDraft') : t('flows.run.versionOf', { version: run.version })}</td>
                   <td><Pill tone={STATUS_TONE[run.status]}>{t(`flows.run.status.${run.status}`)}</Pill></td>
                   <td>{t('flows.runs.boxesDone', { done: run.done, total: run.boxes })}</td>
                   <td>{took === null ? '' : tookText(took, t)}</td>

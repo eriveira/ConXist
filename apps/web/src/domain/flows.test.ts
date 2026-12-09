@@ -114,7 +114,7 @@ describe('flows', () => {
     expect(runsOf('SCHEDULE', '2027-03-31')).toEqual({ on: 'SCHEDULE', schedule: { repeats: 'WEEKDAYS', at: '09:00' }, until: '2027-03-31' });
     expect(runsOf('BY_HAND')).toEqual({ on: 'BY_HAND', schedule: null, until: null });
     const view = {
-      id: 'f1', name: 'F', description: '', revision: 1, problems: [], createdAt: '', updatedAt: '',
+      id: 'f1', name: 'F', description: '', revision: 1, problems: [], liveVersion: 0, live: null, changed: false, createdAt: '', updatedAt: '',
       draft: { ...EMPTY, runs: { on: 'SCHEDULE' as const, schedule: { repeats: 'DAILY' as const, at: '08:30:00' }, until: null } },
     };
     expect(draftOf(view).graph.runs.schedule).toEqual({ repeats: 'DAILY', at: '08:30' });

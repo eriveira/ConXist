@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -59,6 +60,23 @@ public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
     /** A drawing that runs on each new meeting or file, the default. */
     public FlowGraph(List<Box> boxes, List<Line> lines) {
         this(FlowRuns.NEW_ITEMS, boxes, lines);
+    }
+
+    /**
+     * Whether the two drawings do the same work (ADR 0057): when the flow runs, the same boxes with the same settings
+     * and the same lines. Where a box sits on the canvas is not work, so moving one is not a change to publish.
+     */
+    public boolean sameWork(FlowGraph other) {
+        if (other == null || !Objects.equals(runs, other.runs())) {
+            return false;
+        }
+        return Set.copyOf(lines).equals(Set.copyOf(other.lines()))
+                && placeless(boxes).equals(placeless(other.boxes()));
+    }
+
+    private static Set<Box> placeless(List<Box> boxes) {
+        return boxes.stream().map(box -> new Box(box.id(), box.kind(), 0, 0, box.source(), box.agent(), box.save(),
+                box.gate())).collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     /** Why a line from {@code from} to {@code to} can't be drawn on this canvas, or empty when it can. */
