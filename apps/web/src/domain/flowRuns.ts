@@ -16,7 +16,7 @@ export interface RunSummary {
   endedAt: string | null;
   /** What it ran on, such as the newest meeting's title; null until a source read it. */
   ranOn: string | null;
-  /** The flow version it ran (ADR 0057), or null when a person ran the draft. */
+  /** The flow version it ran (ADR 0058), or null when a person ran the draft. */
   version: number | null;
   done: number;
   failed: number;

@@ -6,7 +6,7 @@ import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 
 /**
- * A flow page's versions (ADR 0057): one opened read-only on the canvas, and Restore, which puts a version's drawing
+ * A flow page's versions (ADR 0058): one opened read-only on the canvas, and Restore, which puts a version's drawing
  * into the draft at the revision on screen. `onRestored` gets the flow as it is then.
  */
 export function useFlowVersions(flowId: string, onRestored: (view: FlowView, notice: string) => void) {

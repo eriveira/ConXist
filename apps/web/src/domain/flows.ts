@@ -104,7 +104,7 @@ export interface FlowView {
   draft: FlowGraph;
   revision: number;
   problems: FlowProblem[];
-  /** The newest published version (ADR 0057), the one runs use; 0 while the flow was never published. */
+  /** The newest published version (ADR 0058), the one runs use; 0 while the flow was never published. */
   liveVersion: number;
   /** That version's drawing, or null while the flow was never published. */
   live: FlowGraph | null;

@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import com.conxist.flows.domain.FlowVersion;
 
-/** Keeps the published versions of flows (ADR 0057). */
+/** Keeps the published versions of flows (ADR 0058). */
 public interface FlowVersionRepository {
 
     /** How many versions the list shows. */

@@ -118,7 +118,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
     sayTimer.current = window.setTimeout(() => setSaid(null), refused ? 8000 : 4000);
   }, []);
 
-  /** A published version shown read-only on the canvas (ADR 0057), and Restore into the draft. */
+  /** A published version shown read-only on the canvas (ADR 0058), and Restore into the draft. */
   const versions = useFlowVersions(flowId, (restored, notice) => {
     editor.replace(itemOf(restored));
     setDoing(null);
