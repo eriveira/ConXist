@@ -18,5 +18,7 @@ create table flow_versions (
 );
 create index flow_versions_workspace_idx on flow_versions (workspace_id, flow_id, number desc);
 
--- Runs before versions ran the draft.
+-- Runs before versions ran the draft. A run names only a version its flow has; both go with the flow.
 alter table flow_runs add column version integer;
+alter table flow_runs add constraint flow_runs_version_fk
+    foreign key (flow_id, version) references flow_versions (flow_id, number) on delete cascade;

@@ -41,8 +41,8 @@ public final class FlowBook {
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
-    public FlowBook(FlowRepository flows, FlowVersionRepository versions, CurrentWorkspace workspace, AgentCards agents, SourceCatalog sources,
-            PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
+    public FlowBook(FlowRepository flows, FlowVersionRepository versions, CurrentWorkspace workspace, AgentCards agents,
+            SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
         this.flows = flows;
         this.versions = versions;
         this.workspace = workspace;
@@ -104,8 +104,8 @@ public final class FlowBook {
     FlowView view(Flow flow) {
         FlowVersion live = versions.live(flow.workspaceId(), flow.id()).orElse(null);
         return new FlowView(flow.id(), flow.name(), flow.description(), flow.draft(), flow.revision(),
-                problems(flow, uses(List.of(flow))), live == null ? 0 : live.number(), live == null ? null : live.graph(),
-                live == null || !live.graph().sameWork(flow.draft()), flow.createdAt(), flow.updatedAt());
+                problems(flow, uses(List.of(flow))), FlowVersion.numberOf(live), live == null ? null : live.graph(),
+                FlowVersion.changedBy(live, flow.draft()), flow.createdAt(), flow.updatedAt());
     }
 
     /**

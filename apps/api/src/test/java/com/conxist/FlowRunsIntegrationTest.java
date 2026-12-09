@@ -190,6 +190,57 @@ class FlowRunsIntegrationTest {
     }
 
     @Test
+    void run_now_runs_the_live_version_and_its_menu_runs_the_draft() throws Exception {
+        String workspace = workspace("Versions");
+        String connection = addPlaud(workspace);
+        String agent = publishedAgent(workspace);
+        String flow = flow(workspace, connection, agent);
+        mvc.perform(post("/api/flows/{id}/publish", flow).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2,\"note\":\"%s\"}"
+                                .formatted("x".repeat(201))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("flow.version-note-too-long"));
+        mvc.perform(post("/api/flows/{id}/publish", flow).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2,\"note\":\"\"}"))
+                .andExpect(jsonPath("$.liveVersion").value(1));
+        // The draft now saves into another folder; v1 still saves into summaries/.
+        mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":2,"name":"Product meetings","description":"","draft":{"runs":{"on":"BY_HAND"},
+                                "boxes":[
+                                {"id":"src","kind":"SOURCE","x":20,"y":100,"source":{"connectionId":"%s"}},
+                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
+                                {"id":"save","kind":"SAVE","x":500,"y":100,"save":{"folder":"drafts"}}],
+                                "lines":[{"from":"src","to":"agent"},{"from":"agent","to":"save"}]}}
+                                """.formatted(connection, agent)))
+                .andExpect(jsonPath("$.changed").value(true));
+
+        String live = mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.run.version").value(1))
+                .andExpect(jsonPath("$.graph.boxes[2].save.folder").value("summaries/"))
+                .andReturn().getResponse().getContentAsString();
+        waitForEnd(workspace, flow, JsonPath.read(live, "$.run.id"));
+        String draft = mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.run.version").doesNotExist())
+                .andExpect(jsonPath("$.graph.boxes[2].save.folder").value("drafts/"))
+                .andReturn().getResponse().getContentAsString();
+        waitForEnd(workspace, flow, JsonPath.read(draft, "$.run.id"));
+        mvc.perform(get("/api/flows/{id}/versions", flow).header(HEADER, workspace))
+                .andExpect(jsonPath("$[0].runs").value(1));
+
+        // What v1 runs is gone: the refusal says it is the live version, which the page doesn't list.
+        mvc.perform(post("/api/agents/{id}/archive", agent).header(HEADER, workspace))
+                .andExpect(status().is2xxSuccessful());
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("flow-run.live-needs-attention"));
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
+                .andExpect(jsonPath("$.code").value("flow-run.needs-attention"));
+    }
+
+    @Test
     void a_flow_that_needs_attention_does_not_run_and_a_run_cut_short_by_a_restart_is_stopped() throws Exception {
         String workspace = workspace("Not ready");
         String flow = JsonPath.read(mvc.perform(post("/api/flows").header(HEADER, workspace)

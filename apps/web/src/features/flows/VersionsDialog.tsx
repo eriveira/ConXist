@@ -51,7 +51,7 @@ export function VersionsDialog({ flowId, liveVersion, onOpen, onClose }: Version
                   {version.note && <span className="flow-version-note">{version.note}</span>}
                 </div>
                 <button type="button" className="btn" onClick={() => onOpen(version.number)}
-                  aria-label={`${t('flows.versions.open')}: v${version.number}`}>
+                  aria-label={t('flows.versions.openOne', { version: version.number })}>
                   {t('flows.versions.open')}
                 </button>
               </li>

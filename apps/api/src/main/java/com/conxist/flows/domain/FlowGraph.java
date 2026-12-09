@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A flow as drawn: its boxes and the lines between them. Every line must be one that can work (see
@@ -76,7 +77,7 @@ public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
 
     private static Set<Box> placeless(List<Box> boxes) {
         return boxes.stream().map(box -> new Box(box.id(), box.kind(), 0, 0, box.source(), box.agent(), box.save(),
-                box.gate())).collect(java.util.stream.Collectors.toUnmodifiableSet());
+                box.gate())).collect(Collectors.toUnmodifiableSet());
     }
 
     /** Why a line from {@code from} to {@code to} can't be drawn on this canvas, or empty when it can. */

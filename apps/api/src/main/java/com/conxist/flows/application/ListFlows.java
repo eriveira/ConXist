@@ -27,8 +27,7 @@ public final class ListFlows {
                     return new FlowSummary(flow.id(), flow.name(), flow.description(),
                             flow.draft().runs().on(), count(flow.draft().boxes(), BoxKind.SOURCE),
                             count(flow.draft().boxes(), BoxKind.AGENT), FlowBook.problems(flow, uses).size(),
-                            version == null ? 0 : version.number(),
-                            version == null || !version.graph().sameWork(flow.draft()), flow.revision(),
+                            FlowVersion.numberOf(version), FlowVersion.changedBy(version, flow.draft()), flow.revision(),
                             flow.updatedAt());
                 })
                 .toList();

@@ -13,6 +13,16 @@ public record FlowVersion(UUID flowId, UUID workspaceId, int number, FlowGraph g
 
     public static final int MAX_NOTE_LENGTH = 200;
 
+    /** The live version's number, or 0 when the flow was never published. */
+    public static int numberOf(FlowVersion live) {
+        return live == null ? 0 : live.number();
+    }
+
+    /** Whether the draft does other work than the live version; always, before the first one. */
+    public static boolean changedBy(FlowVersion live, FlowGraph draft) {
+        return live == null || !live.graph().sameWork(draft);
+    }
+
     public FlowVersion {
         Objects.requireNonNull(flowId, "flowId");
         Objects.requireNonNull(workspaceId, "workspaceId");

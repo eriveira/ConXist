@@ -25,8 +25,10 @@ describe('versionChanges', () => {
     ]);
   });
 
-  it('does not count where boxes sit, as the API does not', () => {
+  it('does not count where boxes sit, nor the order of keys or a key missing instead of null', () => {
     expect(versionChanges(live, { ...live, boxes: [{ ...source, x: 400, y: 20 }, agent] })).toEqual([]);
+    const sent = { ...source, source: { connectionId: null, folder: null, sourceId: 's1' } };
+    expect(versionChanges({ ...live, boxes: [sent, agent] }, live)).toEqual([]);
   });
 
   it('lists every box as added before the first version', () => {

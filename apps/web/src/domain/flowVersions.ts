@@ -56,8 +56,21 @@ export function versionChanges(live: FlowGraph | null, draft: FlowGraph): Versio
 /** The next version Publish makes. */
 export const nextVersion = (liveVersion: number) => liveVersion + 1;
 
+/** A box's settings as one string: keys sorted and a missing key as null, so two equal boxes always match. */
 function settingsOf(box: Box): string {
-  return JSON.stringify({ ...box, x: 0, y: 0, gate: box.gate ?? null });
+  return canonical({ ...box, x: 0, y: 0, gate: box.gate ?? null });
+}
+
+function canonical(value: unknown): string {
+  if (value === undefined || value === null) return 'null';
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, each]) => each !== undefined && each !== null)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([key, each]) => `${JSON.stringify(key)}:${canonical(each)}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
 }
 
 const lineKey = (line: { from: string; to: string }) => `${line.from}\u0000${line.to}`;

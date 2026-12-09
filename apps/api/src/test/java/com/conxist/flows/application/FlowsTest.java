@@ -31,6 +31,7 @@ import com.conxist.sources.SourceCatalog;
 import com.conxist.sources.SourceCategory;
 import com.conxist.sources.SourceSummary;
 import com.conxist.platform.NotFound;
+import com.conxist.platform.RuleViolation;
 import com.conxist.testing.FixedWorkspace;
 import com.conxist.testing.ImmediateUnitOfWork;
 import com.conxist.testing.TestClock;
@@ -258,7 +259,7 @@ class FlowsTest {
         assertThat(v1.liveVersion()).isEqualTo(1);
         assertThat(v1.changed()).isFalse();
         assertThat(v1.live()).isEqualTo(drawn.draft());
-        assertThatThrownBy(() -> publishing.publish(flow.id(), v1.revision(), null)).isInstanceOf(Conflict.class)
+        assertThatThrownBy(() -> publishing.publish(flow.id(), v1.revision(), null)).isInstanceOf(RuleViolation.class)
                 .hasFieldOrPropertyWithValue("code", "flow-version.nothing-new");
 
         // Moving a box is not work: nothing to publish. Another agent version is.

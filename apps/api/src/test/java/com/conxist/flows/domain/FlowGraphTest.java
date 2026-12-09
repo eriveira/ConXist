@@ -182,6 +182,21 @@ class FlowGraphTest {
                 .hasFieldOrPropertyWithValue("code", "flow.name-required");
     }
 
+    @Test
+    void the_same_work_ignores_where_boxes_sit_and_the_order_of_lines_but_not_settings_or_when_it_runs() {
+        FlowGraph graph = new FlowGraph(List.of(start, summarizer, save), List.of(
+                new Line("start", "summarizer"), new Line("summarizer", "save")));
+        Box moved = Box.agent("summarizer", 260, 120, new AgentStep(AGENT, 3));
+
+        assertThat(graph.sameWork(new FlowGraph(List.of(save, moved, start), List.of(
+                new Line("summarizer", "save"), new Line("start", "summarizer"))))).isTrue();
+        assertThat(graph.sameWork(new FlowGraph(List.of(start, Box.agent("summarizer", 200, 0, new AgentStep(AGENT, 4)),
+                save), graph.lines()))).isFalse();
+        assertThat(graph.sameWork(new FlowGraph(graph.boxes(), List.of(new Line("start", "summarizer"))))).isFalse();
+        assertThat(graph.sameWork(new FlowGraph(new FlowRuns(FlowRuns.On.BY_HAND, null, null), graph.boxes(),
+                graph.lines()))).isFalse();
+    }
+
     private static void assertRefused(List<Box> boxes, List<Line> lines, String code) {
         assertThatThrownBy(() -> new FlowGraph(boxes, lines)).isInstanceOf(InvalidFlow.class)
                 .hasFieldOrPropertyWithValue("code", code);

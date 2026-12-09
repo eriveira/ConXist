@@ -7,7 +7,6 @@ import java.util.UUID;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowVersion;
-import com.conxist.platform.Conflict;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 
@@ -35,7 +34,7 @@ public final class FlowVersions {
                 throw new RuleViolation("flow-version.needs-attention", "Fix what this flow lists before you publish.");
             }
             if (!view.changed()) {
-                throw new Conflict("flow-version.nothing-new", "The draft does what v" + view.liveVersion()
+                throw new RuleViolation("flow-version.nothing-new", "The draft does what v" + view.liveVersion()
                         + " does already. Change it before you publish.");
             }
             book.versions().insert(new FlowVersion(flow.id(), flow.workspaceId(), view.liveVersion() + 1, flow.draft(),

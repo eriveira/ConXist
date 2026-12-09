@@ -1,5 +1,6 @@
 package com.conxist.flows.application;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -8,6 +9,13 @@ import com.conxist.flows.domain.FlowVersion;
 
 /** Keeps the published versions of flows (ADR 0057). */
 public interface FlowVersionRepository {
+
+    /** How many versions the list shows. */
+    int LISTED = 100;
+
+    /** A version as the list shows it. */
+    record Published(int number, String note, Instant publishedAt) {
+    }
 
     /**
      * Keeps a new version.
@@ -27,12 +35,6 @@ public interface FlowVersionRepository {
     /** The flow's newest versions, at most {@link #LISTED}, newest first, without their drawings. */
     List<Published> list(UUID workspaceId, UUID flowId);
 
-    /** How many versions the list shows. */
-    int LISTED = 100;
-
-    /** A version as the list shows it. */
-    record Published(int number, String note, java.time.Instant publishedAt) {
-    }
 
     /** How many runs each version of the flow has, by number; the draft's runs are left out. */
     Map<Integer, Integer> runCounts(UUID workspaceId, UUID flowId);

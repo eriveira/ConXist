@@ -6,9 +6,9 @@ interface RunButtonProps {
   /** The live version, or 0 while the flow was never published: then Run runs the draft. */
   liveVersion: number;
   starting: boolean;
-  /** Why the live version can't run now, or null. */
+  /** Whether the live version can't run now; the page says why beside the button. */
   liveBlocked: boolean;
-  /** Why the draft can't run now, or null. */
+  /** Whether the draft can't run now; the page says why beside the button. */
   draftBlocked: boolean;
   describedBy: string;
   onRun: (draft: boolean) => void;

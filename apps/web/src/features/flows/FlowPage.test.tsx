@@ -442,7 +442,7 @@ describe('FlowPage', () => {
     expect(await within(versions).findByText('Add the analyst')).toBeInTheDocument();
     expect(within(versions).getByText('Live')).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
-    await userEvent.click(within(versions).getByRole('button', { name: 'Open on the canvas: v1' }));
+    await userEvent.click(within(versions).getByRole('button', { name: 'Open v1 on the canvas' }));
     expect(await screen.findByRole('heading', { name: /^v1, published/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Publish/ })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Restore into the draft' }));
