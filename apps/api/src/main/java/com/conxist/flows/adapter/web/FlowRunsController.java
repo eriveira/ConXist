@@ -50,6 +50,12 @@ class FlowRunsController {
         runFlows.stop(flowId, runId);
     }
 
+    /** Continues a run that a restart cut short (ADR 0056). */
+    @PostMapping("/{runId}/continue")
+    RunFlows.RunView carryOn(@PathVariable UUID flowId, @PathVariable UUID runId) {
+        return runFlows.carryOn(flowId, runId);
+    }
+
     /** What one box gave the next: customer data, for the person only. */
     @GetMapping("/{runId}/boxes/{boxId}/answer")
     Map<String, String> answer(@PathVariable UUID flowId, @PathVariable UUID runId, @PathVariable String boxId) {

@@ -13,10 +13,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import com.conxist.flows.application.FlowRunRepository;
+import com.conxist.flows.application.FlowRunner;
 import com.conxist.testing.FakePlaudConfiguration;
 import com.conxist.testing.FakePlaudMcpServer;
 import com.jayway.jsonpath.JsonPath;
@@ -65,6 +65,9 @@ class FlowRunsIntegrationTest {
     @Autowired
     FlowRunRepository runs;
 
+    @Autowired
+    FlowRunner runner;
+
     @Test
     void a_flow_runs_now_on_the_newest_recording_and_its_log_shows_each_step() throws Exception {
         String workspace = workspace("Runs now");
@@ -112,7 +115,34 @@ class FlowRunsIntegrationTest {
         assertThat(new String(answer, StandardCharsets.ISO_8859_1)).doesNotContain("short answer");
         assertThat(new String(ranOn, StandardCharsets.ISO_8859_1)).doesNotContain("Weekly");
 
+        // ConXist restarts while the agent box runs: a person continues, and the agent reads the same recording again.
+        mvc.perform(post("/api/flows/{id}/runs/{run}/continue", flow, run).header(HEADER, workspace))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("flow-run.not-cut-short"));
+        jdbc.sql("update flow_runs set status = 'RUNNING', ended_at = null where id = :id")
+                .param("id", UUID.fromString(run)).update();
+        jdbc.sql("update flow_box_runs set state = 'RUNNING', answer = null where run_id = :id and box_id = 'agent'")
+                .param("id", UUID.fromString(run)).update();
+        jdbc.sql("update flow_box_runs set state = 'WAITING' where run_id = :id and box_id = 'save'")
+                .param("id", UUID.fromString(run)).update();
+        jdbc.sql("delete from flow_run_events where run_id = :id and kind in ('FILE_SAVED', 'RUN_ENDED')")
+                .param("id", UUID.fromString(run)).update();
+        assertThat(runner.markCutShort()).isEqualTo(1);
+        mvc.perform(get("/api/flows/{id}/runs/{run}", flow, run).header(HEADER, workspace))
+                .andExpect(jsonPath("$.run.status").value("STOPPED"));
+        mvc.perform(post("/api/flows/{id}/runs/{run}/continue", flow, run).header(HEADER, workspace))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.run.status").value("RUNNING"));
+        String continued = waitForEnd(workspace, flow, run);
+        assertThat((String) JsonPath.read(continued, "$.run.status")).isEqualTo("DONE");
+        assertThat((List<String>) JsonPath.read(continued, "$.events[*].kind")).contains("RUN_CUT_SHORT",
+                "RUN_CONTINUED").endsWith("RUN_ENDED");
+        mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/agent/answer", flow, run).header(HEADER, workspace))
+                .andExpect(jsonPath("$.text").value("A short answer from the fake model."));
+
         String other = workspace("Someone else");
+        mvc.perform(post("/api/flows/{id}/runs/{run}/continue", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/flows/{id}/runs/{run}", flow, run).header(HEADER, other))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/agent/answer", flow, run).header(HEADER, other))
@@ -144,7 +174,7 @@ class FlowRunsIntegrationTest {
                 values (:id, :workspace, :flow, 'RUNNING', 'BY_HAND', now(), '{"v":2,"boxes":[],"lines":[]}', '{}')
                 """).param("id", runId).param("workspace", UUID.fromString(workspace))
                 .param("flow", UUID.fromString(flow)).update();
-        runs.stopAllRunning(Instant.now());
+        assertThat(runner.markCutShort()).isEqualTo(1);
         mvc.perform(get("/api/flows/{id}/runs/{run}", flow, runId).header(HEADER, workspace))
                 .andExpect(jsonPath("$.run.status").value("STOPPED"));
     }

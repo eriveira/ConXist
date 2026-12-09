@@ -199,15 +199,38 @@ class JdbcFlowRunRepository implements FlowRunRepository {
     }
 
     @Override
-    public int stopAllRunning(Instant at) {
-        jdbc.sql("""
-                update flow_box_runs set state = 'NOT_RUN'
-                where state in ('WAITING', 'RUNNING')
-                  and run_id in (select id from flow_runs where status = 'RUNNING')
-                """).update();
-        return jdbc.sql("update flow_runs set status = 'STOPPED', ended_at = :at where status = 'RUNNING'")
-                .param("at", Timestamp.from(at))
+    public List<UUID> runningIds() {
+        return jdbc.sql("select id from flow_runs where status = 'RUNNING'").query(UUID.class).list();
+    }
+
+    @Override
+    public void reopen(UUID workspaceId, UUID runId) {
+        int reopened;
+        try {
+            reopened = jdbc.sql("""
+                            update flow_runs set status = 'RUNNING', ended_at = null
+                            where id = :id and workspace_id = :workspaceId and status = 'STOPPED'
+                            """)
+                    .param("id", runId)
+                    .param("workspaceId", workspaceId)
+                    .update();
+        } catch (DuplicateKeyException running) {
+            reopened = 0;
+        }
+        if (reopened == 0) {
+            throw new Conflict("flow-run.already-running", "This flow is running already. Wait for it to end.");
+        }
+    }
+
+    @Override
+    public boolean stopRunning(UUID runId, Instant at) {
+        jdbc.sql("update flow_box_runs set state = 'NOT_RUN' where run_id = :id and state in ('WAITING', 'RUNNING')")
+                .param("id", runId)
                 .update();
+        return jdbc.sql("update flow_runs set status = 'STOPPED', ended_at = :at where id = :id and status = 'RUNNING'")
+                .param("at", Timestamp.from(at))
+                .param("id", runId)
+                .update() == 1;
     }
 
     @Override

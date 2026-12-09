@@ -1,6 +1,6 @@
 import { boxOf } from '../../domain/flows';
 import {
-  type BoxRun, type RunEvent, type RunView, seconds, stateOf, toolsSoFar, waitingFor,
+  type BoxRun, type RunEvent, type RunView, seconds, stateOf, toolsSoFar, waitingFor, wasRunning,
 } from '../../domain/flowRuns';
 import type { Translate } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -37,7 +37,7 @@ export function stateText(view: RunView, boxId: string, name: (id: string) => st
     case 'FAILED':
       return t('flows.state.FAILED');
     default:
-      return t('flows.state.NOT_RUN');
+      return wasRunning(view, boxId) ? t('flows.state.wasRunning') : t('flows.state.NOT_RUN');
   }
 }
 
@@ -53,8 +53,16 @@ export function eventText(event: RunEvent, name: (id: string) => string, t: Tran
   switch (event.kind) {
     case 'RUN_STARTED':
       return t('flows.log.RUN_STARTED');
+    case 'RUN_CUT_SHORT':
+      return t('flows.log.RUN_CUT_SHORT');
+    case 'RUN_CONTINUED': {
+      const from = strings(detail.from);
+      return from.length > 0 ? t('flows.log.RUN_CONTINUED.from', { boxes: names(from, name, t) })
+        : t('flows.log.RUN_CONTINUED');
+    }
     case 'SOURCE_READ':
-      return t('flows.log.SOURCE_READ', { count: number(detail.characters) });
+      return t(detail.again === true ? 'flows.log.SOURCE_READ.again' : 'flows.log.SOURCE_READ',
+        { count: number(detail.characters) });
     case 'BOX_STARTED': {
       const alongside = strings(detail.alongside);
       return alongside.length > 0 ? t('flows.log.BOX_STARTED.alongside', { boxes: names(alongside, name, t) })
@@ -95,7 +103,7 @@ export function eventText(event: RunEvent, name: (id: string) => string, t: Tran
 }
 
 /** "Writer" or "Writer and Reader" or "Writer, Reader and Joiner". */
-function names(ids: string[], name: (id: string) => string, t: Translate): string {
+export function names(ids: string[], name: (id: string) => string, t: Translate): string {
   const all = ids.map(name);
   if (all.length <= 1) return all.join('');
   return `${all.slice(0, -1).join(', ')} ${t('flows.order.and')} ${all[all.length - 1]}`;

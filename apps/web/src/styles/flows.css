@@ -298,3 +298,10 @@
   .flow-run-wrap { grid-template-columns: minmax(0, 1fr); }
   .run-log { position: static; max-height: 420px; }
 }
+
+/* A run cut short by a restart (ADR 0055): what finished, and Continue. */
+.flow-cut-short { flex-wrap: wrap; }
+.flow-cut-short > div { flex: 1 1 260px; min-width: 0; }
+.flow-cut-short p { margin: 0; }
+.flow-cut-short p + p { margin-top: 4px; }
+.flow-cut-short .btn { flex: none; }

@@ -330,6 +330,59 @@ describe('FlowPage', () => {
     expect(screen.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
   });
 
+  it('continues a run a restart cut short from the box that was running, keeping what had finished', async () => {
+    const graph = { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'src', kind: 'SOURCE' as const, x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      { id: 'ag', kind: 'AGENT' as const, x: 300, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+    ], lines: [{ from: 'src', to: 'ag' }] };
+    const box = (boxId: string, state: string) => ({ boxId, state, startedAt: '2026-12-08T10:42:00Z',
+      endedAt: state === 'DONE' ? '2026-12-08T10:42:36Z' : null, failure: null, message: null, toolCalls: 0, answered: state === 'DONE' });
+    const summary = { id: 'r1', status: 'STOPPED', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z',
+      endedAt: '2026-12-08T10:43:00Z', ranOn: 'Sprint 14 planning', done: 1, failed: 0, boxes: 2 };
+    const events = [
+      { seq: 1, at: '2026-12-08T10:42:00Z', boxId: null, kind: 'RUN_STARTED', detail: { by: 'BY_HAND' } },
+      { seq: 2, at: '2026-12-08T10:42:01Z', boxId: 'src', kind: 'SOURCE_READ', detail: { characters: 1200 } },
+      { seq: 3, at: '2026-12-08T10:43:00Z', boxId: null, kind: 'RUN_CUT_SHORT', detail: { running: ['ag'] } },
+    ];
+    const cut = { run: summary, graph, labels: { ag: 'Requirements analyst v2' },
+      boxes: [box('src', 'DONE'), box('ag', 'NOT_RUN')], events };
+    const continued = { ...cut, run: { ...summary, status: 'RUNNING', endedAt: null },
+      boxes: [box('src', 'DONE'), box('ag', 'RUNNING')], events: [...events,
+        { seq: 4, at: '2026-12-08T11:00:00Z', boxId: null, kind: 'RUN_CONTINUED', detail: { by: 'BY_HAND', from: ['ag'] } }] };
+    const ended = { ...cut, run: { ...summary, status: 'DONE', endedAt: '2026-12-08T11:00:30Z', done: 2 },
+      boxes: [box('src', 'DONE'), box('ag', 'DONE')], events: [
+        { seq: 5, at: '2026-12-08T11:00:30Z', boxId: null, kind: 'RUN_ENDED', detail: { status: 'DONE' } }] };
+    stubFlow({ ...EMPTY, problems: [], draft: graph });
+    const routes = vi.mocked(fetch).getMockImplementation();
+    const continues = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (path: string, init?: RequestInit) => {
+      const key = `${init?.method ?? 'GET'} ${path}`;
+      const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      if (key === `GET /api/flows/${FLOW_ID}/runs`) return json([cut.run]);
+      if (key === `GET /api/flows/${FLOW_ID}/runs/r1?after=0`) return json(cut);
+      if (key === `POST /api/flows/${FLOW_ID}/runs/r1/continue`) { continues(); return json(continued); }
+      if (key === `GET /api/flows/${FLOW_ID}/runs/r1?after=4`) return json(ended);
+      return routes!(path, init);
+    }));
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Runs' }));
+    const row = (await screen.findByText('Sprint 14 planning')).closest('tr') as HTMLElement;
+    await userEvent.click(within(row).getByRole('button', { name: /^Open/ }));
+
+    expect(await screen.findByText(/This run stopped when ConXist restarted\. .+ had finished; what they gave is kept\./))
+      .toBeInTheDocument();
+    expect(screen.getByText('Stopped · was running')).toBeInTheDocument();
+    expect(screen.getByText('ConXist restarted and this run stopped.')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue from Requirements analyst v2' }));
+    expect(continues).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText('Run continued by hand, from Requirements analyst v2.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Continue/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('Run done.', undefined, { timeout: 3000 })).toBeInTheDocument();
+  });
+
   it('says why a flow can’t run yet instead of running it', async () => {
     const withGate: FlowView = { ...EMPTY, problems: [], draft: { runs: NEW_FLOW_RUNS, boxes: [
       { id: 'src', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
