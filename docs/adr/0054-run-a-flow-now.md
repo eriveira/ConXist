@@ -43,7 +43,7 @@ must outlive the page and the request that started it, and what it reads and wri
    key, bound to their run.
    Runs older than 90 days are removed when the workspace starts a new run. Deleting a flow or a workspace deletes its
    runs (foreign key). A run still RUNNING when the API starts was cut short: it becomes STOPPED and the app says so;
-   continuing it is ADR 0055.
+   continuing it is ADR 0056.
 7. **The log is ConXist's, not a model's.** Each line is a kind and a few facts (a tool's name, a count, a file path),
    worded by the app in English or Spanish; no tokens are spent on it. The app follows a run by asking every second for
    the lines after the last one it has (`GET /api/flows/{id}/runs/{run}?after=N`).

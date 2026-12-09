@@ -39,7 +39,7 @@ public interface FlowRunRepository {
     List<UUID> runningIds();
 
     /**
-     * Sets a STOPPED run of the workspace RUNNING again, to continue it (ADR 0055). Only one request wins.
+     * Sets a STOPPED run of the workspace RUNNING again, to continue it (ADR 0056). Only one request wins.
      *
      * @throws com.conxist.platform.Conflict when it is no longer STOPPED, or another run of its flow is running
      */

@@ -1,4 +1,4 @@
-# 0055. Continue a flow run after a restart
+# 0056. Continue a flow run after a restart
 
 - Status: Proposed (owner, 2026-12-09: "go" on the slice list; the "After a restart" screen of the "Running flows v2"
   mock; accepted with the pull request)

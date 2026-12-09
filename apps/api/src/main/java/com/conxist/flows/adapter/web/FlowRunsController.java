@@ -50,7 +50,7 @@ class FlowRunsController {
         runFlows.stop(flowId, runId);
     }
 
-    /** Continues a run that a restart cut short (ADR 0055). */
+    /** Continues a run that a restart cut short (ADR 0056). */
     @PostMapping("/{runId}/continue")
     RunFlows.RunView carryOn(@PathVariable UUID flowId, @PathVariable UUID runId) {
         return runFlows.carryOn(flowId, runId);
