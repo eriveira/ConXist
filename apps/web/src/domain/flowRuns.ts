@@ -101,7 +101,7 @@ export function seconds(startedAt: string | null, endedAt: string | null): numbe
 }
 
 /**
- * A run cut short when ConXist restarted (ADR 0055): stopped, and nothing ended it since it last started or continued.
+ * A run cut short when ConXist restarted (ADR 0056): stopped, and nothing ended it since it last started or continued.
  * A run a person stopped, or that ended by itself, ends with RUN_ENDED. Mirrors the API's CutShort.
  */
 export function cutShort(view: RunView): boolean {

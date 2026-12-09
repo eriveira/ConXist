@@ -79,7 +79,7 @@ public final class RunFlows {
     }
 
     /**
-     * Continues a run that a restart cut short (ADR 0055), on the drawing it ran: the boxes that finished keep what
+     * Continues a run that a restart cut short (ADR 0056), on the drawing it ran: the boxes that finished keep what
      * they gave, and the rest run from their beginning.
      */
     public RunView carryOn(UUID flowId, UUID runId) {

@@ -76,7 +76,7 @@ public final class FlowRunner {
     }
 
     /**
-     * Continues a run cut short by a restart (ADR 0055), already set RUNNING again: finished boxes keep what they gave
+     * Continues a run cut short by a restart (ADR 0056), already set RUNNING again: finished boxes keep what they gave
      * and don't run again; boxes that had not finished start from their beginning once what they need is there. A
      * source a box still needs reads the same item it read before.
      */

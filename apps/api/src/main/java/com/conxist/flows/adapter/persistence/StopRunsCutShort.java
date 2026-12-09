@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * A flow run still RUNNING when the API starts was cut short by a restart (ADR 0054): it becomes STOPPED, so the app
- * says so, the flow can run again, and a person can continue it from where it stopped (ADR 0055).
+ * says so, the flow can run again, and a person can continue it from where it stopped (ADR 0056).
  */
 @Component
 class StopRunsCutShort {

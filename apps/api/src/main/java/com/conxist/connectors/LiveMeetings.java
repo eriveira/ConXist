@@ -23,7 +23,7 @@ public interface LiveMeetings {
     Optional<Meeting> newest(UUID connectionId);
 
     /**
-     * The transcript of one meeting read before, for a run that continues after a restart (ADR 0055); empty when the
+     * The transcript of one meeting read before, for a run that continues after a restart (ADR 0056); empty when the
      * meeting or the connection is gone, or it has no transcript any more.
      *
      * @throws com.conxist.platform.Conflict when it can't be read now, as for {@link #newest}

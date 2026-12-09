@@ -3,7 +3,7 @@ package com.conxist.flows.domain;
 import java.util.List;
 
 /**
- * Whether a run was cut short by a restart (ADR 0055): it is STOPPED, and nothing ended it since it last started or
+ * Whether a run was cut short by a restart (ADR 0056): it is STOPPED, and nothing ended it since it last started or
  * continued. A run a person stopped, or that ended by itself, ends with RUN_ENDED.
  */
 public final class CutShort {
