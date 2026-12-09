@@ -1,0 +1,106 @@
+import type { FlowGraph } from './flows';
+
+/** Flow runs (ADR 0054), as the API keeps them: Run now, the flow's runs, and one run with its log. */
+
+export type RunStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'STOPPED';
+export type BoxState = 'WAITING' | 'RUNNING' | 'DONE' | 'FAILED' | 'NOT_RUN';
+export type RunEventKind = 'RUN_STARTED' | 'SOURCE_READ' | 'BOX_STARTED' | 'BOX_WAITING' | 'TOOLS_LEFT_OUT'
+  | 'TOOL_CALLED' | 'REQUESTS_FOUND' | 'FILE_SAVED' | 'BOX_DONE' | 'BOX_FAILED' | 'BOX_NOT_RUN' | 'STOP_ASKED'
+  | 'RUN_ENDED';
+
+export interface RunSummary {
+  id: string;
+  status: RunStatus;
+  startedBy: string;
+  startedAt: string;
+  endedAt: string | null;
+  /** What it ran on, such as the newest meeting's title; null until a source read it. */
+  ranOn: string | null;
+  done: number;
+  failed: number;
+  boxes: number;
+}
+
+export interface BoxRun {
+  boxId: string;
+  state: BoxState;
+  startedAt: string | null;
+  endedAt: string | null;
+  failure: string | null;
+  message: string | null;
+  toolCalls: number;
+  /** Whether the box kept what it gave, to show on request. */
+  answered: boolean;
+}
+
+/** One line of the log: what ConXist did, never what a model said. */
+export interface RunEvent {
+  seq: number;
+  at: string;
+  boxId: string | null;
+  kind: RunEventKind;
+  detail: Record<string, unknown>;
+}
+
+export interface RunView {
+  run: RunSummary;
+  /** The drawing as it ran. */
+  graph: FlowGraph;
+  /** What each agent box was called when it ran, such as "Summary v2". */
+  labels: Record<string, string>;
+  boxes: BoxRun[];
+  events: RunEvent[];
+}
+
+/** How a line looks while a run shows: carrying work now, delivered, or not used. */
+export type LinePaint = 'live' | 'done' | 'off';
+
+/** A newer read of a run, joined to what the app has: the boxes and summary replaced, the new log lines added. */
+export function mergeRun(before: RunView | null, next: RunView): RunView {
+  if (!before || before.run.id !== next.run.id) return next;
+  const seen = new Set(before.events.map((event) => event.seq));
+  const events = [...before.events, ...next.events.filter((event) => !seen.has(event.seq))]
+    .sort((a, b) => a.seq - b.seq);
+  return { ...next, events };
+}
+
+/** The last log line's number, to ask only for what came after it. */
+export function lastSeq(view: RunView | null): number {
+  return view && view.events.length > 0 ? view.events[view.events.length - 1].seq : 0;
+}
+
+export function stateOf(view: RunView, boxId: string): BoxState {
+  return view.boxes.find((box) => box.boxId === boxId)?.state ?? 'WAITING';
+}
+
+/** A line moves into the box working on what it carries, is solid once its answer arrived, and grey otherwise. */
+export function linePaint(view: RunView, from: string, to: string): LinePaint {
+  const source = stateOf(view, from);
+  const target = stateOf(view, to);
+  if (source !== 'DONE') return 'off';
+  if (target === 'RUNNING') return 'live';
+  return target === 'NOT_RUN' ? 'off' : 'done';
+}
+
+/** The boxes a waiting box still waits for, from the last time part of what it needs arrived. */
+export function waitingFor(view: RunView, boxId: string): string[] {
+  const last = [...view.events].reverse().find((event) => event.boxId === boxId && event.kind === 'BOX_WAITING');
+  const named = last && Array.isArray(last.detail.for) ? (last.detail.for as string[]) : [];
+  return named.filter((id) => stateOf(view, id) !== 'DONE');
+}
+
+/** The tools a box called so far. */
+export function toolsSoFar(view: RunView, boxId: string): number {
+  return view.events.filter((event) => event.boxId === boxId && event.kind === 'TOOL_CALLED').length;
+}
+
+/** How long a box or a run took, in whole seconds; null while it has not ended. */
+export function seconds(startedAt: string | null, endedAt: string | null): number | null {
+  if (!startedAt || !endedAt) return null;
+  return Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 1000));
+}
+
+/** A run that stopped without anyone asking was cut short when ConXist restarted. */
+export function cutShort(view: RunView): boolean {
+  return view.run.status === 'STOPPED' && !view.events.some((event) => event.kind === 'STOP_ASKED');
+}

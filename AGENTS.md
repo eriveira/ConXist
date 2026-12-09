@@ -220,9 +220,17 @@ does not show it for now, owner decision 2026-11-17).
   deleted (its Delete dialog links the flow). A Gate box (ADR 0048, owner 2026-12-07; group "A person" in Add, offered
   on the blank canvas and after an agent or a gate) holds what a person is asked, what to look for and how long it waits
   (1 hour to 7 days, 2 days to start), saved in the draft (`Box.gate`); a line from a source into a gate and a second
-  line into one are refused, and a gate that leads nowhere is `nothing-after`. It only draws and saves: what a run does
-  at a gate comes with running. Running, publishing flow versions, Runs and the "Changes in flows" agent
-  setting come in the next steps (mock: `App/mocks/flows-v2/`).
+  line into one are refused, and a gate that leads nowhere is `nothing-after`. It only draws and saves: a flow with a gate can't run
+  yet. Run now (ADR 0054, V40 `flow_runs`, `flow_box_runs`, `flow_run_events`, sealed, kept 90 days) runs the saved
+  drawing once on each source's newest item (`LiveMeetings` for a live Plaud connection: the newest transcribed
+  recording), one run at a time and only when nothing needs attention: `RunPlan` runs boxes ready together at the same
+  time on virtual threads, as their workspace (`platform.WorkspaceScope`), an agent box runs its pinned version through
+  the root port `runs.AgentRuns` with only the tools that read (the log names those left out), Save writes through
+  `connectors.FolderFiles` (time added to a taken name). The app shows a run on the same canvas (box states, moving
+  lines, reduce motion respected) with ConXist's own log on the right, followed every second with `?after=`; Build and
+  Runs tabs; Stop starts no new box; a run cut short by a restart is STOPPED. Continuing after a restart, publishing flow
+  versions, human gates, automatic starts and the "Changes in flows" agent setting come next (mock:
+  `App/mocks/flows-runs-v2/`).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
