@@ -17,9 +17,11 @@ import java.util.TreeSet;
  * @param offered the tools of the server ConXist offers a workspace; empty offers every tool it lists (ADR 0055: a
  *                repository's merge, push and delete are never offered)
  * @param readScopes the sign-in scopes ConXist may ask for: reads only (ADR 0057); empty asks for what the server lists
+ * @param tokenPrefix what a pasted token must start with; empty takes any (ADR 0060: GitHub takes only fine-grained
+ *                    tokens, {@code github_pat_}, which are limited to the repositories and permissions picked)
  */
 public record SupportedServer(String id, String name, Group group, URI address, Set<String> offered,
-        Set<String> readScopes) {
+        Set<String> readScopes, String tokenPrefix) {
 
     public enum Group {
         /** It has content a person can look through. */
@@ -34,6 +36,16 @@ public record SupportedServer(String id, String name, Group group, URI address, 
 
     public SupportedServer(String id, String name, Group group, URI address, Set<String> offered) {
         this(id, name, group, address, offered, Set.of());
+    }
+
+    public SupportedServer(String id, String name, Group group, URI address, Set<String> offered,
+            Set<String> readScopes) {
+        this(id, name, group, address, offered, readScopes, "");
+    }
+
+    /** Whether ConXist keeps this pasted token for the server: one of the kind it takes (ADR 0060). */
+    public boolean takes(String token) {
+        return token != null && token.startsWith(tokenPrefix);
     }
 
     /**
@@ -78,6 +90,7 @@ public record SupportedServer(String id, String name, Group group, URI address, 
         Objects.requireNonNull(address, "address");
         offered = Set.copyOf(Objects.requireNonNull(offered, "offered"));
         readScopes = Set.copyOf(Objects.requireNonNull(readScopes, "readScopes"));
+        Objects.requireNonNull(tokenPrefix, "tokenPrefix");
     }
 
     /**

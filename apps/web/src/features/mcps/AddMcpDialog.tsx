@@ -9,6 +9,7 @@ import {
 } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
 import { problemMessage, problemText } from '../../i18n/problems';
+import { GITHUB_VIEW, GitHubTokenSteps } from './GitHubTokenSteps';
 import { McpLogo, McpToolTable } from './McpParts';
 import { McpPickList } from './McpPickList';
 
@@ -47,9 +48,10 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   const ids = { address: useId(), token: useId(), name: useId(), help: useId(), error: useId() };
-  const [listed, setListed] = useState<string | null>(null);
+  const [listed, setListed] = useState<SupportedServer | null>(null);
+  const github = (listed?.id ?? server?.view) === GITHUB_VIEW;
   // A server from the list goes by its name; one added by its address, by its host.
-  const host = listed ?? server?.name ?? hostOf(server?.address ?? address.trim());
+  const host = listed?.name ?? server?.name ?? hostOf(server?.address ?? address.trim());
 
   async function ready(connection: McpConnection) {
     if (server) {
@@ -94,7 +96,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
 
   function pick(supported: SupportedServer) {
     setAddress(supported.address);
-    setListed(supported.name);
+    setListed(supported);
     void connect(null, { kind: 'pick' }, supported.address);
   }
 
@@ -287,14 +289,14 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     body = (
       <form id={tokenForm} className="m-body" onSubmit={(event) => void submitToken(event, current)}>
         <h3>{t('mcp.token.title', { host })}</h3>
-        {current.asked && <p>{t('mcp.token.help')}</p>}
+        {github ? <GitHubTokenSteps /> : current.asked && <p>{t('mcp.token.help')}</p>}
         <div className="field">
           <label htmlFor={ids.token}>{t('mcp.token.label')}</label>
           <input id={ids.token} className="input" type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true"
             spellCheck={false} value={token} maxLength={8000} disabled={busy}
             aria-invalid={error ? true : undefined} aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
             onChange={(event) => { setToken(event.target.value); setError(null); }} />
-          <small id={ids.help} className="hint">{t('mcp.token.hint')}</small>
+          <small id={ids.help} className="hint">{t(github ? 'mcp.token.github.hint' : 'mcp.token.hint')}</small>
           {alert}
         </div>
         {current.connection?.status === 'SIGNING_IN' && (

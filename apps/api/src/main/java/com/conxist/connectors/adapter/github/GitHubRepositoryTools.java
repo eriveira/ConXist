@@ -16,6 +16,8 @@ import com.conxist.connectors.application.RepositoryTools;
 public final class GitHubRepositoryTools implements RepositoryTools {
 
     public static final String ID = "github";
+    /** A fine-grained token's start: the only pasted token ConXist keeps for GitHub (ADR 0060). */
+    public static final String TOKEN_PREFIX = "github_pat_";
     /**
      * The tools of GitHub's MCP server ConXist offers: reads only, as ConXist's GitHub App may only read. Opening a pull
      * request or commenting, and never merging, pushing or deleting, come with a later decision (ADR 0055).

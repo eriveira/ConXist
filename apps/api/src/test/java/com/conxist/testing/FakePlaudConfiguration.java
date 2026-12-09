@@ -3,9 +3,11 @@ package com.conxist.testing;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.function.Supplier;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 
 /**
@@ -13,7 +15,8 @@ import org.springframework.test.context.DynamicPropertyRegistrar;
  * approves at once) on localhost, test runs at a {@link FakeClaudeServer} and a {@link FakeOpenAiServer}, and gives it a throwaway secrets key. Used
  * by the integration tests and by {@code mvn spring-boot:test-run} (Client ID {@code demo-team} works with any key).
  * The fake Claude takes any key that starts with {@code sk-ant-fake-}; it is also this computer's key unless
- * {@code CONXIST_FAKE_COMPUTER_KEY=false}, to try Settings with no key at all. The fake OpenAI takes any key that
+ * {@code CONXIST_FAKE_COMPUTER_KEY=false}, to try Settings with no key at all; {@code CONXIST_FAKE_GITHUB_APP=false}
+ * leaves out ConXist's fake GitHub App, so GitHub asks for a pasted token ({@code github_pat_fake...}, ADR 0060). The fake OpenAI takes any key that
  * starts with {@code sk-fake-} and is never this computer's key. Three fake MCP servers ({@link FakeMcpServers}) log
  * their addresses at start, and a fake custom API ({@link FakeApiServer}) takes any {@code X-Api-Key} that starts
  * with {@code nw_fake} and logs its address and its OpenAPI description's. A fake Cloudflare R2 ({@link FakeR2Server})
@@ -82,7 +85,11 @@ public class FakePlaudConfiguration {
     @Bean
     DynamicPropertyRegistrar fakePlaudProperties(FakePlaudServer fake, FakePlaudMcpServer mcp,
             FakeClaudeServer claude, FakeOpenAiServer openAi, FakeR2Server r2, FakeGitHubServer github,
-            FakeAtlassianServer atlassian) {
+            FakeAtlassianServer atlassian, Environment environment) {
+        // ConXist's own GitHub App is set unless a test (conxist.testing.github-app=false) or a person
+        // (CONXIST_FAKE_GITHUB_APP=false) leaves it out; GitHub then asks for a pasted token (ADR 0060).
+        Supplier<Boolean> app = () -> !"false".equals(System.getenv("CONXIST_FAKE_GITHUB_APP"))
+                && environment.getProperty("conxist.testing.github-app", Boolean.class, true);
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
         String secretsKey = Base64.getEncoder().encodeToString(key);
@@ -107,9 +114,10 @@ public class FakePlaudConfiguration {
             registry.add("conxist.connectors.github.address", () -> github.mcpUrl().toString());
             registry.add("conxist.connectors.github.sign-in", () -> github.base().toString());
             registry.add("conxist.connectors.github.api", () -> github.api().toString());
-            registry.add("conxist.connectors.github.client-id", () -> FakeGitHubServer.CLIENT_ID);
-            registry.add("conxist.connectors.github.client-secret", () -> FakeGitHubServer.CLIENT_SECRET);
-            registry.add("conxist.connectors.github.app-slug", () -> FakeGitHubServer.APP_SLUG);
+            registry.add("conxist.connectors.github.client-id", () -> app.get() ? FakeGitHubServer.CLIENT_ID : "");
+            registry.add("conxist.connectors.github.client-secret",
+                    () -> app.get() ? FakeGitHubServer.CLIENT_SECRET : "");
+            registry.add("conxist.connectors.github.app-slug", () -> app.get() ? FakeGitHubServer.APP_SLUG : "");
             registry.add("conxist.connectors.bitbucket-address", () -> atlassian.mcpUrl().toString());
         };
     }

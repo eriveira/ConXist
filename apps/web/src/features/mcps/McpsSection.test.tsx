@@ -428,6 +428,64 @@ describe('Settings › Connections', () => {
     expect(await screen.findByText('Added Plaud.')).toBeInTheDocument();
   });
 
+  it('connects GitHub with a token the person makes, with the steps to make a read-only one', async () => {
+    const GITHUB_ADDRESS = 'https://api.githubcopilot.com/mcp/';
+    const calls = stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/mcps/supported': () => ({ body: { servers: [{ id: 'github', name: 'GitHub', group: 'REPOSITORIES',
+        address: GITHUB_ADDRESS, serverId: null }], ownServers: false } }),
+      'POST /api/mcps/connections': (init) => {
+        const body = JSON.parse(String(init?.body)) as { token?: string };
+        return { body: body.token ? ready({ auth: 'TOKEN', suggestedName: 'GitHub', tools: [tool('get_file_contents', true)] })
+          : ready({ status: 'TOKEN_NEEDED', tools: [], suggestedName: null, icon: null }) };
+      },
+    });
+    const { container } = open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    const repositories = await within(dialog).findByRole('region', { name: 'Repositories' });
+    await userEvent.click(within(repositories).getByRole('button', { name: /GitHub/ }));
+
+    expect(await within(dialog).findByRole('heading', { name: 'GitHub needs a token' })).toBeInTheDocument();
+    expect(within(dialog).getByText(/Only select repositories/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Contents and Pull requests to Read-only/)).toBeInTheDocument();
+    const page = within(dialog).getByRole('link', { name: /Open GitHub’s token page/ });
+    expect(page).toHaveAttribute('href', 'https://github.com/settings/personal-access-tokens/new');
+    expect(page).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(within(dialog).queryByText(/Ask whoever runs it/)).not.toBeInTheDocument();
+    expect(await accessibilityViolations(container.ownerDocument.body)).toEqual([]);
+
+    await userEvent.type(within(dialog).getByLabelText('Token'), 'github_pat_123');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await within(dialog).findByRole('heading', { name: 'GitHub offers 1 tool' })).toBeInTheDocument();
+    expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ address: GITHUB_ADDRESS, token: 'github_pat_123' });
+  });
+
+  it('shows GitHub’s token steps again when its token is replaced, and says when a token is not fine-grained', async () => {
+    const GITHUB_SERVER: McpServer = { ...SERVER, name: 'GitHub', address: 'https://api.githubcopilot.com/mcp/', auth: 'TOKEN',
+      status: 'SIGN_IN_NEEDED', view: 'github', roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
+    const calls = stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [GITHUB_SERVER] }),
+      [`GET /api/mcps/${SERVER_ID}`]: () => ({ body: GITHUB_SERVER }),
+      'POST /api/mcps/connections': (init) => {
+        const body = JSON.parse(String(init?.body)) as { token?: string };
+        return body.token ? { status: 422, body: { code: 'mcp.token-kind', message: 'no' } }
+          : { body: ready({ serverId: SERVER_ID, status: 'TOKEN_NEEDED', tools: [], suggestedName: null, icon: null }) };
+      },
+    });
+    open(`#/settings/mcps/${SERVER_ID}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Replace token' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('heading', { name: 'GitHub needs a token' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: /Open GitHub’s token page/ })).toBeInTheDocument();
+
+    await userEvent.type(within(dialog).getByLabelText('Token'), 'ghp_classic');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await within(dialog).findByText(/This is not a fine-grained token/)).toBeInTheDocument();
+    expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ serverId: SERVER_ID, token: 'ghp_classic' });
+  });
+
   it('links a supported server this workspace added already', async () => {
     stubApi({
       'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER] }),

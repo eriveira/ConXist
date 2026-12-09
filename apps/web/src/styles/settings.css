@@ -373,8 +373,9 @@
 .r2-steps li.on { background: var(--cx-accent-soft); border-color: transparent; color: var(--cx-accent-text); }
 .r2-steps li.done { background: var(--cx-ok-bg); border-color: transparent; color: var(--cx-ok-fg); }
 .r2-again { justify-self: start; }
-.r2-how { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
-.r2-open { justify-self: start; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; }
+.r2-how, .mcp-how { margin: 0; padding-left: 22px; display: grid; gap: 4px; }
+.mcp-how { margin-bottom: 8px; }
+.r2-open, .mcp-open { justify-self: start; margin-bottom: 4px; display: inline-flex; gap: 6px; align-items: center; text-decoration: none; }
 .r2-paste { font-family: var(--cx-font-mono); font-size: 12.5px; min-height: 96px; resize: vertical; width: 100%; }
 .r2-found { margin: 4px 0 0; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); overflow: hidden; }
 .r2-found div { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 12px; font-size: 14px; }

@@ -25,19 +25,24 @@ import tools.jackson.databind.json.JsonMapper;
  * A stand-in for GitHub on localhost (ADR 0055): ConXist's GitHub App's sign-in pages ({@code /login/oauth/...},
  * approving at once, PKCE-checked, refusing with 200 and an error as GitHub does), GitHub's MCP server ({@code /mcp},
  * read tools and a few it should never offer), and the REST API's app installations ({@code /api/...}). One
- * installation gives the app two repositories, {@code acme/web-app} and {@code acme/api}.
+ * installation gives the app two repositories, {@code acme/web-app} and {@code acme/api}. A pasted fine-grained token
+ * (ADR 0060), {@link #TOKEN}, works too, and was given {@code acme/web-app} only ({@code /api/user/repos}).
  */
 public final class FakeGitHubServer implements AutoCloseable {
 
     public static final String CLIENT_ID = "Iv1.fakeconxist";
     public static final String CLIENT_SECRET = "fake-github-app-secret";
     public static final String APP_SLUG = "conxist-fake";
+    /** The fine-grained token a person pastes; any token starting with this works. */
+    public static final String TOKEN = "github_pat_fake";
 
     private final HttpServer server;
     private final JsonMapper json = JsonMapper.builder().build();
     private final Map<String, String[]> codes = new ConcurrentHashMap<>();
     private final Set<String> accessTokens = ConcurrentHashMap.newKeySet();
     private final Set<String> refreshTokens = ConcurrentHashMap.newKeySet();
+    private volatile int moreTokenRepositories;
+    private volatile boolean pastedRevoked;
     private final Map<String, Object> pullRequest = pull(412, "Add CSV export to reports", "open", "sam");
 
     public FakeGitHubServer() throws IOException {
@@ -46,6 +51,7 @@ public final class FakeGitHubServer implements AutoCloseable {
         server.createContext("/login/oauth/access_token", this::token);
         server.createContext("/mcp", this::mcp);
         server.createContext("/api/user/installations", this::installations);
+        server.createContext("/api/user/repos", this::tokenRepositories);
         server.start();
     }
 
@@ -114,11 +120,50 @@ public final class FakeGitHubServer implements AutoCloseable {
 
     private boolean signedIn(HttpExchange exchange) {
         String auth = exchange.getRequestHeaders().getFirst("Authorization");
-        return auth != null && auth.startsWith("Bearer ") && accessTokens.contains(auth.substring(7));
+        return auth != null && auth.startsWith("Bearer ")
+                && (accessTokens.contains(auth.substring(7)) || pasted(exchange));
+    }
+
+    private boolean pasted(HttpExchange exchange) {
+        String auth = exchange.getRequestHeaders().getFirst("Authorization");
+        return !pastedRevoked && auth != null && auth.startsWith("Bearer " + TOKEN);
+    }
+
+    /** A fine-grained token lists only the repositories it was given, a page at a time; here the app's token can't. */
+    private void tokenRepositories(HttpExchange exchange) throws IOException {
+        if (!pasted(exchange)) {
+            send(exchange, 401, "application/json", "{\"message\":\"Bad credentials\"}");
+            return;
+        }
+        Map<String, String> query = form(exchange.getRequestURI().getRawQuery());
+        int perPage = Integer.parseInt(query.getOrDefault("per_page", "30"));
+        int page = Integer.parseInt(query.getOrDefault("page", "1"));
+        List<Map<String, Object>> all = new java.util.ArrayList<>();
+        all.add(Map.of("full_name", "acme/web-app", "private", true, "default_branch", "main",
+                "description", "The web app"));
+        for (int more = 1; more <= moreTokenRepositories; more++) {
+            all.add(Map.of("full_name", "acme/repo-" + more, "private", true, "default_branch", "main",
+                    "description", ""));
+        }
+        int from = Math.min(all.size(), (page - 1) * perPage);
+        send(exchange, 200, "application/json",
+                json.writeValueAsString(all.subList(from, Math.min(all.size(), from + perPage))));
+    }
+
+    /** The pasted token is given this many repositories besides {@code acme/web-app}. */
+    public void giveTokenMoreRepositories(int count) {
+        moreTokenRepositories = count;
+    }
+
+    /** Every pasted token stops working, as when its owner revokes it or it expires; {@code false} undoes it. */
+    public void revokePastedTokens(boolean revoked) {
+        pastedRevoked = revoked;
     }
 
     private void installations(HttpExchange exchange) throws IOException {
-        if (!signedIn(exchange)) {
+        String auth = exchange.getRequestHeaders().getFirst("Authorization");
+        // GitHub lists an app's installations only for the app's own user token, never for a pasted one.
+        if (auth == null || !auth.startsWith("Bearer ") || !accessTokens.contains(auth.substring(7))) {
             send(exchange, 401, "application/json", "{\"message\":\"Bad credentials\"}");
             return;
         }
