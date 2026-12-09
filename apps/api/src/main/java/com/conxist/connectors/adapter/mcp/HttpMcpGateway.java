@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -86,6 +87,11 @@ public final class HttpMcpGateway implements McpGateway {
 
     @Override
     public ServerFacts list(URI address, String bearer) {
+        return list(address, bearer, name -> true);
+    }
+
+    @Override
+    public ServerFacts list(URI address, String bearer, Predicate<String> keep) {
         McpSession session = new McpSession(http, guard.check(address.toString()), bearer, json);
         JsonNode opened = session.open();
         JsonNode info = opened.path("serverInfo");
@@ -101,7 +107,7 @@ public final class HttpMcpGateway implements McpGateway {
             }
             for (JsonNode tool : listed.path("tools")) {
                 McpTool kept = tool(tool);
-                if (kept != null && seen.add(kept.name()) && tools.size() < McpServer.MAX_TOOLS) {
+                if (kept != null && keep.test(kept.name()) && seen.add(kept.name()) && tools.size() < McpServer.MAX_TOOLS) {
                     tools.add(kept);
                 }
             }

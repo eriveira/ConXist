@@ -97,7 +97,17 @@ final class McpOAuth {
         URI registration = onServer(issuer, metadata.path("registration_endpoint").asString(""));
         String clientId = register(registration);
         return Optional.of(new McpGateway.SignIn(withoutSlash(issuer.toString()), authorization, token, clientId,
-                resource, scope(named)));
+                withoutQuery(resource), scope(named)));
+    }
+
+    /**
+     * The resource a token is asked for (RFC 8707): the server's address without its query, such as Bitbucket's
+     * {@code ?tools=all} (ADR 0057), which only changes how the server lists its tools.
+     */
+    private static URI withoutQuery(URI address) {
+        String text = address.toString();
+        int query = text.indexOf('?');
+        return query < 0 ? address : URI.create(text.substring(0, query));
     }
 
     URI authorizationUrl(McpGateway.SignIn signIn, String state, String verifier) {

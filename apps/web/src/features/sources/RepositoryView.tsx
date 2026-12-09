@@ -6,7 +6,7 @@ import type { McpServer } from '../../domain/mcps';
 import { type Commit, headline, type Repositories } from '../../domain/repositories';
 import { dateTime } from '../../domain/time';
 import { useLanguage, useT } from '../../i18n/i18n';
-import { problemMessage } from '../../i18n/problems';
+import { knownText, problemMessage } from '../../i18n/problems';
 import { mcpHref } from '../../navigation';
 import { RepositoryCode } from './RepositoryCode';
 import { RepoFailed } from './RepoFailed';
@@ -21,7 +21,8 @@ const TABS: Tab[] = ['code', 'pulls', 'commits'];
  * and tabs for the code, the pull requests and the commits, read live. Nothing is kept; whatever a repository holds is
  * shown as plain text and never followed.
  */
-export function RepositoryView({ server }: { server: McpServer }) {
+/** @param host the code host's name, such as GitHub or Bitbucket */
+export function RepositoryView({ server, host }: { server: McpServer; host: string }) {
   const t = useT();
   const ids = useId();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
@@ -50,7 +51,12 @@ export function RepositoryView({ server }: { server: McpServer }) {
     if (!repo) return undefined;
     let current = true;
     repositoryApi.branches(server.id, repo)
-      .then((found) => { if (current) setBranches(found); })
+      .then((found) => {
+        if (!current) return;
+        setBranches(found);
+        // A host that doesn't name a repository's own branch in its list names it first here.
+        setBranch((picked) => picked || found[0] || '');
+      })
       .catch(() => { if (current) setBranches([]); });
     return () => { current = false; };
   }, [server.id, repo]);
@@ -73,7 +79,7 @@ export function RepositoryView({ server }: { server: McpServer }) {
   }
 
   if (load.state === 'loading') {
-    return <div className="list" aria-busy="true"><p className="sr-only" role="status">{t('repo.loading')}</p>{[0, 1, 2].map((row) => <div key={row} className="skel" />)}</div>;
+    return <div className="list" aria-busy="true"><p className="sr-only" role="status">{t('repo.loading', { host })}</p>{[0, 1, 2].map((row) => <div key={row} className="skel" />)}</div>;
   }
   if (load.state === 'failed') {
     return (
@@ -84,13 +90,15 @@ export function RepositoryView({ server }: { server: McpServer }) {
       </div>
     );
   }
-  const choose = (
+  // Only a host where the person picks the repositories ConXist reads has a place to change them (GitHub's app).
+  const choose = load.found.chooseAddress ? (
     <a className="btn sm ghost" href={load.found.chooseAddress} target="_blank" rel="noopener noreferrer">
       {t('repo.choose')} <Icon name="chevron" size={16} />
     </a>
-  );
+  ) : null;
   if (load.found.repositories.length === 0) {
-    return <div className="state"><h3>{t('repo.none')}</h3><p className="muted">{t('repo.noneLead')}</p>{choose}</div>;
+    const lead = knownText(`repo.noneLead.${server.view ?? ''}`, 'repo.noneLead', t);
+    return <div className="state"><h3>{t('repo.none')}</h3><p className="muted">{lead}</p>{choose}</div>;
   }
 
   const branchOptions = (branches.includes(branch) || !branch ? branches : [branch, ...branches])

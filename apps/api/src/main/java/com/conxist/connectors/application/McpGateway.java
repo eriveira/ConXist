@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import com.conxist.connectors.domain.McpTool;
 
 /**
@@ -22,6 +23,16 @@ public interface McpGateway {
      * @param bearer the token to send, or null to call without one
      */
     ServerFacts list(URI address, String bearer);
+
+    /**
+     * Like {@link #list(URI, String)}, keeping only the tools {@code keep} names while it reads the list, so a server
+     * that lists hundreds of tools still yields the few ConXist offers (ADR 0057).
+     */
+    default ServerFacts list(URI address, String bearer, Predicate<String> keep) {
+        ServerFacts facts = list(address, bearer);
+        return new ServerFacts(facts.name(), facts.title(), facts.icon(),
+                facts.tools().stream().filter(tool -> keep.test(tool.name())).toList());
+    }
 
     /**
      * How to sign in to the server with its own sign-in page, when it offers one ConXist can use: its authorization

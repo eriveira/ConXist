@@ -59,6 +59,22 @@ class McpCatalogueTest {
         assertThat(withGitHub.offers(server(OTHER, Set.of()), "merge_pull_request")).isTrue();
     }
 
+    @Test
+    void a_tool_on_conxists_own_list_is_a_read_and_the_list_is_kept_while_it_is_read() {
+        URI bitbucket = URI.create("https://mcp.atlassian.com/v2/mcp?tools=all");
+        McpCatalogue catalogue = new McpCatalogue(List.of(new SupportedServer("bitbucket", "Bitbucket",
+                SupportedServer.Group.REPOSITORIES, bitbucket, Set.of("listBitbucketRepoCommits"))), false);
+        McpTool unmarked = new McpTool("listBitbucketRepoCommits", "", "Lists", false, Map.of("type", "object"), false);
+        McpGateway.ServerFacts facts = new McpGateway.ServerFacts("atlassian", "Atlassian", null, List.of(unmarked));
+
+        assertThat(catalogue.offered(bitbucket, facts).tools().getFirst().readOnly()).isTrue();
+        assertThat(catalogue.keeps(bitbucket).test("listBitbucketRepoCommits")).isTrue();
+        assertThat(catalogue.keeps(bitbucket).test("getJiraIssue")).isFalse();
+        // Without ?tools=all it is another address, so not Bitbucket's.
+        assertThat(catalogue.at(URI.create("https://mcp.atlassian.com/v2/mcp"))).isEmpty();
+        assertThat(catalogue.keeps(OTHER).test("anything")).isTrue();
+    }
+
     private static McpServer server(URI address, Set<String> allowed) {
         return McpServer.add(UUID.randomUUID(), UUID.randomUUID(), "Server", address, McpAuth.NONE, null,
                 List.of(new McpTool("list_files", "List", "Lists", true, Map.of("type", "object"), false)), allowed,

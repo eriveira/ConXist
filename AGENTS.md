@@ -232,14 +232,20 @@ does not show it for now, owner decision 2026-11-17).
   Runs tabs; Stop starts no new box; a run cut short by a restart is STOPPED. Continuing after a restart, publishing flow
   versions, human gates, automatic starts and the "Changes in flows" agent setting come next (mock:
   `App/mocks/flows-runs-v2/`).
-- Repositories (ADR 0055, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
+- Repositories (ADR 0055 and ADR 0057, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
   new Add group, Repositories, shown only once ConXist's own GitHub App is set (`conxist.connectors.github.*`,
   `CONXIST_GITHUB_APP_CLIENT_ID`/`_CLIENT_SECRET`/`_SLUG`). GitHub's MCP server has no client registration, so its
   sign-in is ConXist's app (`HttpMcpGateway.PresetSignIn`; the secret only goes to the token endpoint). It plays Source
-  and Tool from the start; only the tools in `BrowseRepositories.GITHUB_TOOLS` are offered (no merge, push or delete).
+  and Tool from the start; only the tools in `GitHubRepositoryTools.TOOLS` are offered (no merge, push or delete).
   Its view (`RepositoryView`, `/api/mcps/{id}/repo...`) lists the repositories the app was given (REST
   `/user/installations`), with Code, Pull requests and Commits read live as plain text. `mvn spring-boot:test-run` runs
-  a fake GitHub with `acme/web-app` and `acme/api`. Bitbucket (Atlassian's MCP server) comes next.
+  a fake GitHub with `acme/web-app` and `acme/api`. Bitbucket Cloud (ADR 0057) is a supported server in the same group
+  at Atlassian's MCP address with `?tools=all` (every tool by name; `SupportedServer.isAt` matches the query, the token
+  is asked for the address without it), signed in to each person's own Atlassian organization, always offered. Only
+  `BitbucketRepositoryTools.TOOLS` (reads) are offered, kept while the tool list is read (`McpGateway.list(..., keep)`)
+  and counted as reads. Both hosts share the view: `BrowseRepositories` checks inputs and makes calls, each host is a
+  `RepositoryTools` (`GitHubRepositoryTools`, `BitbucketRepositoryTools`). `mvn spring-boot:test-run` runs a fake
+  Atlassian server (workspace `acme`).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

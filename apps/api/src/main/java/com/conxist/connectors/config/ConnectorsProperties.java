@@ -17,6 +17,8 @@ import org.springframework.validation.annotation.Validated;
  * @param ownServers    lets a person add any MCP server or API by its address (ADR 0017, ADR 0027); off since ADR 0030
  * @param r2Endpoint    Cloudflare R2's address, with {@code {account}} for the account id (ADR 0033)
  * @param github        GitHub, through ConXist's own GitHub App (ADR 0055)
+ * @param bitbucketAddress Atlassian's MCP server, listing every tool by name ({@code ?tools=all}), for Bitbucket Cloud
+ *                      (ADR 0057); each person signs in to their own Atlassian organization
  */
 @Validated
 @ConfigurationProperties("conxist.connectors")
@@ -29,7 +31,8 @@ public record ConnectorsProperties(
         @NotNull URI plaudAddress,
         boolean ownServers,
         @NotNull String r2Endpoint,
-        @NotNull @Valid GitHub github) {
+        @NotNull @Valid GitHub github,
+        @NotNull URI bitbucketAddress) {
 
     /**
      * GitHub's MCP server and ConXist's own GitHub App, which people sign in with (ADR 0055). GitHub is offered only

@@ -19,7 +19,7 @@ public record SupportedServer(String id, String name, Group group, URI address, 
     public enum Group {
         /** It has content a person can look through. */
         SOURCES,
-        /** Code repositories (ADR 0055): code, pull requests and commits a person and agents read. */
+        /** Code repositories (ADR 0055, ADR 0057): code, pull requests and commits a person and agents read. */
         REPOSITORIES
     }
 
@@ -58,12 +58,13 @@ public record SupportedServer(String id, String name, Group group, URI address, 
 
     /**
      * The same server: scheme, host, port and path, ignoring case in the scheme and host, a trailing slash and a port
-     * written as the scheme's default. An address with a user, a query or a fragment is never the server's, so what is
-     * stored is always the plain address.
+     * written as the scheme's default. An address with a user or a fragment is never the server's, and its query must
+     * be the supported address's own (Bitbucket's {@code ?tools=all}, ADR 0057; none for the others), so what is stored
+     * is always the supported address.
      */
     public boolean isAt(URI other) {
-        return other != null && other.getRawUserInfo() == null && other.getRawQuery() == null
-                && other.getRawFragment() == null
+        return other != null && other.getRawUserInfo() == null
+                && Objects.equals(address.getRawQuery(), other.getRawQuery()) && other.getRawFragment() == null
                 && address.getScheme().equalsIgnoreCase(String.valueOf(other.getScheme()))
                 && address.getHost().equalsIgnoreCase(String.valueOf(other.getHost()))
                 && port(address) == port(other) && path(address).equals(path(other));
