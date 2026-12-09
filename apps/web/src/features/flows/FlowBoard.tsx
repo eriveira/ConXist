@@ -52,6 +52,8 @@ export interface RunPaint {
   /** The box whose log lines alone show. */
   only: string | null;
   onPick: (boxId: string) => void;
+  /** Opens the check of a gate asking a person (ADR 0059). */
+  onCheck?: (boxId: string) => void;
 }
 
 type Drag =
@@ -352,6 +354,12 @@ export function FlowBoard(props: FlowBoardProps) {
                     {state === 'RUNNING' && <span className="fbox-pulse" aria-hidden="true" />}
                     {run.note(box.id)}
                   </p>
+                  {state === 'ASKING' && run.onCheck && (
+                    <button type="button" className="btn primary fbox-check" onClick={() => run.onCheck?.(box.id)}
+                      aria-label={t('flows.gate.checkIt.label', { gate: text.title })}>
+                      {t('flows.gate.checkIt')}
+                    </button>
+                  )}
                 </div>
               );
             })}

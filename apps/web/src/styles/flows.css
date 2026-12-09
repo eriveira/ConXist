@@ -263,6 +263,7 @@
 .run-log .what { overflow-wrap: anywhere; }
 .run-log li.refused .what { color: var(--cx-err-fg); }
 .run-log li.ok .what { color: var(--cx-ok-fg); }
+.run-log li.asks .what { color: var(--cx-warn-fg); }
 .run-log-answer { padding: 10px 14px; border-top: 1px solid var(--cx-border); display: grid; gap: 8px; }
 .run-log-answer p { margin: 0; font-size: 13px; }
 .run-log-text { margin: 0; max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
@@ -271,6 +272,8 @@
 .board-lines .line.run-live { stroke: var(--cx-accent); stroke-width: 3; stroke-dasharray: 8 6; animation: run-dash .8s linear infinite; }
 .board-lines .line.run-done { stroke: var(--cx-accent); stroke-width: 2.5; }
 .board-lines .line.run-off { stroke: var(--cx-edge); stroke-dasharray: 2 5; }
+/* Held at a gate asking a person (ADR 0059). */
+.board-lines .line.run-held { stroke: var(--cx-warning); stroke-width: 2.5; stroke-dasharray: 6 6; }
 @keyframes run-dash { to { stroke-dashoffset: -28; } }
 .fbox[class*="run-"] .fbox-head { cursor: pointer; }
 .fbox.run-running .fbox-head { border-color: var(--cx-accent); animation: run-pulse 1.6s ease-in-out infinite; }
@@ -288,6 +291,39 @@
 .fbox.run-running .fbox-state { color: var(--cx-accent-text); background: var(--cx-accent-soft); border-color: var(--cx-accent); }
 .fbox.run-done .fbox-state { color: var(--cx-ok-fg); background: var(--cx-ok-bg); border-color: transparent; }
 .fbox.run-failed .fbox-state { color: var(--cx-err-fg); background: var(--cx-err-bg); border-color: transparent; }
+.fbox.run-asking .fbox-head { border-color: var(--cx-warning); border-left-color: var(--cx-warning); }
+.fbox.run-asking .fbox-state { color: var(--cx-warn-fg); background: var(--cx-warn-bg); border-color: var(--cx-warning); }
+/* Check it, under a gate asking: opens the check on the run. */
+.fbox-check { position: absolute; left: 0; top: calc(100% + 38px); }
+
+/* A gate's check (ADR 0059). */
+.gate-check { display: grid; gap: 12px; }
+.gate-check h3 { margin: 0; }
+.gate-check label { font-weight: 700; font-size: 14px; }
+.gate-check textarea { width: 100%; font: inherit; }
+.gate-look { margin: 0; padding: 8px 12px; border-radius: var(--cx-radius-md); background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
+.gate-text {
+  margin: 0; max-height: 320px; overflow: auto; padding: 12px; border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-md); background: var(--cx-surface); color: var(--cx-fg); white-space: pre-wrap; overflow-wrap: anywhere;
+  font-family: var(--cx-font); font-size: 14px; line-height: 1.5;
+}
+textarea.gate-text { max-height: none; min-height: 220px; resize: vertical; }
+.gate-next { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14px; }
+.gate-next dt { font-weight: 700; }
+.gate-next dd { margin: 0; }
+@media (max-width: 600px) { .gate-next { grid-template-columns: minmax(0, 1fr); } }
+
+/* Waiting for approval, at the top of Flows (ADR 0059). */
+.waiting { margin: 0 0 22px; }
+.waiting h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 18px; }
+.waiting ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.waiting li {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--cx-border);
+  border-left: 4px solid var(--cx-warning); border-radius: var(--cx-radius-md); background: var(--cx-surface);
+}
+.waiting li .t { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.waiting li .m { color: var(--cx-fg-muted); font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .waiting li { flex-wrap: wrap; } }
 .fbox-pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--cx-accent); animation: run-blink 1.2s ease-in-out infinite; }
 @keyframes run-blink { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) {

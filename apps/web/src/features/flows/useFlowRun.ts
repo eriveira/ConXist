@@ -4,13 +4,15 @@ import { type RunView, lastSeq, mergeRun } from '../../domain/flowRuns';
 
 /** How often a running run is read again. */
 export const FOLLOW_MS = 1000;
+/** How often a run waiting for a person is read again, in case someone answers elsewhere (ADR 0059). */
+export const WAITING_FOLLOW_MS = 10_000;
 
 export type FollowedRun = { status: 'none' } | { status: 'loading' } | { status: 'error' }
   | { status: 'ready'; view: RunView };
 
 /**
  * Follows one run of a flow (ADR 0054): read once, then, while it runs, read again every second for the log lines after
- * the last one, until it ends. A run first seen from Run now, or continued, starts from what that answered.
+ * the last one, until it ends; while it waits at a gate, every ten seconds. A run first seen from Run now, or continued, starts from what that answered.
  */
 export function useFlowRun(flowId: string, runId: string | null, started: RunView | null) {
   const [run, setRun] = useState<FollowedRun>({ status: 'none' });
@@ -36,6 +38,7 @@ export function useFlowRun(flowId: string, runId: string | null, started: RunVie
         current.current = merged;
         setRun({ status: 'ready', view: merged });
         if (merged.run.status === 'RUNNING') timer = window.setTimeout(read, FOLLOW_MS);
+        else if (merged.run.status === 'WAITING') timer = window.setTimeout(read, WAITING_FOLLOW_MS);
       }).catch(() => {
         if (!live) return;
         // A run already showing keeps showing; reading it again is tried a little later.

@@ -77,7 +77,7 @@ a.btn.ghost { color: var(--cx-accent-text); }
   text-transform: uppercase; padding: 3px 8px; border-radius: var(--cx-radius-pill); white-space: nowrap;
 }
 .pill.soon { background: var(--cx-soon-bg); color: var(--cx-fg-muted); }
-.pill.preview { background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
+.pill.preview, .pill.ask { background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
 .pill.busy, .pill.info { background: var(--cx-accent-soft); color: var(--cx-accent-text); }
 .pill.live { background: var(--cx-ok-bg); color: var(--cx-ok-fg); }
 .pill.error { background: var(--cx-err-bg); color: var(--cx-err-fg); }

@@ -32,8 +32,8 @@ public interface FlowRunRepository {
     /** The run's log lines after {@code afterSeq}, in order. */
     List<RunEvent> events(UUID runId, int afterSeq);
 
-    /** Whether one of the flow's runs is running now. */
-    boolean running(UUID workspaceId, UUID flowId);
+    /** The flow's run that is running or waiting at a gate now, if any: one at a time (ADR 0059). */
+    Optional<RunStatus> busy(UUID workspaceId, UUID flowId);
 
     /** The runs still RUNNING, in every workspace: at startup, ConXist restarted under them. */
     List<UUID> runningIds();
@@ -48,6 +48,14 @@ public interface FlowRunRepository {
     /** Marks one run still RUNNING as STOPPED, and its unfinished boxes NOT_RUN; false when it was not running. */
     boolean stopRunning(UUID runId, Instant at);
 
+    /** A RUNNING run waits for a person: nothing runs until a gate is answered (ADR 0059). */
+    void park(UUID runId, Instant at);
+
+    /**
+     * Sets a WAITING run RUNNING again and adds how long it waited. Only one request wins: false when it no longer
+     * waits.
+     */
+    boolean wake(UUID runId, Instant at);
 
     /** Removes the workspace's runs that started before {@code before}. */
     int deleteStartedBefore(UUID workspaceId, Instant before);

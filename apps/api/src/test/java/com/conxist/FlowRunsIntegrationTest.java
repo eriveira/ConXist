@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.UUID;
 import com.conxist.flows.application.FlowRunRepository;
 import com.conxist.flows.application.FlowRunner;
+import com.conxist.flows.application.RunFlows;
 import com.conxist.testing.FakePlaudConfiguration;
 import com.conxist.testing.FakePlaudMcpServer;
 import com.jayway.jsonpath.JsonPath;
@@ -36,7 +37,8 @@ import org.springframework.web.util.UriComponentsBuilder;
 /**
  * Run now end to end (ADR 0054): a flow reads the newest transcribed recording of a live Plaud connection, runs a
  * published agent on it with the fake Claude, and saves the answer in the workspace's own storage, while the app
- * follows its log. What came from customer data is sealed, and each workspace sees only its own runs.
+ * follows its log. What came from customer data is sealed, and each workspace sees only its own runs. A run waits at a
+ * gate for a person (ADR 0059).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -67,6 +69,9 @@ class FlowRunsIntegrationTest {
 
     @Autowired
     FlowRunner runner;
+
+    @Autowired
+    RunFlows runFlows;
 
     @Test
     void a_flow_runs_now_on_the_newest_recording_and_its_log_shows_each_step() throws Exception {
@@ -264,6 +269,137 @@ class FlowRunsIntegrationTest {
         assertThat(runner.markCutShort()).isEqualTo(1);
         mvc.perform(get("/api/flows/{id}/runs/{run}", flow, runId).header(HEADER, workspace))
                 .andExpect(jsonPath("$.run.status").value("STOPPED"));
+    }
+
+    @Test
+    void a_run_waits_at_a_gate_until_a_person_approves_it_and_stops_when_rejected_or_not_answered() throws Exception {
+        String workspace = workspace("Gates");
+        String connection = addPlaud(workspace);
+        String agent = publishedAgent(workspace);
+        String flow = flow(workspace, connection, agent);
+        mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":2,"name":"Product meetings","description":"","draft":{"runs":{"on":"BY_HAND"},
+                                "boxes":[
+                                {"id":"src","kind":"SOURCE","x":20,"y":100,"source":{"connectionId":"%s"}},
+                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
+                                {"id":"gate","kind":"GATE","x":500,"y":100,
+                                 "gate":{"name":"Check the summary","lookFor":"Wrong names","waitHours":48}},
+                                {"id":"save","kind":"SAVE","x":740,"y":100,"save":{"folder":"summaries"}}],
+                                "lines":[{"from":"src","to":"agent"},{"from":"agent","to":"gate"},
+                                {"from":"gate","to":"save"}]}}
+                                """.formatted(connection, agent)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.problems").isEmpty());
+
+        String run = draftRun(workspace, flow);
+        String waiting = waitForEnd(workspace, flow, run);
+        assertThat((String) JsonPath.read(waiting, "$.run.status")).isEqualTo("WAITING");
+        assertThat((String) JsonPath.read(waiting, "$.run.gates")).isEqualTo("ASKING");
+        assertThat((List<String>) JsonPath.read(waiting, "$.boxes[?(@.boxId=='gate')].state")).containsExactly("ASKING");
+        assertThat((List<String>) JsonPath.read(waiting, "$.boxes[?(@.boxId=='save')].state")).containsExactly("WAITING");
+        mvc.perform(get("/api/flows/waiting").header(HEADER, workspace))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].flowName").value("Product meetings"))
+                .andExpect(jsonPath("$[0].gateName").value("Check the summary"))
+                .andExpect(jsonPath("$[0].runId").value(run));
+        // Another workspace sees none of it, nor can it read, answer or stop this gate's run.
+        String other = workspace("Not theirs");
+        mvc.perform(get("/api/flows/waiting").header(HEADER, other))
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("flow-run.waiting"));
+        mvc.perform(get("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace))
+                .andExpect(jsonPath("$.text").value("A short answer from the fake model."))
+                .andExpect(jsonPath("$.lookFor").value("Wrong names"))
+                .andExpect(jsonPath("$.decision").doesNotExist());
+        mvc.perform(get("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, other)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        // An edit can't be empty, and a reason has a limit.
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\",\"text\":\"  \"}"))
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.code").value("flow-gate.answer-empty"));
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REJECT\",\"reason\":\"" + "x".repeat(501) + "\"}"))
+                .andExpect(status().is4xxClientError())
+                .andExpect(jsonPath("$.code").value("flow-gate.reason-too-long"));
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/nope", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"APPROVE\",\"text\":\"An edited summary.\"}"))
+                .andExpect(status().isNoContent());
+        String approved = waitForEnd(workspace, flow, run);
+        assertThat((String) JsonPath.read(approved, "$.run.status")).isEqualTo("DONE");
+        assertThat((String) JsonPath.read(approved, "$.run.gates")).isEqualTo("APPROVED_EDITED");
+        mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/gate/answer", flow, run).header(HEADER, workspace))
+                .andExpect(jsonPath("$.text").value("An edited summary."));
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"REJECT\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("flow-gate.answered"));
+        mvc.perform(get("/api/flows/waiting").header(HEADER, workspace)).andExpect(jsonPath("$").isEmpty());
+        byte[] edit = jdbc.sql("select answer from flow_gate_checks where run_id = :id")
+                .param("id", UUID.fromString(run)).query(byte[].class).single();
+        assertThat(new String(edit, StandardCharsets.ISO_8859_1)).doesNotContain("edited summary");
+
+        String rejected = draftRun(workspace, flow);
+        waitForEnd(workspace, flow, rejected);
+        mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, rejected).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"REJECT\",\"reason\":\"Wrong meeting\"}"))
+                .andExpect(status().isNoContent());
+        String stopped = waitForEnd(workspace, flow, rejected);
+        assertThat((String) JsonPath.read(stopped, "$.run.status")).isEqualTo("STOPPED");
+        assertThat((String) JsonPath.read(stopped, "$.run.gates")).isEqualTo("REJECTED");
+        assertThat((List<String>) JsonPath.read(stopped, "$.boxes[?(@.boxId=='save')].state")).containsExactly("NOT_RUN");
+        mvc.perform(get("/api/flows/{id}/runs/{run}/gates/gate", flow, rejected).header(HEADER, workspace))
+                .andExpect(jsonPath("$.reason").value("Wrong meeting"));
+
+        String unanswered = draftRun(workspace, flow);
+        waitForEnd(workspace, flow, unanswered);
+        jdbc.sql("update flow_gate_checks set asked_at = now() - interval '2 hours',"
+                        + " waits_until = now() - interval '1 minute' where run_id = :id")
+                .param("id", UUID.fromString(unanswered)).update();
+        // Out of time, a gate takes no answer, whether or not the clock marked it yet.
+        String late = mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, unanswered)
+                        .header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"decision\":\"APPROVE\"}"))
+                .andExpect(status().isConflict()).andReturn().getResponse().getContentAsString();
+        assertThat((String) JsonPath.read(late, "$.code")).isIn("flow-gate.expired", "flow-gate.answered");
+        // What the clock does once a minute; it may have done it already.
+        runFlows.goOnAnswered();
+        String expired = waitForEnd(workspace, flow, unanswered);
+        assertThat((String) JsonPath.read(expired, "$.run.status")).isEqualTo("STOPPED");
+        assertThat((String) JsonPath.read(expired, "$.run.gates")).isEqualTo("EXPIRED");
+        assertThat((List<String>) JsonPath.read(expired, "$.events[*].kind")).contains("GATE_EXPIRED");
+
+        // A person may stop a run that waits: the gate stops asking.
+        String waitingRun = draftRun(workspace, flow);
+        waitForEnd(workspace, flow, waitingRun);
+        mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, waitingRun).header(HEADER, workspace))
+                .andExpect(status().is2xxSuccessful());
+        String stoppedWaiting = waitForEnd(workspace, flow, waitingRun);
+        assertThat((String) JsonPath.read(stoppedWaiting, "$.run.status")).isEqualTo("STOPPED");
+        assertThat((List<String>) JsonPath.read(stoppedWaiting, "$.boxes[?(@.boxId=='gate')].state"))
+                .containsExactly("NOT_RUN");
+        mvc.perform(get("/api/flows/waiting").header(HEADER, workspace)).andExpect(jsonPath("$").isEmpty());
+    }
+
+    private String draftRun(String workspace, String flow) throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace)
+                        .param("draft", "true"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.run.id");
     }
 
     private String waitForEnd(String workspace, String flow, String run) throws Exception {

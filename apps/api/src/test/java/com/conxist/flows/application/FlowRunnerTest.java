@@ -43,19 +43,19 @@ import org.junit.jupiter.api.Test;
 
 class FlowRunnerTest {
 
-    private static final UUID WORKSPACE = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
-    private static final UUID SOURCE = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
-    private static final UUID LIVE = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
-    private static final UUID READER = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
-    private static final UUID WRITER = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
-    private static final UUID JOINER = UUID.fromString("00000000-0000-0000-0000-0000000000a3");
-    private static final Instant NOW = Instant.parse("2026-12-08T10:42:00Z");
+    private static final UUID WORKSPACE = FlowRunFakes.WORKSPACE;
+    private static final UUID SOURCE = FlowRunFakes.SOURCE;
+    private static final UUID LIVE = FlowRunFakes.LIVE;
+    private static final UUID READER = FlowRunFakes.READER;
+    private static final UUID WRITER = FlowRunFakes.WRITER;
+    private static final UUID JOINER = FlowRunFakes.JOINER;
+    private static final Instant NOW = FlowRunFakes.NOW;
 
-    private final Runs runs = new Runs();
-    private final Agents agents = new Agents();
-    private final Files files = new Files();
-    private final Library library = new Library();
-    private final List<UUID> workspacesSeen = new CopyOnWriteArrayList<>();
+
+    private final FlowRunFakes.Runs runs = new FlowRunFakes.Runs();
+    private final FlowRunFakes.Agents agents = new FlowRunFakes.Agents();
+    private final FlowRunFakes.Files files = new FlowRunFakes.Files();
+    private final FlowRunFakes.Library library = new FlowRunFakes.Library();
     private ExecutorService pool;
 
     @AfterEach
@@ -82,7 +82,7 @@ class FlowRunnerTest {
                 RunEvent.Kind.FILE_SAVED, RunEvent.Kind.BOX_DONE, RunEvent.Kind.RUN_ENDED);
         assertThat(runs.boxes.get(run.id()).get("ag").answer()).isEqualTo("Answer of " + READER);
         assertThat(runs.boxes.get(run.id()).get("ag").toolCalls()).isEqualTo(1);
-        assertThat(workspacesSeen).isNotEmpty().allMatch(WORKSPACE::equals);
+        assertThat(agents.workspacesSeen).isNotEmpty().allMatch(WORKSPACE::equals);
     }
 
     @Test
@@ -171,13 +171,13 @@ class FlowRunnerTest {
         runner.start(run, "Product meetings");
         assertThat(inside.await(5, TimeUnit.SECONDS)).isTrue();
 
-        assertThat(runner.stop(run.id())).isTrue();
+        assertThat(runner.stop(run, "Product meetings")).isTrue();
         release.countDown();
         runs.awaitEnd(run);
 
         assertThat(runs.status(run)).isEqualTo(RunStatus.STOPPED);
         assertThat(runs.states(run)).containsEntry("a", BoxState.DONE).containsEntry("b", BoxState.NOT_RUN);
-        assertThat(runner.stop(run.id())).isFalse();
+        assertThat(runner.stop(run, "Product meetings")).isFalse();
     }
 
     @Test
@@ -190,7 +190,7 @@ class FlowRunnerTest {
 
         assertThat(files.saved).isEmpty();
         assertThat(runs.states(run)).containsEntry("save", BoxState.WAITING);
-        assertThat(runner.stop(run.id())).isFalse();
+        assertThat(runner.stop(run, "Product meetings")).isFalse();
     }
 
     @Test
@@ -333,7 +333,7 @@ class FlowRunnerTest {
     }
 
     private FlowRunner runner(java.util.concurrent.Executor executor) {
-        return new FlowRunner(runs, agents, library, new Live(), new NoFolders(), files, executor,
+        return new FlowRunner(runs, runs, agents, library, new FlowRunFakes.Live(), new FlowRunFakes.NoFolders(), files, executor,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -357,223 +357,6 @@ class FlowRunnerTest {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(interrupted);
-        }
-    }
-
-    private final class Agents implements AgentRuns {
-
-        final Map<UUID, String> names = Map.of(READER, "Reader", WRITER, "Writer", JOINER, "Joiner");
-        final List<String> handed = new CopyOnWriteArrayList<>();
-        volatile UUID failing;
-        volatile List<String> leftOut = List.of();
-        volatile Consumer<UUID> beforeAnswer = agentId -> {
-        };
-
-        @Override
-        public Result run(UUID agentId, int version, String title, String text, Consumer<Step> onStep) {
-            workspacesSeen.add(WorkspaceScope.current().orElse(null));
-            handed.add(title + "|" + text);
-            beforeAnswer.accept(agentId);
-            onStep.accept(new Step("MODEL", "claude-sonnet-5-5", true, null, 5));
-            onStep.accept(new Step("TOOL", "list_meetings", true, null, 3));
-            if (agentId.equals(failing)) {
-                return new Result("STEP_LIMIT", null, "claude-sonnet-5-5", List.of(), leftOut, 0, 1, 8);
-            }
-            return new Result("ANSWERED", "Answer of " + agentId, "claude-sonnet-5-5", List.of(), leftOut, 0, 1, 8);
-        }
-    }
-
-    private static final class Library implements MeetingLibrary {
-
-        final UUID meeting = UUID.randomUUID();
-
-        @Override
-        public List<Entry> list(UUID sourceId) {
-            return SOURCE.equals(sourceId)
-                    ? List.of(new Entry(meeting, SOURCE, "Kickoff", DocumentOrigin.UPLOAD, NOW, null, 30))
-                    : List.of();
-        }
-
-        @Override
-        public Optional<Text> read(UUID sourceId, UUID meetingId) {
-            return SOURCE.equals(sourceId) && meeting.equals(meetingId)
-                    ? Optional.of(new Text(meeting, SOURCE, "Kickoff", DocumentOrigin.UPLOAD,
-                            "Ana: we need guest checkout."))
-                    : Optional.empty();
-        }
-    }
-
-    private static final class Live implements LiveMeetings {
-        @Override
-        public Optional<Meeting> newest(UUID connectionId) {
-            return LIVE.equals(connectionId) ? Optional.of(new Meeting("f1", "Standup", NOW, "Bo: ship Friday."))
-                    : Optional.empty();
-        }
-
-        @Override
-        public Optional<String> text(UUID connectionId, String meetingId) {
-            return LIVE.equals(connectionId) && "f0".equals(meetingId) ? Optional.of("Bo: an older standup.")
-                    : Optional.empty();
-        }
-    }
-
-    private static final class NoFolders implements StoredFileLabels {
-        @Override
-        public Map<String, ReadingFolder> readingFolders(UUID workspaceId, Collection<String> folders) {
-            return Map.of();
-        }
-
-        @Override
-        public Map<UUID, String> sourceNames(UUID workspaceId, Collection<UUID> sourceIds) {
-            return Map.of();
-        }
-
-        @Override
-        public Map<String, Document> documents(UUID workspaceId, Collection<String> references) {
-            return Map.of();
-        }
-    }
-
-    private static final class Files implements FolderFiles {
-
-        final List<String> saved = new CopyOnWriteArrayList<>();
-        final List<String> taken = new ArrayList<>();
-
-        @Override
-        public String put(String folder, String name, byte[] content, boolean replace) {
-            saved.add(folder + name + "=" + new String(content, java.nio.charset.StandardCharsets.UTF_8));
-            return folder + name;
-        }
-
-        @Override
-        public boolean taken(String folder, String name) {
-            return taken.contains(folder + name);
-        }
-    }
-
-    /** Keeps runs in memory, as the adapter would in PostgreSQL. */
-    private static final class Runs implements FlowRunRepository {
-
-        final Map<UUID, Map<String, BoxRun>> boxes = new ConcurrentHashMap<>();
-        final Map<UUID, List<RunEvent>> events = new ConcurrentHashMap<>();
-        final Map<UUID, RunStatus> ended = new ConcurrentHashMap<>();
-        final Map<UUID, String> ranOn = new ConcurrentHashMap<>();
-        final Map<UUID, CountDownLatch> endings = new ConcurrentHashMap<>();
-        final Map<UUID, FlowRun> kept = new ConcurrentHashMap<>();
-
-        @Override
-        public void insert(FlowRun run, List<BoxRun> list) {
-            kept.put(run.id(), run);
-            Map<String, BoxRun> byId = Collections.synchronizedMap(new LinkedHashMap<>());
-            list.forEach(box -> byId.put(box.boxId(), box));
-            boxes.put(run.id(), byId);
-            events.put(run.id(), new CopyOnWriteArrayList<>());
-            endings.put(run.id(), new CountDownLatch(1));
-        }
-
-        @Override
-        public void saveBox(UUID runId, BoxRun box) {
-            boxes.get(runId).put(box.boxId(), box);
-        }
-
-        @Override
-        public void addEvent(UUID runId, RunEvent event) {
-            events.get(runId).add(event);
-        }
-
-        @Override
-        public void ranOn(UUID runId, String text) {
-            ranOn.put(runId, text);
-        }
-
-        @Override
-        public void end(UUID runId, RunStatus status, Instant at) {
-            ended.put(runId, status);
-            endings.get(runId).countDown();
-        }
-
-        @Override
-        public Optional<FlowRun> find(UUID workspaceId, UUID flowId, UUID runId) {
-            return Optional.ofNullable(kept.get(runId));
-        }
-
-        @Override
-        public List<FlowRun> list(UUID workspaceId, UUID flowId, int max) {
-            return List.of();
-        }
-
-        @Override
-        public List<BoxRun> boxes(UUID runId) {
-            return List.copyOf(boxes.get(runId).values());
-        }
-
-        @Override
-        public List<RunEvent> events(UUID runId, int afterSeq) {
-            return events.get(runId).stream().filter(event -> event.seq() > afterSeq).toList();
-        }
-
-        @Override
-        public boolean running(UUID workspaceId, UUID flowId) {
-            return false;
-        }
-
-        @Override
-        public List<UUID> runningIds() {
-            return kept.keySet().stream().filter(id -> !ended.containsKey(id)).toList();
-        }
-
-        @Override
-        public void reopen(UUID workspaceId, UUID runId) {
-            if (ended.get(runId) != RunStatus.STOPPED) {
-                throw new com.conxist.platform.Conflict("flow-run.already-running", "Running already.");
-            }
-            ended.remove(runId);
-            endings.put(runId, new CountDownLatch(1));
-        }
-
-        @Override
-        public boolean stopRunning(UUID runId, Instant at) {
-            if (ended.containsKey(runId)) {
-                return false;
-            }
-            boxes.get(runId).replaceAll((boxId, box) -> box.state() == BoxState.WAITING
-                    || box.state() == BoxState.RUNNING ? box.notRun() : box);
-            ended.put(runId, RunStatus.STOPPED);
-            return true;
-        }
-
-        @Override
-        public int deleteStartedBefore(UUID workspaceId, Instant before) {
-            return 0;
-        }
-
-        void awaitEnd(FlowRun run) throws InterruptedException {
-            assertThat(endings.get(run.id()).await(5, TimeUnit.SECONDS)).isTrue();
-            // The last log line is written just after the run ends.
-            for (int tries = 0; tries < 50 && kinds(run).getLast() != RunEvent.Kind.RUN_ENDED; tries++) {
-                Thread.sleep(20);
-            }
-        }
-
-        RunStatus status(FlowRun run) {
-            return ended.get(run.id());
-        }
-
-        Map<String, BoxState> states(FlowRun run) {
-            Map<String, BoxState> states = new LinkedHashMap<>();
-            boxes.get(run.id()).forEach((id, box) -> states.put(id, box.state()));
-            return states;
-        }
-
-        List<RunEvent.Kind> kinds(FlowRun run) {
-            return events.get(run.id()).stream().sorted(java.util.Comparator.comparingInt(RunEvent::seq))
-                    .map(RunEvent::kind).toList();
-        }
-
-        RunEvent event(FlowRun run, String boxId, RunEvent.Kind kind) {
-            return events.get(run.id()).stream()
-                    .filter(e -> java.util.Objects.equals(boxId, e.boxId()) && e.kind() == kind).findFirst()
-                    .orElseThrow(() -> new AssertionError("No " + kind + " for " + boxId));
         }
     }
 }

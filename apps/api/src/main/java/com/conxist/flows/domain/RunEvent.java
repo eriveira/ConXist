@@ -40,6 +40,16 @@ public record RunEvent(int seq, Instant at, String boxId, Kind kind, Map<String,
         /** {@code after}: the box whose failure, or the stop, kept it from running. */
         BOX_NOT_RUN,
         STOP_ASKED,
+        /** A gate asks a person ({@code until}: when it stops waiting). */
+        GATE_ASKED,
+        /** Nothing runs until a person answers the gates asking ({@code gates}). */
+        RUN_WAITING,
+        /** A person approved what came into a gate ({@code edited}: whether they changed it first). */
+        GATE_APPROVED,
+        /** A person rejected it: nothing after the gate runs. The reason is kept with the gate, not here. */
+        GATE_REJECTED,
+        /** No one answered in time: nothing after the gate runs, and it never goes on by itself. */
+        GATE_EXPIRED,
         /** {@code status}. */
         RUN_ENDED
     }

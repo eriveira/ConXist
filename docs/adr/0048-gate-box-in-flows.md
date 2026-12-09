@@ -33,3 +33,4 @@ approve, reject, the time limit) comes with running flows.
 - When runs come, a run that reaches a gate stops with no model call and no tokens until a person decides or the time
   runs out; an expired gate never approves (plan, open decisions with the owner).
 - The board hint under the canvas is centered (owner, 2026-12-08).
+- ADR 0059 makes gates work when flows run: a run waits at a gate for a person's approval.

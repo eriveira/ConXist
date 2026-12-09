@@ -10,6 +10,8 @@ import { problemMessage } from '../../i18n/problems';
 import { flowHref, useArrivalNotice } from '../../navigation';
 import { DeleteFlowDialog } from './DeleteFlowDialog';
 import { NewFlowDialog, RenameFlowDialog } from './FlowNameDialog';
+import { WaitingList } from './WaitingList';
+import { useWaiting } from './useWaiting';
 
 /** How many taken names Duplicate tries before it gives up: "Copy of …", then "(2)" to "(20)". */
 const MAX_COPY_NAMES = 20;
@@ -19,7 +21,8 @@ type Doing = { kind: 'create' } | { kind: 'rename' | 'delete'; flow: FlowSummary
 
 /**
  * The workspace's flows (ADR 0043), each opening its canvas, and New flow to name one. Each flow's ⋯ menu opens,
- * renames, duplicates or deletes it (ADR 0044): the flow's own page only draws it.
+ * renames, duplicates or deletes it (ADR 0044): the flow's own page only draws it. What waits for approval comes first
+ * (ADR 0059).
  */
 export function FlowsPage() {
   const t = useT();
@@ -27,6 +30,7 @@ export function FlowsPage() {
   const [state, setState] = useState<ListState>({ status: 'loading' });
   const [doing, setDoing] = useState<Doing>(null);
   const [notice, setNotice] = useState<{ text: string; failed: boolean } | null>(null);
+  const waiting = useWaiting() ?? [];
 
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setState({ status: 'loading' });
@@ -76,6 +80,7 @@ export function FlowsPage() {
       <p className={shown?.failed ? 'notice failed' : 'notice'} role="status">
         {shown && <><Icon name={shown.failed ? 'alert' : 'check'} size={16} /> {shown.text}</>}
       </p>
+      <WaitingList waiting={waiting} now={Date.now()} />
       {state.status === 'loading' && <div className="page-state" role="status"><Icon name="sync" /> {t('flows.loading')}</div>}
       {state.status === 'error' && (
         <div className="page-state" role="alert">
@@ -117,6 +122,8 @@ export function FlowsPage() {
                     {t(`flows.runs.${flow.runs}` as MessageKey)}
                     {' · '}{t('flows.sources', { count: flow.sources })}
                     {' · '}{t('flows.agents', { count: flow.agents })}
+                    {waiting.some((gate) => gate.flowId === flow.id) && <>{' · '}{t('flows.waiting.onFlow',
+                      { count: waiting.filter((gate) => gate.flowId === flow.id).length })}</>}
                   </span>
                 </span>
               </a>

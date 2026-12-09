@@ -25,7 +25,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Flow runs in PostgreSQL (V40). Answers, what a run ran on and each log line's details are sealed, each bound to its
+ * Flow runs in PostgreSQL (V40, V42). Answers, what a run ran on and each log line's details are sealed, each bound to its
  * run (and box or line), so a sealed value can't be moved to another row (ADR 0004).
  */
 @Repository
@@ -33,7 +33,7 @@ class JdbcFlowRunRepository implements FlowRunRepository {
 
     private static final String RUN_COLUMNS = """
             id, workspace_id, flow_id, status, started_by, started_at, ended_at, graph::text as graph,
-            labels::text as labels, ran_on, version""";
+            labels::text as labels, ran_on, version, waited_ms""";
     private static final TypeReference<Map<String, String>> LABELS = new TypeReference<>() {
     };
     private static final TypeReference<LinkedHashMap<String, Object>> DETAIL = new TypeReference<>() {
@@ -189,15 +189,15 @@ class JdbcFlowRunRepository implements FlowRunRepository {
     }
 
     @Override
-    public boolean running(UUID workspaceId, UUID flowId) {
+    public Optional<RunStatus> busy(UUID workspaceId, UUID flowId) {
         return jdbc.sql("""
-                select exists (select 1 from flow_runs
-                               where workspace_id = :workspaceId and flow_id = :flowId and status = 'RUNNING')
+                select status from flow_runs
+                where workspace_id = :workspaceId and flow_id = :flowId and status in ('RUNNING', 'WAITING')
                 """)
                 .param("workspaceId", workspaceId)
                 .param("flowId", flowId)
-                .query(Boolean.class)
-                .single();
+                .query((row, n) -> RunStatus.valueOf(row.getString("status")))
+                .optional();
     }
 
     @Override
@@ -226,10 +226,35 @@ class JdbcFlowRunRepository implements FlowRunRepository {
 
     @Override
     public boolean stopRunning(UUID runId, Instant at) {
-        jdbc.sql("update flow_box_runs set state = 'NOT_RUN' where run_id = :id and state in ('WAITING', 'RUNNING')")
+        jdbc.sql("""
+                update flow_box_runs set state = 'NOT_RUN'
+                where run_id = :id and state in ('WAITING', 'RUNNING', 'ASKING')
+                """)
                 .param("id", runId)
                 .update();
         return jdbc.sql("update flow_runs set status = 'STOPPED', ended_at = :at where id = :id and status = 'RUNNING'")
+                .param("at", Timestamp.from(at))
+                .param("id", runId)
+                .update() == 1;
+    }
+
+    @Override
+    public void park(UUID runId, Instant at) {
+        jdbc.sql("update flow_runs set status = 'WAITING', waiting_since = :at where id = :id and status = 'RUNNING'")
+                .param("at", Timestamp.from(at))
+                .param("id", runId)
+                .update();
+    }
+
+    @Override
+    public boolean wake(UUID runId, Instant at) {
+        return jdbc.sql("""
+                update flow_runs set status = 'RUNNING',
+                    waited_ms = waited_ms
+                        + greatest(0, floor(extract(epoch from (cast(:at as timestamptz) - waiting_since)) * 1000))::bigint,
+                    waiting_since = null
+                where id = :id and status = 'WAITING'
+                """)
                 .param("at", Timestamp.from(at))
                 .param("id", runId)
                 .update() == 1;
@@ -250,7 +275,8 @@ class JdbcFlowRunRepository implements FlowRunRepository {
                 RunStatus.valueOf(row.getString("status")), row.getString("started_by"),
                 row.getTimestamp("started_at").toInstant(), instant(row.getTimestamp("ended_at")),
                 graphs.read(row.getString("graph")), json.readValue(row.getString("labels"), LABELS),
-                ranOn == null ? null : open(ranOn, id, "ran-on"), row.getObject("version", Integer.class));
+                ranOn == null ? null : open(ranOn, id, "ran-on"), row.getObject("version", Integer.class),
+                row.getLong("waited_ms"));
     }
 
     private byte[] seal(String text, UUID runId, String what) {

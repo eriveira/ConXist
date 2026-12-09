@@ -9,6 +9,7 @@ import type { Workspace } from './domain/workspaces';
 import { AppHeader } from './features/shell/AppHeader';
 import { THEMES, type Theme } from './features/shell/AccountMenu';
 import { FlowPage } from './features/flows/FlowPage';
+import { waitingChanged } from './features/flows/useWaiting';
 import { FlowsPage } from './features/flows/FlowsPage';
 import { HomePage } from './features/home/HomePage';
 import { SourcesPage } from './features/sources/SourcesPage';
@@ -65,6 +66,9 @@ function Workspaces(settings: SettingsProps) {
   useEffect(() => { if (oldView) window.location.replace(exploreHref(oldView)); }, [oldView]);
   const [newOpen, setNewOpen] = useState(false);
   const [notice, setNotice] = useNotice();
+  const currentId = state.status === 'ready' ? state.current.id : null;
+  // The menu's count of what waits for approval belongs to the workspace open now.
+  useEffect(() => { waitingChanged(); }, [currentId]);
 
   function onCreated(workspace: Workspace) {
     setNewOpen(false);

@@ -22,7 +22,7 @@ import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentT
 import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 import type { FlowDraft, FlowSummary, FlowView } from '../domain/flows';
-import type { RunSummary, RunView } from '../domain/flowRuns';
+import type { GateView, RunSummary, RunView, WaitingGate } from '../domain/flowRuns';
 import type { VersionSummary, VersionView } from '../domain/flowVersions';
 
 /** A request the API refused. `detail` is plain language written for the person using the app. */
@@ -39,6 +39,11 @@ let currentWorkspace: string | null = null;
 /** Names the workspace that later requests act for, or none. */
 export function setRequestWorkspace(workspaceId: string | null): void {
   currentWorkspace = workspaceId;
+}
+
+/** The workspace requests act for now, or null. */
+export function requestWorkspace(): string | null {
+  return currentWorkspace;
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -364,6 +369,15 @@ export const api = {
     postJson<RunView>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/continue`, {}),
   stopFlowRun: (flowId: string, runId: string) =>
     request<void>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/stop`, { method: 'POST' }),
+  /** A gate of a run, with what came into it, for the person who checks it (ADR 0059). */
+  flowGate: (flowId: string, runId: string, boxId: string) =>
+    request<GateView>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/gates/${encodeURIComponent(boxId)}`),
+  /** Approves what came into a gate, or the person's edit of it, or rejects it with a reason; the run goes on. */
+  answerFlowGate: (flowId: string, runId: string, boxId: string,
+    answer: { decision: 'APPROVE'; text?: string } | { decision: 'REJECT'; reason?: string }) =>
+    postJson<void>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/gates/${encodeURIComponent(boxId)}`, answer),
+  /** Every gate of the workspace asking a person, oldest first: the Waiting for approval list. */
+  waitingForApproval: () => request<WaitingGate[]>('/api/flows/waiting'),
   /** What one box of a run gave the next: customer data, shown to the person only. */
   flowRunAnswer: (flowId: string, runId: string, boxId: string) =>
     request<{ text: string }>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/boxes/${encodeURIComponent(boxId)}/answer`),

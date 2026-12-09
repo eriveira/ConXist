@@ -220,8 +220,15 @@ does not show it for now, owner decision 2026-11-17).
   deleted (its Delete dialog links the flow). A Gate box (ADR 0048, owner 2026-12-07; group "A person" in Add, offered
   on the blank canvas and after an agent or a gate) holds what a person is asked, what to look for and how long it waits
   (1 hour to 7 days, 2 days to start), saved in the draft (`Box.gate`); a line from a source into a gate and a second
-  line into one are refused, and a gate that leads nowhere is `nothing-after`. It only draws and saves: a flow with a gate can't run
-  yet. Run now (ADR 0054, V40 `flow_runs`, `flow_box_runs`, `flow_run_events`, sealed, kept 90 days) runs the saved
+  line into one are refused, and a gate that leads nowhere is `nothing-after`. Gates work (ADR 0059, V42
+  `flow_gate_checks`; mock `App/mocks/flows-gates-v2/`): a ready gate becomes ASKING (no thread; other lines go on), and
+  once nothing runs the run is WAITING and the runner lets it go; an answer (`POST .../runs/{run}/gates/{box}`, APPROVE
+  with an optional edit, or REJECT with an optional reason, both sealed, the reason never to a model), the clock
+  (`GateClock`, once a minute: EXPIRED, never approves) or Stop picks it up from what was kept (`wake`, one lock in
+  `FlowRunner`). Approved, the gate gives what came in or the edit; rejected or expired, nothing after it runs and the
+  run ends STOPPED. A waiting run counts as running (`flow-run.waiting`) and survives a restart. `GET /api/flows/waiting`
+  feeds "Waiting for approval" at the top of Flows, each card's count and the Flows menu badge; Check opens
+  `#/flows/{id}/runs/{run}`, whose dialog names what each choice does next from the drawing (`afterGate`). Run now (ADR 0054, V40 `flow_runs`, `flow_box_runs`, `flow_run_events`, sealed, kept 90 days) runs the saved
   drawing once on each source's newest item (`LiveMeetings` for a live Plaud connection: the newest transcribed
   recording), one run at a time and only when nothing needs attention: `RunPlan` runs boxes ready together at the same
   time on virtual threads, as their workspace (`platform.WorkspaceScope`), an agent box runs its pinned version through
@@ -238,7 +245,7 @@ does not show it for now, owner decision 2026-11-17).
   live; the page shows "vN live", "Draft · changes not published" with a banner and Discard changes, and Publish names
   what changed (`versionChanges`). Run now runs the live version (`flow-run.not-published` before the first publish);
   its menu runs the draft (`?draft=true`); Runs show the version or Draft. Versions (a dialog) opens one read-only on the
-  canvas and restores it into the draft; `FlowsUsingAgents` also counts the live version's agents. Human gates,
+  canvas and restores it into the draft; `FlowsUsingAgents` also counts the live version's agents. Allow a change,
   automatic starts (live version only) and the "Changes in flows" agent setting come next (mock:
   `App/mocks/flows-runs-v2/`).
 - Repositories (ADR 0055 and ADR 0057, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a

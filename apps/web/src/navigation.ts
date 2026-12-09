@@ -35,10 +35,20 @@ export const AGENTS_HREF = '#/agents';
 
 /** Flows (ADR 0043): the list at #/flows, one flow's canvas at #/flows/{id}. */
 export const FLOWS_HREF = '#/flows';
-const FLOW = /^#\/flows\/([0-9a-fA-F-]{36})$/;
+const FLOW = /^#\/flows\/([0-9a-fA-F-]{36})(?:\/runs\/([0-9a-fA-F-]{36}))?$/;
 
 export function flowHref(flowId: string): string {
   return `#/flows/${flowId}`;
+}
+
+/** One run of a flow, open on its canvas: what Waiting for approval links to (ADR 0059). */
+export function flowRunHref(flowId: string, runId: string): string {
+  return `#/flows/${flowId}/runs/${runId}`;
+}
+
+/** The run the address opens on its flow's canvas, or null. */
+export function runIdOf(hash: string): string | null {
+  return FLOW.exec(hash)?.[2] ?? null;
 }
 
 /** The flow the address opens, or null for the list. */
