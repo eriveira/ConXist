@@ -86,6 +86,15 @@ conxist:
     read-timeout: 30s
     # Cloudflare R2, the first storage a workspace connects (ADR 0033); {account} is the workspace's account id.
     r2-endpoint: https://{account}.r2.cloudflarestorage.com
+    # GitHub's MCP server, signed in through ConXist's own GitHub App (ADR 0055). GitHub shows in Connections › Add only
+    # once the app's client id, secret and name are set; docs/adr/0055-repositories.md says how to register it.
+    github:
+      address: ${CONXIST_GITHUB_MCP_URL:https://api.githubcopilot.com/mcp/}
+      sign-in: ${CONXIST_GITHUB_SIGN_IN_URL:https://github.com}
+      api: ${CONXIST_GITHUB_API_URL:https://api.github.com}
+      client-id: ${CONXIST_GITHUB_APP_CLIENT_ID:}
+      client-secret: ${CONXIST_GITHUB_APP_CLIENT_SECRET:}
+      app-slug: ${CONXIST_GITHUB_APP_SLUG:}
   runs:
     # Test runs (ADR 0012). The owner's own Anthropic key; blank means test runs say a key is missing.
     anthropic-api-key: ${CONXIST_ANTHROPIC_API_KEY:}

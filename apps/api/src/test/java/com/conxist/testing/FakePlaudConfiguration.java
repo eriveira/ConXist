@@ -59,9 +59,19 @@ public class FakePlaudConfiguration {
         return new FakeR2Server();
     }
 
+    /** GitHub, signed in through a fake of ConXist's GitHub App (ADR 0055): two repositories, logged at start. */
+    @Bean(destroyMethod = "close")
+    FakeGitHubServer fakeGitHub() throws IOException {
+        FakeGitHubServer github = new FakeGitHubServer();
+        org.slf4j.LoggerFactory.getLogger(FakeGitHubServer.class).info(
+                "Fake GitHub: MCP {}, app {} with repositories acme/web-app and acme/api", github.mcpUrl(),
+                FakeGitHubServer.APP_SLUG);
+        return github;
+    }
+
     @Bean
     DynamicPropertyRegistrar fakePlaudProperties(FakePlaudServer fake, FakePlaudMcpServer mcp,
-            FakeClaudeServer claude, FakeOpenAiServer openAi, FakeR2Server r2) {
+            FakeClaudeServer claude, FakeOpenAiServer openAi, FakeR2Server r2, FakeGitHubServer github) {
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
         String secretsKey = Base64.getEncoder().encodeToString(key);
@@ -83,6 +93,12 @@ public class FakePlaudConfiguration {
             // Plaud is the server ConXist supports first (ADR 0030): here, the fake one.
             registry.add("conxist.connectors.plaud-address", () -> mcp.mcpUrl().toString());
             registry.add("conxist.connectors.r2-endpoint", r2::endpoint);
+            registry.add("conxist.connectors.github.address", () -> github.mcpUrl().toString());
+            registry.add("conxist.connectors.github.sign-in", () -> github.base().toString());
+            registry.add("conxist.connectors.github.api", () -> github.api().toString());
+            registry.add("conxist.connectors.github.client-id", () -> FakeGitHubServer.CLIENT_ID);
+            registry.add("conxist.connectors.github.client-secret", () -> FakeGitHubServer.CLIENT_SECRET);
+            registry.add("conxist.connectors.github.app-slug", () -> FakeGitHubServer.APP_SLUG);
         };
     }
 }

@@ -3,12 +3,14 @@ package com.conxist.connectors.config;
 import java.net.http.HttpClient;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.agents.AgentMcpTools;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.adapter.api.HttpApiGateway;
 import com.conxist.connectors.adapter.mcp.HttpMcpGateway;
+import com.conxist.connectors.adapter.mcp.PresetSignIn;
 import com.conxist.connectors.adapter.openapi.OpenApiReader;
 import com.conxist.connectors.adapter.plaud.JacksonPlaudAnswers;
 import com.conxist.connectors.adapter.storage.LocalObjectStore;
@@ -44,6 +46,9 @@ import com.conxist.connectors.application.StoragePlaces;
 import com.conxist.connectors.application.SetConnectionRoles;
 import com.conxist.connectors.application.StorageRepository;
 import com.conxist.connectors.domain.SupportedServer;
+import com.conxist.connectors.adapter.github.HttpGitHubRepositories;
+import com.conxist.connectors.adapter.github.JacksonGitHubAnswers;
+import com.conxist.connectors.application.BrowseRepositories;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.SecretBox;
 import org.springframework.beans.factory.annotation.Value;
@@ -59,13 +64,23 @@ class ConnectorsConfiguration {
     /** Timeouts, and no redirects, so a token is never sent to another host. */
     @Bean
     McpGateway mcpGateway(ConnectorsProperties properties, Clock clock) {
+        ConnectorsProperties.GitHub github = properties.github();
+        List<PresetSignIn> presets = github.configured()
+                ? List.of(new PresetSignIn(github.address(), github.authorizationEndpoint(), github.tokenEndpoint(),
+                        github.clientId(), github.clientSecret()))
+                : List.of();
+        return new HttpMcpGateway(noRedirects(properties), properties.allowLoopback(), properties.faviconService(),
+                properties.redirectUri(), clock, presets);
+    }
+
+    /** Timeouts, and no redirects, so a token is never sent to another host. */
+    private static RestClient noRedirects(ConnectorsProperties properties) {
         JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(properties.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build());
         requests.setReadTimeout(properties.readTimeout());
-        return new HttpMcpGateway(RestClient.builder().requestFactory(requests).build(), properties.allowLoopback(),
-                properties.faviconService(), properties.redirectUri(), clock);
+        return RestClient.builder().requestFactory(requests).build();
     }
 
     /** Custom APIs (ADR 0027): timeouts and no redirects, so a secret never reaches another host. */
@@ -99,15 +114,32 @@ class ConnectorsConfiguration {
     /** The servers a person adds from the list, each with its own view in Sources (ADR 0030). */
     @Bean
     McpCatalogue mcpCatalogue(ConnectorsProperties properties) {
-        return new McpCatalogue(List.of(new SupportedServer(BrowsePlaud.VIEW, "Plaud",
-                SupportedServer.Group.SOURCES,
-                properties.plaudAddress())), properties.ownServers());
+        List<SupportedServer> supported = new ArrayList<>();
+        supported.add(new SupportedServer(BrowsePlaud.VIEW, "Plaud", SupportedServer.Group.SOURCES,
+                properties.plaudAddress()));
+        if (properties.github().configured()) {
+            supported.add(new SupportedServer(BrowseRepositories.GITHUB, "GitHub",
+                    SupportedServer.Group.REPOSITORIES, properties.github().address(), BrowseRepositories.GITHUB_TOOLS));
+        }
+        return new McpCatalogue(supported, properties.ownServers());
     }
 
     @Bean
     BrowsePlaud browsePlaud(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox,
             CurrentWorkspace workspace) {
         return new BrowsePlaud(servers, catalogue, toolbox, new JacksonPlaudAnswers(), workspace);
+    }
+
+    /** A repository connection's view in Sources (ADR 0055): GitHub, through ConXist's own GitHub App. */
+    @Bean
+    BrowseRepositories browseRepositories(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox,
+            McpCredentials credentials, CurrentWorkspace workspace, ConnectorsProperties properties, Clock clock) {
+        ConnectorsProperties.GitHub github = properties.github();
+        // Without the app GitHub is not offered, so nothing asks where to choose its repositories.
+        String choose = github.configured() ? github.chooseRepositories().toString() : "";
+        return new BrowseRepositories(servers, catalogue, toolbox, credentials,
+                new HttpGitHubRepositories(noRedirects(properties), github.api()), new JacksonGitHubAnswers(),
+                workspace, choose, clock);
     }
 
     @Bean

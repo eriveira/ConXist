@@ -40,7 +40,7 @@ export function setRequestWorkspace(workspaceId: string | null): void {
   currentWorkspace = workspaceId;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (currentWorkspace) headers.set(WORKSPACE_HEADER, currentWorkspace);
   const response = await fetch(path, { ...init, headers });
@@ -130,7 +130,7 @@ function integrationPath(id: string): string {
   return `/api/integrations/${encodeURIComponent(id)}`;
 }
 
-function mcpPath(serverId: string): string {
+export function mcpPath(serverId: string): string {
   return `/api/mcps/${encodeURIComponent(serverId)}`;
 }
 

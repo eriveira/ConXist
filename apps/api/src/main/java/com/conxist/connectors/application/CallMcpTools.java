@@ -84,7 +84,8 @@ public final class CallMcpTools implements McpToolbox {
             }
             McpServer server = byId.get(pick.serverId());
             // Only a connection that plays Tool serves agents (ADR 0032).
-            if (server == null || !catalogue.plays(server, ConnectionRole.TOOL) || !server.allows(pick.tool())) {
+            if (server == null || !catalogue.plays(server, ConnectionRole.TOOL) || !server.allows(pick.tool())
+                    || !catalogue.offers(server, pick.tool())) {
                 continue;
             }
             McpTool tool = server.tool(pick.tool()).orElseThrow();
@@ -126,7 +127,8 @@ public final class CallMcpTools implements McpToolbox {
 
     private Result callServer(ToolRef ref, Map<String, Object> arguments, ConnectionRole role) {
         Optional<McpServer> found = servers.find(workspace.id(), ref.serverId());
-        if (found.isEmpty() || !catalogue.plays(found.get(), role) || !found.get().allows(ref.tool())) {
+        if (found.isEmpty() || !catalogue.plays(found.get(), role) || !found.get().allows(ref.tool())
+                || !catalogue.offers(found.get(), ref.tool())) {
             return new Result("This tool is no longer allowed in this workspace.", true);
         }
         McpServer server = found.get();

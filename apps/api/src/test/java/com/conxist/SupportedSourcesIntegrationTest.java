@@ -74,7 +74,7 @@ class SupportedSourcesIntegrationTest {
         String workspace = workspace("Supported only");
         mvc.perform(get("/api/mcps/supported").header(HEADER, workspace))
                 .andExpect(jsonPath("$.ownServers").value(false))
-                .andExpect(jsonPath("$.servers.length()").value(1))
+                .andExpect(jsonPath("$.servers.length()").value(2))
                 .andExpect(jsonPath("$.servers[0].id").value("plaud"))
                 .andExpect(jsonPath("$.servers[0].group").value("SOURCES"))
                 .andExpect(jsonPath("$.servers[0].address").value(plaud.mcpUrl().toString()))

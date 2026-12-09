@@ -31,6 +31,23 @@ public final class McpCatalogue {
         return servers.stream().filter(server -> server.isAt(address)).findFirst();
     }
 
+    /**
+     * What the server lists, less the tools ConXist doesn't offer for it (ADR 0055), so a tool it never offers is never
+     * kept, shown or called.
+     */
+    public McpGateway.ServerFacts offered(URI address, McpGateway.ServerFacts facts) {
+        return at(address).map(supported -> new McpGateway.ServerFacts(facts.name(), facts.title(), facts.icon(),
+                facts.tools().stream().filter(tool -> supported.offers(tool.name())).toList())).orElse(facts);
+    }
+
+    /**
+     * Whether ConXist offers this tool of the server now: checked at every call too, so a tool kept before ConXist
+     * stopped offering it is never called (ADR 0055).
+     */
+    public boolean offers(McpServer server, String tool) {
+        return at(server.address()).map(supported -> supported.offers(tool)).orElse(true);
+    }
+
     /** Whether a person may add a server at this address. */
     public boolean allows(URI address) {
         return ownServers || at(address).isPresent();
