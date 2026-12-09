@@ -11,6 +11,7 @@ import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.BoxRun;
 import com.conxist.flows.domain.BoxState;
+import com.conxist.flows.domain.CutShort;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowRun;
 import com.conxist.flows.domain.RunEvent;
@@ -75,6 +76,36 @@ public final class RunFlows {
         });
         runner.start(run, flow.name());
         return view(run, boxes, List.of());
+    }
+
+    /**
+     * Continues a run that a restart cut short (ADR 0055), on the drawing it ran: the boxes that finished keep what
+     * they gave, and the rest run from their beginning.
+     */
+    public RunView carryOn(UUID flowId, UUID runId) {
+        UUID workspaceId = book.workspaceId();
+        Flow flow = book.load(flowId);
+        FlowRun run = load(flowId, runId);
+        List<RunEvent> log = runs.events(runId, 0);
+        if (!CutShort.of(run.status(), log)) {
+            throw new RuleViolation("flow-run.not-cut-short", "Only a run that stopped when ConXist restarted can go on.");
+        }
+        if (run.startedAt().isBefore(book.clock().instant().minus(KEPT))) {
+            throw new RuleViolation("flow-run.too-old", "This run is too old to go on. Run the flow again.");
+        }
+        if (runner.running(runId) || runs.running(workspaceId, flowId)) {
+            throw new Conflict("flow-run.already-running", "This flow is running already. Wait for it to end.");
+        }
+        List<BoxRun> before = runs.boxes(runId);
+        // Only one request reopens a STOPPED run; a second Continue gets a conflict here.
+        book.inTransaction(() -> {
+            runs.reopen(workspaceId, runId);
+            return null;
+        });
+        FlowRun reopened = new FlowRun(run.id(), run.workspaceId(), run.flowId(), RunStatus.RUNNING, run.startedBy(),
+                run.startedAt(), null, run.graph(), run.labels(), run.ranOn());
+        runner.resume(reopened, flow.name(), before, log);
+        return read(flowId, runId, 0);
     }
 
     /** Asks a running run to stop: no new box starts, and those running finish. */

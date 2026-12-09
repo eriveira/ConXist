@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { type RunView, cutShort, lastSeq, linePaint, mergeRun, seconds, toolsSoFar, waitingFor } from './flowRuns';
+import {
+  type RunView, continuesFrom, cutShort, finishedBoxes, lastSeq, linePaint, mergeRun, seconds, toolsSoFar, waitingFor,
+  wasRunning,
+} from './flowRuns';
 
 const view = (over: Partial<RunView> = {}): RunView => ({
   run: { id: 'r1', status: 'RUNNING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
@@ -45,8 +48,30 @@ describe('flow runs', () => {
   it('tells a run a restart cut short from one a person stopped, and times in whole seconds', () => {
     expect(cutShort(view({ run: { ...view().run, status: 'STOPPED' } }))).toBe(true);
     expect(cutShort(view({ run: { ...view().run, status: 'STOPPED' },
-      events: [{ seq: 1, at: '', boxId: null, kind: 'STOP_ASKED', detail: {} }] }))).toBe(false);
+      events: [{ seq: 1, at: '', boxId: null, kind: 'RUN_STARTED', detail: {} },
+        { seq: 2, at: '', boxId: null, kind: 'STOP_ASKED', detail: {} },
+        { seq: 3, at: '', boxId: null, kind: 'RUN_ENDED', detail: { status: 'STOPPED' } }] }))).toBe(false);
+    // Continued, then cut short again: it can go on once more.
+    expect(cutShort(view({ run: { ...view().run, status: 'STOPPED' },
+      events: [{ seq: 1, at: '', boxId: null, kind: 'RUN_STARTED', detail: {} },
+        { seq: 2, at: '', boxId: null, kind: 'RUN_CUT_SHORT', detail: {} },
+        { seq: 3, at: '', boxId: null, kind: 'RUN_CONTINUED', detail: {} },
+        { seq: 4, at: '', boxId: null, kind: 'RUN_CUT_SHORT', detail: {} }] }))).toBe(true);
     expect(seconds('2026-12-08T10:42:00Z', '2026-12-08T10:42:36.4Z')).toBe(36);
     expect(seconds('2026-12-08T10:42:00Z', null)).toBeNull();
+  });
+
+  it('names what a run cut short kept, which box was running, and where it continues from', () => {
+    const graph = { runs: { on: 'BY_HAND' as const, schedule: null, until: null },
+      boxes: ['src', 'a', 'b', 'join'].map((id) => ({ id, kind: 'AGENT' as const, x: 0, y: 0 })),
+      lines: [{ from: 'src', to: 'a' }, { from: 'src', to: 'b' }, { from: 'a', to: 'join' }, { from: 'b', to: 'join' }] };
+    const cut = view({ run: { ...view().run, status: 'STOPPED' }, graph: graph as unknown as RunView['graph'],
+      boxes: view().boxes.map((box) => (box.state === 'DONE' ? box : { ...box, state: 'NOT_RUN' as const })),
+      events: [{ seq: 1, at: '', boxId: null, kind: 'RUN_STARTED', detail: {} },
+        { seq: 2, at: '', boxId: null, kind: 'RUN_CUT_SHORT', detail: { running: ['a'] } }] });
+    expect(finishedBoxes(cut)).toEqual(['src', 'b']);
+    expect(continuesFrom(cut)).toEqual(['a']);
+    expect(wasRunning(cut, 'a')).toBe(true);
+    expect(wasRunning(cut, 'join')).toBe(false);
   });
 });

@@ -100,6 +100,17 @@ public final class BrowsePlaud implements LiveMeetings {
         return Optional.empty();
     }
 
+    @Override
+    public Optional<String> text(UUID serverId, String meetingId) {
+        PlaudAnswers.TranscriptPage first;
+        try {
+            first = transcript(serverId, meetingId, null);
+        } catch (NotFound gone) {
+            return Optional.empty();
+        }
+        return first == null ? Optional.empty() : Optional.of(text(serverId, meetingId, first));
+    }
+
     /** The transcript from its first page on, one line per speaker turn, cut at {@link #MAX_CHARACTERS}. */
     private String text(UUID serverId, String fileId, PlaudAnswers.TranscriptPage first) {
         StringBuilder text = new StringBuilder();

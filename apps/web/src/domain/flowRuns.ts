@@ -4,7 +4,7 @@ import type { FlowGraph } from './flows';
 
 export type RunStatus = 'RUNNING' | 'DONE' | 'FAILED' | 'STOPPED';
 export type BoxState = 'WAITING' | 'RUNNING' | 'DONE' | 'FAILED' | 'NOT_RUN';
-export type RunEventKind = 'RUN_STARTED' | 'SOURCE_READ' | 'BOX_STARTED' | 'BOX_WAITING' | 'TOOLS_LEFT_OUT'
+export type RunEventKind = 'RUN_STARTED' | 'RUN_CUT_SHORT' | 'RUN_CONTINUED' | 'SOURCE_READ' | 'BOX_STARTED' | 'BOX_WAITING' | 'TOOLS_LEFT_OUT'
   | 'TOOL_CALLED' | 'REQUESTS_FOUND' | 'FILE_SAVED' | 'BOX_DONE' | 'BOX_FAILED' | 'BOX_NOT_RUN' | 'STOP_ASKED'
   | 'RUN_ENDED';
 
@@ -100,7 +100,39 @@ export function seconds(startedAt: string | null, endedAt: string | null): numbe
   return Math.max(0, Math.round((Date.parse(endedAt) - Date.parse(startedAt)) / 1000));
 }
 
-/** A run that stopped without anyone asking was cut short when ConXist restarted. */
+/**
+ * A run cut short when ConXist restarted (ADR 0055): stopped, and nothing ended it since it last started or continued.
+ * A run a person stopped, or that ended by itself, ends with RUN_ENDED. Mirrors the API's CutShort.
+ */
 export function cutShort(view: RunView): boolean {
-  return view.run.status === 'STOPPED' && !view.events.some((event) => event.kind === 'STOP_ASKED');
+  if (view.run.status !== 'STOPPED') return false;
+  const last = [...view.events].reverse().find((event) => ['RUN_ENDED', 'RUN_STARTED', 'RUN_CONTINUED', 'RUN_CUT_SHORT']
+    .includes(event.kind));
+  return last !== undefined && last.kind !== 'RUN_ENDED';
+}
+
+/** Whether a box was running when the restart cut its run short. */
+export function wasRunning(view: RunView, boxId: string): boolean {
+  if (!cutShort(view) || stateOf(view, boxId) !== 'NOT_RUN') return false;
+  const cut = [...view.events].reverse().find((event) => event.kind === 'RUN_CUT_SHORT');
+  return cut !== undefined && Array.isArray(cut.detail.running) && (cut.detail.running as unknown[]).includes(boxId);
+}
+
+/**
+ * The boxes a run cut short starts with when it continues: those that had not finished, and that get everything they
+ * need from boxes that had. Mirrors what the API starts first.
+ */
+export function continuesFrom(view: RunView): string[] {
+  const finished = (id: string) => stateOf(view, id) === 'DONE';
+  return view.graph.boxes.map((box) => box.id).filter((id) => {
+    const state = stateOf(view, id);
+    if (state === 'DONE' || state === 'FAILED') return false;
+    const into = view.graph.lines.filter((line) => line.to === id).map((line) => line.from);
+    return into.every(finished);
+  });
+}
+
+/** The boxes of a run that finished. */
+export function finishedBoxes(view: RunView): string[] {
+  return view.graph.boxes.map((box) => box.id).filter((id) => stateOf(view, id) === 'DONE');
 }

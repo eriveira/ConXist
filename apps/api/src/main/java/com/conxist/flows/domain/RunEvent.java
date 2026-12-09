@@ -13,7 +13,14 @@ public record RunEvent(int seq, Instant at, String boxId, Kind kind, Map<String,
 
     public enum Kind {
         RUN_STARTED,
-        /** A source box read its newest item. */
+        /** ConXist restarted under the run ({@code running}: the boxes that were running); the run is STOPPED. */
+        RUN_CUT_SHORT,
+        /** A person continued a run cut short ({@code by}, {@code from}: the boxes that start again). */
+        RUN_CONTINUED,
+        /**
+         * A source box read its newest item ({@code characters}; {@code item}, and {@code sourceId} for a kept source,
+         * say which, so a run that continues reads the same one).
+         */
         SOURCE_READ,
         /** A box started; {@code alongside} names the boxes that run at the same time. */
         BOX_STARTED,

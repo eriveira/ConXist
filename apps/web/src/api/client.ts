@@ -347,6 +347,8 @@ export const api = {
   /** One run, with only the log lines after `after`, so the app can follow it live. */
   flowRun: (flowId: string, runId: string, after = 0) =>
     request<RunView>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}?after=${after}`),
+  continueFlowRun: (flowId: string, runId: string) =>
+    postJson<RunView>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/continue`, {}),
   stopFlowRun: (flowId: string, runId: string) =>
     request<void>(`${flowPath(flowId)}/runs/${encodeURIComponent(runId)}/stop`, { method: 'POST' }),
   /** What one box of a run gave the next: customer data, shown to the person only. */
