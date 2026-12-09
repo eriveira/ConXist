@@ -13,7 +13,7 @@ interface SkillSectionsProps {
   disabled: boolean;
 }
 
-/** The parts of a skill: when an agent should use it, and the steps. A skill holds no tools (ADR 0051). */
+/** The parts of a skill: when an agent should use it, and the steps. A skill holds no tools (ADR 0053). */
 export function SkillSections({ draft, onChange, disabled }: SkillSectionsProps) {
   const t = useT();
   const ids = {

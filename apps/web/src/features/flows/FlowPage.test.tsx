@@ -223,6 +223,31 @@ describe('FlowPage', () => {
     await waitFor(() => expect(agentsLoads()).toBeGreaterThan(before));
   });
 
+  it('shows the order ConXist works out from the lines only when asked, side by side and waiting for both', async () => {
+    const agent = (id: string, x: number, y: number) => ({ id, kind: 'AGENT' as const, x, y, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null });
+    const drawnFlow: FlowView = { ...EMPTY, problems: [], draft: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 200, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      agent('b2', 300, 100), agent('b3', 300, 300), agent('b4', 560, 200), agent('b5', 560, 420),
+    ], lines: [{ from: 'b1', to: 'b2' }, { from: 'b1', to: 'b3' }, { from: 'b2', to: 'b4' }, { from: 'b3', to: 'b4' }] } };
+    stubFlow(drawnFlow);
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+
+    const toggle = await screen.findByRole('button', { name: 'Show order' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText('1 · Starts here')).not.toBeInTheDocument();
+
+    await userEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Hide order' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('1 · Starts here')).toBeInTheDocument();
+    expect(screen.getAllByText('2 · Runs at the same time as Requirements analyst')).toHaveLength(2);
+    expect(screen.getByText('3 · Waits for Requirements analyst and Requirements analyst')).toBeInTheDocument();
+    expect(screen.getByText('Won’t run: nothing reaches it')).toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Hide order' }));
+    expect(screen.queryByText('1 · Starts here')).not.toBeInTheDocument();
+  });
+
   it('sets when the flow runs next to its name, and moves a box with the arrow keys', async () => {
     const withSource: FlowView = { ...EMPTY, draft: { runs: NEW_FLOW_RUNS, boxes: [
       { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: 'requirements/' }, agent: null, save: null },

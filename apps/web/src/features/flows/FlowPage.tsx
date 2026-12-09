@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
 import {
-  type FlowDraft, type FlowGraph, type FlowView, boxOf, draftBlockedBy, draftOf, flowProblems, sameDraft,
+  type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, sameDraft,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -46,6 +46,8 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const { state } = editor;
   const [workspace, setWorkspace] = useState<Workspace>({ status: 'loading' });
   const [selection, setSelection] = useState<Selection>(null);
+  /** Show order (ADR 0053): off to start, so the canvas stays quiet while it is drawn. */
+  const [showOrder, setShowOrder] = useState(false);
   const [said, setSaid] = useState<{ text: string; refused: boolean } | null>(null);
   const sayTimer = useRef<number | undefined>(undefined);
 
@@ -99,6 +101,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
     // context is rebuilt each render; its agents only change with the workspace.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph, workspace]);
+  const order = useMemo(() => (showOrder && graph ? flowOrder(graph) : null), [showOrder, graph]);
   const flagged = useMemo(() => new Set(problems.flatMap((problem) => (problem.boxId ? [problem.boxId] : []))), [problems]);
 
   if (state.status === 'loading') {
@@ -135,6 +138,11 @@ export function FlowPage({ flowId }: { flowId: string }) {
       <div className="flow-head">
         <h1 id="flow-title">{draft.name.trim() || item.view.name}</h1>
         <RunsControl runs={draft.graph.runs} disabled={locked} onChange={(runs) => change({ ...draft.graph, runs })} />
+        {draft.graph.boxes.length > 0 && (
+          <button type="button" className="btn" aria-pressed={showOrder} onClick={() => setShowOrder((on) => !on)}>
+            <Icon name="flow" size={16} /> {t(showOrder ? 'flows.order.hide' : 'flows.order.show')}
+          </button>
+        )}
         <div className="flow-head-meta">
           {/* What is left to fix is named in the list below, not counted here (owner, 2026-12-01). */}
           {draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="live">{t('flows.ready')}</Pill>}
@@ -168,12 +176,14 @@ export function FlowPage({ flowId }: { flowId: string }) {
           </ul>
         </section>
       )}
+      {order && <p className="flow-order-note"><Icon name="info" size={16} /> {t('flows.order.note')}</p>}
       <p className={said?.refused ? 'flow-said refused' : 'flow-said'} role="status" aria-live="polite">
         {said && <><Icon name={said.refused ? 'alert' : 'check'} size={16} /> {said.text}</>}
       </p>
       <FlowBoard graph={draft.graph} context={context} storage={workspace.status === 'ready' ? workspace.storage : NO_SAVE_STORAGE}
         flagged={flagged} selection={picked} disabled={locked} onSelect={setSelection}
-        onChange={locked ? () => undefined : change} onRefused={(message) => say(message, true)} onAgentClosed={loadWorkspace} />
+        onChange={locked ? () => undefined : change} onRefused={(message) => say(message, true)} onAgentClosed={loadWorkspace}
+        order={order} />
     </section>
   );
 }

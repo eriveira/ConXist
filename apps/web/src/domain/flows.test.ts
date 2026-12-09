@@ -1,6 +1,6 @@
 import {
   type FlowGraph, NEW_FLOW_RUNS, addAfter, addBox, changeBox, connect, draftBlockedBy, draftOf, fileNameProblem, flowProblems,
-  freeSpot, makeRoom, newBox, outPort, placed, removeBox, runsOf, saveFolderProblem,
+  freeSpot, makeRoom, newBox, outPort, placed, removeBox, runsOf, saveFolderProblem, flowOrder,
 } from './flows';
 
 const start = newBox('b1', 'SOURCE', 40, 120, { source: { sourceId: 's1', folder: null } });
@@ -145,5 +145,32 @@ describe('saveFolderProblem', () => {
     expect(saveFolderProblem('../elsewhere', closed)).toBe('invalid');
     expect(saveFolderProblem('.ConXist/memories', [])).toBe('invalid');
     expect(saveFolderProblem(`${'a'.repeat(301)}`, [])).toBe('invalid');
+  });
+});
+
+describe('flowOrder', () => {
+  it('works out a chain one step after another', () => {
+    const order = flowOrder(drawn(['b1', 'b2'], ['b2', 'b3'], ['b3', 'b4']));
+    expect([...order].map(([id, each]) => [id, each.step])).toEqual([['b1', 1], ['b2', 2], ['b3', 3], ['b4', 4]]);
+    expect(order.get('b3')).toEqual({ step: 3, after: ['b2'], alongside: [] });
+  });
+
+  it('runs branches side by side, and a box two lines go into waits for both', () => {
+    const order = flowOrder(drawn(['b1', 'b2'], ['b1', 'b3'], ['b2', 'b4']));
+    expect(order.get('b2')).toEqual({ step: 2, after: ['b1'], alongside: ['b3'] });
+    expect(order.get('b3')?.alongside).toEqual(['b2']);
+    const joined = addBox(drawn(['b1', 'b2'], ['b2', 'b3']), newBox('b5', 'AGENT', 820, 300, { agent: { agentId: 'a1', version: 1 } }));
+    const join = connect(connect(joined, 'b1', 'b5') as FlowGraph, 'b5', 'b3') as FlowGraph;
+    // b3 waits for b2 (step 2) and b5 (step 2), so it comes third.
+    expect(flowOrder(join).get('b3')).toEqual({ step: 3, after: ['b2', 'b5'], alongside: [] });
+  });
+
+  it('leaves out what nothing reaches, and what comes after it', () => {
+    const order = flowOrder(drawn(['b2', 'b3'], ['b3', 'b4']));
+    expect(order.get('b1')?.step).toBe(1);
+    expect(order.has('b2')).toBe(false);
+    expect(order.has('b3')).toBe(false);
+    expect(order.has('b4')).toBe(false);
+    expect(flowOrder(EMPTY).size).toBe(0);
   });
 });

@@ -2,13 +2,13 @@ import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, ty
 import { Icon } from '../../components/Icon';
 import {
   type Box, DEFAULT_GATE, type FlowGraph, type Line, BOX_WIDTH, GRID, MAX_BOXES, OPEN_BOX_WIDTH, PORT_Y, addAfter, boxOf, canvasSize,
-  changeBox, connect, curve, freeSpot, inPort, makeRoom, newBox, nextBoxId, outPort, placed, refusal, removeBox,
+  changeBox, connect, curve, freeSpot, inPort, makeRoom, newBox, nextBoxId, type OrderStep, outPort, placed, refusal, removeBox,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { BoxCard, type SaveStorage } from './BoxCard';
 import { type AddChoice, FlowAddMenu, addChoices } from './FlowAddMenu';
-import { boxName, boxText, type FlowContext } from './flowText';
+import { boxName, boxText, type FlowContext, orderText } from './flowText';
 import { FlowAgent } from './FlowAgent';
 import { RemoveBoxConfirm } from './RemoveBoxConfirm';
 import { useGrowing } from './useGrowing';
@@ -32,6 +32,8 @@ interface FlowBoardProps {
   onRefused: (message: string) => void;
   /** After an agent opened in the flow closes: its versions may have changed, so the agents load again. */
   onAgentClosed?: () => void;
+  /** With Show order on (ADR 0053): where each box comes in the order the lines give; a box missing from it won't run. */
+  order?: ReadonlyMap<string, OrderStep> | null;
 }
 
 type Drag =
@@ -56,7 +58,7 @@ const ADD = '';
  * box moves with the arrow keys, L draws a line from it to the next box picked with Enter, and Tab reaches each line.
  */
 export function FlowBoard(props: FlowBoardProps) {
-  const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused, onAgentClosed } = props;
+  const { graph, context, storage, flagged, selection, disabled, onSelect, onChange, onRefused, onAgentClosed, order } = props;
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const board = useRef<HTMLDivElement>(null);
@@ -348,6 +350,11 @@ export function FlowBoard(props: FlowBoardProps) {
                       onClick={() => (adding ? closeAdd() : openAdd({ from: 'box', after: box.id }))}>
                       <Icon name="plus" size={18} />
                     </button>
+                  )}
+                  {order && !picked && (
+                    <p className={order.has(box.id) ? 'fbox-order' : 'fbox-order never'}>
+                      {orderText(box, order.get(box.id), (id) => name(boxOf(graph, id)), t)}
+                    </p>
                   )}
                   {picked && (
                     <BoxCard graph={graph} selection={{ box: box.id }} context={context} storage={storage} disabled={disabled}
