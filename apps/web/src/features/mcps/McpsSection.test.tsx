@@ -462,6 +462,30 @@ describe('Settings › Connections', () => {
     expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ address: GITHUB_ADDRESS, token: 'github_pat_123' });
   });
 
+  it('shows GitHub’s token steps again when its token is replaced, and says when a token is not fine-grained', async () => {
+    const GITHUB_SERVER: McpServer = { ...SERVER, name: 'GitHub', address: 'https://api.githubcopilot.com/mcp/', auth: 'TOKEN',
+      status: 'SIGN_IN_NEEDED', view: 'github', roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
+    const calls = stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [GITHUB_SERVER] }),
+      [`GET /api/mcps/${SERVER_ID}`]: () => ({ body: GITHUB_SERVER }),
+      'POST /api/mcps/connections': (init) => {
+        const body = JSON.parse(String(init?.body)) as { token?: string };
+        return body.token ? { status: 422, body: { code: 'mcp.token-kind', message: 'no' } }
+          : { body: ready({ serverId: SERVER_ID, status: 'TOKEN_NEEDED', tools: [], suggestedName: null, icon: null }) };
+      },
+    });
+    open(`#/settings/mcps/${SERVER_ID}`);
+    await userEvent.click(await screen.findByRole('button', { name: 'Replace token' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('heading', { name: 'GitHub needs a token' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: /Open GitHub’s token page/ })).toBeInTheDocument();
+
+    await userEvent.type(within(dialog).getByLabelText('Token'), 'ghp_classic');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Connect' }));
+    expect(await within(dialog).findByText(/This is not a fine-grained token/)).toBeInTheDocument();
+    expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ serverId: SERVER_ID, token: 'ghp_classic' });
+  });
+
   it('links a supported server this workspace added already', async () => {
     stubApi({
       'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER] }),

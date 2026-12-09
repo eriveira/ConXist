@@ -118,6 +118,23 @@ class RepositoriesIntegrationTest {
     }
 
     @Test
+    void a_token_pasted_instead_of_the_app_reads_the_tokens_repositories() throws Exception {
+        String workspace = workspace("GitHub token with the app set");
+        String connection = JsonPath.read(mvc.perform(post("/api/mcps/connections").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"address\":\"" + github.mcpUrl()
+                                + "\",\"token\":\"" + FakeGitHubServer.TOKEN + "_abc\"}"))
+                .andExpect(jsonPath("$.status").value("READY")).andReturn().getResponse().getContentAsString(), "$.id");
+        String server = JsonPath.read(mvc.perform(post("/api/mcps").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectionId\":\"" + connection + "\",\"name\":\"GitHub\",\"allowedTools\":["
+                                + "\"list_branches\"]}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(get("/api/mcps/{id}/repo", server).header(HEADER, workspace))
+                .andExpect(jsonPath("$.repositories[*].fullName").value(Matchers.contains("acme/web-app")))
+                .andExpect(jsonPath("$.chooseAddress").value(github.base() + "/settings/personal-access-tokens"));
+    }
+
+    @Test
     void a_path_out_of_the_repository_or_another_workspace_is_refused() throws Exception {
         String workspace = workspace("GitHub guarded");
         String server = addGitHub(workspace);

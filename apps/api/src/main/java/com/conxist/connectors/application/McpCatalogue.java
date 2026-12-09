@@ -50,6 +50,11 @@ public final class McpCatalogue {
                 .orElse(signIn);
     }
 
+    /** Whether a token pasted for the server at this address is of the kind it takes (ADR 0060); any for others. */
+    public boolean takesToken(URI address, String token) {
+        return at(address).map(supported -> supported.takes(token)).orElse(true);
+    }
+
     /** The tools of the server at this address ConXist offers, to keep while its list is read (ADR 0057). */
     public Predicate<String> keeps(URI address) {
         return at(address).<Predicate<String>>map(supported -> supported::offers)

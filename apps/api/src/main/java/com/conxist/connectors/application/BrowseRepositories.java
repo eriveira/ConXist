@@ -10,7 +10,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.domain.ConnectionRole;
-import com.conxist.connectors.domain.McpAuth;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
@@ -69,8 +68,8 @@ public final class BrowseRepositories {
      */
     public record ChooseAt(String signedIn, String token) {
 
-        String forAuth(McpAuth auth) {
-            return auth == McpAuth.TOKEN ? token : signedIn;
+        String forAccess(RepositoryHost.Access access) {
+            return access == RepositoryHost.Access.TOKEN ? token : signedIn;
         }
     }
 
@@ -83,7 +82,7 @@ public final class BrowseRepositories {
         Source source = source(serverId);
         McpServer server = source.server();
         ChooseAt at = chooseAddresses.get(source.tools().id());
-        String choose = at == null ? "" : at.forAuth(server.auth());
+        String choose = at == null ? "" : at.forAccess(RepositoryHost.Access.of(server.auth()));
         Optional<List<RepositoryHost.Repository>> listed =
                 read(() -> source.tools().repositories(caller(source)));
         return new Repositories(listed.orElseGet(() -> fromHost(server)), choose);
@@ -94,8 +93,7 @@ public final class BrowseRepositories {
      * token was given (ADR 0060).
      */
     private List<RepositoryHost.Repository> fromHost(McpServer server) {
-        RepositoryHost.Access access = server.auth() == McpAuth.TOKEN
-                ? RepositoryHost.Access.TOKEN : RepositoryHost.Access.APP;
+        RepositoryHost.Access access = RepositoryHost.Access.of(server.auth());
         String used = credentials.bearer(server);
         try {
             try {

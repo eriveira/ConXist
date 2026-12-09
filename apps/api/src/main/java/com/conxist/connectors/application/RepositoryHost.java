@@ -1,6 +1,7 @@
 package com.conxist.connectors.application;
 
 import java.util.List;
+import com.conxist.connectors.domain.McpAuth;
 
 /**
  * What a code host says about the repositories a sign-in may read (ADR 0055): for GitHub, the ones its owner gave
@@ -14,7 +15,12 @@ public interface RepositoryHost {
         /** Through ConXist's own app: the repositories each installation of it was given. */
         APP,
         /** A token the person made on the host and pasted: the repositories the token reads. */
-        TOKEN
+        TOKEN;
+
+        /** How a connection that signs in this way reaches the host. */
+        public static Access of(McpAuth auth) {
+            return auth == McpAuth.TOKEN ? TOKEN : APP;
+        }
     }
 
     /** At most {@link #MAX_REPOSITORIES}. Throws {@link McpGateway.SignInRefused} when the token is refused. */

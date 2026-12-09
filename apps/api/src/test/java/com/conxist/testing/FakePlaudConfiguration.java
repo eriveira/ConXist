@@ -15,7 +15,8 @@ import org.springframework.test.context.DynamicPropertyRegistrar;
  * approves at once) on localhost, test runs at a {@link FakeClaudeServer} and a {@link FakeOpenAiServer}, and gives it a throwaway secrets key. Used
  * by the integration tests and by {@code mvn spring-boot:test-run} (Client ID {@code demo-team} works with any key).
  * The fake Claude takes any key that starts with {@code sk-ant-fake-}; it is also this computer's key unless
- * {@code CONXIST_FAKE_COMPUTER_KEY=false}, to try Settings with no key at all. The fake OpenAI takes any key that
+ * {@code CONXIST_FAKE_COMPUTER_KEY=false}, to try Settings with no key at all; {@code CONXIST_FAKE_GITHUB_APP=false}
+ * leaves out ConXist's fake GitHub App, so GitHub asks for a pasted token ({@code github_pat_fake...}, ADR 0060). The fake OpenAI takes any key that
  * starts with {@code sk-fake-} and is never this computer's key. Three fake MCP servers ({@link FakeMcpServers}) log
  * their addresses at start, and a fake custom API ({@link FakeApiServer}) takes any {@code X-Api-Key} that starts
  * with {@code nw_fake} and logs its address and its OpenAPI description's. A fake Cloudflare R2 ({@link FakeR2Server})

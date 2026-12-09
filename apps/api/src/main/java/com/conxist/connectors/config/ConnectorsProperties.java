@@ -35,12 +35,12 @@ public record ConnectorsProperties(
         @NotNull URI bitbucketAddress) {
 
     /**
-     * GitHub's MCP server and ConXist's own GitHub App, which people sign in with (ADR 0055). GitHub is offered only
-     * once the app is set: its client id and secret.
+     * GitHub's MCP server and, when it is set, ConXist's own GitHub App, which people sign in with (ADR 0055). GitHub is
+     * always offered: without the app, people paste a fine-grained token (ADR 0060).
      *
      * @param address      GitHub's MCP server
      * @param signIn       where GitHub's sign-in pages are ({@code https://github.com})
-     * @param api          GitHub's REST API, which lists the repositories the app was given
+     * @param api          GitHub's REST API, which lists the repositories the app or the token was given
      * @param appSlug      the app's name in its GitHub address, for "Choose repositories on GitHub"
      */
     public record GitHub(@NotNull URI address, @NotNull URI signIn, @NotNull URI api, String clientId,

@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.agents.AgentMcpTools;
 import com.conxist.connectors.McpToolbox;
@@ -123,7 +124,7 @@ class ConnectorsConfiguration {
         // Always offered (ADR 0060): through ConXist's own app when it is set, else with a token the person pastes.
         RepositoryTools github = new GitHubRepositoryTools();
         supported.add(new SupportedServer(github.id(), "GitHub", SupportedServer.Group.REPOSITORIES,
-                properties.github().address(), github.offered()));
+                properties.github().address(), github.offered(), Set.of(), GitHubRepositoryTools.TOKEN_PREFIX));
         RepositoryTools bitbucket = new BitbucketRepositoryTools();
         supported.add(new SupportedServer(bitbucket.id(), "Bitbucket", SupportedServer.Group.REPOSITORIES,
                 properties.bitbucketAddress(), bitbucket.offered(), BitbucketRepositoryTools.READ_SCOPES));

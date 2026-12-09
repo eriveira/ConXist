@@ -19,7 +19,9 @@ the repositories its owner picks, and to the permissions picked; GitHub enforces
 
 1. **GitHub is always listed** under Repositories. Connecting it finds no sign-in ConXist can use (GitHub offers no
    client registration), so ConXist asks for a token, through the same token step any server uses (`TOKEN_NEEDED`):
-   checked with GitHub's MCP server before anything is kept, stored sealed (ADR 0004). When ConXist's own GitHub App
+   checked with GitHub's MCP server before anything is kept, stored sealed (ADR 0004). Only a fine-grained token
+   (`github_pat_`, `SupportedServer.tokenPrefix`) is taken: a classic or OAuth token reaches every repository its
+   owner can, so it is refused (`mcp.token-kind`) before it is sent anywhere. When ConXist's own GitHub App
    is set, connecting still signs in through it (ADR 0055), and "Use a token instead" stays.
 2. **The token step guides the person** for GitHub: a link to GitHub's page for a new fine-grained token, and four
    steps: name and expiry; Repository access › Only select repositories; Permissions › Contents and Pull requests
@@ -38,6 +40,7 @@ the repositories its owner picks, and to the permissions picked; GitHub enforces
 ## Consequences
 
 - Anyone can connect GitHub today, without the owner registering an app.
-- Each person makes and renews their own token; ConXist can't check that it is read-only, so the steps say so plainly
-  and ConXist offers only read tools whatever the token allows.
+- Each person makes and renews their own token. ConXist checks that it is fine-grained but can't read back its
+  permissions, so the steps say plainly to give only read access, and ConXist offers only read tools whatever the token
+  allows.
 - The GitHub App path stays for a hosted ConXist, where one sign-in is smoother.

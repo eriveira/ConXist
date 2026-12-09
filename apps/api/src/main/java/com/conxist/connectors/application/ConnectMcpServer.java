@@ -59,6 +59,10 @@ public final class ConnectMcpServer {
         Connection started = new Connection(UUID.randomUUID(), workspaceId, serverId, uri, Status.FAILED, null, null,
                 null, null, null, null, null, connections.now());
         if (pasted.isPresent()) {
+            if (!catalogue.takesToken(uri, pasted.get())) {
+                // GitHub (ADR 0060): a classic or app token reaches more than the repositories a person picks.
+                throw new InvalidMcp("token-kind", "This service takes only the kind of token its steps make.");
+            }
             McpGateway.ServerFacts facts = listWithToken(uri, pasted.get());
             log.info("Workspace {} connected to an MCP server on {} with a token", workspaceId, uri.getHost());
             return views.connection(connections.save(started.ready(McpCredential.pasted(pasted.get()), facts)));
