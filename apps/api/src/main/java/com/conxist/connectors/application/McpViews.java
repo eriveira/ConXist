@@ -58,8 +58,9 @@ public final class McpViews {
      * @param suggestedName the name the server gives itself, or its host
      * @param error         why it failed, while {@code status} is FAILED: sign-in-refused, unreachable, not-mcp
      */
+    /** @param takesTokens whether the person may paste a token instead of signing in (ADR 0061) */
     public record ConnectionView(UUID id, UUID serverId, McpConnections.Status status, URI signInUrl, McpAuth auth,
-            String suggestedName, String icon, List<ToolView> tools, String error) {
+            String suggestedName, String icon, List<ToolView> tools, String error, boolean takesTokens) {
     }
 
     /**

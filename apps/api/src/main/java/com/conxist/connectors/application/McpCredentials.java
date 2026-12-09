@@ -73,7 +73,15 @@ public final class McpCredentials {
         if (credential.auth() != McpAuth.OAUTH || credential.refreshToken() == null || credential.signIn() == null) {
             throw new McpGateway.SignInRefused("cannot refresh");
         }
-        McpGateway.Tokens tokens = gateway.refresh(credential.signIn(), credential.refreshToken());
+        McpGateway.Tokens tokens;
+        try {
+            tokens = gateway.refresh(credential.signIn(), credential.refreshToken());
+        } catch (McpGateway.SignInRefused | McpGateway.Unreachable failed) {
+            // Logged so a person asked to sign in again can be told why (12-09): the reason, never a token.
+            log.warn("Workspace {} could not refresh its sign-in to MCP server {}: {}", server.workspaceId(),
+                    server.id(), failed.getMessage());
+            throw failed;
+        }
         servers.saveCredential(server.workspaceId(), server.id(), McpCredential.signedIn(credential.signIn(),
                 new McpGateway.Tokens(tokens.accessToken(),
                         tokens.refreshToken() == null ? credential.refreshToken() : tokens.refreshToken(),

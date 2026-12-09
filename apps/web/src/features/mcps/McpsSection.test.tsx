@@ -15,7 +15,7 @@ const tool = (name: string, readOnly: boolean, allowed = false, users: string[] 
 const TOOLS = [tool('search_docs', true), tool('get_doc', true), tool('create_doc', false)];
 const ready = (overrides: Partial<McpConnection> = {}): McpConnection => ({
   id: 'c1', serverId: null, status: 'READY', signInUrl: null, auth: 'NONE', suggestedName: 'Acme Docs', icon: ICON,
-  tools: TOOLS, error: null, ...overrides,
+  tools: TOOLS, error: null, takesTokens: true, ...overrides,
 });
 const SERVER: McpServer = {
   id: SERVER_ID, name: 'Acme Docs', address: 'https://mcp.acme.test/mcp', auth: 'OAUTH', icon: ICON, logo: null, status: 'WORKS',
@@ -296,6 +296,25 @@ describe('Settings › Connections', () => {
     expect(await within(again).findByRole('heading', { name: 'Acme Docs offers 3 tools' })).toBeInTheDocument();
     expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ address: 'https://mcp.acme.test/mcp', token: 'tok-123' });
   }, 15_000);
+
+  it('never offers a token for a server that only signs in on its own page', async () => {
+    stubApi({
+      'GET /api/mcps/supported': () => ({ body: { servers: [], ownServers: true } }),
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
+      'POST /api/mcps/connections': () => ({ body: ready({ status: 'SIGNING_IN', signInUrl: 'https://auth.acme.test/authorize',
+        tools: [], suggestedName: null, icon: null, takesTokens: false }) }),
+    });
+    open('#/settings/mcps');
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Your own server/ }));
+    await userEvent.type(within(dialog).getByLabelText('Server address'), 'https://mcp.acme.test/mcp');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Next' }));
+
+    expect(await within(dialog).findByRole('heading', { name: 'Sign in to mcp.acme.test' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Use a token instead' })).not.toBeInTheDocument();
+  });
 
   it('goes back to the address, and offers to try again when a server has no tools', async () => {
     stubApi({

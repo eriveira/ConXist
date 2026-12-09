@@ -63,7 +63,7 @@ public final class McpServerViews {
         return new McpViews.ConnectionView(connection.id(), connection.serverId(), connection.status(),
                 connection.signInUrl(), connection.credential() == null ? null : connection.credential().auth(),
                 facts == null ? null : suggestedName(connection, facts), facts == null ? null : facts.icon(), tools,
-                connection.error());
+                connection.error(), catalogue.takesTokens(connection.address()));
     }
 
     static McpViews.ToolView tool(McpTool tool, List<AgentBriefs.McpToolUse> uses) {

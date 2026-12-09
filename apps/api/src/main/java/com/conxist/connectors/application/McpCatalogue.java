@@ -50,6 +50,11 @@ public final class McpCatalogue {
                 .orElse(signIn);
     }
 
+    /** Whether a person may paste a token for the server at this address (ADR 0061); always for others. */
+    public boolean takesTokens(URI address) {
+        return at(address).map(SupportedServer::takesTokens).orElse(true);
+    }
+
     /** Whether a token pasted for the server at this address is of the kind it takes (ADR 0060); any for others. */
     public boolean takesToken(URI address, String token) {
         return at(address).map(supported -> supported.takes(token)).orElse(true);

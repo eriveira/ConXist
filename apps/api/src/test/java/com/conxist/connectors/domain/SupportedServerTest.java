@@ -73,4 +73,14 @@ class SupportedServerTest {
         assertThat(github.offers("merge_pull_request")).isFalse();
         assertThat(plaud.offers("anything")).isTrue();
     }
+
+    @Test
+    void a_server_that_only_signs_in_takes_no_token() {
+        assertThat(plaud.takesTokens()).isFalse();
+        assertThat(plaud.takes("anything")).isFalse();
+        SupportedServer github = new SupportedServer("github", "GitHub", SupportedServer.Group.REPOSITORIES,
+                URI.create("https://api.githubcopilot.com/mcp/"), Set.of(), Set.of(), "github_pat_");
+        assertThat(github.takesTokens()).isTrue();
+        assertThat(github.takes("github_pat_x")).isTrue();
+    }
 }

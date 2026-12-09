@@ -151,7 +151,7 @@ final class McpOAuth {
                 .accept(MediaType.APPLICATION_JSON).body(form), true);
         if (answer != null && answer.hasNonNull("error")) {
             // Some servers (GitHub) refuse a code or a refresh with 200 and an error.
-            throw new McpGateway.SignInRefused("token request refused");
+            throw new McpGateway.SignInRefused("token request refused" + code(answer.path("error").asString("")));
         }
         String access = answer == null ? "" : answer.path("access_token").asString("");
         if (access.isEmpty() || access.length() > 16_000) {
@@ -254,7 +254,7 @@ final class McpOAuth {
                 int status = answer.getStatusCode().value();
                 byte[] body = BoundedBody.read(answer.getBody(), MAX_ANSWER_BYTES);
                 if (token && (status == 400 || status == 401)) {
-                    throw new McpGateway.SignInRefused("token request refused");
+                    throw new McpGateway.SignInRefused("token request refused " + status + errorCode(body));
                 }
                 if (status >= 400) {
                     throw new McpGateway.Unreachable("authorization server " + status);
@@ -266,5 +266,18 @@ final class McpOAuth {
         } catch (RuntimeException unreadable) {
             throw new McpGateway.Unreachable(unreadable.getClass().getSimpleName());
         }
+    }
+
+    /** The OAuth error code of a refused token request (RFC 6749 5.2), safe to log: never the answer's other text. */
+    private String errorCode(byte[] body) {
+        try {
+            return code(json.readTree(body).path("error").asString(""));
+        } catch (RuntimeException unreadable) {
+            return "";
+        }
+    }
+
+    private static String code(String error) {
+        return error.matches("[a-z_]{1,40}") ? " " + error : "";
     }
 }

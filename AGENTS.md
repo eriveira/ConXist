@@ -263,6 +263,10 @@ does not show it for now, owner decision 2026-11-17).
   and counted as reads. Both hosts share the view: `BrowseRepositories` checks inputs and makes calls, each host is a
   `RepositoryTools` (`GitHubRepositoryTools`, `BitbucketRepositoryTools`). `mvn spring-boot:test-run` runs a fake
   Atlassian server (workspace `acme`).
+- Servers that sign in (ADR 0061, owner 2026-12-09): a supported server whose `SupportedServer.tokenPrefix` is null
+  (Plaud, Bitbucket) only signs in on its own page: the connection view has `takesTokens: false`, the dialog offers no
+  token, a pasted one is refused (`mcp.token-not-taken`) and a missing sign-in is `mcp.sign-in-unavailable`, never the
+  token step. A failed refresh is logged with its status and OAuth error code.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

@@ -82,6 +82,8 @@ export interface McpConnection {
   tools: McpTool[];
   /** Why it failed: sign-in-refused, unreachable or not-mcp. */
   error: string | null;
+  /** Whether a token may be pasted instead of signing in; false for servers that only sign in (ADR 0061). */
+  takesTokens: boolean;
 }
 
 /** How asking the server again went, and the tools it lists now that it did not before (they start off). */

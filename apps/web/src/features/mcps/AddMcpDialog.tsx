@@ -264,14 +264,12 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
               <button type="button" className="link" onClick={() => openSignIn(connection)}>{t('mcp.signIn.reopen')}</button>
             </p>
           </>
-        ) : (
-          <>
-            <p>{t('mcp.signIn.help')}</p>
-            <button type="button" className="link mcp-switch"
-              onClick={() => { setError(null); setStep({ kind: 'token', asked: false, connection }); }}>
-              {t('mcp.signIn.useToken')}
-            </button>
-          </>
+        ) : connection.takesTokens && (
+          // A server that only signs in (Plaud, Bitbucket: ADR 0061) is never offered a token.
+          <button type="button" className="link mcp-switch"
+            onClick={() => { setError(null); setStep({ kind: 'token', asked: false, connection }); }}>
+            {t('mcp.signIn.useToken')}
+          </button>
         )}
       </div>
     );
