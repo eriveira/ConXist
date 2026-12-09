@@ -37,7 +37,7 @@ marked read-only.
 4. **One repository view for both hosts.** `BrowseRepositories` checks every input and makes every call; each host is a
    `RepositoryTools` (application port) that only names its tools, arguments and answers: `GitHubRepositoryTools` and
    `BitbucketRepositoryTools` (adapters). Bitbucket's repositories are those of the person's workspaces (at most 20
-   workspaces, 500 repositories); there is no place to pick them, so the view shows no "Choose repositories". Atlassian
+   workspaces, 500 repositories, 10 calls a look); there is no place to pick them, so the view shows no "Choose repositories". Atlassian
    lists no branches, so the branch list is the repository's own and those of its open pull requests. A pull request's
    size is counted from its diff when the host doesn't give it (`DiffCount`). A commit shows its author's name, never
    the email in its author line.
@@ -51,8 +51,11 @@ marked read-only.
 - A person adds Bitbucket with one Atlassian sign-in; agents read code, pull requests and commits through the ticked
   tools, as with GitHub.
 - An Atlassian admin who limits which apps may connect must allow ConXist's address (localhost is allowed by default).
-- ConXist asks for the scopes Atlassian's server lists, which may include writes; ConXist never offers or calls a write
-  tool. REFACTOR LATER: ask only for Bitbucket's read scopes once Atlassian documents them for OAuth.
+- The sign-in asks only for Bitbucket's read scopes (`SupportedServer.readScopes`, `BitbucketRepositoryTools.READ_SCOPES`:
+  `read:bitbucket:agent-interface`, the granular `read:*:bitbucket` ones and `offline_access`), those of them Atlassian
+  lists; Jira's, Confluence's and every write scope are never asked for. When Atlassian lists none of them, ConXist asks
+  for its own reads anyway, so the sign-in fails rather than grants more. The first real sign-in (UAT) checks which
+  scopes Atlassian grants.
 - The answers' shapes follow what Atlassian's server returned on 2026-12-09 and are read tolerantly; the first real
   sign-in (UAT on the owner's computer) checks them.
 - Opening a pull request or commenting, as for GitHub, waits for a later decision.

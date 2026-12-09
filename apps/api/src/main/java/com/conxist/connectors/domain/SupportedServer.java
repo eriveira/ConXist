@@ -1,8 +1,11 @@
 package com.conxist.connectors.domain;
 
 import java.net.URI;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * An MCP server ConXist supports (ADR 0030): a person adds it from the list, and it has its own view in Sources.
@@ -13,8 +16,10 @@ import java.util.Set;
  * @param address the server's MCP address; a server a workspace added at this address gets the view
  * @param offered the tools of the server ConXist offers a workspace; empty offers every tool it lists (ADR 0055: a
  *                repository's merge, push and delete are never offered)
+ * @param readScopes the sign-in scopes ConXist may ask for: reads only (ADR 0057); empty asks for what the server lists
  */
-public record SupportedServer(String id, String name, Group group, URI address, Set<String> offered) {
+public record SupportedServer(String id, String name, Group group, URI address, Set<String> offered,
+        Set<String> readScopes) {
 
     public enum Group {
         /** It has content a person can look through. */
@@ -25,6 +30,24 @@ public record SupportedServer(String id, String name, Group group, URI address, 
 
     public SupportedServer(String id, String name, Group group, URI address) {
         this(id, name, group, address, Set.of());
+    }
+
+    public SupportedServer(String id, String name, Group group, URI address, Set<String> offered) {
+        this(id, name, group, address, offered, Set.of());
+    }
+
+    /**
+     * The scopes to ask for, of those the server lists (space-separated, or null for none): only reads when ConXist
+     * names them, so a token never carries a write ConXist won't use (ADR 0057). When the server lists none of them,
+     * ConXist asks for its own reads and the sign-in fails rather than grant more.
+     */
+    public String scope(String listed) {
+        if (readScopes.isEmpty()) {
+            return listed;
+        }
+        List<String> kept = listed == null ? List.of()
+                : Arrays.stream(listed.split(" ")).filter(readScopes::contains).toList();
+        return String.join(" ", kept.isEmpty() ? new TreeSet<>(readScopes) : kept);
     }
 
     /** The roles it can play (ADR 0032): a source has a view, and its tools may serve agents too. */
@@ -54,6 +77,7 @@ public record SupportedServer(String id, String name, Group group, URI address, 
         Objects.requireNonNull(group, "group");
         Objects.requireNonNull(address, "address");
         offered = Set.copyOf(Objects.requireNonNull(offered, "offered"));
+        readScopes = Set.copyOf(Objects.requireNonNull(readScopes, "readScopes"));
     }
 
     /**

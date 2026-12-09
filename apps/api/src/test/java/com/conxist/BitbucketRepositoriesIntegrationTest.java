@@ -67,6 +67,9 @@ class BitbucketRepositoriesIntegrationTest {
         // The token is for the server, not for its way of listing tools.
         assertThat(UriComponentsBuilder.fromUriString(signInUrl).build().getQueryParams().getFirst("resource"))
                 .isEqualTo(atlassian.mcpUrl().toString().replace("?tools=all", ""));
+        // Atlassian lists Jira's and Bitbucket's writes too; ConXist asks only for Bitbucket's reads.
+        assertThat(UriComponentsBuilder.fromUriString(signInUrl).build().getQueryParams().getFirst("scope"))
+                .isEqualTo("read:bitbucket:agent-interface%20offline_access");
         signIn(signInUrl);
 
         String ready = mvc.perform(get("/api/mcps/connections/{id}", (String) JsonPath.read(started, "$.id"))

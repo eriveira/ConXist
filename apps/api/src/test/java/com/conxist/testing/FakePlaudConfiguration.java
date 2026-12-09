@@ -3,6 +3,7 @@ package com.conxist.testing;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
@@ -63,7 +64,7 @@ public class FakePlaudConfiguration {
     @Bean(destroyMethod = "close")
     FakeGitHubServer fakeGitHub() throws IOException {
         FakeGitHubServer github = new FakeGitHubServer();
-        org.slf4j.LoggerFactory.getLogger(FakeGitHubServer.class).info(
+        LoggerFactory.getLogger(FakeGitHubServer.class).info(
                 "Fake GitHub: MCP {}, app {} with repositories acme/web-app and acme/api", github.mcpUrl(),
                 FakeGitHubServer.APP_SLUG);
         return github;
@@ -73,7 +74,7 @@ public class FakePlaudConfiguration {
     @Bean(destroyMethod = "close")
     FakeAtlassianServer fakeAtlassian() throws IOException {
         FakeAtlassianServer atlassian = new FakeAtlassianServer();
-        org.slf4j.LoggerFactory.getLogger(FakeAtlassianServer.class).info(
+        LoggerFactory.getLogger(FakeAtlassianServer.class).info(
                 "Fake Atlassian: MCP {} with Bitbucket repositories acme/web-app and acme/api", atlassian.mcpUrl());
         return atlassian;
     }

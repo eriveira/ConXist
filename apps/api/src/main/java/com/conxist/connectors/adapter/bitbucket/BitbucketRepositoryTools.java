@@ -33,10 +33,21 @@ public final class BitbucketRepositoryTools implements RepositoryTools {
             "getBitbucketRepoFileContent", "getBitbucketRepoBranch", "getBitbucketRepoCommit", "listBitbucketRepoCommits",
             "listBitbucketRepoPullRequests", "getBitbucketRepoPullRequest", "getBitbucketRepoPullRequestDiff",
             "listBitbucketRepoPullRequestComments", "listBitbucketRepoCommitPullRequests");
+    /**
+     * The Atlassian scopes ConXist may ask for: Bitbucket's reads and staying signed in, never a write (ADR 0057). The
+     * sign-in asks for those of them Atlassian lists.
+     */
+    public static final Set<String> READ_SCOPES = Set.of("read:bitbucket:agent-interface", "read:repository:bitbucket",
+            "read:pullrequest:bitbucket", "read:workspace:bitbucket", "read:project:bitbucket", "read:me",
+            "offline_access");
     static final int MAX_WORKSPACES = 20;
     static final int MAX_PAGES = 5;
     private static final int PAGE_SIZE = 30;
     private static final int LIST_SIZE = 100;
+    /** Atlassian's most pull requests on one page. */
+    private static final int PULLS_PAGE = 50;
+    /** At most this many calls list repositories on one look, so a slow Atlassian can't hold the view for minutes. */
+    static final int MAX_LIST_CALLS = 10;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -53,8 +64,11 @@ public final class BitbucketRepositoryTools implements RepositoryTools {
     @Override
     public Optional<List<RepositoryHost.Repository>> repositories(Caller call) {
         List<RepositoryHost.Repository> repositories = new ArrayList<>();
+        int calls = 1;
         for (String workspace : workspaces(call)) {
-            for (int page = 1; page <= MAX_PAGES && repositories.size() < RepositoryHost.MAX_REPOSITORIES; page++) {
+            for (int page = 1; page <= MAX_PAGES && calls < MAX_LIST_CALLS
+                    && repositories.size() < RepositoryHost.MAX_REPOSITORIES; page++) {
+                calls++;
                 Map<String, Object> arguments = new LinkedHashMap<>();
                 arguments.put("workspaceId", workspace);
                 arguments.put("sort", "-updated_on");
@@ -103,7 +117,7 @@ public final class BitbucketRepositoryTools implements RepositoryTools {
         }
         Map<String, Object> arguments = repo(repo);
         arguments.put("state", "OPEN");
-        arguments.put("pagelen", 50);
+        arguments.put("pagelen", PULLS_PAGE);
         for (JsonNode pull : values(read(call.call("listBitbucketRepoPullRequests", arguments)))) {
             addBranch(branches, pull.path("source"));
             addBranch(branches, pull.path("destination"));
@@ -150,7 +164,7 @@ public final class BitbucketRepositoryTools implements RepositoryTools {
     @Override
     public List<RepositoryAnswers.PullSummary> pulls(Caller call, Repo repo, boolean open) {
         List<RepositoryAnswers.PullSummary> pulls = new ArrayList<>();
-        for (String state : open ? List.of("OPEN") : List.of("MERGED", "DECLINED")) {
+        for (String state : open ? List.of("OPEN") : List.of("MERGED", "DECLINED", "SUPERSEDED")) {
             Map<String, Object> arguments = repo(repo);
             arguments.put("state", state);
             arguments.put("pagelen", PAGE_SIZE);
@@ -220,7 +234,8 @@ public final class BitbucketRepositoryTools implements RepositoryTools {
         }
         String raw = commit.path("author").path("raw").asString("");
         int email = raw.indexOf('<');
-        return (email < 0 ? (raw.contains("@") ? "" : raw) : raw.substring(0, email)).strip();
+        String written = (email < 0 ? raw : raw.substring(0, email)).strip();
+        return written.contains("@") ? "" : written;
     }
 
     private static String state(JsonNode pull) {

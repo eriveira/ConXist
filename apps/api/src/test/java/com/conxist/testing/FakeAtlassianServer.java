@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A stand-in for Atlassian's MCP server on localhost (ADR 0057): its own sign-in with client registration and PKCE,
- * where a token is for the server's address without {@code ?tools=all}, and {@code /v2/mcp} listing every tool by name
+ * where a token is for the server's address without {@code ?tools=all} and the scopes listed include writes, and {@code /v2/mcp} listing every tool by name
  * over two pages: 250 tools of other products first, then Bitbucket's reads and writes, none marked read-only. Its
  * answers sit in {@code data}, as Atlassian's do. One workspace, {@code acme}, holds {@code acme/web-app} and
  * {@code acme/api}.
@@ -80,7 +80,8 @@ public final class FakeAtlassianServer implements AutoCloseable {
 
     private void protectedResource(HttpExchange exchange) throws IOException {
         send(exchange, 200, "application/json", json.writeValueAsString(Map.of("resource", resource(),
-                "authorization_servers", List.of(base()))));
+                "authorization_servers", List.of(base()), "scopes_supported", List.of("read:jira-work",
+                        "write:bitbucket:agent-interface", "read:bitbucket:agent-interface", "offline_access"))));
     }
 
     private void metadata(HttpExchange exchange) throws IOException {
@@ -107,7 +108,8 @@ public final class FakeAtlassianServer implements AutoCloseable {
         Map<String, String> query = form(exchange.getRequestURI().getRawQuery());
         List<String> redirects = clients.get(query.get("client_id"));
         String redirect = query.get("redirect_uri");
-        if (redirects == null || !redirects.contains(redirect) || !resource().equals(query.get("resource"))) {
+        if (redirects == null || !redirects.contains(redirect) || !resource().equals(query.get("resource"))
+                || query.getOrDefault("scope", "").isEmpty()) {
             send(exchange, 400, "text/plain", "invalid authorization request");
             return;
         }

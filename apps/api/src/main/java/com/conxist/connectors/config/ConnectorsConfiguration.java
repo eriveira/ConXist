@@ -51,6 +51,7 @@ import com.conxist.connectors.adapter.github.HttpGitHubRepositories;
 import com.conxist.connectors.adapter.github.GitHubRepositoryTools;
 import com.conxist.connectors.adapter.bitbucket.BitbucketRepositoryTools;
 import com.conxist.connectors.application.BrowseRepositories;
+import com.conxist.connectors.application.RepositoryTools;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.SecretBox;
 import org.springframework.beans.factory.annotation.Value;
@@ -120,11 +121,13 @@ class ConnectorsConfiguration {
         supported.add(new SupportedServer(BrowsePlaud.VIEW, "Plaud", SupportedServer.Group.SOURCES,
                 properties.plaudAddress()));
         if (properties.github().configured()) {
-            supported.add(new SupportedServer(GitHubRepositoryTools.ID, "GitHub",
-                    SupportedServer.Group.REPOSITORIES, properties.github().address(), GitHubRepositoryTools.TOOLS));
+            RepositoryTools github = new GitHubRepositoryTools();
+            supported.add(new SupportedServer(github.id(), "GitHub", SupportedServer.Group.REPOSITORIES,
+                    properties.github().address(), github.offered()));
         }
-        supported.add(new SupportedServer(BitbucketRepositoryTools.ID, "Bitbucket", SupportedServer.Group.REPOSITORIES,
-                properties.bitbucketAddress(), BitbucketRepositoryTools.TOOLS));
+        RepositoryTools bitbucket = new BitbucketRepositoryTools();
+        supported.add(new SupportedServer(bitbucket.id(), "Bitbucket", SupportedServer.Group.REPOSITORIES,
+                properties.bitbucketAddress(), bitbucket.offered(), BitbucketRepositoryTools.READ_SCOPES));
         return new McpCatalogue(supported, properties.ownServers());
     }
 

@@ -3,9 +3,11 @@ package com.conxist.connectors.application;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
@@ -53,7 +55,7 @@ public final class BrowseRepositories {
         this.toolbox = toolbox;
         this.credentials = credentials;
         this.host = host;
-        this.hosts = hosts.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(RepositoryTools::id,
+        this.hosts = hosts.stream().collect(Collectors.toUnmodifiableMap(RepositoryTools::id,
                 tools -> tools));
         this.chooseAddresses = Map.copyOf(chooseAddresses);
         this.workspace = workspace;
@@ -68,7 +70,7 @@ public final class BrowseRepositories {
     public Repositories repositories(UUID serverId) {
         Source source = source(serverId);
         String choose = chooseAddresses.getOrDefault(source.tools().id(), "");
-        java.util.Optional<List<RepositoryHost.Repository>> listed =
+        Optional<List<RepositoryHost.Repository>> listed =
                 read(() -> source.tools().repositories(caller(source)));
         return new Repositories(listed.orElseGet(() -> fromHost(source.server())), choose);
     }

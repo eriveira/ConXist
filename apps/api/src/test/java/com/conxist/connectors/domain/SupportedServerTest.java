@@ -3,6 +3,7 @@ package com.conxist.connectors.domain;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.URI;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -26,6 +27,30 @@ class SupportedServerTest {
             "https://mcp.plaud.ai./mcp"})
     void any_other_address_is_not(String address) {
         assertThat(plaud.isAt(URI.create(address))).isFalse();
+    }
+
+    @Test
+    void a_supported_address_with_a_query_is_only_that_query() {
+        SupportedServer bitbucket = new SupportedServer("bitbucket", "Bitbucket", SupportedServer.Group.REPOSITORIES,
+                URI.create("https://mcp.atlassian.com/v2/mcp?tools=all"), Set.of("listBitbucketRepoCommits"),
+                Set.of("read:bitbucket:agent-interface", "offline_access"));
+        assertThat(bitbucket.isAt(URI.create("https://mcp.atlassian.com/v2/mcp?tools=all"))).isTrue();
+        assertThat(bitbucket.isAt(URI.create("https://mcp.atlassian.com/v2/mcp"))).isFalse();
+        assertThat(bitbucket.isAt(URI.create("https://mcp.atlassian.com/v2/mcp?tools=all&x=1"))).isFalse();
+        assertThat(bitbucket.isAt(URI.create("https://mcp.atlassian.com/v2/mcp?TOOLS=all"))).isFalse();
+        assertThat(bitbucket.isAt(URI.create("https://mcp.atlassian.com/v2/mcp?tools=none"))).isFalse();
+    }
+
+    @Test
+    void a_sign_in_asks_only_for_the_reads_conxist_names_and_fails_closed_when_none_are_listed() {
+        SupportedServer bitbucket = new SupportedServer("bitbucket", "Bitbucket", SupportedServer.Group.REPOSITORIES,
+                URI.create("https://mcp.atlassian.com/v2/mcp?tools=all"), Set.of(),
+                Set.of("read:bitbucket:agent-interface", "offline_access"));
+        assertThat(bitbucket.scope("read:jira-work write:bitbucket:agent-interface read:bitbucket:agent-interface"))
+                .isEqualTo("read:bitbucket:agent-interface");
+        assertThat(bitbucket.scope("write:jira-work")).isEqualTo("offline_access read:bitbucket:agent-interface");
+        assertThat(bitbucket.scope(null)).isEqualTo("offline_access read:bitbucket:agent-interface");
+        assertThat(plaud.scope("docs:read")).isEqualTo("docs:read");
     }
 
     @Test

@@ -107,7 +107,7 @@ public final class ConnectMcpServer {
     private McpViews.ConnectionView signIn(Connection started) {
         Optional<McpGateway.SignIn> signIn;
         try {
-            signIn = gateway.signInFor(started.address());
+            signIn = gateway.signInFor(started.address()).map(found -> catalogue.narrowed(started.address(), found));
         } catch (McpGateway.Unreachable | McpGateway.AddressRefused | McpGateway.SignInRefused | McpGateway.NotMcp none) {
             signIn = Optional.empty();
         }

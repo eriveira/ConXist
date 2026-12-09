@@ -43,6 +43,13 @@ public final class McpCatalogue {
                         .map(tool -> supported.offered().isEmpty() ? tool : read(tool)).toList())).orElse(facts);
     }
 
+    /** A sign-in asking only for the scopes ConXist may use on the server at this address (ADR 0057). */
+    public McpGateway.SignIn narrowed(URI address, McpGateway.SignIn signIn) {
+        return at(address).map(supported -> new McpGateway.SignIn(signIn.issuer(), signIn.authorizationEndpoint(),
+                signIn.tokenEndpoint(), signIn.clientId(), signIn.resource(), supported.scope(signIn.scope())))
+                .orElse(signIn);
+    }
+
     /** The tools of the server at this address ConXist offers, to keep while its list is read (ADR 0057). */
     public Predicate<String> keeps(URI address) {
         return at(address).<Predicate<String>>map(supported -> supported::offers)
