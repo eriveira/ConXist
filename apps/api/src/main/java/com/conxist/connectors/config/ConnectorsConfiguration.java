@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.agents.AgentMcpTools;
 import com.conxist.connectors.McpToolbox;
@@ -47,8 +48,10 @@ import com.conxist.connectors.application.SetConnectionRoles;
 import com.conxist.connectors.application.StorageRepository;
 import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.connectors.adapter.github.HttpGitHubRepositories;
-import com.conxist.connectors.adapter.github.JacksonGitHubAnswers;
+import com.conxist.connectors.adapter.github.GitHubRepositoryTools;
+import com.conxist.connectors.adapter.bitbucket.BitbucketRepositoryTools;
 import com.conxist.connectors.application.BrowseRepositories;
+import com.conxist.connectors.application.RepositoryTools;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.SecretBox;
 import org.springframework.beans.factory.annotation.Value;
@@ -118,9 +121,13 @@ class ConnectorsConfiguration {
         supported.add(new SupportedServer(BrowsePlaud.VIEW, "Plaud", SupportedServer.Group.SOURCES,
                 properties.plaudAddress()));
         if (properties.github().configured()) {
-            supported.add(new SupportedServer(BrowseRepositories.GITHUB, "GitHub",
-                    SupportedServer.Group.REPOSITORIES, properties.github().address(), BrowseRepositories.GITHUB_TOOLS));
+            RepositoryTools github = new GitHubRepositoryTools();
+            supported.add(new SupportedServer(github.id(), "GitHub", SupportedServer.Group.REPOSITORIES,
+                    properties.github().address(), github.offered()));
         }
+        RepositoryTools bitbucket = new BitbucketRepositoryTools();
+        supported.add(new SupportedServer(bitbucket.id(), "Bitbucket", SupportedServer.Group.REPOSITORIES,
+                properties.bitbucketAddress(), bitbucket.offered(), BitbucketRepositoryTools.READ_SCOPES));
         return new McpCatalogue(supported, properties.ownServers());
     }
 
@@ -130,16 +137,18 @@ class ConnectorsConfiguration {
         return new BrowsePlaud(servers, catalogue, toolbox, new JacksonPlaudAnswers(), workspace);
     }
 
-    /** A repository connection's view in Sources (ADR 0055): GitHub, through ConXist's own GitHub App. */
+    /** A repository connection's view in Sources: GitHub through ConXist's own GitHub App (ADR 0055), Bitbucket (ADR 0057). */
     @Bean
     BrowseRepositories browseRepositories(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox,
             McpCredentials credentials, CurrentWorkspace workspace, ConnectorsProperties properties, Clock clock) {
         ConnectorsProperties.GitHub github = properties.github();
-        // Without the app GitHub is not offered, so nothing asks where to choose its repositories.
-        String choose = github.configured() ? github.chooseRepositories().toString() : "";
+        // Without the app GitHub is not offered, so nothing asks where to choose its repositories; Bitbucket reads every
+        // repository the person may, so it has no such place.
+        Map<String, String> choose = github.configured()
+                ? Map.of(GitHubRepositoryTools.ID, github.chooseRepositories().toString()) : Map.of();
         return new BrowseRepositories(servers, catalogue, toolbox, credentials,
-                new HttpGitHubRepositories(noRedirects(properties), github.api()), new JacksonGitHubAnswers(),
-                workspace, choose, clock);
+                new HttpGitHubRepositories(noRedirects(properties), github.api()),
+                List.of(new GitHubRepositoryTools(), new BitbucketRepositoryTools()), choose, workspace, clock);
     }
 
     @Bean

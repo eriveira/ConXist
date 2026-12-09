@@ -64,7 +64,7 @@ public final class ConnectMcpServer {
             return views.connection(connections.save(started.ready(McpCredential.pasted(pasted.get()), facts)));
         }
         try {
-            McpGateway.ServerFacts facts = catalogue.offered(uri, gateway.list(uri, null));
+            McpGateway.ServerFacts facts = catalogue.offered(uri, gateway.list(uri, null, catalogue.keeps(uri)));
             log.info("Workspace {} connected to an MCP server on {} without sign-in", workspaceId, uri.getHost());
             return views.connection(connections.save(started.ready(McpCredential.none(), facts)));
         } catch (McpGateway.SignInRefused asks) {
@@ -90,7 +90,7 @@ public final class ConnectMcpServer {
             try {
                 McpGateway.Tokens tokens = gateway.exchange(connection.signIn(), code, connection.verifier());
                 McpGateway.ServerFacts facts = catalogue.offered(connection.address(),
-                        gateway.list(connection.address(), tokens.accessToken()));
+                        gateway.list(connection.address(), tokens.accessToken(), catalogue.keeps(connection.address())));
                 connections.save(connection.ready(McpCredential.signedIn(connection.signIn(), tokens), facts));
                 log.info("Workspace {} signed in to an MCP server on {}", connection.workspaceId(),
                         connection.address().getHost());
@@ -107,7 +107,7 @@ public final class ConnectMcpServer {
     private McpViews.ConnectionView signIn(Connection started) {
         Optional<McpGateway.SignIn> signIn;
         try {
-            signIn = gateway.signInFor(started.address());
+            signIn = gateway.signInFor(started.address()).map(found -> catalogue.narrowed(started.address(), found));
         } catch (McpGateway.Unreachable | McpGateway.AddressRefused | McpGateway.SignInRefused | McpGateway.NotMcp none) {
             signIn = Optional.empty();
         }
@@ -126,7 +126,7 @@ public final class ConnectMcpServer {
 
     private McpGateway.ServerFacts listWithToken(URI uri, String token) {
         try {
-            return catalogue.offered(uri, gateway.list(uri, token));
+            return catalogue.offered(uri, gateway.list(uri, token, catalogue.keeps(uri)));
         } catch (McpGateway.SignInRefused refused) {
             throw new InvalidMcp("token-refused",
                     "The server refused this token. Check that it is active and copied in full.");

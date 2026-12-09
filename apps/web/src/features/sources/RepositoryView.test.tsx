@@ -79,6 +79,35 @@ describe('A repository’s view beside Sources', () => {
     expect(await screen.findByRole('heading', { name: 'ConXist can’t read any repository yet.' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Choose repositories on GitHub/ })).toBeInTheDocument();
   });
+
+  it('reads Bitbucket the same way, starting on the branch it names first, with nowhere to pick repositories', async () => {
+    const bitbucket: McpServer = { ...GITHUB, name: 'Bitbucket', address: 'https://mcp.atlassian.com/v2/mcp?tools=all', view: 'bitbucket' };
+    stubApi({
+      [`GET /api/mcps/${ID}`]: () => ({ body: bitbucket }),
+      [`GET ${base}`]: () => ({ body: { chooseAddress: '', repositories: [
+        { fullName: 'acme/web-app', privateRepository: true, defaultBranch: '', description: '' }] } }),
+      [repo('/branches', { repo: 'acme/web-app' })]: () => ({ body: ['main', 'feat/csv-export'] }),
+      [repo('/folder', { repo: 'acme/web-app', ref: '', path: '' })]: () => ({ body: [] }),
+      [repo('/folder', { repo: 'acme/web-app', ref: 'main', path: '' })]: () => ({ body: [
+        { name: 'README.md', path: 'README.md', folder: false, size: 120 }] }),
+    });
+    render(<SourceExplorer serverId={ID} />);
+
+    expect(await screen.findByText('Read live from Bitbucket. Nothing is kept in ConXist.')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /README.md/ })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Branch' })).toHaveTextContent('main');
+    expect(screen.queryByRole('link', { name: /Choose repositories/ })).toBeNull();
+  });
+
+  it('says why a Bitbucket sign-in reads no repository', async () => {
+    stubApi({
+      [`GET /api/mcps/${ID}`]: () => ({ body: { ...GITHUB, name: 'Bitbucket', view: 'bitbucket' } }),
+      [`GET ${base}`]: () => ({ body: { chooseAddress: '', repositories: [] } }),
+    });
+    render(<SourceExplorer serverId={ID} />);
+    expect(await screen.findByText(/aren’t linked to your Atlassian organization yet/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Choose repositories/ })).toBeNull();
+  });
 });
 
 describe('repository helpers', () => {

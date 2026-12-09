@@ -88,3 +88,10 @@ export function diffLine(line: string): 'add' | 'del' | 'hunk' | 'ctx' {
   if (line.startsWith('-')) return 'del';
   return 'ctx';
 }
+
+/** The views that are a code host's repositories (ADR 0055, ADR 0057), with the host's name. */
+const REPOSITORY_HOSTS: Record<string, string> = { github: 'GitHub', bitbucket: 'Bitbucket' };
+
+export function repositoryHost(view: string | null | undefined): string | null {
+  return view && Object.hasOwn(REPOSITORY_HOSTS, view) ? REPOSITORY_HOSTS[view] : null;
+}

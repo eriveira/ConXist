@@ -3,6 +3,7 @@ package com.conxist.testing;
 import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.Base64;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.DynamicPropertyRegistrar;
@@ -63,15 +64,25 @@ public class FakePlaudConfiguration {
     @Bean(destroyMethod = "close")
     FakeGitHubServer fakeGitHub() throws IOException {
         FakeGitHubServer github = new FakeGitHubServer();
-        org.slf4j.LoggerFactory.getLogger(FakeGitHubServer.class).info(
+        LoggerFactory.getLogger(FakeGitHubServer.class).info(
                 "Fake GitHub: MCP {}, app {} with repositories acme/web-app and acme/api", github.mcpUrl(),
                 FakeGitHubServer.APP_SLUG);
         return github;
     }
 
+    /** Bitbucket through a fake of Atlassian's MCP server (ADR 0057): workspace acme, two repositories. */
+    @Bean(destroyMethod = "close")
+    FakeAtlassianServer fakeAtlassian() throws IOException {
+        FakeAtlassianServer atlassian = new FakeAtlassianServer();
+        LoggerFactory.getLogger(FakeAtlassianServer.class).info(
+                "Fake Atlassian: MCP {} with Bitbucket repositories acme/web-app and acme/api", atlassian.mcpUrl());
+        return atlassian;
+    }
+
     @Bean
     DynamicPropertyRegistrar fakePlaudProperties(FakePlaudServer fake, FakePlaudMcpServer mcp,
-            FakeClaudeServer claude, FakeOpenAiServer openAi, FakeR2Server r2, FakeGitHubServer github) {
+            FakeClaudeServer claude, FakeOpenAiServer openAi, FakeR2Server r2, FakeGitHubServer github,
+            FakeAtlassianServer atlassian) {
         byte[] key = new byte[32];
         new SecureRandom().nextBytes(key);
         String secretsKey = Base64.getEncoder().encodeToString(key);
@@ -99,6 +110,7 @@ public class FakePlaudConfiguration {
             registry.add("conxist.connectors.github.client-id", () -> FakeGitHubServer.CLIENT_ID);
             registry.add("conxist.connectors.github.client-secret", () -> FakeGitHubServer.CLIENT_SECRET);
             registry.add("conxist.connectors.github.app-slug", () -> FakeGitHubServer.APP_SLUG);
+            registry.add("conxist.connectors.bitbucket-address", () -> atlassian.mcpUrl().toString());
         };
     }
 }

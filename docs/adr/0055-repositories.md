@@ -1,6 +1,6 @@
 # 0055. Repositories: GitHub through ConXist's own GitHub App, with a view in Sources
 
-- Status: Proposed (owner picked the goal and the sign-in on 2026-12-09; accepted with the pull request)
+- Status: Accepted (owner, 2026-12-09: the goal, the sign-in, and starting as Source and Tool)
 - Date: 2026-12-09
 - Deciders: owner, Claude
 - Follows: ADR 0030 (supported sources, each with its own view), ADR 0032 (connections with roles), ADR 0022 (tools
@@ -69,6 +69,6 @@ Then generate a client secret and give the API `CONXIST_GITHUB_APP_CLIENT_ID`, `
 - Opening a pull request and commenting (mock screen 3) need write permissions on the app: a later decision.
 - The answers' shapes follow GitHub's MCP server as documented on 2026-12-09 and are read tolerantly; the first real
   sign-in (UAT on the owner's computer) checks them.
-- Next: Bitbucket Cloud through Atlassian's MCP server (`https://mcp.atlassian.com/v2/mcp`, its own sign-in; the
+- Next: Bitbucket Cloud through Atlassian's MCP server (ADR 0057; `https://mcp.atlassian.com/v2/mcp`, its own sign-in; the
   Bitbucket workspace must be linked to an Atlassian organization), in its own pull request. Tuga reading repositories
   waits for Tuga to read MCP tools.

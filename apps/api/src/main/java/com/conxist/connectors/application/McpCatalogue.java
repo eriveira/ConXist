@@ -3,9 +3,11 @@ package com.conxist.connectors.application;
 import java.net.URI;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.Set;
 import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
+import com.conxist.connectors.domain.McpTool;
 import com.conxist.connectors.domain.SupportedServer;
 
 /**
@@ -37,7 +39,30 @@ public final class McpCatalogue {
      */
     public McpGateway.ServerFacts offered(URI address, McpGateway.ServerFacts facts) {
         return at(address).map(supported -> new McpGateway.ServerFacts(facts.name(), facts.title(), facts.icon(),
-                facts.tools().stream().filter(tool -> supported.offers(tool.name())).toList())).orElse(facts);
+                facts.tools().stream().filter(tool -> supported.offers(tool.name()))
+                        .map(tool -> supported.offered().isEmpty() ? tool : read(tool)).toList())).orElse(facts);
+    }
+
+    /** A sign-in asking only for the scopes ConXist may use on the server at this address (ADR 0057). */
+    public McpGateway.SignIn narrowed(URI address, McpGateway.SignIn signIn) {
+        return at(address).map(supported -> new McpGateway.SignIn(signIn.issuer(), signIn.authorizationEndpoint(),
+                signIn.tokenEndpoint(), signIn.clientId(), signIn.resource(), supported.scope(signIn.scope())))
+                .orElse(signIn);
+    }
+
+    /** The tools of the server at this address ConXist offers, to keep while its list is read (ADR 0057). */
+    public Predicate<String> keeps(URI address) {
+        return at(address).<Predicate<String>>map(supported -> supported::offers)
+                .orElse(name -> true);
+    }
+
+    /**
+     * A tool from ConXist's own list for a server: that list holds only reads (ADR 0055, ADR 0057), so it is a read
+     * whether or not the server marks it {@code readOnlyHint}, and comes ticked like one.
+     */
+    private static McpTool read(McpTool tool) {
+        return tool.readOnly() ? tool
+                : new McpTool(tool.name(), tool.title(), tool.description(), true, tool.inputSchema(), tool.allowed());
     }
 
     /**

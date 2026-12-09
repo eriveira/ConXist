@@ -95,6 +95,9 @@ conxist:
       client-id: ${CONXIST_GITHUB_APP_CLIENT_ID:}
       client-secret: ${CONXIST_GITHUB_APP_CLIENT_SECRET:}
       app-slug: ${CONXIST_GITHUB_APP_SLUG:}
+    # Bitbucket Cloud through Atlassian's MCP server (ADR 0057): ?tools=all lists every tool by name, so ConXist offers
+    # only its Bitbucket reads. Each person signs in to their own Atlassian organization.
+    bitbucket-address: ${CONXIST_BITBUCKET_MCP_URL:https://mcp.atlassian.com/v2/mcp?tools=all}
   runs:
     # Test runs (ADR 0012). The owner's own Anthropic key; blank means test runs say a key is missing.
     anthropic-api-key: ${CONXIST_ANTHROPIC_API_KEY:}
