@@ -35,6 +35,16 @@ public interface FlowRunRepository {
     /** Whether one of the flow's runs is running now. */
     boolean running(UUID workspaceId, UUID flowId);
 
+    /** The runs still RUNNING, in every workspace: at startup, ConXist restarted under them. */
+    List<UUID> runningIds();
+
+    /**
+     * Sets a run RUNNING again, to continue it (ADR 0055).
+     *
+     * @throws com.conxist.platform.Conflict when another run of its flow is running
+     */
+    void reopen(UUID runId);
+
     /** Marks every run still RUNNING as STOPPED, and its unfinished boxes NOT_RUN: ConXist restarted under them. */
     int stopAllRunning(Instant at);
 

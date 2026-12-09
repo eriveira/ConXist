@@ -229,8 +229,10 @@ does not show it for now, owner decision 2026-11-17).
   the log names those left out), Save writes through `connectors.FolderFiles` (`SaveForFlows`: never a source's or reading
   folder; time added to a taken name); a source's text is not kept with the run. The app shows a run on the same canvas (box states, moving
   lines, reduce motion respected) with ConXist's own log on the right, followed every second with `?after=`; Build and
-  Runs tabs; Stop starts no new box; a run cut short by a restart is STOPPED. Continuing after a restart, publishing flow
-  versions, human gates, automatic starts and the "Changes in flows" agent setting come next (mock:
+  Runs tabs; Stop starts no new box. A run cut short by a restart is STOPPED with a `RUN_CUT_SHORT` line, and a person
+  may continue it (ADR 0055, `POST .../runs/{run}/continue`): same run and drawing, finished boxes keep their answers,
+  the rest run from their beginning, a source is read again by the item it read (never the newest), and a Save box that
+  wrote its file is done. Publishing flow versions, human gates, automatic starts and the "Changes in flows" agent setting come next (mock:
   `App/mocks/flows-runs-v2/`).
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's

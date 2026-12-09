@@ -199,6 +199,22 @@ class JdbcFlowRunRepository implements FlowRunRepository {
     }
 
     @Override
+    public List<UUID> runningIds() {
+        return jdbc.sql("select id from flow_runs where status = 'RUNNING'").query(UUID.class).list();
+    }
+
+    @Override
+    public void reopen(UUID runId) {
+        try {
+            jdbc.sql("update flow_runs set status = 'RUNNING', ended_at = null where id = :id")
+                    .param("id", runId)
+                    .update();
+        } catch (DuplicateKeyException running) {
+            throw new Conflict("flow-run.already-running", "This flow is running already. Wait for it to end.");
+        }
+    }
+
+    @Override
     public int stopAllRunning(Instant at) {
         jdbc.sql("""
                 update flow_box_runs set state = 'NOT_RUN'

@@ -10,7 +10,7 @@ export type FollowedRun = { status: 'none' } | { status: 'loading' } | { status:
 
 /**
  * Follows one run of a flow (ADR 0054): read once, then, while it runs, read again every second for the log lines after
- * the last one, until it ends. A run first seen from Run now starts from what that answered.
+ * the last one, until it ends. A run first seen from Run now, or continued, starts from what that answered.
  */
 export function useFlowRun(flowId: string, runId: string | null, started: RunView | null) {
   const [run, setRun] = useState<FollowedRun>({ status: 'none' });
@@ -46,9 +46,8 @@ export function useFlowRun(flowId: string, runId: string | null, started: RunVie
     if (seed) timer = window.setTimeout(read, FOLLOW_MS / 2);
     else read();
     return () => { live = false; window.clearTimeout(timer); };
-    // A seed is only read when the run it belongs to opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [flowId, runId, attempt]);
+    // A new seed (Run now, or Continue on the same run) follows the run again from what it answered.
+  }, [flowId, runId, started, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
   return { run, retry };

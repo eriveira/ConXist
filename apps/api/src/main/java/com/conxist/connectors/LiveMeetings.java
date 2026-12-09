@@ -22,6 +22,14 @@ public interface LiveMeetings {
      */
     Optional<Meeting> newest(UUID connectionId);
 
+    /**
+     * The transcript of one meeting read before, for a run that continues after a restart (ADR 0055); empty when the
+     * meeting or the connection is gone, or it has no transcript any more.
+     *
+     * @throws com.conxist.platform.Conflict when it can't be read now, as for {@link #newest}
+     */
+    Optional<String> text(UUID connectionId, String meetingId);
+
     /** @param text the transcript, one line per speaker turn, cut at {@link #MAX_CHARACTERS} */
     record Meeting(String id, String title, Instant recordedAt, String text) {
     }

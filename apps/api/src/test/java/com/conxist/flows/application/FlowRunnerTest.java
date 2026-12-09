@@ -54,6 +54,7 @@ class FlowRunnerTest {
     private final Runs runs = new Runs();
     private final Agents agents = new Agents();
     private final Files files = new Files();
+    private final Library library = new Library();
     private final List<UUID> workspacesSeen = new CopyOnWriteArrayList<>();
     private ExecutorService pool;
 
@@ -192,6 +193,99 @@ class FlowRunnerTest {
         assertThat(runner.stop(run.id())).isFalse();
     }
 
+    @Test
+    void a_run_cut_short_by_a_restart_continues_without_running_finished_boxes_again() {
+        FlowRun run = cutShort(new FlowGraph(List.of(source("src"), agent("a", READER), agent("b", WRITER),
+                        save("save")),
+                List.of(new Line("src", "a"), new Line("a", "b"), new Line("b", "save"))),
+                Map.of("src", BoxState.DONE, "a", BoxState.DONE, "b", BoxState.RUNNING), library.meeting.toString());
+        FlowRunner runner = runner(Runnable::run);
+
+        assertThat(runner.markCutShort()).isEqualTo(1);
+        assertThat(runs.status(run)).isEqualTo(RunStatus.STOPPED);
+        assertThat(runs.event(run, null, RunEvent.Kind.RUN_CUT_SHORT).detail()).containsEntry("running", List.of("b"));
+        assertThat(com.conxist.flows.domain.CutShort.of(RunStatus.STOPPED, runs.events(run.id(), 0))).isTrue();
+
+        runs.reopen(run.id());
+        runner.resume(run, "Product meetings", runs.boxes(run.id()), runs.events(run.id(), 0));
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.DONE);
+        assertThat(agents.handed).containsExactly("Kickoff|Kept answer of a");
+        assertThat(files.saved).containsExactly("requirements/2026-12-08 Kickoff.md=Answer of " + WRITER);
+        assertThat(runs.event(run, null, RunEvent.Kind.RUN_CONTINUED).detail()).containsEntry("from", List.of("b"));
+        assertThat(com.conxist.flows.domain.CutShort.of(RunStatus.DONE, runs.events(run.id(), 0))).isFalse();
+        List<Integer> seqs = runs.events.get(run.id()).stream().map(RunEvent::seq).toList();
+        assertThat(seqs).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void a_box_after_a_source_reads_the_same_item_again_never_the_newest() {
+        FlowRun kept = cutShort(new FlowGraph(List.of(source("src"), agent("a", READER), agent("b", WRITER)),
+                List.of(new Line("src", "a"), new Line("src", "b"))),
+                Map.of("src", BoxState.DONE, "a", BoxState.DONE, "b", BoxState.RUNNING), library.meeting.toString());
+        resume(kept);
+        assertThat(runs.status(kept)).isEqualTo(RunStatus.DONE);
+        assertThat(agents.handed).containsExactly("Kickoff|Ana: we need guest checkout.");
+
+        FlowRun live = cutShort(new FlowGraph(List.of(Box.source("src", 20, 100, SourceSettings.connection(LIVE)),
+                        agent("a", READER)), List.of(new Line("src", "a"))),
+                Map.of("src", BoxState.DONE, "a", BoxState.RUNNING), "f0");
+        resume(live);
+        assertThat(agents.handed.getLast()).isEqualTo("Kickoff|Bo: an older standup.");
+    }
+
+    @Test
+    void a_source_item_that_is_gone_fails_the_box_that_needs_it_with_a_reason() {
+        FlowRun run = cutShort(new FlowGraph(List.of(source("src"), agent("a", READER)),
+                List.of(new Line("src", "a"))), Map.of("src", BoxState.DONE, "a", BoxState.RUNNING),
+                UUID.randomUUID().toString());
+        resume(run);
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.FAILED);
+        assertThat(runs.boxes.get(run.id()).get("a").failure()).isEqualTo("flow-run.source-item-gone");
+        assertThat(agents.handed).isEmpty();
+    }
+
+    @Test
+    void a_save_box_that_wrote_its_file_before_the_restart_does_not_write_again() {
+        FlowRun run = cutShort(new FlowGraph(List.of(source("src"), agent("a", READER), save("save")),
+                        List.of(new Line("src", "a"), new Line("a", "save"))),
+                Map.of("src", BoxState.DONE, "a", BoxState.DONE, "save", BoxState.RUNNING), library.meeting.toString());
+        runs.addEvent(run.id(), new RunEvent(9, NOW, "save", RunEvent.Kind.FILE_SAVED, Map.of("path", "x.md")));
+        resume(run);
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.DONE);
+        assertThat(runs.states(run)).containsEntry("save", BoxState.DONE);
+        assertThat(files.saved).isEmpty();
+    }
+
+    /** A run as a restart left it: some boxes done, one running, and its source's read in the log. */
+    private FlowRun cutShort(FlowGraph graph, Map<String, BoxState> states, String item) {
+        FlowRun run = run(graph);
+        runs.ranOn(run.id(), "Kickoff");
+        FlowRun withTitle = new FlowRun(run.id(), run.workspaceId(), run.flowId(), RunStatus.RUNNING,
+                run.startedBy(), run.startedAt(), null, run.graph(), run.labels(), "Kickoff");
+        runs.kept.put(run.id(), withTitle);
+        runs.addEvent(run.id(), new RunEvent(1, NOW, null, RunEvent.Kind.RUN_STARTED, Map.of("by", "BY_HAND")));
+        states.forEach((id, state) -> {
+            BoxRun box = BoxRun.waiting(id).running(NOW);
+            if (state == BoxState.DONE) {
+                box = box.done(NOW, id.equals("src") || id.equals("save") ? null : "Kept answer of " + id, 0);
+            }
+            runs.saveBox(run.id(), box);
+        });
+        runs.addEvent(run.id(), new RunEvent(2, NOW, "src", RunEvent.Kind.SOURCE_READ, Map.of("item", item,
+                "sourceId", SOURCE.toString(), "characters", 20)));
+        return withTitle;
+    }
+
+    private void resume(FlowRun run) {
+        FlowRunner runner = runner(Runnable::run);
+        runner.markCutShort();
+        runs.reopen(run.id());
+        runner.resume(run, "Product meetings", runs.boxes(run.id()), runs.events(run.id(), 0));
+    }
+
     private FlowRun start(FlowGraph graph, java.util.concurrent.Executor executor) {
         FlowRun run = run(graph);
         runner(executor).start(run, "Product meetings");
@@ -212,7 +306,7 @@ class FlowRunnerTest {
     }
 
     private FlowRunner runner(java.util.concurrent.Executor executor) {
-        return new FlowRunner(runs, agents, new Library(), new Live(), new NoFolders(), files, executor,
+        return new FlowRunner(runs, agents, library, new Live(), new NoFolders(), files, executor,
                 Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
@@ -264,7 +358,7 @@ class FlowRunnerTest {
 
     private static final class Library implements MeetingLibrary {
 
-        private final UUID meeting = UUID.randomUUID();
+        final UUID meeting = UUID.randomUUID();
 
         @Override
         public List<Entry> list(UUID sourceId) {
@@ -286,6 +380,12 @@ class FlowRunnerTest {
         @Override
         public Optional<Meeting> newest(UUID connectionId) {
             return LIVE.equals(connectionId) ? Optional.of(new Meeting("f1", "Standup", NOW, "Bo: ship Friday."))
+                    : Optional.empty();
+        }
+
+        @Override
+        public Optional<String> text(UUID connectionId, String meetingId) {
+            return LIVE.equals(connectionId) && "f0".equals(meetingId) ? Optional.of("Bo: an older standup.")
                     : Optional.empty();
         }
     }
@@ -391,8 +491,25 @@ class FlowRunnerTest {
         }
 
         @Override
+        public List<UUID> runningIds() {
+            return kept.keySet().stream().filter(id -> !ended.containsKey(id)).toList();
+        }
+
+        @Override
+        public void reopen(UUID runId) {
+            ended.remove(runId);
+            endings.put(runId, new CountDownLatch(1));
+        }
+
+        @Override
         public int stopAllRunning(Instant at) {
-            return 0;
+            List<UUID> running = runningIds();
+            running.forEach(id -> {
+                boxes.get(id).replaceAll((boxId, box) -> box.state() == BoxState.WAITING
+                        || box.state() == BoxState.RUNNING ? box.notRun() : box);
+                ended.put(id, RunStatus.STOPPED);
+            });
+            return running.size();
         }
 
         @Override
@@ -424,7 +541,8 @@ class FlowRunnerTest {
         }
 
         RunEvent event(FlowRun run, String boxId, RunEvent.Kind kind) {
-            return events.get(run.id()).stream().filter(e -> boxId.equals(e.boxId()) && e.kind() == kind).findFirst()
+            return events.get(run.id()).stream()
+                    .filter(e -> java.util.Objects.equals(boxId, e.boxId()) && e.kind() == kind).findFirst()
                     .orElseThrow(() -> new AssertionError("No " + kind + " for " + boxId));
         }
     }

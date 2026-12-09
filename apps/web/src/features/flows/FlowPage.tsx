@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
-import { type RunView, cutShort } from '../../domain/flowRuns';
+import { type RunView, continuesFrom, cutShort, finishedBoxes } from '../../domain/flowRuns';
 import {
   type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, sameDraft,
 } from '../../domain/flows';
@@ -17,7 +17,7 @@ import { FlowBoard, type Selection } from './FlowBoard';
 import { RunLog } from './RunLog';
 import { RunsControl } from './RunsControl';
 import { RunsList, STATUS_TONE } from './RunsList';
-import { runBoxName, stateText } from './runText';
+import { names, runBoxName, stateText } from './runText';
 import { useFlowRun } from './useFlowRun';
 import { type FlowContext, problemLine } from './flowText';
 
@@ -64,6 +64,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const [runId, setRunId] = useState<string | null>(null);
   const [started, setStarted] = useState<RunView | null>(null);
   const [starting, setStarting] = useState(false);
+  const [continuing, setContinuing] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [runProblem, setRunProblem] = useState<string | null>(null);
   const [logHidden, setLogHidden] = useState(false);
@@ -141,6 +142,15 @@ export function FlowPage({ flowId }: { flowId: string }) {
     api.runFlow(flowId).then((view) => openRun(view.run.id, view))
       .catch((error: unknown) => setRunProblem(problemMessage(error, t)))
       .finally(() => setStarting(false));
+  };
+
+  const carryOn = () => {
+    if (!runId) return;
+    setContinuing(true);
+    setRunProblem(null);
+    api.continueFlowRun(flowId, runId).then((view) => openRun(view.run.id, view))
+      .catch((error: unknown) => setRunProblem(problemMessage(error, t)))
+      .finally(() => setContinuing(false));
   };
 
   const stopRun = () => {
@@ -268,7 +278,23 @@ export function FlowPage({ flowId }: { flowId: string }) {
               </h2>
               <Pill tone={STATUS_TONE[view.run.status]}>{t(`flows.run.status.${view.run.status}`)}</Pill>
             </div>
-            {cutShort(view) && <p className="alert info"><Icon name="info" /> {t('flows.run.cutShort')}</p>}
+            {cutShort(view) && (
+              <div className="alert info flow-cut-short">
+                <Icon name="info" />
+                <div>
+                  <p>{finishedBoxes(view).length > 0
+                    ? t('flows.run.cutShort.kept', { boxes: names(finishedBoxes(view), runName, t) })
+                    : t('flows.run.cutShort')}</p>
+                  <p>{t('flows.run.cutShort.rerun')}</p>
+                </div>
+                <button type="button" className="btn primary" disabled={continuing || starting} onClick={carryOn}>
+                  <Icon name="spark" size={16} /> {continuing ? t('flows.run.continuing')
+                    : continuesFrom(view).length > 0
+                      ? t('flows.run.continue', { boxes: names(continuesFrom(view), runName, t) })
+                      : t('flows.run.continueAll')}
+                </button>
+              </div>
+            )}
             <div className={logHidden ? 'flow-run-wrap no-log' : 'flow-run-wrap'}>
               <FlowBoard graph={view.graph} context={context} storage={NO_SAVE_STORAGE} flagged={NO_FLAGS} selection={null}
                 disabled onSelect={() => undefined} onChange={() => undefined} onRefused={() => undefined}

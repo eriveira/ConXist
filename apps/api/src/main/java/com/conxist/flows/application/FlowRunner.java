@@ -74,6 +74,33 @@ public final class FlowRunner {
         executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> execution.safely(execution::begin)));
     }
 
+    /**
+     * Continues a run cut short by a restart (ADR 0055), already set RUNNING again: finished boxes keep what they gave
+     * and don't run again; boxes that had not finished start from their beginning once what they need is there. A
+     * source a box still needs reads the same item it read before.
+     */
+    void resume(FlowRun run, String flowName, List<BoxRun> before, List<RunEvent> log) {
+        Execution execution = new Execution(run, flowName, before, log);
+        active.put(run.id(), execution);
+        executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> execution.safely(execution::carryOn)));
+    }
+
+    /**
+     * At startup, every run still RUNNING was cut short by a restart: its log says which boxes were running, and it
+     * becomes STOPPED, so a person can continue it. Returns how many.
+     */
+    public int markCutShort() {
+        List<UUID> cut = runs.runningIds();
+        for (UUID runId : cut) {
+            List<String> wasRunning = runs.boxes(runId).stream().filter(box -> box.state() == BoxState.RUNNING)
+                    .map(BoxRun::boxId).toList();
+            int seq = runs.events(runId, 0).stream().mapToInt(RunEvent::seq).max().orElse(0) + 1;
+            runs.addEvent(runId, new RunEvent(seq, clock.instant(), null, RunEvent.Kind.RUN_CUT_SHORT,
+                    Map.of("running", wasRunning)));
+        }
+        return cut.isEmpty() ? 0 : runs.stopAllRunning(clock.instant());
+    }
+
     /** Asks a run to stop: no new box starts, and boxes running finish. False when it is not running here. */
     boolean stop(UUID runId) {
         Execution execution = active.get(runId);
@@ -96,6 +123,8 @@ public final class FlowRunner {
         private final Map<String, Box> boxes;
         private final Map<String, BoxState> states = new LinkedHashMap<>();
         private final Map<String, Given> given = new ConcurrentHashMap<>();
+        /** Which item each source box read, for a run that continues: its SOURCE_READ details. */
+        private final Map<String, Map<String, Object>> read = new ConcurrentHashMap<>();
         private final AtomicInteger seq = new AtomicInteger();
         private int running;
         private boolean stopping;
@@ -109,6 +138,51 @@ public final class FlowRunner {
             this.boxes = run.graph().boxes().stream()
                     .collect(Collectors.toMap(Box::id, box -> box, (a, b) -> a, LinkedHashMap::new));
             boxes.keySet().forEach(id -> states.put(id, BoxState.WAITING));
+        }
+
+        /** A run that continues: what finished stays finished, the rest waits again. */
+        Execution(FlowRun run, String flowName, List<BoxRun> before, List<RunEvent> log) {
+            this(run, flowName);
+            this.ranOn = run.ranOn();
+            seq.set(log.stream().mapToInt(RunEvent::seq).max().orElse(0));
+            log.stream().filter(event -> event.kind() == RunEvent.Kind.SOURCE_READ && event.boxId() != null)
+                    .forEach(event -> read.put(event.boxId(), event.detail()));
+            for (BoxRun box : before) {
+                if (!boxes.containsKey(box.boxId())) {
+                    continue;
+                }
+                boolean saved = log.stream().anyMatch(event ->
+                        event.kind() == RunEvent.Kind.FILE_SAVED && box.boxId().equals(event.boxId()));
+                if (box.state() == BoxState.DONE || box.state() == BoxState.FAILED) {
+                    states.put(box.boxId(), box.state());
+                    if (box.answer() != null) {
+                        given.put(box.boxId(), new Given(ranOn, box.answer()));
+                    }
+                } else if (saved) {
+                    // A Save box that wrote its file before the restart is not run again: it would write a second one.
+                    states.put(box.boxId(), BoxState.DONE);
+                    runs.saveBox(run.id(), new BoxRun(box.boxId(), BoxState.DONE, box.startedAt(), box.startedAt(),
+                            null, null, null, 0));
+                }
+            }
+            // What a failure kept from running stays as it was; the rest waits again.
+            for (Optional<RunPlan.Blocked> one = plan.blocked(states); one.isPresent(); one = plan.blocked(states)) {
+                states.put(one.get().boxId(), BoxState.NOT_RUN);
+            }
+            states.forEach((id, state) -> {
+                if (state == BoxState.WAITING) {
+                    runs.saveBox(run.id(), BoxRun.waiting(id));
+                }
+            });
+        }
+
+        void carryOn() {
+            List<String> from;
+            synchronized (this) {
+                from = plan.ready(states);
+            }
+            event(null, RunEvent.Kind.RUN_CONTINUED, Map.of("by", FlowRun.BY_HAND, "from", from));
+            next();
         }
 
         /**
@@ -284,9 +358,11 @@ public final class FlowRunner {
         private Given read(Box box) {
             SourceSettings source = box.source();
             Given read;
+            Map<String, Object> item;
             if (source.connectionId() != null) {
                 LiveMeetings.Meeting meeting = live.newest(source.connectionId()).orElseThrow(FlowRunner::empty);
                 read = new Given(meeting.title(), meeting.text());
+                item = Map.of("item", meeting.id());
             } else {
                 UUID sourceId = source.sourceId() != null ? source.sourceId()
                         : Optional.ofNullable(folders.readingFolders(run.workspaceId(), List.of(source.folder()))
@@ -297,6 +373,7 @@ public final class FlowRunner {
                 MeetingLibrary.Entry newest = library.list(sourceId).stream().findFirst().orElseThrow(FlowRunner::empty);
                 MeetingLibrary.Text text = library.read(sourceId, newest.id()).orElseThrow(FlowRunner::empty);
                 read = new Given(text.title(), text.text());
+                item = Map.of("item", newest.id().toString(), "sourceId", sourceId.toString());
             }
             if (read.text() == null || read.text().isBlank()) {
                 throw new RuleViolation("flow-run.source-no-text", "The newest item in this source has no text yet.");
@@ -305,8 +382,36 @@ public final class FlowRunner {
                 ranOn = read.title();
                 runs.ranOn(run.id(), read.title());
             }
-            event(box.id(), RunEvent.Kind.SOURCE_READ, Map.of("characters", read.text().length()));
+            Map<String, Object> detail = new LinkedHashMap<>(item);
+            detail.put("characters", read.text().length());
+            event(box.id(), RunEvent.Kind.SOURCE_READ, detail);
             return read;
+        }
+
+        /**
+         * What a source box gave before a restart, read again: the same item, never the newest, so the boxes after it
+         * work on what the boxes before the restart worked on. The text was not kept with the run.
+         */
+        private Given reread(String boxId) {
+            Box box = boxes.get(boxId);
+            Map<String, Object> item = read.get(boxId);
+            if (box.kind() != BoxKind.SOURCE || item == null || item.get("item") == null) {
+                throw new RuleViolation("flow-run.cannot-reread",
+                        "ConXist doesn't know which item this run read. Run the flow again.");
+            }
+            String id = item.get("item").toString();
+            String text;
+            if (box.source().connectionId() != null) {
+                text = live.text(box.source().connectionId(), id).orElse(null);
+            } else {
+                UUID sourceId = UUID.fromString(item.get("sourceId").toString());
+                text = library.read(sourceId, UUID.fromString(id)).map(MeetingLibrary.Text::text).orElse(null);
+            }
+            if (text == null || text.isBlank()) {
+                throw new RuleViolation("flow-run.source-item-gone",
+                        "What this run read before ConXist restarted is no longer there. Run the flow again.");
+            }
+            return new Given(ranOn, text);
         }
 
         private Given agent(Box box, AtomicInteger calls) {
@@ -356,6 +461,7 @@ public final class FlowRunner {
         /** What came into a box: one box's text as it is, or each box's text under its name. */
         private Given input(Box box) {
             List<String> inputs = plan.inputs(box.id());
+            inputs.forEach(from -> given.computeIfAbsent(from, this::reread));
             if (inputs.size() == 1) {
                 return given.get(inputs.get(0));
             }
