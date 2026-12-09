@@ -71,7 +71,7 @@ export function HistoryDialog<V>({
   const canRestore = !archived && !blocked;
 
   return (
-    <Dialog title={t('agent.history.title')} subtitle={t('agent.history.subtitle')} icon={<Icon name="sync" />}
+    <Dialog title={t('agent.history.title')} icon={<Icon name="sync" />}
       closeLabel={t('dialog.close')} onClose={onClose} step="history" closable={!busy}
       footer={<><span className="grow" /><button type="button" className="btn" onClick={onClose} disabled={busy}>{t('dialog.close')}</button></>}>
       <div className="m-body">

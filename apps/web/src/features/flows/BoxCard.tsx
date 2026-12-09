@@ -56,7 +56,7 @@ export function BoxCard(props: BoxCardProps) {
 }
 
 function Card({ title, kind, style, inline = false, onClose, children, footer }: {
-  title: string; kind: string; style?: CSSProperties; inline?: boolean; onClose: (removed?: boolean) => void; children: ReactNode; footer: ReactNode;
+  title: string; kind: string; style?: CSSProperties; inline?: boolean; onClose: (removed?: boolean) => void; children?: ReactNode; footer: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -99,7 +99,6 @@ function LineCard({ graph, context, line, disabled, style, onChange, onClose }: 
           <button type="button" className="btn primary" onClick={() => onClose()}>{t('flows.panel.done')}</button>
         </>
       )}>
-      <p className="muted">{t('flows.panel.lineCarries', { from })}</p>
     </Card>
   );
 }
@@ -136,18 +135,15 @@ function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
   if (!source) return null;
   if (source.folder) {
     // While the folders could not load, the card says what the box reads, not that agents can't read it.
-    return (context.readingFolders?.some((each) => each.folder === source.folder) ?? true)
-      ? <p className="muted">{t('flows.panel.readsFolder', { folder: source.folder })}</p>
+    return (context.readingFolders?.some((each) => each.folder === source.folder) ?? true) ? null
       : <p className="alert info"><Icon name="info" /> {t('flows.panel.folderOff', { folder: source.folder })}</p>;
   }
   if (source.connectionId) {
-    return (context.connections?.some((each) => each.id === source.connectionId) ?? true)
-      ? <p className="muted">{t('flows.panel.readsLive')}</p>
+    return (context.connections?.some((each) => each.id === source.connectionId) ?? true) ? null
       : <p className="alert info"><Icon name="info" /> {t('flows.panel.connectionGone')}</p>;
   }
   const gone = !context.sources.some((each) => each.id === source.sourceId);
-  return gone ? <p className="alert info"><Icon name="info" /> {t('flows.panel.sourceGone')}</p>
-    : <p className="muted">{t('flows.panel.readsSource')}</p>;
+  return gone ? <p className="alert info"><Icon name="info" /> {t('flows.panel.sourceGone')}</p> : null;
 }
 
 function AgentFields({ graph, box, context, onChange, onOpenAgent }: BoxCardProps & { box: Box }) {
@@ -170,7 +166,6 @@ function AgentFields({ graph, box, context, onChange, onOpenAgent }: BoxCardProp
             value: number, disabled: number > agent.publishedVersion,
             label: number === agent.publishedVersion ? t('flows.panel.versionLatest', { version: number }) : `v${number}`,
           }))} />
-        <span className="hint">{t('flows.panel.versionHint')}</span>
       </div>
       {agent.publishedVersion > step.version && (
         <p className="alert info"><Icon name="info" /> {t('flows.box.newer', { version: agent.publishedVersion })}
@@ -188,7 +183,7 @@ function AgentFields({ graph, box, context, onChange, onOpenAgent }: BoxCardProp
 
 function SaveFields({ graph, box, storage, onChange }: BoxCardProps & { box: Box }) {
   const t = useT();
-  const ids = { folder: useId(), list: useId(), hint: useId(), error: useId() };
+  const ids = { folder: useId(), list: useId(), error: useId() };
   const save = box.save;
   const [typed, setTyped] = useState(save?.folder ?? '');
   useEffect(() => setTyped(save?.folder ?? ''), [save?.folder]);
@@ -204,19 +199,16 @@ function SaveFields({ graph, box, storage, onChange }: BoxCardProps & { box: Box
   };
   return (
     <>
-      <p className="muted">{storage.place ? t('flows.save.where', { place: storage.place }) : t('flows.save.whereConxist')}</p>
       <div className="field">
         <label htmlFor={ids.folder}>{t('flows.panel.saveFolder')}</label>
         <input id={ids.folder} type="text" list={ids.list} value={typed} placeholder={t('flows.save.folderExample')}
           spellCheck={false} autoComplete="off" maxLength={300} aria-invalid={problem !== null}
-          aria-describedby={problem ? `${ids.error} ${ids.hint}` : ids.hint}
+          aria-describedby={problem ? ids.error : undefined}
           onChange={(event) => setTyped(event.target.value)} onBlur={commit}
           onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
         <datalist id={ids.list}>{own.map((path) => <option key={path} value={path} />)}</datalist>
         {problem && <FieldError id={ids.error}>{t(`flows.save.folder.${problem}` as MessageKey)}</FieldError>}
-        <span id={ids.hint} className="hint">{t('flows.save.folderHint')}</span>
       </div>
-      <p className="hint">{t('flows.save.naming')}</p>
     </>
   );
 }
@@ -227,7 +219,7 @@ function SaveFields({ graph, box, storage, onChange }: BoxCardProps & { box: Box
  */
 function GateFields({ graph, box, onChange }: BoxCardProps & { box: Box }) {
   const t = useT();
-  const ids = { name: useId(), lookFor: useId(), lookForHint: useId(), wait: useId(), waitHint: useId() };
+  const ids = { name: useId(), lookFor: useId(), wait: useId() };
   const gate = box.gate ?? DEFAULT_GATE;
   const [name, setName] = useState(gate.name);
   const [lookFor, setLookFor] = useState(gate.lookFor);
@@ -241,7 +233,6 @@ function GateFields({ graph, box, onChange }: BoxCardProps & { box: Box }) {
   };
   return (
     <>
-      <p className="muted">{t('flows.gate.what')}</p>
       <div className="field">
         <label htmlFor={ids.name}>{t('flows.gate.name')}</label>
         <input id={ids.name} type="text" value={name} maxLength={MAX_GATE_NAME} autoComplete="off"
@@ -251,18 +242,16 @@ function GateFields({ graph, box, onChange }: BoxCardProps & { box: Box }) {
       </div>
       <div className="field">
         <label htmlFor={ids.lookFor}>{t('flows.gate.lookFor')}</label>
-        <textarea id={ids.lookFor} rows={3} value={lookFor} maxLength={MAX_GATE_LOOK_FOR} aria-describedby={ids.lookForHint}
+        <textarea id={ids.lookFor} rows={3} value={lookFor} maxLength={MAX_GATE_LOOK_FOR}
           placeholder={t('flows.gate.lookForExample')}
           onChange={(event) => setLookFor(event.target.value)} onBlur={() => change({ lookFor: lookFor.trim() })} />
-        <span id={ids.lookForHint} className="hint">{t('flows.gate.lookForHint')}</span>
       </div>
       <div className="field">
         <label htmlFor={ids.wait}>{t('flows.gate.wait')}</label>
-        <Select id={ids.wait} value={gate.waitHours} aria-describedby={ids.waitHint}
+        <Select id={ids.wait} value={gate.waitHours}
           onChange={(waitHours) => change({ waitHours })}
           options={[...((GATE_WAITS as readonly number[]).includes(gate.waitHours) ? [] : [gate.waitHours]), ...GATE_WAITS]
             .map((hours) => ({ value: hours, label: waitText(hours, t) }))} />
-        <span id={ids.waitHint} className="hint">{t('flows.gate.waitHint')}</span>
       </div>
     </>
   );

@@ -124,7 +124,6 @@ describe('The workspace’s storage beside Sources', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Upload to Q3 planning' });
     expect(within(dialog).queryByRole('radio')).not.toBeInTheDocument();
-    expect(within(dialog).getByText(/Agents can read this folder, so ConXist reads their text too/)).toBeInTheDocument();
     await userEvent.upload(within(dialog).getByTestId('storage-file-input'), [
       new File(['# Board'], 'board.md', { type: 'text/markdown' }),
       new File(['png'], 'whiteboard.png', { type: 'image/png' }),

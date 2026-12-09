@@ -102,8 +102,7 @@ export function TextFile({ id, file, onFile, disabled }: {
         onChange={(event) => void read(event.target.files?.[0])} />
       {problem && <small id={`${id}-file-problem`} className="hint error" role="alert">{problem}</small>}
       <small id={`${id}-file-hint`} className="hint" role="status">
-        {file && !problem ? t('run.file.read', { name: file.title, count: number.format(file.text.length) })
-          : t('run.file.hint')}
+        {file && !problem ? t('run.file.read', { name: file.title, count: number.format(file.text.length) }) : ''}
       </small>
     </div>
   );

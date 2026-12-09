@@ -231,10 +231,8 @@
 /* Show order (ADR 0053): under each box, its step and what it runs beside or waits for. */
 .fbox-order { position: absolute; left: 0; top: calc(100% + 6px); width: max-content; max-width: 240px; margin: 0; padding: 2px 8px; border-radius: var(--cx-radius-pill); background: var(--cx-accent-soft); font-size: 12px; font-weight: 600; color: var(--cx-accent-text); pointer-events: none; }
 .fbox-order.never { color: var(--cx-warn-fg); }
-.flow-order-note { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; font-size: 13px; color: var(--cx-fg-muted); }
 
 /* Running a flow (ADR 0054, mock "Running flows v2"): Run now, Build and Runs, a run on the canvas and its log beside. */
-.flow-run-why { margin: -4px 0 0; font-size: 13px; color: var(--cx-fg-muted); }
 .flow-tabs { margin: 8px 0 12px; }
 .flow-panel { min-width: 0; }
 .flow-run-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; }
@@ -351,7 +349,7 @@ textarea.gate-text { max-height: none; min-height: 220px; resize: vertical; }
 .flow-run-menu [role="menuitem"] span { font-size: 13px; color: var(--cx-fg-muted); }
 .flow-run-menu [role="menuitem"][aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
 .flow-version-bar { flex-wrap: wrap; align-items: center; margin: 0 0 10px; }
-.flow-version-bar > div, .flow-version-bar > p { flex: 1 1 260px; min-width: 0; margin: 0; }
+.flow-version-bar > div { flex: 1 1 260px; min-width: 0; margin: 0; }
 .flow-version-bar h2 { margin: 0; font-size: 15px; }
 .flow-version-bar div p { margin: 2px 0 0; }
 .flow-version-bar .btn { flex: none; }
@@ -362,3 +360,6 @@ textarea.gate-text { max-height: none; min-height: 220px; resize: vertical; }
 .flow-version-text { flex: 1 1 240px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .flow-version-text .muted { color: var(--cx-fg-muted); font-size: 13px; }
 .flow-version-note { flex-basis: 100%; overflow-wrap: anywhere; }
+/* The draft has changes the live version lacks: a dot on Publish, no banner (owner, 2026-12-09). */
+.unpublished-dot { display: inline-block; width: 8px; height: 8px; margin-left: 8px; border-radius: 50%; background: var(--cx-warning); vertical-align: middle; }
+.flow-discard-ask { font-size: 14px; }

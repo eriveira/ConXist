@@ -53,7 +53,7 @@ export function ImportSkillDialog({ onClose, onImported }: ImportSkillDialogProp
   }
 
   return (
-    <Dialog title={t('skills.import.title')} subtitle={t('skills.import.subtitle')} icon={<Icon name="upload" />}
+    <Dialog title={t('skills.import.title')} icon={<Icon name="upload" />}
       closeLabel={t('dialog.close')} onClose={onClose} step="file" closable={!busy} focusFirst="input"
       footer={(
         <>
@@ -73,7 +73,6 @@ export function ImportSkillDialog({ onClose, onImported }: ImportSkillDialogProp
           <span id={hintId} className="hint">{t('skills.import.hint')}</span>
         </div>
         {picked && <p className="picked"><Icon name="file" size={16} /> {picked.name}</p>}
-        <p className="note"><Icon name="lock" size={14} /> {t('skills.import.safety')}</p>
       </div>
     </Dialog>
   );

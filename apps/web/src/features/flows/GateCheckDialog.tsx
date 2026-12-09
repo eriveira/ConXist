@@ -151,7 +151,6 @@ export function GateCheckDialog({ flowId, flowName, view, gateId, name, onClose,
                 <label htmlFor={editId}>{t('flows.gate.check.editLabel')}</label>
                 <textarea id={editId} className="gate-text" value={edit} maxLength={MAX_ANSWER} rows={12}
                   onChange={(event) => setEdit(event.target.value)} />
-                <p className="muted">{t('flows.gate.check.editNote')}</p>
               </>
             )}
             {step === 'reject' && (

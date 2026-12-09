@@ -35,9 +35,8 @@ export function SaveStatus({ save, problem, blocked, onRetry, onReload }: SaveSt
   const text = save === 'saving' ? t('agent.save.saving')
     : save === 'waiting' ? t(blocked ? 'agent.save.blocked' : 'agent.save.waiting')
       : t('agent.save.saved');
+  // Saved is the normal state: said to screen readers, not shown (owner, 2026-12-09: no line that adds nothing).
   return (
-    <span className="save-status" role="status">
-      {save === 'saved' && <Icon name="check" size={16} />} {text}
-    </span>
+    <span className={save === 'saved' ? 'save-status sr-only' : 'save-status'} role="status">{text}</span>
   );
 }

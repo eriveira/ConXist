@@ -36,7 +36,7 @@ export function AgentsPage() {
 
   return (
     <section className="page agents-page" aria-labelledby="agents-title">
-      <AgentsHead current="agents" titleId="agents-title" lead={t('agents.lead')}>
+      <AgentsHead current="agents" titleId="agents-title">
         <button type="button" className="btn primary" onClick={() => setCreating(true)}>
           <Icon name="plus" /> {t('agents.new')}
         </button>

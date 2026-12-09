@@ -31,8 +31,8 @@ interface SaveState {
  * suggestions, more suggestions add a line with one press, and Reset puts the suggestions back after one question.
  * The rules are the workspace's own, so editing them needs no warning.
  */
-export function SuggestedRulesCard({ id, title, lead, label, hint, rules, save, onSave, onReload }: {
-  id: string; title: string; lead: string; label: string; hint: string;
+export function SuggestedRulesCard({ id, title, label, hint, rules, save, onSave, onReload }: {
+  id: string; title: string; label: string; hint: string;
   rules: SavedRules;
   save: SaveState;
   /** Saves the rules, or ConXist's suggestions for null; true when it went through. */
@@ -80,7 +80,7 @@ export function SuggestedRulesCard({ id, title, lead, label, hint, rules, save, 
     : <span className="always-on"><Icon name="check" size={14} /> {t('settings.rules.suggested')}</span>;
 
   return (
-    <SettingsCard id={id} title={title} lead={lead} badge={badge}>
+    <SettingsCard id={id} title={title} badge={badge}>
       <form className="guardrails-form" noValidate onSubmit={submit}>
         {!resetting && <SaveProblem save={save} onReload={onReload} />}
         <div className="field">
@@ -95,7 +95,6 @@ export function SuggestedRulesCard({ id, title, lead, label, hint, rules, save, 
         {rules.more.length > 0 && (
           <div className="rule-suggestions" role="group" aria-labelledby={ids.more}>
             <h3 id={ids.more}>{t('settings.rules.more')}</h3>
-            <p className="hint">{t('settings.rules.more.lead')}</p>
             <div className="rule-chips">
               {rules.more.map((rule) => {
                 const added = hasRule(text, rule);

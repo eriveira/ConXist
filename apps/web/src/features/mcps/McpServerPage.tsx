@@ -116,7 +116,6 @@ export function McpServerPage({ serverId, onRemoved }: { serverId: string; onRem
       {problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>}
       <McpToolTable server={server} tools={server.tools} allowed={allowed} busy={saving}
         fresh={check.state === 'done' ? new Set(check.check.newTools) : undefined} onToggle={(tool) => void toggle(tool)} />
-      <p className="note"><Icon name="info" size={14} /> {t('mcp.page.newLater')} {t('mcp.tools.fromServer')}</p>
       {dialog === 'signIn' && (
         <AddMcpDialog server={server} onClose={() => setDialog(null)}
           onAdded={(next) => { setDialog(null); setCheck({ state: 'idle' }); setState({ status: 'ready', server: next }); }} />

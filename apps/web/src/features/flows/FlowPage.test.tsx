@@ -95,7 +95,6 @@ describe('FlowPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add after Requirements analyst' }));
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add after Requirements analyst' })).getByRole('button', { name: /Save to a folder/ }));
     const card = screen.getByRole('dialog', { name: 'Pick a folder' });
-    expect(card).toHaveTextContent('saved as a file in your storage, acme-conxist/uploads/. Nothing is saved on your computer.');
     expect(within(card).queryByLabelText('File name')).not.toBeInTheDocument();
     const folder = within(card).getByLabelText('Folder');
     await userEvent.type(folder, 'meetings/notes{Enter}');
@@ -126,7 +125,7 @@ describe('FlowPage', () => {
     await userEvent.keyboard('{Enter}');
     await userEvent.click(within(screen.getByRole('dialog', { name: /Plaud \(Alex\).*Requirements analyst/ })).getByRole('button', { name: 'Done' }));
 
-    await waitFor(() => expect(screen.getByText('Nothing to fix')).toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Before this flow can run' })).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument());
     const sent = JSON.parse(String(calls.filter((call) => call.key.startsWith('PUT')).at(-1)?.init?.body));
     expect(sent.draft.lines).toEqual([{ from: 'b1', to: 'b2' }, { from: 'b2', to: 'b3' }]);
@@ -151,7 +150,6 @@ describe('FlowPage', () => {
     expect(await screen.findByText('Check the answer added after Requirements analyst.')).toBeInTheDocument();
 
     const card = screen.getByRole('dialog', { name: 'Check the answer' });
-    expect(card).toHaveTextContent('the run stops here until someone approves the answer, edits it then approves, or rejects it');
     const asked = within(card).getByLabelText('What the person is asked');
     await userEvent.clear(asked);
     await userEvent.type(asked, 'Check the requirements{Enter}');
@@ -287,8 +285,7 @@ describe('FlowPage', () => {
 
     const run = await screen.findByRole('button', { name: 'Run v2' });
     await waitFor(() => expect(run).toBeEnabled());
-    expect(screen.getByText(/runs v2 once on each source’s newest item/)).toBeInTheDocument();
-    expect(screen.getByText('v2 live')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run v2' })).toBeInTheDocument();
     expect(screen.queryByText('Draft · changes not published')).not.toBeInTheDocument();
     await userEvent.click(run);
 
@@ -414,9 +411,15 @@ describe('FlowPage', () => {
     }));
     const { container } = render(<FlowPage flowId={FLOW_ID} />);
 
-    // The draft holds changes since v1: the banner says Run uses v1 until Publish.
+    // The draft holds changes since v1: a dot on Publish says so, with no banner (owner, 2026-12-09).
     expect(await screen.findByText('Draft · changes not published')).toBeInTheDocument();
-    expect(screen.getByText(/The draft differs from v1/)).toBeInTheDocument();
+    // Discard changes lives in Versions now, behind one question.
+    await userEvent.click(screen.getByRole('button', { name: 'Versions' }));
+    const versionsDialog = await screen.findByRole('dialog', { name: 'Flow versions' });
+    await userEvent.click(within(versionsDialog).getByRole('button', { name: 'Discard changes' }));
+    expect(within(versionsDialog).getByText('Put v1 back into the draft? Your changes since then are lost.')).toBeInTheDocument();
+    await userEvent.click(within(versionsDialog).getByRole('button', { name: 'Keep them' }));
+    await userEvent.click(within(versionsDialog).getAllByRole('button', { name: 'Close' })[0]);
     await userEvent.click(screen.getByRole('button', { name: 'Publish v2' }));
     const dialog = screen.getByRole('dialog', { name: 'Publish v2 of Client requirements' });
     expect(within(dialog).getByText('Requirements analyst added')).toBeInTheDocument();
@@ -426,8 +429,7 @@ describe('FlowPage', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Publish v2' }));
     expect(await screen.findByText('v2 is live.')).toBeInTheDocument();
     expect(posted).toContain(`/api/flows/${FLOW_ID}/publish {"revision":1,"note":"Add the analyst"}`);
-    expect(screen.getByText('v2 live')).toBeInTheDocument();
-    expect(screen.queryByText(/The draft differs/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Draft · changes not published')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Publish v3' })).toBeDisabled();
 
     // The menu next to Run v2 runs the draft instead.
@@ -544,7 +546,7 @@ describe('FlowPage', () => {
     render(<FlowPage flowId={FLOW_ID} />);
 
     expect(await screen.findByText(/We couldn’t load your agents/)).toBeInTheDocument();
-    expect(screen.getByText('Nothing to fix')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Before it can run/ })).not.toBeInTheDocument();
   });
 
   it('does not call a live connection or a folder gone when they could not load', async () => {
@@ -558,10 +560,9 @@ describe('FlowPage', () => {
     render(<FlowPage flowId={FLOW_ID} />);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Source: A connection read live' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Each new meeting of this connection goes in');
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('no longer');
     await userEvent.click(screen.getByRole('button', { name: 'Source: old/' }));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Each new file in old/ goes in.');
-    expect(screen.getByText('Nothing to fix')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent('can’t read');
     expect(screen.queryByText(/old\//, { selector: 'li' })).not.toBeInTheDocument();
 
     // A click elsewhere keeps the box.

@@ -100,7 +100,6 @@ function LeftOut({ items }: { items: readonly ApiLeftOut[] }) {
   return (
     <details className="api-left-out">
       <summary>{t(items.length === 1 ? 'api.import.leftOut_one' : 'api.import.leftOut', { count: items.length })}</summary>
-      <p className="hint">{t('api.import.leftOutHelp')}</p>
       <ul>
         {items.map((item, index) => (
           // The operation's name is the API's text: shown as text only.

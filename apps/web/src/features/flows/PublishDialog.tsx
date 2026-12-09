@@ -46,7 +46,7 @@ export function PublishDialog({ name, liveVersion, live, draft, context, publish
   }
 
   return (
-    <Dialog title={t('flows.publish.title', { version, name })} subtitle={t('flows.publish.subtitle', { version })}
+    <Dialog title={t('flows.publish.title', { version, name })}
       icon={<Icon name="flow" />} closeLabel={t('flows.versions.close')} onClose={onClose} step="publish" closable={!busy}
       footer={(
         <>

@@ -39,7 +39,6 @@ export function ConnectDialog({ provider, replacing, onClose, onConnected }: {
   return (
     <Dialog
       title={t(replacing ? 'settings.connect.replaceTitle' : 'settings.connect.title', { provider: brand })}
-      subtitle={t('settings.connect.subtitle', { provider: brand })}
       icon={<ProviderMark provider={provider} />}
       closeLabel={t('dialog.close')}
       onClose={onClose}
@@ -63,7 +62,6 @@ export function ConnectDialog({ provider, replacing, onClose, onConnected }: {
             placeholder={providerKeyStart(provider)} value={key} disabled={busy} maxLength={1000}
             aria-invalid={error ? true : undefined} aria-describedby={error ? `${help} ${errorId}` : help}
             onChange={(event) => { setKey(event.target.value); setError(null); }} />
-          <small id={help} className="hint">{t('settings.connect.help', { provider: brand })}</small>
           {error && <p id={errorId} className="alert error" role="alert"><Icon name="alert" /> {error}</p>}
         </div>
       </form>

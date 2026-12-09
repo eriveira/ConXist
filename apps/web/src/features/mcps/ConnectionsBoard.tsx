@@ -175,7 +175,6 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
               className={`conn-col role-${role}${dim ? ' no' : ''}${over === role ? ' over' : ''}`}>
               <div className="conn-col-h">
                 <h3 id={`conn-col-${role}`}><span className={`role-dot ${role}`} aria-hidden="true" />{t(`conn.col.${role}` as MessageKey)}</h3>
-                <p className="conn-col-lead">{t(`conn.col.${role}.lead` as MessageKey)}</p>
                 {dim && <p className="conn-col-no" aria-hidden="true">{t(`conn.role.${role}.cant` as MessageKey)}</p>}
               </div>
               {here.length === 0 && !(role === 'STORAGE' && storage) ? (

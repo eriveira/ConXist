@@ -48,7 +48,7 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
   return (
     <fieldset className="agent-sections" disabled={disabled}>
       <legend className="sr-only">{t('agent.sections')}</legend>
-      <Section number={1} title={t('agent.section.about')} lead={t('agent.section.about.lead')}>
+      <Section number={1} title={t('agent.section.about')}>
         <div className="field">
           <label htmlFor={ids.name}>{t('agent.name')}</label>
           <input id={ids.name} type="text" value={draft.name} onChange={(event) => onChange({ name: event.target.value })}
@@ -68,7 +68,7 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
         </div>
       </Section>
 
-      <Section number={2} title={t('agent.section.instructions')} lead={t('agent.section.instructions.lead')}>
+      <Section number={2} title={t('agent.section.instructions')}>
         <div className="field">
           <label htmlFor={ids.instructions} className="sr-only">{t('agent.section.instructions')}</label>
           <VariableTextarea id={ids.instructions} className="instructions" rows={9} value={draft.instructions}
@@ -78,19 +78,18 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
             aria-invalid={instructionsLength > MAX_INSTRUCTIONS_LENGTH || undefined} />
           {instructionsLength > MAX_INSTRUCTIONS_LENGTH
             && <FieldError id={ids.instructionsError}>{t('api.agent.instructions-too-long')}</FieldError>}
-          <span id={ids.hint} className="hint"><Icon name="lock" size={14} /> {t('agent.instructions.safety')}</span>
           <Counter id={ids.instructionsCount} count={instructionsLength} max={MAX_INSTRUCTIONS_LENGTH} />
         </div>
         {variables && <UnknownVariables text={`${draft.purpose}\n${draft.instructions}`} variables={variables} />}
       </Section>
 
-      <Section number={3} title={t('agent.section.skills')} lead={t('agent.section.skills.lead')}>
+      <Section number={3} title={t('agent.section.skills')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
           {({ skills }) => <AgentSkills draft={draft} pinned={pinned} skills={skills} onChange={onChange} />}
         </ChoicesState>
       </Section>
 
-      <Section number={4} title={t('agent.section.tools')} lead={t('agent.section.tools.lead')}>
+      <Section number={4} title={t('agent.section.tools')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
           {({ tools: all, mcps, storage, offForAgents }) => {
             // A tool switched off for agents is not offered; one the draft still has stays, to take off (ADR 0040).
@@ -136,10 +135,9 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
             );
           }}
         </ChoicesState>
-        <p className="note"><Icon name="info" size={14} /> {t('agent.tools.changeNote')}</p>
       </Section>
 
-      <Section number={5} title={t('agent.section.model')} lead={t('agent.section.model.lead')}>
+      <Section number={5} title={t('agent.section.model')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
           {({ providers }) => <AgentModelPicker value={draft.model} providers={providers} onChange={(model) => onChange({ model })} />}
         </ChoicesState>

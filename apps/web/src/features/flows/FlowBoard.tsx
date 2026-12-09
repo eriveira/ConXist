@@ -454,7 +454,7 @@ export function FlowBoard(props: FlowBoardProps) {
           </div>
         )}
       </div>
-      {!empty && !run && <p id={keysId} className="board-hint">{t('flows.board.hint')}</p>}
+      {!empty && !run && <p id={keysId} className="sr-only">{t('flows.board.hint')}</p>}
       {agentOpen && (
         <FlowAgent agentId={agentOpen.agentId} version={agentOpen.version} name={context.agents.find((each) => each.id === agentOpen.agentId)?.name ?? ''}
           box={() => board.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(agentOpen.box)}"]`) ?? null}

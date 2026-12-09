@@ -74,7 +74,7 @@ export function AddApiDialog({ onClose, onDone }: {
 
   if (step.step === 'connect') {
     return (
-      <Dialog title={t('api.add.title')} subtitle={t('api.add.subtitle')} icon={icon} closeLabel={t('dialog.close')}
+      <Dialog title={t('api.add.title')} icon={icon} closeLabel={t('dialog.close')}
         onClose={onClose} step="connect" closable={!busy} focusFirst="input"
         footer={(
           <>
@@ -118,7 +118,6 @@ export function AddApiDialog({ onClose, onDone }: {
         <div className="m-body">
           {steps}
           <h3>{t('api.add.which')}</h3>
-          <p className="lead">{t('api.add.whichHelp')}</p>
           <section className="api-way" aria-labelledby="api-way-import">
             <h4 id="api-way-import">{t('api.add.import')}</h4>
             <ImportDescription integration={integration} busy={busy} setBusy={setBusy}
@@ -129,7 +128,6 @@ export function AddApiDialog({ onClose, onDone }: {
           </section>
           <section className="api-way" aria-labelledby="api-way-hand">
             <h4 id="api-way-hand">{t('api.add.byHand')}</h4>
-            <p className="hint">{t('api.add.byHandHelp')}</p>
             <button type="button" className="btn" disabled={busy} onClick={() => onDone(integration, true)}>
               <Icon name="edit" size={16} /> {t('api.add.byHandGo')}
             </button>
@@ -160,7 +158,6 @@ export function AddApiDialog({ onClose, onDone }: {
         {steps}
         <h3>{t('api.add.pick')}</h3>
         <ImportSummary result={result} />
-        <p className="hint">{t('api.add.pickHelp')}</p>
         {error && <p className="alert error" role="alert"><Icon name="alert" /> {error}</p>}
         <p className="mcp-selrow" aria-live="polite">
           <span>{t('mcp.tools.ticked', { count: allowed.size, total: integration.tools.length })}</span>

@@ -28,10 +28,8 @@ export function McpPickList({ alert, onPick, onOwn, onClose, onStorage }: {
 
   const servers = typeof catalogue === 'object' ? catalogue.servers : [];
   const groups = [...new Set(servers.map((one) => one.group))];
-  const about = (one: SupportedServer) => knownText(`mcp.pick.about.${one.id}`, 'mcp.pick.aboutAny', t);
   return (
     <div className="m-body">
-      <p>{t('mcp.pick.help')}</p>
       {alert}
       {catalogue === 'loading' && <p className="mcp-wait" role="status"><Icon name="sync" /> {t('mcp.pick.loading')}</p>}
       {catalogue === 'error' && (
@@ -50,15 +48,13 @@ export function McpPickList({ alert, onPick, onOwn, onClose, onStorage }: {
                   <a className="mcp-pick-row" href={mcpHref(one.serverId)} onClick={onClose}
                     aria-label={t('mcp.pick.addedLabel', { name: one.name })}>
                     <McpLogo name={one.name} icon={null} />
-                    <span className="grow"><span className="vendor-name">{one.name} <Pill tone="live">{t('mcp.pick.added')}</Pill></span>
-                      <span className="vendor-desc">{about(one)}</span></span>
+                    <span className="grow"><span className="vendor-name">{one.name} <Pill tone="live">{t('mcp.pick.added')}</Pill></span></span>
                     <Icon name="chevron" size={16} />
                   </a>
                 ) : (
                   <button type="button" className="mcp-pick-row" onClick={() => onPick(one)}>
                     <McpLogo name={one.name} icon={null} />
-                    <span className="grow"><span className="vendor-name">{one.name}</span>
-                      <span className="vendor-desc">{about(one)}</span></span>
+                    <span className="grow"><span className="vendor-name">{one.name}</span></span>
                     <Icon name="chevron" size={16} />
                   </button>
                 )}
@@ -74,8 +70,7 @@ export function McpPickList({ alert, onPick, onOwn, onClose, onStorage }: {
             <li>
               <button type="button" className="mcp-pick-row" onClick={onStorage}>
                 <McpLogo name="R2" icon={null} />
-                <span className="grow"><span className="vendor-name">{t('storage.r2')}</span>
-                  <span className="vendor-desc">{t('storage.r2.about')}</span></span>
+                <span className="grow"><span className="vendor-name">{t('storage.r2')}</span></span>
                 <Icon name="chevron" size={16} />
               </button>
             </li>

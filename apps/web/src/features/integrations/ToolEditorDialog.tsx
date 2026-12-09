@@ -129,7 +129,7 @@ export function ToolEditorDialog({ integration, tool, onClose, onSaved }: {
   const working = busy !== null;
   return (
     <Dialog title={tool ? t('api.tool.editTitle', { name: tool.name }) : t('api.tool.newTitle', { name: integration.name })}
-      subtitle={t('api.tool.subtitle')} icon={<McpLogo name={integration.name} icon={integration.icon} size="sm" />}
+      icon={<McpLogo name={integration.name} icon={integration.icon} size="sm" />}
       closeLabel={t('dialog.close')} onClose={onClose} step="tool" closable={!working} wide focusFirst="input"
       footer={(
         <>
@@ -287,11 +287,9 @@ export function ToolEditorDialog({ integration, tool, onClose, onSaved }: {
             <Icon name="plus" size={16} /> {t('api.input.add')}
           </button>
         </p>
-        <p className="note"><Icon name="lock" size={14} /> {t('api.tool.signInNote')}</p>
 
         <section className="api-try" aria-labelledby={ids.tryTitle}>
           <h3 id={ids.tryTitle} className="api-sub">{t('api.try.title')}</h3>
-          <p className="hint">{t('api.try.help')}</p>
           {draft.inputs.filter((input) => input.name.trim() !== '').map((input) => (
             <div className="field api-try-field" key={`${input.in}:${input.name}`}>
               <label htmlFor={`${ids.tryTitle}-${input.in}-${input.name}`}>

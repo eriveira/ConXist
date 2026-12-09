@@ -91,7 +91,7 @@ export function NewSkillDialog({ onClose, onCreated }: NewSkillDialogProps) {
 
   if (step.kind === 'drafting') {
     return (
-      <Dialog {...common} subtitle={t('drafting.skill.subtitle')} onClose={cancelDraft} step="drafting"
+      <Dialog {...common} onClose={cancelDraft} step="drafting"
         footer={(
           <>
             <span className="grow" />
@@ -107,7 +107,7 @@ export function NewSkillDialog({ onClose, onCreated }: NewSkillDialogProps) {
 
   if (step.kind === 'preview') {
     return (
-      <Dialog {...common} subtitle={t('drafting.skill.previewSubtitle')} onClose={onClose} step="preview" wide
+      <Dialog {...common} onClose={onClose} step="preview" wide
         footer={(
           <>
             <button type="button" className="btn ghost" onClick={() => setStep({ kind: 'brief' })} disabled={busy}>
@@ -130,14 +130,13 @@ export function NewSkillDialog({ onClose, onCreated }: NewSkillDialogProps) {
           <div className="draft-box mono" tabIndex={0} role="region" aria-label={t('drafting.instructions')}>
             {step.draft.instructions}
           </div>
-          <p className="hint">{t('drafting.skill.after')}</p>
         </div>
       </Dialog>
     );
   }
 
   return (
-    <Dialog {...common} subtitle={canDraft ? t('drafting.skill.lead') : t('skills.new.subtitle')} onClose={onClose}
+    <Dialog {...common} onClose={onClose}
       step="name" focusFirst="input"
       footer={(
         <>

@@ -80,7 +80,6 @@ export function SignInAgainDialog({ source, accountLabel, onClose, onCaptured }:
             )}
           </>
         )}
-        <p className="note"><Icon name="lock" size={16} /><span>{t('plaud.readOnly')}</span></p>
       </div>
     </Dialog>
   );

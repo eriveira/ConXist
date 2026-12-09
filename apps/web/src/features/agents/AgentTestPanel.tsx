@@ -107,7 +107,6 @@ export function AgentTestPanel({ agentId, sources, block, provider, changes }: P
   return (
     <div className="side-card test-card">
       <h2><Icon name="chat" size={18} /> {t('agent.test.title')}</h2>
-      <p>{t('run.lead')}</p>
       {status === 'checking' && <p className="test-state" role="status"><span className="spin" aria-hidden="true" /> {t('run.checking')}</p>}
       {status === 'error' && (
         <div className="alert error" role="alert">
@@ -152,10 +151,6 @@ export function AgentTestPanel({ agentId, sources, block, provider, changes }: P
               </span>
             </p>
           ) : null}
-          <p className="test-note"><Icon name="info" size={16} />{' '}
-            {t(changes.length > 0 ? (providerName ? 'run.noteToChanges' : 'run.noteChanges') : (providerName ? 'run.noteTo' : 'run.note'),
-              { provider: providerName ?? '' })}
-          </p>
           {/* Kept focusable while it runs, so a keyboard user stays on it. */}
           <button type="button" className="btn primary test-run" onClick={() => void start()} disabled={!canRun}
             aria-disabled={running || undefined} aria-describedby={block ? `${pickId}-block` : undefined}>

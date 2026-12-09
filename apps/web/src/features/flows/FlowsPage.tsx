@@ -75,7 +75,6 @@ export function FlowsPage() {
         <button type="button" className="btn primary" onClick={() => setDoing({ kind: 'create' })}>
           <Icon name="plus" /> {t('flows.new')}
         </button>
-        <p>{t('flows.lead')}</p>
       </div>
       <p className={shown?.failed ? 'notice failed' : 'notice'} role="status">
         {shown && <><Icon name={shown.failed ? 'alert' : 'check'} size={16} /> {shown.text}</>}

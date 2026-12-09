@@ -118,7 +118,6 @@ export function MeetingEditor({ sourceId, view, meeting, dotClass, leaveAsked, o
         {Object.keys(draft.speakers).length > 0 && (
           <section>
             <h3 className="section-l">{t('edit.speakers')}</h3>
-            <p className="muted small hint">{t('edit.speakers.hint')}</p>
             <div className="spk-edit">
               {Object.entries(draft.speakers).map(([speaker, name], index) => (
                 <div key={speaker} className="field">
@@ -137,7 +136,6 @@ export function MeetingEditor({ sourceId, view, meeting, dotClass, leaveAsked, o
         )}
         <section>
           <h3 className="section-l">{t('edit.transcript')}</h3>
-          <p className="muted small hint">{t('edit.transcript.hint')}</p>
           <ol className="transcript">
             {meeting.lines.map((spoken, index) => (
               <li key={index} className={touched.has(index) && draft.lines[index] !== spoken.text ? 'tline changed' : 'tline'}>

@@ -25,7 +25,6 @@ type State = { status: 'loading' } | { status: 'error' }
  * Then how Tuga drafts agents and skills (ADR 0029): Assisted creation and the writing guide.
  */
 export function TugaSection({ workspace }: { workspace: Workspace }) {
-  const t = useT();
   const [state, setState] = useState<State>({ status: 'loading' });
 
   // Counts loads, so an answer for a workspace the person has left is dropped.
@@ -55,7 +54,6 @@ export function TugaSection({ workspace }: { workspace: Workspace }) {
   };
   return (
     <div className="guardrails tuga-settings">
-      <p className="lead tuga-settings-lead">{t('settings.tuga.lead', { name: workspace.name })}</p>
       <ModelCard {...card} providers={state.providers} />
       <PromptCard {...card} />
       <DraftingCard saved={state.drafting} providers={state.providers} onReload={load}
@@ -91,7 +89,7 @@ function ModelCard({ saved, providers, onSaved, onReload }: CardProps & { provid
   }
 
   return (
-    <SettingsCard id="tuga-model" title={t('settings.tuga.model')} lead={t('settings.tuga.model.lead')}>
+    <SettingsCard id="tuga-model" title={t('settings.tuga.model')}>
       <form noValidate onSubmit={submit}>
         <SaveProblem save={save} onReload={onReload} />
         <AgentModelPicker value={model} providers={providers} onChange={(next) => { save.reset(); setModel(next); }} />
@@ -163,7 +161,7 @@ function PromptCard({ saved, onSaved, onReload }: CardProps) {
   );
 
   return (
-    <SettingsCard id="tuga-prompt" title={t('settings.tuga.prompt')} lead={t('settings.tuga.prompt.lead')}
+    <SettingsCard id="tuga-prompt" title={t('settings.tuga.prompt')}
       badge={badge} action={actions}>
       <p className="tuga-before">
         {t('settings.tuga.prompt.before')} <a href={settingsHref('guardrails')}>{t('settings.tuga.prompt.beforeLink')}</a>.

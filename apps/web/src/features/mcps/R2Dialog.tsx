@@ -123,7 +123,7 @@ export function R2Dialog({ current, onClose, onConnected }: {
   const generalProblem = problem && !problem.field;
 
   return (
-    <Dialog title={t(current ? 'storage.dialog.change' : 'storage.dialog.title')} subtitle={t('storage.dialog.subtitle')}
+    <Dialog title={t(current ? 'storage.dialog.change' : 'storage.dialog.title')}
       icon={<Icon name="storage" />} closeLabel={t('dialog.close')} onClose={onClose} step={`r2-${step}`} closable={!busy}
       focusFirst={step === 'key' ? (typing ? 'input' : 'textarea, .r2-again') : 'input'}
       footer={(
@@ -171,9 +171,8 @@ export function R2Dialog({ current, onClose, onConnected }: {
                   <>
                     <label htmlFor={fieldId('paste')}>{t('storage.key.paste')}</label>
                     <textarea id={fieldId('paste')} className="input r2-paste" rows={4} spellCheck={false} autoComplete="off"
-                      value={pasted} maxLength={4000} aria-describedby={`${fieldId('paste')}-help`}
+                      value={pasted} maxLength={4000}
                       onChange={(event) => { setPasted(event.target.value); setProblem(null); }} />
-                    <small id={`${fieldId('paste')}-help`} className="hint">{t('storage.key.pasteHelp')}</small>
                   </>
                 ) : (
                   <>
@@ -241,9 +240,7 @@ export function R2Dialog({ current, onClose, onConnected }: {
               onChange={(value) => { setFolder(value); setTested(null); setProblem(null); }} />
             <p className="r2-place-lead">{t('storage.folder.place')}</p>
             <p className="r2-place">{place}</p>
-            <p className="hint">{t('storage.folder.checks')}</p>
             {tested && <p className="alert ok" role="status"><Icon name="check" size={18} /> {tested}</p>}
-            <p className="hint">{t('storage.newOnly')}</p>
           </>
         )}
 

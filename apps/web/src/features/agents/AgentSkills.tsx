@@ -130,7 +130,6 @@ export function AgentSkills({ draft, pinned, skills, onChange }: AgentSkillsProp
         )}
       </div>
       <p className="inline-status" role="status">{notice}</p>
-      <p className="note"><Icon name="lock" size={14} /> {t('agent.skills.note')}</p>
     </>
   );
 }

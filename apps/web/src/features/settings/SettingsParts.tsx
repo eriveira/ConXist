@@ -3,8 +3,8 @@ import { Icon } from '../../components/Icon';
 import { useT } from '../../i18n/i18n';
 
 /** One card of Settings, with its heading and a sentence on what it is for. */
-export function SettingsCard({ id, title, lead, badge, action, children }: {
-  id: string; title: string; lead: ReactNode; badge?: ReactNode; action?: ReactNode; children: ReactNode;
+export function SettingsCard({ id, title, badge, action, children }: {
+  id: string; title: string; badge?: ReactNode; action?: ReactNode; children: ReactNode;
 }) {
   return (
     <section className="settings-card" aria-labelledby={id}>
@@ -12,7 +12,6 @@ export function SettingsCard({ id, title, lead, badge, action, children }: {
         <h2 id={id}>{title} {badge}</h2>
         {action}
       </div>
-      <p className="lead">{lead}</p>
       {children}
     </section>
   );

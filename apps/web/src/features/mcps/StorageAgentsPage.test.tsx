@@ -32,7 +32,6 @@ describe('What agents may do in the workspace’s storage', () => {
     const { container } = render(<StorageAgentsPage />);
 
     expect(await screen.findByRole('heading', { name: 'Cloudflare R2' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Settings › ConXist tools' })).toHaveAttribute('href', '#/settings/tools');
     expect(screen.queryByRole('checkbox', { name: /^Allow / })).not.toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
   });
@@ -96,7 +95,6 @@ describe('What agents may do in the workspace’s storage', () => {
     expect(await within(folders).findByRole('checkbox', { name: 'Tuga may write in drafts/' })).toBeChecked();
     expect(JSON.parse(String(calls.find((call) => call.key === 'PUT /api/storage/agents/tuga-folders')?.init?.body)))
       .toEqual({ path: 'drafts/', on: true });
-    expect(screen.getByText(/asks you in the chat before each change/)).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 });

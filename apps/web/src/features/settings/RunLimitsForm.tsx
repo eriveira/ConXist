@@ -63,7 +63,6 @@ export function RunLimitsForm({ workspaceId }: { workspaceId: string }) {
   return (
     <section className="run-limits" aria-labelledby={heading}>
       <h3 id={heading}>{t('settings.limits')}</h3>
-      <p className="hint">{t('settings.limits.lead')}</p>
       {state.status === 'loading' && <p className="muted" role="status">{t('settings.loading')}</p>}
       {state.status === 'error' && (
         <p className="alert error" role="alert">
@@ -81,7 +80,6 @@ export function RunLimitsForm({ workspaceId }: { workspaceId: string }) {
           </div>
           <fieldset className="limits-writes" aria-describedby={`${heading}-writes`}>
             <legend>{t('settings.limits.writes')}</legend>
-            <p className="hint" id={`${heading}-writes`}>{t('settings.limits.writes.lead')}</p>
             <div className="limits-row">
               {RUN_WRITE_KEYS.map((key) => (
                 <LimitField key={key} name={key} value={limits[key]} busy={busy}

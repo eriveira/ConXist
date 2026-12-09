@@ -13,7 +13,7 @@ export function NewWorkspaceDialog({ onClose, onCreated }: { onClose: () => void
   return (
     <Dialog
       title={t('workspace.new')}
-      subtitle={t('workspace.new.subtitle')}
+     
       icon={<Icon name="plus" />}
       closeLabel={t('dialog.close')}
       onClose={onClose}

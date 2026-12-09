@@ -12,7 +12,7 @@ import { Counter } from '../agents/FormParts';
 export function NewFlowDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (flowId: string) => void }) {
   const t = useT();
   return (
-    <FlowNameDialog title={t('flows.new.title')} subtitle={t('flows.new.subtitle')} formId="new-flow" initial={{ name: '', description: '' }}
+    <FlowNameDialog title={t('flows.new.title')} formId="new-flow" initial={{ name: '', description: '' }}
       submitLabel={t('flows.new.create')} busyLabel={t('flows.new.creating')} onClose={onClose}
       submit={async (name, description) => onCreated((await api.createFlow(name, description)).id)} />
   );
@@ -24,7 +24,7 @@ export function RenameFlowDialog({ flow, onClose, onRenamed }: {
 }) {
   const t = useT();
   return (
-    <FlowNameDialog title={t('flows.rename.title', { name: flow.name })} subtitle={t('flows.rename.subtitle')} formId="rename-flow"
+    <FlowNameDialog title={t('flows.rename.title', { name: flow.name })} formId="rename-flow"
       initial={flow} submitLabel={t('flows.rename.save')} busyLabel={t('flows.rename.saving')} onClose={onClose}
       submit={async (name, description) => {
         const view = await api.flow(flow.id);
@@ -36,7 +36,6 @@ export function RenameFlowDialog({ flow, onClose, onRenamed }: {
 
 interface FlowNameDialogProps {
   title: string;
-  subtitle: string;
   formId: string;
   initial: { name: string; description: string };
   submitLabel: string;
@@ -46,13 +45,13 @@ interface FlowNameDialogProps {
   submit: (name: string, description: string) => Promise<void>;
 }
 
-function FlowNameDialog({ title, subtitle, formId, initial, submitLabel, busyLabel, onClose, submit }: FlowNameDialogProps) {
+function FlowNameDialog({ title, formId, initial, submitLabel, busyLabel, onClose, submit }: FlowNameDialogProps) {
   const t = useT();
   const [name, setName] = useState(initial.name);
   const [description, setDescription] = useState(initial.description);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const ids = { name: useId(), nameCount: useId(), hint: useId(), description: useId(), descriptionCount: useId() };
+  const ids = { name: useId(), nameCount: useId(), description: useId(), descriptionCount: useId() };
   const nameLength = characterCount(name.trim());
   const descriptionLength = characterCount(description.trim());
   const ready = nameLength > 0 && nameLength <= MAX_FLOW_NAME && descriptionLength <= MAX_FLOW_DESCRIPTION;
@@ -70,7 +69,7 @@ function FlowNameDialog({ title, subtitle, formId, initial, submitLabel, busyLab
   }
 
   return (
-    <Dialog title={title} subtitle={subtitle} icon={<Icon name="flow" />}
+    <Dialog title={title} icon={<Icon name="flow" />}
       closeLabel={t('dialog.close')} onClose={onClose} step="name" closable={!busy} focusFirst="input"
       footer={(
         <>
@@ -86,9 +85,8 @@ function FlowNameDialog({ title, subtitle, formId, initial, submitLabel, busyLab
         <div className="field">
           <label htmlFor={ids.name}>{t('flows.name')}</label>
           <input id={ids.name} type="text" value={name} maxLength={MAX_FLOW_NAME * 2} readOnly={busy}
-            aria-invalid={nameLength > MAX_FLOW_NAME || undefined} aria-describedby={`${ids.hint} ${ids.nameCount}`}
+            aria-invalid={nameLength > MAX_FLOW_NAME || undefined} aria-describedby={ids.nameCount}
             onChange={(event) => setName(event.target.value)} />
-          <span id={ids.hint} className="hint">{t('flows.new.hint')}</span>
           <Counter id={ids.nameCount} count={nameLength} max={MAX_FLOW_NAME} />
         </div>
         <div className="field">

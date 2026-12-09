@@ -51,7 +51,6 @@ export function SkillSide({ skill, draft, context, onRetryContext }: SkillSidePr
         <div id={ids.panel} role="tabpanel" aria-labelledby={tab === 'used' ? ids.used : ids.file} className="side-panel">
           {tab === 'used' ? <UsedBy skill={skill} context={context} onRetry={onRetryContext} /> : (
             <>
-              <p className="hint">{t('skill.side.file.lead')}</p>
               <pre className="skill-md">{markdown}</pre>
               <button type="button" className="btn sm" onClick={download}><Icon name="download" size={16} /> {t('skill.export')}</button>
             </>
@@ -91,7 +90,6 @@ function UsedBy({ skill, context, onRetry }: { skill: Skill; context: SkillConte
           ))}
         </ul>
       )}
-      <p className="hint">{t('skill.side.used.note')}</p>
     </>
   );
 }

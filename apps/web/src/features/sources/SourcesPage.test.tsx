@@ -84,8 +84,7 @@ describe('SourcesPage', () => {
     expect(within(lane).getByText('Encrypted, on ConXist')).toBeInTheDocument();
     expect(within(lane).getByRole('link', { name: 'Open ConXist storage' })).toHaveAttribute('href', '#/sources/storage');
     expect(screen.queryByRole('heading', { name: 'Product specs' })).not.toBeInTheDocument();
-    expect(await screen.findByText('Kept in ConXist, encrypted. Everything works the same when you connect a bucket.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Connect a bucket' })).toHaveAttribute('href', '#/settings/mcps');
+    expect(await screen.findByRole('link', { name: 'Connect a bucket' })).toHaveAttribute('href', '#/settings/mcps');
     expect(await screen.findByText('This folder is empty.')).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
   });

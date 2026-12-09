@@ -60,8 +60,7 @@ export function ConxistToolsSection() {
   }
 
   return (
-    <SettingsCard id="settings-tools" title={t('settings.tools')}
-      lead={<>{t('settings.tools.lead')} <a href={settingsHref('mcps')}>{t('settings.mcps')}</a>.</>}>
+    <SettingsCard id="settings-tools" title={t('settings.tools')}>
       {state.status === 'loading' && <LoadingState />}
       {state.status === 'error' && <ErrorState onRetry={() => void load()} />}
       {state.status === 'ready' && (
@@ -77,9 +76,6 @@ export function ConxistToolsSection() {
               return state.storage && state.storage !== 'error'
                 ? { storage: { connection: state.storage.connection, tools: settings.tools } } : {};
             })} />
-          <p className="note"><Icon name="info" size={14} />
-            <span>{t('settings.tools.report')} <a href={settingsHref('guardrails')}>{t('settings.guardrails')}</a>.</span>
-          </p>
         </>
       )}
     </SettingsCard>
@@ -177,7 +173,6 @@ function MeetingTool({ tool, uses, busy, held, onAgents, onTuga }: {
             )}
           </dd>
         </dl>
-        <p className="note"><Icon name="info" size={14} /> {t('settings.tools.data')}</p>
       </div>
     </li>
   );

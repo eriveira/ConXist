@@ -9,7 +9,7 @@ import {
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { problemMessage } from '../../i18n/problems';
-import { providerBrand, providerModelsLead } from './ProviderMark';
+import { providerBrand } from './ProviderMark';
 import { ProviderRow } from './ProviderRow';
 import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
 import { Select } from '../../components/Select';
@@ -59,7 +59,7 @@ function ProvidersCard({ providers, agents, onChanged }: Loaded & { onChanged: (
   }
 
   return (
-    <SettingsCard id="settings-llm" title={t('settings.llm')} lead={t('settings.llm.lead')}>
+    <SettingsCard id="settings-llm" title={t('settings.llm')}>
       <ul className="vendors">
         {providers.providers.map((provider) => (
           <ProviderRow key={provider.id} provider={provider} users={providerUsers(agents, provider.id)}
@@ -180,7 +180,6 @@ function ModelRows({ offered, provider, providers, agents, saving, error, name, 
   const t = useT();
   return (
     <>
-      <p className="hint">{providerModelsLead(t, provider.id)}</p>
       {offered.listError && (
         <p className="alert error" role="alert"><Icon name="alert" /> {t('settings.models.listFailed')} {t(`settings.models.listFailed.${offered.listError}`)}</p>
       )}
@@ -276,7 +275,7 @@ function DefaultPick({ provider, providers, onSaved }: {
     <fieldset className="default-pick">
       <legend>{t('settings.default')}</legend>
       <div className="default-fields">
-        <Select id={`${id}-model`} value={pick.model} disabled={busy} aria-describedby={`${id}-hint`}
+        <Select id={`${id}-model`} value={pick.model} disabled={busy}
           aria-label={t('settings.default.model', { provider: name })}
           onChange={(model) => change({ ...pick, model })}
           placeholder={t('agent.model.gone', { model: modelLabel(providers, pick.provider, pick.model) })}
@@ -289,7 +288,6 @@ function DefaultPick({ provider, providers, onSaved }: {
           {busy ? t('settings.saving') : t('settings.save')}
         </button>
       </div>
-      <small className="hint" id={`${id}-hint`}>{t('settings.default.hint', { provider: name })}</small>
       {error && <p className="alert error" role="alert"><Icon name="alert" /> {error}</p>}
     </fieldset>
   );

@@ -159,7 +159,6 @@ describe('SettingsPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'OpenAI models' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'OpenAI models' }));
-    expect(await screen.findByText(/Image, audio, speech and embedding models are left out/)).toBeInTheDocument();
     expect(await screen.findByRole('checkbox', { name: 'GPT-5.2 mini' })).not.toBeChecked();
     expect(calls.some((call) => call.key === 'PUT /api/llm-providers/openai/key')).toBe(true);
     const model = await screen.findByRole('combobox', { name: 'OpenAI default model' });

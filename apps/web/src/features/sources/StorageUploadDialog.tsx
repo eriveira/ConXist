@@ -112,7 +112,6 @@ export function StorageUploadDialog({ folder, initial, onClose, onDone, onUpload
     <Dialog title={place} subtitle={folder.place} icon={<Icon name="upload" />} closeLabel={t('dialog.close')}
       onClose={onClose} footer={footer} closable={!busy} step={finished ? 'done' : 'files'} wide>
       <div className="m-body storage-upload">
-        <p className="lead">{t(folder.reading ? 'storage.upload.asIsRead' : 'storage.upload.asIs', { place: `${folder.place}${folder.path}` })}</p>
         <ul className="files" aria-live="polite">
           {items.map((item) => (
             <li key={item.key} className={item.status === 'failed' || item.refused ? 'bad' : undefined}>

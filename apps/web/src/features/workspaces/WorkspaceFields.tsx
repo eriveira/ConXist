@@ -13,10 +13,8 @@ export function WorkspaceFields({ form }: { form: WorkspaceForm }) {
   const nameInput = useRef<HTMLInputElement>(null);
   const formAlert = useRef<HTMLParagraphElement>(null);
   const nameId = useId();
-  const nameHintId = useId();
   const nameErrorId = useId();
   const descriptionId = useId();
-  const descriptionHintId = useId();
   const countId = useId();
   const count = characterCount(form.description);
   const { refusals, nameError } = form;
@@ -41,11 +39,10 @@ export function WorkspaceFields({ form }: { form: WorkspaceForm }) {
           maxLength={MAX_NAME_LENGTH}
           autoComplete="organization"
           aria-invalid={form.nameError ? true : undefined}
-          aria-describedby={form.nameError ? `${nameErrorId} ${nameHintId}` : nameHintId}
+          aria-describedby={form.nameError ? nameErrorId : undefined}
           disabled={form.busy}
         />
         {form.nameError && <span id={nameErrorId} className="field-error"><Icon name="alert" size={16} /> {form.nameError}</span>}
-        <span id={nameHintId} className="hint">{t('workspace.name.hint')}</span>
       </div>
       <div className="field">
         <label htmlFor={descriptionId}>
@@ -56,11 +53,10 @@ export function WorkspaceFields({ form }: { form: WorkspaceForm }) {
           rows={3}
           value={form.description}
           onChange={(event) => form.setDescription(event.target.value)}
-          aria-describedby={`${descriptionHintId} ${countId}`}
+          aria-describedby={countId}
           disabled={form.busy}
         />
         <div className="field-foot">
-          <span id={descriptionHintId} className="hint">{t('workspace.description.hint')}</span>
           <span id={countId} className={count >= MAX_DESCRIPTION_LENGTH ? 'counter full' : 'counter'}
             aria-label={t('workspace.count.label', { count, max: MAX_DESCRIPTION_LENGTH })}>
             {t('workspace.count', { count, max: MAX_DESCRIPTION_LENGTH })}

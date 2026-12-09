@@ -244,8 +244,8 @@ does not show it for now, owner decision 2026-11-17).
   wrote its file is done. Flow versions (ADR 0058, V41 `flow_versions`, `flow_runs.version`; mock
   `App/mocks/flows-versions-v1/`): Publish keeps the draft as the next numbered version (note up to 200, refused when
   empty, with problems, or doing what the live version does; positions don't count, `FlowGraph.sameWork`), the newest is
-  live; the page shows "vN live", "Draft · changes not published" with a banner and Discard changes, and Publish names
-  what changed (`versionChanges`). Run now runs the live version (`flow-run.not-published` before the first publish);
+  live; a dot on Publish (no banner or label, owner 2026-12-09) says the draft has changes the live version lacks, Discard changes
+  is in the Versions dialog behind one question, and Publish names what changed (`versionChanges`). Run now runs the live version (`flow-run.not-published` before the first publish);
   its menu runs the draft (`?draft=true`); Runs show the version or Draft. Versions (a dialog) opens one read-only on the
   canvas and restores it into the draft; `FlowsUsingAgents` also counts the live version's agents. Allow a change,
   automatic starts (live version only) and the "Changes in flows" agent setting come next (mock:
@@ -341,6 +341,9 @@ does not show it for now, owner decision 2026-11-17).
 
 ## Project rules
 
+- No explanatory lines (owner, 2026-12-09): pages, dialogs and fields carry no lead, subtitle or hint that only
+  explains; a placeholder shows the shape. What stays: errors, counters, warnings before a change, empty states, the
+  reason a button is disabled, and text for screen readers.
 - The app shows only what works: no "coming soon" items, menus or pages (owner, 2026-11-27). What is coming is
   described on the product page, marked "coming soon" there.
 - Only supported sources can be added, and each gets its own view; a source joins the list through a mock, the

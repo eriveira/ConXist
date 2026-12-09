@@ -34,7 +34,7 @@ export function SkillSections({ draft, onChange, disabled, variables }: SkillSec
   return (
     <fieldset className="agent-sections" disabled={disabled}>
       <legend className="sr-only">{t('skill.sections')}</legend>
-      <Section number={1} title={t('skill.section.about')} lead={t('skill.section.about.lead')}>
+      <Section number={1} title={t('skill.section.about')}>
         <div className="field">
           <label htmlFor={ids.name}>{t('skill.name')}</label>
           <input id={ids.name} type="text" value={draft.name} onChange={(event) => onChange({ name: event.target.value })}
@@ -48,15 +48,15 @@ export function SkillSections({ draft, onChange, disabled, variables }: SkillSec
           <textarea id={ids.description} rows={2} value={draft.description} placeholder={t('skill.description.placeholder')}
             onChange={(event) => onChange({ description: event.target.value })}
             aria-invalid={descriptionLength > MAX_DESCRIPTION_LENGTH || undefined}
-            aria-describedby={`${ids.descriptionHint} ${ids.descriptionCount}`} />
-          <span id={ids.descriptionHint} className={descriptionLength > MAX_DESCRIPTION_LENGTH ? 'hint error-text' : 'hint'}>
-            {descriptionLength > MAX_DESCRIPTION_LENGTH ? t('api.skill.description-too-long') : t('skill.description.hint')}
-          </span>
+            aria-describedby={descriptionLength > MAX_DESCRIPTION_LENGTH ? `${ids.descriptionHint} ${ids.descriptionCount}` : ids.descriptionCount} />
+          {descriptionLength > MAX_DESCRIPTION_LENGTH && (
+            <span id={ids.descriptionHint} className="hint error-text">{t('api.skill.description-too-long')}</span>
+          )}
           <Counter id={ids.descriptionCount} count={descriptionLength} max={MAX_DESCRIPTION_LENGTH} />
         </div>
       </Section>
 
-      <Section number={2} title={t('skill.section.instructions')} lead={t('skill.section.instructions.lead')}>
+      <Section number={2} title={t('skill.section.instructions')}>
         <div className="field">
           <label htmlFor={ids.instructions} className="sr-only">{t('skill.section.instructions')}</label>
           <VariableTextarea id={ids.instructions} className="instructions" rows={14} value={draft.instructions}
