@@ -11,7 +11,7 @@ interface OpenVersionBarProps {
   onBack: () => void;
 }
 
-/** Above a version opened on the canvas (ADR 0057): which one, its note, that it never changes, Restore and Back. */
+/** Above a version opened on the canvas (ADR 0058): which one, its note, that it never changes, Restore and Back. */
 export function OpenVersionBar({ version, canRestore, restoring, onRestore, onBack }: OpenVersionBarProps) {
   const t = useT();
   const language = useLanguage();

@@ -106,7 +106,7 @@ export function FlowsPage() {
                     {flow.problems > 0 && (
                       <span className="flow-attention"><Icon name="alert" size={16} /> {t('flows.attention')}</span>
                     )}
-                    {/* Which version runs, and whether the draft holds changes not published yet (ADR 0057). */}
+                    {/* Which version runs, and whether the draft holds changes not published yet (ADR 0058). */}
                     {flow.liveVersion > 0
                       ? <Pill tone="live">{t('flows.version.live', { version: flow.liveVersion })}</Pill>
                       : <Pill tone="info">{t('flows.version.never')}</Pill>}

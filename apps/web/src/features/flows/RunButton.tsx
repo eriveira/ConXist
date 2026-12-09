@@ -15,7 +15,7 @@ interface RunButtonProps {
 }
 
 /**
- * Run now (ADR 0057): the button runs the live version; its menu also offers Run the draft, to try changes before
+ * Run now (ADR 0058): the button runs the live version; its menu also offers Run the draft, to try changes before
  * they are published. A flow never published has only the draft to run.
  */
 export function RunButton({ liveVersion, starting, liveBlocked, draftBlocked, describedBy, onRun }: RunButtonProps) {

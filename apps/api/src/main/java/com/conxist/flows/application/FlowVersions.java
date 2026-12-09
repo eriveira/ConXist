@@ -11,7 +11,7 @@ import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 
 /**
- * Publish, the flow's versions, and putting a version back into the draft (ADR 0057). The draft is what the person
+ * Publish, the flow's versions, and putting a version back into the draft (ADR 0058). The draft is what the person
  * edits; Publish keeps it as the next number, and the newest version is live.
  */
 public final class FlowVersions {

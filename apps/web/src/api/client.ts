@@ -344,11 +344,11 @@ export const api = {
     request<void>(`${flowPath(flowId)}?revision=${revision}`, { method: 'DELETE' }),
   /**
    * Runs the flow now on each source's newest item (ADR 0054): its live version, or the saved draft when `draft` is
-   * true (ADR 0057). The run goes on after the page closes.
+   * true (ADR 0058). The run goes on after the page closes.
    */
   runFlow: (flowId: string, draft = false) =>
     postJson<RunView>(`${flowPath(flowId)}/runs${draft ? '?draft=true' : ''}`, {}),
-  /** Keeps the draft, at `revision`, as the next version, which goes live (ADR 0057). */
+  /** Keeps the draft, at `revision`, as the next version, which goes live (ADR 0058). */
   publishFlow: (flowId: string, revision: number, note: string) =>
     postJson<FlowView>(`${flowPath(flowId)}/publish`, { revision, note }),
   flowVersions: (flowId: string) => request<VersionSummary[]>(`${flowPath(flowId)}/versions`),

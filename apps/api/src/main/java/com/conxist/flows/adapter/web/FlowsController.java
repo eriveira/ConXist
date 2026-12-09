@@ -93,7 +93,7 @@ class FlowsController {
         deleteFlow.delete(flowId, revision);
     }
 
-    /** Keeps the draft as the next version, if the flow is still at {@code revision} (ADR 0057). */
+    /** Keeps the draft as the next version, if the flow is still at {@code revision} (ADR 0058). */
     @PostMapping("/{flowId}/publish")
     FlowView publish(@PathVariable UUID flowId, @Valid @RequestBody PublishRequest request) {
         return versions.publish(flowId, request.revision(), request.note());

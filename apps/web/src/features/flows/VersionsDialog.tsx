@@ -14,7 +14,7 @@ interface VersionsDialogProps {
 }
 
 /**
- * The flow's published versions, newest first (ADR 0057), each with its note, when it was published and how many runs
+ * The flow's published versions, newest first (ADR 0058), each with its note, when it was published and how many runs
  * of it are kept. A dialog, since the flow page keeps no side panel (owner, 2026-12-01); a version opens on the canvas.
  */
 export function VersionsDialog({ flowId, liveVersion, onOpen, onClose }: VersionsDialogProps) {

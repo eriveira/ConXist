@@ -10,7 +10,7 @@ import com.conxist.flows.domain.FlowVersion;
 
 /**
  * The flows whose draft or live version has a box that runs the agent: while one does, the agent can't be deleted
- * (ADR 0057: a live version runs whatever its draft says).
+ * (ADR 0058: a live version runs whatever its draft says).
  */
 public final class FlowsUsingAgents implements AgentUsers {
 

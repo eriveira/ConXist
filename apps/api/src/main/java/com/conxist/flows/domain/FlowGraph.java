@@ -64,7 +64,7 @@ public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
     }
 
     /**
-     * Whether the two drawings do the same work (ADR 0057): when the flow runs, the same boxes with the same settings
+     * Whether the two drawings do the same work (ADR 0058): when the flow runs, the same boxes with the same settings
      * and the same lines. Where a box sits on the canvas is not work, so moving one is not a change to publish.
      */
     public boolean sameWork(FlowGraph other) {

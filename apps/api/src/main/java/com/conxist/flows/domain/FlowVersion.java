@@ -5,7 +5,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A published version of a flow (ADR 0057): the drawing as it was published, numbered from 1. The newest is live.
+ * A published version of a flow (ADR 0058): the drawing as it was published, numbered from 1. The newest is live.
  *
  * @param note what the person said changed; may be empty
  */

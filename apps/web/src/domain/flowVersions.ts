@@ -1,7 +1,7 @@
 import { type Box, type FlowGraph, type FlowRuns } from './flows';
 
 /**
- * Flow versions (ADR 0057): Publish keeps the draft as the next numbered version, and the newest is live. Runs use the
+ * Flow versions (ADR 0058): Publish keeps the draft as the next numbered version, and the newest is live. Runs use the
  * live version; a person may run the draft to try it. A version is never changed; restoring one puts it in the draft.
  */
 

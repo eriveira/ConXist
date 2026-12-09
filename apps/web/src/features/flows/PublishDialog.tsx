@@ -21,7 +21,7 @@ interface PublishDialogProps {
 }
 
 /**
- * Publish (ADR 0057): names what the draft changes since the live version and takes an optional note, kept with the
+ * Publish (ADR 0058): names what the draft changes since the live version and takes an optional note, kept with the
  * version. From then on runs and starts on their own use the new version; runs already going finish on theirs.
  */
 export function PublishDialog({ name, liveVersion, live, draft, context, publish, onPublished, onClose }: PublishDialogProps) {
