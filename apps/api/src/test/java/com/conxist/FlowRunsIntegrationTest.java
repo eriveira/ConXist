@@ -84,6 +84,9 @@ class FlowRunsIntegrationTest {
         assertThat((String) JsonPath.read(ended, "$.run.status")).isEqualTo("DONE");
         assertThat((String) JsonPath.read(ended, "$.run.ranOn")).isEqualTo("Weekly product sync");
         assertThat((List<String>) JsonPath.read(ended, "$.boxes[*].state")).containsOnly("DONE");
+        // A source's text stays in Plaud; only the agent's answer is kept.
+        mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/src/answer", flow, run).header(HEADER, workspace))
+                .andExpect(status().isNotFound());
         List<String> kinds = JsonPath.read(ended, "$.events[*].kind");
         assertThat(kinds).startsWith("RUN_STARTED").endsWith("RUN_ENDED").contains("SOURCE_READ", "BOX_STARTED",
                 "FILE_SAVED", "BOX_DONE");
@@ -111,6 +114,14 @@ class FlowRunsIntegrationTest {
 
         String other = workspace("Someone else");
         mvc.perform(get("/api/flows/{id}/runs/{run}", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/flows/{id}/runs/{run}/boxes/agent/answer", flow, run).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/flows/{id}/runs", flow).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, other))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, other))
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, workspace))
                 .andExpect(status().isConflict())

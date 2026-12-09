@@ -19,6 +19,7 @@ import com.conxist.connectors.FolderFiles;
 import com.conxist.connectors.LiveMeetings;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.domain.Box;
+import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.BoxRun;
 import com.conxist.flows.domain.BoxState;
 import com.conxist.flows.domain.FlowRun;
@@ -70,7 +71,7 @@ public final class FlowRunner {
     void start(FlowRun run, String flowName) {
         Execution execution = new Execution(run, flowName);
         active.put(run.id(), execution);
-        executor.execute(() -> WorkspaceScope.run(run.workspaceId(), execution::begin));
+        executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> execution.safely(execution::begin)));
     }
 
     /** Asks a run to stop: no new box starts, and boxes running finish. False when it is not running here. */
@@ -110,6 +111,40 @@ public final class FlowRunner {
             boxes.keySet().forEach(id -> states.put(id, BoxState.WAITING));
         }
 
+        /**
+         * Runs a step; when keeping what it did fails, or the run was deleted with its flow or workspace, the run ends
+         * here: nothing more starts, and nothing more is written for it.
+         */
+        void safely(Runnable step) {
+            try {
+                step.run();
+            } catch (RuntimeException broken) {
+                log.warn("Workspace {}: flow run {} ended early: {}", run.workspaceId(), run.id(),
+                        broken.getClass().getSimpleName());
+                abandon();
+                if (!gone()) {
+                    try {
+                        runs.end(run.id(), RunStatus.FAILED, clock.instant());
+                    } catch (RuntimeException ignored) {
+                        // Marked STOPPED at the next start instead.
+                    }
+                }
+            }
+        }
+
+        private void abandon() {
+            synchronized (this) {
+                ended = true;
+                stopping = true;
+            }
+            active.remove(run.id());
+        }
+
+        /** Whether the run was deleted, with its flow or its workspace, since it started. */
+        private boolean gone() {
+            return runs.find(run.workspaceId(), run.flowId(), run.id()).isEmpty();
+        }
+
         void begin() {
             event(null, RunEvent.Kind.RUN_STARTED, Map.of("by", run.startedBy()));
             next();
@@ -123,11 +158,15 @@ public final class FlowRunner {
                 stopping = true;
             }
             event(null, RunEvent.Kind.STOP_ASKED, Map.of());
-            WorkspaceScope.run(run.workspaceId(), this::next);
+            WorkspaceScope.run(run.workspaceId(), () -> safely(this::next));
         }
 
         /** Marks what can no longer run, starts what is ready, and ends the run when nothing is left to do. */
         private void next() {
+            if (gone()) {
+                abandon();
+                return;
+            }
             List<String> starting = new ArrayList<>();
             List<RunPlan.Blocked> blocked = new ArrayList<>();
             synchronized (this) {
@@ -152,7 +191,7 @@ public final class FlowRunner {
                 runs.saveBox(run.id(), BoxRun.waiting(id).running(clock.instant()));
                 event(id, RunEvent.Kind.BOX_STARTED,
                         Map.of("alongside", starting.stream().filter(other -> !other.equals(id)).toList()));
-                executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> work(id)));
+                executor.execute(() -> WorkspaceScope.run(run.workspaceId(), () -> safely(() -> work(id))));
             }
             if (starting.isEmpty()) {
                 endIfIdle();
@@ -160,6 +199,10 @@ public final class FlowRunner {
         }
 
         private void work(String id) {
+            if (gone()) {
+                abandon();
+                return;
+            }
             Box box = boxes.get(id);
             BoxRun started = BoxRun.waiting(id).running(clock.instant());
             AtomicInteger calls = new AtomicInteger();
@@ -173,7 +216,9 @@ public final class FlowRunner {
                 if (out != null) {
                     given.put(id, out);
                 }
-                finish(id, started.done(clock.instant(), out == null ? null : out.text(), calls.get()), null);
+                // A source's text stays where it came from; only what an agent gave is kept with the run.
+                String kept = out == null || box.kind() == BoxKind.SOURCE ? null : out.text();
+                finish(id, started.done(clock.instant(), kept, calls.get()), null);
             } catch (RuleViolation refused) {
                 finish(id, started.failed(clock.instant(), refused.code(), refused.getMessage(), calls.get()), refused);
             } catch (RuntimeException broken) {
@@ -299,6 +344,9 @@ public final class FlowRunner {
             boolean replace = settings.ifTaken() == SaveSettings.IfTaken.REPLACE;
             if (!replace && files.taken(settings.folder(), name)) {
                 name = SaveName.withTime(name, LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
+            }
+            if (gone()) {
+                throw new IllegalStateException("The run was deleted");
             }
             String path = files.put(settings.folder(), name, in.text().getBytes(StandardCharsets.UTF_8), replace);
             event(box.id(), RunEvent.Kind.FILE_SAVED, Map.of("path", path));

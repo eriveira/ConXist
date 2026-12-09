@@ -26,6 +26,7 @@ import com.conxist.connectors.application.ManageIntegrations;
 import com.conxist.connectors.application.ManageMcpServers;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.connectors.application.BrowseStorage;
+import com.conxist.connectors.application.SaveForFlows;
 import com.conxist.connectors.application.ManageStorage;
 import com.conxist.connectors.application.AgentStorageRepository;
 import com.conxist.connectors.application.AllowedAgentStorage;
@@ -216,5 +217,11 @@ class ConnectorsConfiguration {
     BrowseStorage browseStorage(StoragePlaces places, StoredFileLabels labels, CurrentWorkspace workspace,
             @Value("${conxist.capture.max-file-bytes}") long maxFileBytes) {
         return new BrowseStorage(places, labels, workspace, maxFileBytes);
+    }
+
+    /** Where a flow's Save box writes (ADR 0054). */
+    @Bean
+    SaveForFlows saveForFlows(BrowseStorage storage, AllowedAgentStorage allowed, CurrentWorkspace workspace) {
+        return new SaveForFlows(storage, allowed, workspace);
     }
 }

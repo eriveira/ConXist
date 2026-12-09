@@ -89,7 +89,7 @@ class JdbcFlowRunRepository implements FlowRunRepository {
                 .param("endedAt", timestamp(one.endedAt()))
                 .param("answer", one.answer() == null ? null : seal(one.answer(), runId, "answer:" + one.boxId()))
                 .param("failure", one.failure())
-                .param("message", one.message())
+                .param("message", one.message() == null ? null : seal(one.message(), runId, "message:" + one.boxId()))
                 .param("toolCalls", one.toolCalls())
                 .update();
     }
@@ -159,10 +159,11 @@ class JdbcFlowRunRepository implements FlowRunRepository {
                 .query((row, n) -> {
                     String boxId = row.getString("box_id");
                     byte[] answer = row.getBytes("answer");
+                    byte[] message = row.getBytes("message");
                     return new BoxRun(boxId, BoxState.valueOf(row.getString("state")),
                             instant(row.getTimestamp("started_at")), instant(row.getTimestamp("ended_at")),
                             answer == null ? null : open(answer, runId, "answer:" + boxId), row.getString("failure"),
-                            row.getString("message"), row.getInt("tool_calls"));
+                            message == null ? null : open(message, runId, "message:" + boxId), row.getInt("tool_calls"));
                 })
                 .list();
     }

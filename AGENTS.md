@@ -225,8 +225,9 @@ does not show it for now, owner decision 2026-11-17).
   drawing once on each source's newest item (`LiveMeetings` for a live Plaud connection: the newest transcribed
   recording), one run at a time and only when nothing needs attention: `RunPlan` runs boxes ready together at the same
   time on virtual threads, as their workspace (`platform.WorkspaceScope`), an agent box runs its pinned version through
-  the root port `runs.AgentRuns` with only the tools that read (the log names those left out), Save writes through
-  `connectors.FolderFiles` (time added to a taken name). The app shows a run on the same canvas (box states, moving
+  the root port `runs.AgentRuns` with only ConXist's own tools that read (no MCP or API tool, nothing that changes files;
+  the log names those left out), Save writes through `connectors.FolderFiles` (`SaveForFlows`: never a source's or reading
+  folder; time added to a taken name); a source's text is not kept with the run. The app shows a run on the same canvas (box states, moving
   lines, reduce motion respected) with ConXist's own log on the right, followed every second with `?after=`; Build and
   Runs tabs; Stop starts no new box; a run cut short by a restart is STOPPED. Continuing after a restart, publishing flow
   versions, human gates, automatic starts and the "Changes in flows" agent setting come next (mock:

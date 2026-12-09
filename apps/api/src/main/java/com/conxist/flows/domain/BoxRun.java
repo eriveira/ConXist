@@ -5,9 +5,9 @@ import java.time.Instant;
 /**
  * What one box did in a run (ADR 0054).
  *
- * @param answer  what it gave the boxes after it: a source's text or an agent's answer (customer data); null until done
+ * @param answer  what an agent box gave the boxes after it (customer data); null until done, and for other boxes
  * @param failure why it failed, as a stable code; null unless FAILED
- * @param message ConXist's own words for the failure, never customer data
+ * @param message ConXist's words for the failure, which can name a file; kept sealed
  */
 public record BoxRun(String boxId, BoxState state, Instant startedAt, Instant endedAt, String answer, String failure,
         String message, int toolCalls) {

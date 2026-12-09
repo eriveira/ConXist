@@ -29,11 +29,11 @@ create table flow_box_runs (
     state        text        not null check (state in ('WAITING', 'RUNNING', 'DONE', 'FAILED', 'NOT_RUN')),
     started_at   timestamptz,
     ended_at     timestamptz,
-    -- What the box gave the next one: a source's text or an agent's answer, sealed.
+    -- What an agent box gave the next one, sealed. A source's text is not kept: it stays where it came from.
     answer       bytea,
-    -- Why it failed, as a stable code and ConXist's own words (never customer data).
+    -- Why it failed, as a stable code, and in words that can name a file: sealed.
     failure      text,
-    message      text,
+    message      bytea,
     tool_calls   integer     not null default 0,
     primary key (run_id, box_id)
 );

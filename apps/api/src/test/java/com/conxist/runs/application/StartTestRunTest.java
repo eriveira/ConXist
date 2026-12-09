@@ -487,9 +487,12 @@ class StartTestRunTest {
     }
 
     @Test
-    void a_flow_runs_a_published_version_with_only_the_tools_that_read_and_tells_each_step_as_it_ends() {
+    void a_flow_runs_a_published_version_with_only_conxists_tools_that_read_and_tells_each_step_as_it_ends() {
+        UUID server = UUID.randomUUID();
+        mcpAnswers.put(server + "/search", new McpToolbox.Result("Found.", false));
         agents.put(AGENT_ID, new AgentBrief(AGENT_ID, "Digest", "Writes digests", "Write the digest.", List.of(),
-                "anthropic", "claude-sonnet-5-5", "MEDIUM", List.of(), List.of(), false, List.of(),
+                "anthropic", "claude-sonnet-5-5", "MEDIUM", List.of(), List.of(), false,
+                List.of(new AgentBrief.McpTool(server, "search")),
                 new AgentBrief.Storage(List.of("read_file", "write_file"), List.of(SOURCE_ID + "/"),
                         List.of("agents/"))));
         model.then(request -> tools(call("storage_read_file", Map.of("path", SOURCE_ID + "/pricing.txt"))));
@@ -504,8 +507,11 @@ class StartTestRunTest {
                 told::add);
 
         assertThat(model.requests.get(0).tools()).extracting(ModelPort.ToolSpec::name)
-                .contains("storage_read_file").doesNotContain("storage_write_file");
-        assertThat(result.leftOut()).containsExactly("storage_write_file");
+                .contains("storage_read_file").doesNotContain("storage_write_file")
+                .noneMatch(name -> name.contains("search"));
+        // An outside tool, even one that reads, sends what it is given out of ConXist with nobody watching.
+        assertThat(result.leftOut()).hasSize(2).contains("storage_write_file")
+                .anyMatch(name -> name.contains("search"));
         assertThat(result.answered()).isTrue();
         assertThat(result.answer()).isEqualTo("Digest.");
         assertThat(storageCalls).containsExactly("read_file " + SOURCE_ID + "/pricing.txt left 0 max 0 write [agents/]");

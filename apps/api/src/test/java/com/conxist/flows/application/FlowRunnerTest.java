@@ -179,6 +179,19 @@ class FlowRunnerTest {
         assertThat(runner.stop(run.id())).isFalse();
     }
 
+    @Test
+    void a_run_deleted_with_its_flow_stops_and_saves_nothing() {
+        agents.beforeAnswer = agentId -> runs.kept.clear();
+        FlowRun run = run(new FlowGraph(List.of(source("src"), agent("ag", READER), save("save")),
+                List.of(new Line("src", "ag"), new Line("ag", "save"))));
+        FlowRunner runner = runner(Runnable::run);
+        runner.start(run, "Product meetings");
+
+        assertThat(files.saved).isEmpty();
+        assertThat(runs.states(run)).containsEntry("save", BoxState.WAITING);
+        assertThat(runner.stop(run.id())).isFalse();
+    }
+
     private FlowRun start(FlowGraph graph, java.util.concurrent.Executor executor) {
         FlowRun run = run(graph);
         runner(executor).start(run, "Product meetings");
@@ -319,9 +332,11 @@ class FlowRunnerTest {
         final Map<UUID, RunStatus> ended = new ConcurrentHashMap<>();
         final Map<UUID, String> ranOn = new ConcurrentHashMap<>();
         final Map<UUID, CountDownLatch> endings = new ConcurrentHashMap<>();
+        final Map<UUID, FlowRun> kept = new ConcurrentHashMap<>();
 
         @Override
         public void insert(FlowRun run, List<BoxRun> list) {
+            kept.put(run.id(), run);
             Map<String, BoxRun> byId = Collections.synchronizedMap(new LinkedHashMap<>());
             list.forEach(box -> byId.put(box.boxId(), box));
             boxes.put(run.id(), byId);
@@ -352,7 +367,7 @@ class FlowRunnerTest {
 
         @Override
         public Optional<FlowRun> find(UUID workspaceId, UUID flowId, UUID runId) {
-            return Optional.empty();
+            return Optional.ofNullable(kept.get(runId));
         }
 
         @Override

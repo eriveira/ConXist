@@ -294,7 +294,7 @@ describe('FlowPage', () => {
     expect(screen.getByRole('button', { name: 'Stop' })).toBeEnabled();
     expect(screen.getByText('Running · 1 tool so far')).toBeInTheDocument();
     expect(screen.getByText('Read the newest item: 1200 characters.')).toBeInTheDocument();
-    expect(screen.getByText('Left out storage_write_file: they change things, and a flow makes no changes yet.')).toBeInTheDocument();
+    expect(screen.getByText('Left out storage_write_file: in a flow, agents use only ConXist’s own tools that read.')).toBeInTheDocument();
     expect(container.querySelector('.line.run-live')).not.toBeNull();
     expect(await accessibilityViolations(container)).toEqual([]);
 

@@ -17,7 +17,8 @@ import com.conxist.runs.domain.RunPrompt;
 
 /**
  * Runs a published version of an agent for a flow (ADR 0054) in ConXist's run loop, like a test run (ADR 0012), with
- * only the tools that read: nobody watches a flow's run, so nothing changes until a person allows it.
+ * only ConXist's own tools that read: nobody watches a flow's run, so nothing changes and nothing leaves ConXist until
+ * a person allows it.
  */
 public final class RunPublishedAgent implements AgentRuns {
 
@@ -68,16 +69,17 @@ public final class RunPublishedAgent implements AgentRuns {
         Guardrails rules = guardrails.current();
         RunLimits runLimits = limits.current();
         RunTools.Scope all = tools.scopeFor(agent, runLimits);
-        RunTools.Scope scope = all.readOnly();
+        RunTools.Scope scope = all.inFlow();
         String system = RunPrompt.system(agent, ToolLoop.descriptions(tools, scope), variables.of(workspace.id()),
                 rules);
         String named = title == null || title.isBlank() ? "Text" : title.strip();
         ToolLoop.Ended ended = new ToolLoop(new ToolLoop.Setup("agent " + agent.id() + " v" + version, "flow",
                 workspace.id(), call, runLimits, rules, scope, system, List.of(),
-                RunPrompt.firstMessage(named, text), text, List.of(), RunPrompt.version(rules)), tools, clock,
+                // Nothing is handed by a person here, so the copy guard covers the text too.
+                RunPrompt.firstMessage(named, text), "", List.of(text), RunPrompt.version(rules)), tools, clock,
                 runner, step -> onStep.accept(step(step))).run();
         return new Result(ended.outcome().name(), ended.answer(), call.choice().id(), ended.steps().stream()
-                .map(RunPublishedAgent::step).toList(), all.changeTools(), ended.requestsFound().size(), ended.toolCalls(), ended.millis());
+                .map(RunPublishedAgent::step).toList(), all.leftOutInFlow(), ended.requestsFound().size(), ended.toolCalls(), ended.millis());
     }
 
     private static Step step(TestRunResult.Step step) {
