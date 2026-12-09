@@ -231,8 +231,11 @@ class FlowRunsIntegrationTest {
                 .andExpect(jsonPath("$[0].runs").value(1));
 
         // What v1 runs is gone: the refusal says it is the live version, which the page doesn't list.
-        mvc.perform(post("/api/agents/{id}/archive", agent).header(HEADER, workspace))
-                .andExpect(status().is2xxSuccessful());
+        int agentRevision = JsonPath.read(mvc.perform(get("/api/agents/{id}", agent).header(HEADER, workspace))
+                .andReturn().getResponse().getContentAsString(), "$.revision");
+        mvc.perform(post("/api/agents/{id}/archive", agent).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":" + agentRevision + "}"))
+                .andExpect(status().isOk());
         mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("flow-run.live-needs-attention"));
