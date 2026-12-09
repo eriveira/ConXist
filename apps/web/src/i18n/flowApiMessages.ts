@@ -50,6 +50,13 @@ export const flowApiEn = {
   'api.flow-run.no-answer.TIME_LIMIT': 'The agent reached the workspace’s time limit before it answered.',
   'api.flow-run.no-answer.ANSWERED': 'The agent gave no answer.',
   'api.plaud.transcribing': 'Plaud is still writing the newest meeting’s transcript.',
+  'api.flow-run.not-published': 'Publish this flow first, or run its draft.',
+  'api.flow-run.live-needs-attention': 'Something the live version uses is no longer there. Publish a fixed draft, or run the draft.',
+  'api.flow-version.empty': 'Add a source and an agent before you publish.',
+  'api.flow-version.needs-attention': 'Fix what this flow lists before you publish.',
+  'api.flow-version.nothing-new': 'The draft does what the live version does. Change it before you publish.',
+  'api.flow-version.not-found': 'This version no longer exists.',
+  'api.flow.version-note-too-long': 'Keep what changed to 200 characters.',
 };
 
 export const flowApiEs: Record<keyof typeof flowApiEn, string> = {
@@ -103,4 +110,11 @@ export const flowApiEs: Record<keyof typeof flowApiEn, string> = {
   'api.flow-run.no-answer.TIME_LIMIT': 'El agente llegó al límite de tiempo del espacio de trabajo antes de responder.',
   'api.flow-run.no-answer.ANSWERED': 'El agente no dio ninguna respuesta.',
   'api.plaud.transcribing': 'Plaud aún está escribiendo la transcripción de la reunión más reciente.',
+  'api.flow-run.not-published': 'Publica antes este flujo, o ejecuta su borrador.',
+  'api.flow-run.live-needs-attention': 'Algo que usa la versión activa ya no está. Publica un borrador corregido, o ejecuta el borrador.',
+  'api.flow-version.empty': 'Añade una fuente y un agente antes de publicar.',
+  'api.flow-version.needs-attention': 'Arregla lo que este flujo indica antes de publicar.',
+  'api.flow-version.nothing-new': 'El borrador hace lo mismo que la versión activa. Cámbialo antes de publicar.',
+  'api.flow-version.not-found': 'Esta versión ya no existe.',
+  'api.flow.version-note-too-long': 'Escribe lo que cambió en 200 caracteres como máximo.',
 };

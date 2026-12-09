@@ -104,6 +104,12 @@ export interface FlowView {
   draft: FlowGraph;
   revision: number;
   problems: FlowProblem[];
+  /** The newest published version (ADR 0057), the one runs use; 0 while the flow was never published. */
+  liveVersion: number;
+  /** That version's drawing, or null while the flow was never published. */
+  live: FlowGraph | null;
+  /** Whether the draft does other work than the live version (where boxes sit does not count). */
+  changed: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -117,6 +123,8 @@ export interface FlowSummary {
   sources: number;
   agents: number;
   problems: number;
+  liveVersion: number;
+  changed: boolean;
   revision: number;
   updatedAt: string;
 }

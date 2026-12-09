@@ -29,8 +29,8 @@ class FlowRunsController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    RunFlows.RunView start(@PathVariable UUID flowId) {
-        return runFlows.start(flowId);
+    RunFlows.RunView start(@PathVariable UUID flowId, @RequestParam(defaultValue = "false") boolean draft) {
+        return runFlows.start(flowId, draft);
     }
 
     @GetMapping

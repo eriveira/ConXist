@@ -14,6 +14,7 @@ import com.conxist.flows.domain.BoxState;
 import com.conxist.flows.domain.CutShort;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowRun;
+import com.conxist.flows.domain.FlowVersion;
 import com.conxist.flows.domain.RunEvent;
 import com.conxist.flows.domain.RunStatus;
 import com.conxist.platform.Conflict;
@@ -41,16 +42,31 @@ public final class RunFlows {
         this.runner = runner;
     }
 
-    /** Starts a run of the flow's drawing as it is saved now, on each source's newest item. */
-    public RunView start(UUID flowId) {
+    /**
+     * Starts a run on each source's newest item: of the live version (ADR 0057), or of the draft as it is saved now, to
+     * try changes before they are published. A flow never published runs only its draft.
+     */
+    public RunView start(UUID flowId, boolean draft) {
         UUID workspaceId = book.workspaceId();
-        Flow flow = book.load(flowId);
-        FlowView view = book.view(flow);
+        Flow saved = book.load(flowId);
+        Integer version = null;
+        Flow flow = saved;
+        if (!draft) {
+            FlowVersion live = book.versions().live(workspaceId, flowId).orElseThrow(() -> new RuleViolation(
+                    "flow-run.not-published", "Publish this flow, or run its draft."));
+            version = live.number();
+            flow = new Flow(saved.id(), saved.workspaceId(), saved.name(), saved.description(), live.graph(),
+                    saved.revision(), saved.createdAt(), saved.updatedAt());
+        }
         if (flow.draft().boxes().isEmpty()) {
             throw new RuleViolation("flow-run.empty", "Add a source and an agent before you run this flow.");
         }
-        if (!view.problems().isEmpty()) {
-            throw new RuleViolation("flow-run.needs-attention", "Fix what this flow lists before you run it.");
+        if (!FlowBook.problems(flow, book.uses(List.of(flow))).isEmpty()) {
+            // The page lists the draft's problems; a live version's own come up only here, so they are named apart.
+            throw version == null
+                    ? new RuleViolation("flow-run.needs-attention", "Fix what this flow lists before you run it.")
+                    : new RuleViolation("flow-run.live-needs-attention", "Something v" + version
+                            + " uses is no longer there. Publish a fixed draft, or run the draft.");
         }
         if (flow.draft().boxes().stream().anyMatch(box -> box.kind() == BoxKind.GATE)) {
             throw new RuleViolation("flow-run.has-gate", "A flow with a person's check can't run yet.");
@@ -68,7 +84,7 @@ public final class RunFlows {
             }
         }
         FlowRun run = new FlowRun(UUID.randomUUID(), workspaceId, flowId, RunStatus.RUNNING, FlowRun.BY_HAND, now,
-                null, flow.draft(), labels, null);
+                null, flow.draft(), labels, null, version);
         List<BoxRun> boxes = flow.draft().boxes().stream().map(box -> BoxRun.waiting(box.id())).toList();
         book.inTransaction(() -> {
             runs.insert(run, boxes);
@@ -102,8 +118,7 @@ public final class RunFlows {
             runs.reopen(workspaceId, runId);
             return null;
         });
-        FlowRun reopened = new FlowRun(run.id(), run.workspaceId(), run.flowId(), RunStatus.RUNNING, run.startedBy(),
-                run.startedAt(), null, run.graph(), run.labels(), run.ranOn());
+        FlowRun reopened = run.reopened();
         runner.resume(reopened, flow.name(), before, log);
         return read(flowId, runId, 0);
     }
@@ -151,13 +166,17 @@ public final class RunFlows {
 
     private static RunSummary summary(FlowRun run, List<BoxRun> boxes) {
         return new RunSummary(run.id(), run.status(), run.startedBy(), run.startedAt(), run.endedAt(), run.ranOn(),
+                run.version(),
                 (int) boxes.stream().filter(box -> box.state() == BoxState.DONE).count(),
                 (int) boxes.stream().filter(box -> box.state() == BoxState.FAILED).count(), boxes.size());
     }
 
-    /** @param ranOn what the run ran on, such as the newest meeting's title; null until a source read it */
+    /**
+     * @param ranOn   what the run ran on, such as the newest meeting's title; null until a source read it
+     * @param version the flow version it ran; null for the draft (ADR 0057)
+     */
     public record RunSummary(UUID id, RunStatus status, String startedBy, Instant startedAt, Instant endedAt,
-            String ranOn, int done, int failed, int boxes) {
+            String ranOn, Integer version, int done, int failed, int boxes) {
     }
 
     /** @param answered whether the box kept something it gave, which {@link #answer} returns */

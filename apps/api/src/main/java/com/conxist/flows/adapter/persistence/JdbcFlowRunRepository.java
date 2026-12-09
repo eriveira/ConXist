@@ -33,7 +33,7 @@ class JdbcFlowRunRepository implements FlowRunRepository {
 
     private static final String RUN_COLUMNS = """
             id, workspace_id, flow_id, status, started_by, started_at, ended_at, graph::text as graph,
-            labels::text as labels, ran_on""";
+            labels::text as labels, ran_on, version""";
     private static final TypeReference<Map<String, String>> LABELS = new TypeReference<>() {
     };
     private static final TypeReference<LinkedHashMap<String, Object>> DETAIL = new TypeReference<>() {
@@ -53,9 +53,10 @@ class JdbcFlowRunRepository implements FlowRunRepository {
     public void insert(FlowRun run, List<BoxRun> boxes) {
         try {
             jdbc.sql("""
-                    insert into flow_runs (id, workspace_id, flow_id, status, started_by, started_at, graph, labels)
+                    insert into flow_runs (id, workspace_id, flow_id, status, started_by, started_at, graph, labels,
+                                           version)
                     values (:id, :workspaceId, :flowId, :status, :startedBy, :startedAt, cast(:graph as jsonb),
-                            cast(:labels as jsonb))
+                            cast(:labels as jsonb), :version)
                     """)
                     .param("id", run.id())
                     .param("workspaceId", run.workspaceId())
@@ -65,6 +66,7 @@ class JdbcFlowRunRepository implements FlowRunRepository {
                     .param("startedAt", Timestamp.from(run.startedAt()))
                     .param("graph", graphs.write(run.graph()))
                     .param("labels", json.writeValueAsString(run.labels()))
+                    .param("version", run.version())
                     .update();
         } catch (DuplicateKeyException running) {
             throw new Conflict("flow-run.already-running", "This flow is running already. Wait for it to end.");
@@ -248,7 +250,7 @@ class JdbcFlowRunRepository implements FlowRunRepository {
                 RunStatus.valueOf(row.getString("status")), row.getString("started_by"),
                 row.getTimestamp("started_at").toInstant(), instant(row.getTimestamp("ended_at")),
                 graphs.read(row.getString("graph")), json.readValue(row.getString("labels"), LABELS),
-                ranOn == null ? null : open(ranOn, id, "ran-on"));
+                ranOn == null ? null : open(ranOn, id, "ran-on"), row.getObject("version", Integer.class));
     }
 
     private byte[] seal(String text, UUID runId, String what) {

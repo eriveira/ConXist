@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import { Icon } from '../../components/Icon';
+import { Pill } from '../../components/Pill';
+import { useMenu } from '../../components/useMenu';
 import { type FlowSummary, MAX_FLOW_NAME, draftOf } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
@@ -104,6 +106,11 @@ export function FlowsPage() {
                     {flow.problems > 0 && (
                       <span className="flow-attention"><Icon name="alert" size={16} /> {t('flows.attention')}</span>
                     )}
+                    {/* Which version runs, and whether the draft holds changes not published yet (ADR 0057). */}
+                    {flow.liveVersion > 0
+                      ? <Pill tone="live">{t('flows.version.live', { version: flow.liveVersion })}</Pill>
+                      : <Pill tone="info">{t('flows.version.never')}</Pill>}
+                    {flow.liveVersion > 0 && flow.changed && <Pill tone="busy">{t('flows.version.changedShort')}</Pill>}
                   </span>
                   {flow.description && <span className="agent-card-purpose">{flow.description}</span>}
                   <span className="agent-card-meta">
@@ -157,47 +164,12 @@ interface FlowMenuProps {
 /** A flow's ⋯ menu: Open, Rename, Duplicate and Delete. Arrow keys move through it; Escape closes it. */
 function FlowMenu({ flow, onRename, onDuplicate, onDelete }: FlowMenuProps) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const closeOnOutsideClick = (event: MouseEvent) => {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener('mousedown', closeOnOutsideClick);
-    return () => document.removeEventListener('mousedown', closeOnOutsideClick);
-  }, [open]);
-
-  const choose = (action: () => void) => () => {
-    setOpen(false);
-    action();
-  };
-
-  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (!open) return;
-    if (event.key === 'Escape') {
-      event.stopPropagation();
-      setOpen(false);
-      button.current?.focus();
-      return;
-    }
-    const items = [...(root.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const moves: Record<string, number> = { ArrowDown: at + 1, ArrowUp: at - 1 + items.length, Home: 0, End: items.length - 1 };
-    if (event.key in moves) {
-      event.preventDefault();
-      items[moves[event.key] % items.length]?.focus();
-    }
-  }
+  const { open, toggle, choose, root, button, onKeyDown, onBlur } = useMenu();
 
   return (
-    <div className="flow-more" ref={root} onKeyDown={onKeyDown}
-      onBlur={(event) => { if (open && !root.current?.contains(event.relatedTarget as Node | null)) setOpen(false); }}>
+    <div className="flow-more" ref={root} onKeyDown={onKeyDown} onBlur={onBlur}>
       <button ref={button} type="button" className="icon-btn" aria-haspopup="menu" aria-expanded={open}
-        aria-label={t('flows.more', { name: flow.name })} onClick={() => setOpen((value) => !value)}>
+        aria-label={t('flows.more', { name: flow.name })} onClick={toggle}>
         <Icon name="more" size={22} />
       </button>
       {open && (

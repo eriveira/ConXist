@@ -2,7 +2,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
-import { type RunView, continuesFrom, cutShort, finishedBoxes } from '../../domain/flowRuns';
+import type { RunView } from '../../domain/flowRuns';
+import { nextVersion } from '../../domain/flowVersions';
 import {
   type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, sameDraft,
 } from '../../domain/flows';
@@ -14,12 +15,18 @@ import { SaveStatus } from '../agents/SaveStatus';
 import { useDraftEditor } from '../agents/useDraftEditor';
 import { type SaveStorage, NO_SAVE_STORAGE } from './BoxCard';
 import { FlowBoard, type Selection } from './FlowBoard';
+import { PublishDialog } from './PublishDialog';
+import { RunButton } from './RunButton';
+import { CutShortBar, FlowChecks } from './FlowBars';
 import { RunLog } from './RunLog';
 import { RunsControl } from './RunsControl';
 import { RunsList, STATUS_TONE } from './RunsList';
-import { names, runBoxName, stateText } from './runText';
+import { runBoxName, stateText } from './runText';
 import { useFlowRun } from './useFlowRun';
-import { type FlowContext, problemLine } from './flowText';
+import { DraftChangedBar, OpenVersionBar } from './VersionBars';
+import { VersionsDialog } from './VersionsDialog';
+import { useFlowVersions } from './useFlowVersions';
+import type { FlowContext } from './flowText';
 
 interface FlowItem {
   id: string;
@@ -37,6 +44,9 @@ const EDITOR = {
 };
 
 type Tab = 'build' | 'runs';
+type Doing = 'publish' | 'versions' | 'discard' | null;
+
+const hasGate = (graph: FlowGraph | null) => !!graph && graph.boxes.some((box) => box.kind === 'GATE');
 
 type Workspace = { status: 'loading' }
   | { status: 'ready'; context: FlowContext; storage: SaveStorage; agentsFailed: boolean;
@@ -71,6 +81,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
   const [lit, setLit] = useState<string | null>(null);
   const [only, setOnly] = useState<string | null>(null);
   const { run: followed, retry: retryRun } = useFlowRun(flowId, runId, started);
+  const [doing, setDoing] = useState<Doing>(null);
   const sayTimer = useRef<number | undefined>(undefined);
 
   const loadWorkspace = useCallback(() => {
@@ -107,6 +118,14 @@ export function FlowPage({ flowId }: { flowId: string }) {
     sayTimer.current = window.setTimeout(() => setSaid(null), refused ? 8000 : 4000);
   }, []);
 
+  /** A published version shown read-only on the canvas (ADR 0057), and Restore into the draft. */
+  const versions = useFlowVersions(flowId, (restored, notice) => {
+    editor.replace(itemOf(restored));
+    setDoing(null);
+    say(notice);
+  });
+  const { viewing } = versions;
+
   /** Picks a box and brings it into view, with focus on it, wherever the canvas is scrolled. */
   const show = useCallback((boxId: string) => {
     setSelection({ box: boxId });
@@ -133,13 +152,14 @@ export function FlowPage({ flowId }: { flowId: string }) {
     setOnly(null);
     setStopping(false);
     setLogHidden(false);
+    versions.close();
     setTab('build');
   };
 
-  const runNow = () => {
+  const runNow = (draft: boolean) => {
     setStarting(true);
     setRunProblem(null);
-    api.runFlow(flowId).then((view) => openRun(view.run.id, view))
+    api.runFlow(flowId, draft).then((view) => openRun(view.run.id, view))
       .catch((error: unknown) => setRunProblem(problemMessage(error, t)))
       .finally(() => setStarting(false));
   };
@@ -197,12 +217,21 @@ export function FlowPage({ flowId }: { flowId: string }) {
 
   const view = runId && followed.status === 'ready' ? followed.view : null;
   const running = view?.run.status === 'RUNNING';
-  const hasGate = draft.graph.boxes.some((box) => box.kind === 'GATE');
-  const runBlocked: MessageKey | null = problems.length > 0 ? 'flows.run.blocked.problems'
-    : hasGate ? 'flows.run.blocked.gate' : save !== 'saved' ? 'flows.run.blocked.saving' : null;
+  const { liveVersion, live, changed } = item.view;
+  const draftBlocked: MessageKey | null = problems.length > 0 ? 'flows.run.blocked.problems'
+    : hasGate(draft.graph) ? 'flows.run.blocked.gate' : save !== 'saved' ? 'flows.run.blocked.saving' : null;
+  const liveBlocked: MessageKey | null = hasGate(live) ? 'flows.run.blocked.gate' : null;
+  const runWhy = liveVersion > 0
+    ? (liveBlocked ? t(liveBlocked) : t('flows.run.liveNote', { version: liveVersion }))
+    : t(draftBlocked ?? 'flows.run.draftNote');
+  const publishBlocked = problems.length > 0 ? t('flows.publish.blocked.problems')
+    : save !== 'saved' ? t('flows.publish.blocked.saving')
+      : liveVersion > 0 && !changed ? t('flows.publish.blocked.same', { version: liveVersion }) : null;
+  const restorable = save === 'saved' && !locked;
   const runName = (boxId: string) => (view ? runBoxName(view, boxId, context, t) : boxId);
   const when = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
   const drawing = runId === null;
+  const editing = drawing && tab === 'build' && viewing === null;
 
   return (
     <section className="page flow-page" aria-labelledby="flow-title">
@@ -210,7 +239,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
       <div className="flow-head">
         <h1 id="flow-title">{draft.name.trim() || item.view.name}</h1>
         <RunsControl runs={draft.graph.runs} disabled={locked || !drawing} onChange={(runs) => change({ ...draft.graph, runs })} />
-        {drawing && tab === 'build' && draft.graph.boxes.length > 0 && (
+        {editing && draft.graph.boxes.length > 0 && (
           <button type="button" className="btn" aria-pressed={showOrder} onClick={() => setShowOrder((on) => !on)}>
             <Icon name="flow" size={16} /> {t(showOrder ? 'flows.order.hide' : 'flows.order.show')}
           </button>
@@ -228,11 +257,21 @@ export function FlowPage({ flowId }: { flowId: string }) {
             </button>
           </>
         ) : (
-          <button type="button" className="btn primary" disabled={starting || runBlocked !== null}
-            aria-describedby={`${tabsId}-run-why`} onClick={runNow}>
-            <Icon name="spark" size={16} /> {t(starting ? 'flows.run.starting' : drawing ? 'flows.run.now' : 'flows.run.again')}
-          </button>
+          <RunButton liveVersion={liveVersion} starting={starting} liveBlocked={liveBlocked !== null}
+            draftBlocked={draftBlocked !== null} describedBy={`${tabsId}-run-why`} onRun={runNow} />
         ))}
+        {editing && draft.graph.boxes.length > 0 && (
+          <>
+            <button type="button" className="btn" disabled={publishBlocked !== null || locked}
+              aria-describedby={publishBlocked ? `${tabsId}-publish-why` : undefined} onClick={() => setDoing('publish')}>
+              {t('flows.publish.button', { version: nextVersion(liveVersion) })}
+            </button>
+            {publishBlocked && <span id={`${tabsId}-publish-why`} className="sr-only">{publishBlocked}</span>}
+          </>
+        )}
+        {drawing && (
+          <button type="button" className="btn" onClick={() => setDoing('versions')}>{t('flows.versions.button')}</button>
+        )}
         {!drawing && (
           <button type="button" className="btn" onClick={() => openRun(null)}>
             <Icon name="back" size={16} /> {t('flows.run.back')}
@@ -240,7 +279,9 @@ export function FlowPage({ flowId }: { flowId: string }) {
         )}
         <div className="flow-head-meta">
           {/* What is left to fix is named in the list below, not counted here (owner, 2026-12-01). */}
-          {drawing && draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="live">{t('flows.ready')}</Pill>}
+          {liveVersion > 0 && <Pill tone="live">{t('flows.version.live', { version: liveVersion })}</Pill>}
+          {editing && liveVersion > 0 && changed && <Pill tone="busy">{t('flows.version.changed')}</Pill>}
+          {editing && draft.graph.boxes.length > 0 && problems.length === 0 && <Pill tone="info">{t('flows.ready')}</Pill>}
           <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
             onReload={() => void editor.reload()} />
         </div>
@@ -248,10 +289,11 @@ export function FlowPage({ flowId }: { flowId: string }) {
       {item.view.description && <p className="flow-lead">{item.view.description}</p>}
       {draft.graph.boxes.length > 0 && !running && (
         <p id={`${tabsId}-run-why`} className="flow-run-why">
-          {t(runBlocked && !starting ? runBlocked : 'flows.run.hint')}
+          {runWhy}
         </p>
       )}
       {runProblem && <p className="alert error" role="alert"><Icon name="alert" /> {runProblem}</p>}
+      {versions.problem && <p className="alert error" role="alert"><Icon name="alert" /> {versions.problem}</p>}
       <div className="tabs flow-tabs" role="tablist" aria-label={draft.name.trim() || item.view.name}>
         {(['build', 'runs'] as const).map((id) => (
           <button key={id} id={`${tabsId}-${id}`} type="button" role="tab" className="tab" aria-selected={tab === id}
@@ -278,23 +320,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
               </h2>
               <Pill tone={STATUS_TONE[view.run.status]}>{t(`flows.run.status.${view.run.status}`)}</Pill>
             </div>
-            {cutShort(view) && (
-              <div className="alert info flow-cut-short">
-                <Icon name="info" />
-                <div>
-                  <p>{finishedBoxes(view).length > 0
-                    ? t('flows.run.cutShort.kept', { boxes: names(finishedBoxes(view), runName, t) })
-                    : t('flows.run.cutShort')}</p>
-                  <p>{t('flows.run.cutShort.rerun')}</p>
-                </div>
-                <button type="button" className="btn primary" disabled={continuing || starting} onClick={carryOn}>
-                  <Icon name="spark" size={16} /> {continuing ? t('flows.run.continuing')
-                    : continuesFrom(view).length > 0
-                      ? t('flows.run.continue', { boxes: names(continuesFrom(view), runName, t) })
-                      : t('flows.run.continueAll')}
-                </button>
-              </div>
-            )}
+            <CutShortBar view={view} name={runName} busy={starting} continuing={continuing} onContinue={carryOn} />
             <div className={logHidden ? 'flow-run-wrap no-log' : 'flow-run-wrap'}>
               <FlowBoard graph={view.graph} context={context} storage={NO_SAVE_STORAGE} flagged={NO_FLAGS} selection={null}
                 disabled onSelect={() => undefined} onChange={() => undefined} onRefused={() => undefined}
@@ -307,8 +333,24 @@ export function FlowPage({ flowId }: { flowId: string }) {
             </div>
           </>
         )}
-        {tab === 'build' && drawing && (
+        {tab === 'build' && drawing && viewing && (
           <>
+            <OpenVersionBar version={viewing} canRestore={restorable} restoring={versions.restoring}
+              onRestore={() => versions.restore(viewing.number, item.revision,
+                t('flows.versions.restored', { version: viewing.number }))}
+              onBack={versions.close} />
+            <FlowBoard graph={viewing.graph} context={context} storage={NO_SAVE_STORAGE} flagged={NO_FLAGS} selection={null}
+              disabled onSelect={() => undefined} onChange={() => undefined} onRefused={() => undefined} />
+          </>
+        )}
+        {tab === 'build' && drawing && !viewing && (
+          <>
+            {liveVersion > 0 && changed && (
+              <DraftChangedBar liveVersion={liveVersion} asking={doing === 'discard'} canDiscard={restorable}
+                restoring={versions.restoring} onAsk={(asking) => setDoing(asking ? 'discard' : null)}
+                onDiscard={() => versions.restore(liveVersion, item.revision,
+                  t('flows.version.discarded', { version: liveVersion }))} />
+            )}
             {blocked && save === 'waiting' && <p className="alert info"><Icon name="info" /> {t(blocked as MessageKey)}</p>}
             {workspace.status === 'ready' && workspace.agentsFailed && (
               <p className="alert info" role="status"><Icon name="info" /> {t('flow.agentsFailed')}
@@ -317,23 +359,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
                 </button>
               </p>
             )}
-            {problems.length > 0 && draft.graph.boxes.length > 0 && (
-              <section className="alert info flow-checks" aria-labelledby="flow-checks-title">
-                <h2 id="flow-checks-title"><Icon name="info" /> {t('flow.checks.title')}</h2>
-                <ul>
-                  {problems.map((each, index) => (
-                    <li key={`${each.code}-${each.boxId ?? index}`}>
-                      {problemLine(each, each.boxId ? boxOf(draft.graph, each.boxId) : undefined, context, t)}
-                      {each.boxId && (
-                        <button type="button" className="link" onClick={() => show(each.boxId as string)}>
-                          {t('flow.checks.show')}
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
+            <FlowChecks problems={problems} graph={draft.graph} context={context} onShow={show} />
             {order && <p className="flow-order-note"><Icon name="info" size={16} /> {t('flows.order.note')}</p>}
             <p className={said?.refused ? 'flow-said refused' : 'flow-said'} role="status" aria-live="polite">
               {said && <><Icon name={said.refused ? 'alert' : 'check'} size={16} /> {said.text}</>}
@@ -345,6 +371,20 @@ export function FlowPage({ flowId }: { flowId: string }) {
           </>
         )}
       </div>
+      {doing === 'publish' && (
+        <PublishDialog name={draft.name.trim() || item.view.name} liveVersion={liveVersion} live={live} draft={draft.graph}
+          context={context} publish={(note) => api.publishFlow(flowId, item.revision, note)}
+          onPublished={(published) => {
+            editor.replace(itemOf(published));
+            setDoing(null);
+            say(t('flows.publish.done', { version: published.liveVersion }));
+          }}
+          onClose={() => setDoing(null)} />
+      )}
+      {doing === 'versions' && (
+        <VersionsDialog flowId={flowId} liveVersion={liveVersion} onClose={() => setDoing(null)}
+          onOpen={(version) => { setDoing(null); versions.open(version); }} />
+      )}
     </section>
   );
 }

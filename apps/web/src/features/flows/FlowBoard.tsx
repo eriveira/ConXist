@@ -295,7 +295,7 @@ export function FlowBoard(props: FlowBoardProps) {
   return (
     <div ref={root} className={agentOpen ? 'flow-build agent-open' : 'flow-build'}>
       <div className="board-area">
-        {!empty && !run && (
+        {!empty && !run && !disabled && (
           <div className="board-corner">
             <button type="button" className="btn" data-add-opener aria-haspopup="dialog" aria-expanded={adding?.from === 'corner'}
               disabled={disabled} onClick={() => (adding ? closeAdd() : openAdd({ from: 'corner' }))}>

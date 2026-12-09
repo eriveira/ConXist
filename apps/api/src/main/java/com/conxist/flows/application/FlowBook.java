@@ -18,6 +18,7 @@ import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowProblem;
+import com.conxist.flows.domain.FlowVersion;
 import com.conxist.flows.domain.SourceSettings;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
@@ -31,6 +32,7 @@ import com.conxist.sources.SourceSummary;
 public final class FlowBook {
 
     private final FlowRepository flows;
+    private final FlowVersionRepository versions;
     private final CurrentWorkspace workspace;
     private final AgentCards agents;
     private final SourceCatalog sources;
@@ -39,9 +41,10 @@ public final class FlowBook {
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
-    public FlowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, SourceCatalog sources,
-            PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
+    public FlowBook(FlowRepository flows, FlowVersionRepository versions, CurrentWorkspace workspace, AgentCards agents,
+            SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
         this.flows = flows;
+        this.versions = versions;
         this.workspace = workspace;
         this.agents = agents;
         this.sources = sources;
@@ -53,6 +56,10 @@ public final class FlowBook {
 
     FlowRepository flows() {
         return flows;
+    }
+
+    FlowVersionRepository versions() {
+        return versions;
     }
 
     UUID workspaceId() {
@@ -95,8 +102,10 @@ public final class FlowBook {
     }
 
     FlowView view(Flow flow) {
+        FlowVersion live = versions.live(flow.workspaceId(), flow.id()).orElse(null);
         return new FlowView(flow.id(), flow.name(), flow.description(), flow.draft(), flow.revision(),
-                problems(flow, uses(List.of(flow))), flow.createdAt(), flow.updatedAt());
+                problems(flow, uses(List.of(flow))), FlowVersion.numberOf(live), live == null ? null : live.graph(),
+                FlowVersion.changedBy(live, flow.draft()), flow.createdAt(), flow.updatedAt());
     }
 
     /**

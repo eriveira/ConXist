@@ -45,7 +45,7 @@ does not show it for now, owner decision 2026-11-17).
   free of React; screens live in `features`. Every pick-one list is `components/Select` (ADR 0052); no
   browser `<select>`.
 
-## Current state (2026-12-08)
+## Current state (2026-12-09)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -232,7 +232,14 @@ does not show it for now, owner decision 2026-11-17).
   Runs tabs; Stop starts no new box. A run cut short by a restart is STOPPED with a `RUN_CUT_SHORT` line, and a person
   may continue it (ADR 0056, `POST .../runs/{run}/continue`): same run and drawing, finished boxes keep their answers,
   the rest run from their beginning, a source is read again by the item it read (never the newest), and a Save box that
-  wrote its file is done. Publishing flow versions, human gates, automatic starts and the "Changes in flows" agent setting come next (mock:
+  wrote its file is done. Flow versions (ADR 0057, V41 `flow_versions`, `flow_runs.version`; mock
+  `App/mocks/flows-versions-v1/`): Publish keeps the draft as the next numbered version (note up to 200, refused when
+  empty, with problems, or doing what the live version does; positions don't count, `FlowGraph.sameWork`), the newest is
+  live; the page shows "vN live", "Draft · changes not published" with a banner and Discard changes, and Publish names
+  what changed (`versionChanges`). Run now runs the live version (`flow-run.not-published` before the first publish);
+  its menu runs the draft (`?draft=true`); Runs show the version or Draft. Versions (a dialog) opens one read-only on the
+  canvas and restores it into the draft; `FlowsUsingAgents` also counts the live version's agents. Human gates,
+  automatic starts (live version only) and the "Changes in flows" agent setting come next (mock:
   `App/mocks/flows-runs-v2/`).
 - Repositories (ADR 0055 and ADR 0057, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
   new Add group, Repositories, shown only once ConXist's own GitHub App is set (`conxist.connectors.github.*`,

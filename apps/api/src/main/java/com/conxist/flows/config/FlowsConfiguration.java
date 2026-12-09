@@ -16,6 +16,8 @@ import com.conxist.flows.application.FlowBook;
 import com.conxist.flows.application.FlowRepository;
 import com.conxist.flows.application.FlowRunRepository;
 import com.conxist.flows.application.FlowRunner;
+import com.conxist.flows.application.FlowVersionRepository;
+import com.conxist.flows.application.FlowVersions;
 import com.conxist.flows.application.FlowsUsingAgents;
 import com.conxist.flows.application.ListFlows;
 import com.conxist.flows.application.ReadFlow;
@@ -33,9 +35,15 @@ import org.springframework.context.annotation.Configuration;
 class FlowsConfiguration {
 
     @Bean
-    FlowBook flowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents, SourceCatalog sources,
-            PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
-        return new FlowBook(flows, workspace, agents, sources, connections, folders, unitOfWork, clock);
+    FlowBook flowBook(FlowRepository flows, FlowVersionRepository versions, CurrentWorkspace workspace,
+            AgentCards agents, SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders,
+            UnitOfWork unitOfWork, Clock clock) {
+        return new FlowBook(flows, versions, workspace, agents, sources, connections, folders, unitOfWork, clock);
+    }
+
+    @Bean
+    FlowVersions flowVersions(FlowBook book) {
+        return new FlowVersions(book);
     }
 
     @Bean
@@ -81,7 +89,7 @@ class FlowsConfiguration {
     }
 
     @Bean
-    AgentUsers flowsUsingAgents(FlowRepository flows) {
-        return new FlowsUsingAgents(flows);
+    AgentUsers flowsUsingAgents(FlowRepository flows, FlowVersionRepository versions) {
+        return new FlowsUsingAgents(flows, versions);
     }
 }
