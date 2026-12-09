@@ -26,16 +26,18 @@ public final class BrowseRepositories {
 
     public static final String GITHUB = "github";
     /**
-     * The tools of GitHub's MCP server ConXist offers: reads, and the two changes a person may allow after a warning.
-     * Merging, pushing, writing or deleting files and branches are never offered (ADR 0053).
+     * The tools of GitHub's MCP server ConXist offers: reads only, as ConXist's GitHub App may only read. Opening a pull
+     * request or commenting, and never merging, pushing or deleting, come with a later decision (ADR 0053).
      */
     public static final Set<String> GITHUB_TOOLS = Set.of("get_file_contents", "list_branches", "list_commits",
-            "get_commit", "list_pull_requests", "pull_request_read", "search_code", "list_tags", "get_me",
-            "create_pull_request", "add_issue_comment");
+            "get_commit", "list_pull_requests", "pull_request_read", "search_code", "list_tags", "get_me");
+    /** The longest {@code owner/name}, branch and path a view takes. */
+    public static final int MAX_REPOSITORY = 201;
+    public static final int MAX_REF = 255;
+    public static final int MAX_PATH = 1_000;
     static final int PAGE_SIZE = 30;
     private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}");
     private static final Pattern REF = Pattern.compile("[A-Za-z0-9._/-]{1,255}");
-    private static final int MAX_PATH = 1_000;
     private static final Logger log = LoggerFactory.getLogger(BrowseRepositories.class);
 
     private final McpServerRepository servers;

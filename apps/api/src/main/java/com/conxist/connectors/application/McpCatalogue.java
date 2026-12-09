@@ -40,6 +40,14 @@ public final class McpCatalogue {
                 facts.tools().stream().filter(tool -> supported.offers(tool.name())).toList())).orElse(facts);
     }
 
+    /**
+     * Whether ConXist offers this tool of the server now: checked at every call too, so a tool kept before ConXist
+     * stopped offering it is never called (ADR 0053).
+     */
+    public boolean offers(McpServer server, String tool) {
+        return at(server.address()).map(supported -> supported.offers(tool)).orElse(true);
+    }
+
     /** Whether a person may add a server at this address. */
     public boolean allows(URI address) {
         return ownServers || at(address).isPresent();

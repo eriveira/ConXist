@@ -38,43 +38,43 @@ class RepositoryViewController {
     }
 
     @GetMapping("/branches")
-    ResponseEntity<List<String>> branches(@PathVariable UUID serverId, @RequestParam @Size(max = 201) String repo) {
+    ResponseEntity<List<String>> branches(@PathVariable UUID serverId, @RequestParam @Size(max = BrowseRepositories.MAX_REPOSITORY) String repo) {
         return noStore(repositories.branches(serverId, repo));
     }
 
     @GetMapping("/folder")
     ResponseEntity<List<RepositoryAnswers.Entry>> folder(@PathVariable UUID serverId,
-            @RequestParam @Size(max = 201) String repo, @RequestParam(required = false) @Size(max = 255) String ref,
-            @RequestParam(defaultValue = "") @Size(max = 1_000) String path) {
+            @RequestParam @Size(max = BrowseRepositories.MAX_REPOSITORY) String repo, @RequestParam(required = false) @Size(max = BrowseRepositories.MAX_REF) String ref,
+            @RequestParam(defaultValue = "") @Size(max = BrowseRepositories.MAX_PATH) String path) {
         return noStore(repositories.folder(serverId, repo, ref, path));
     }
 
     /** {@code text} is null for a file that is not text. */
     @GetMapping("/file")
-    ResponseEntity<FileView> file(@PathVariable UUID serverId, @RequestParam @Size(max = 201) String repo,
-            @RequestParam(required = false) @Size(max = 255) String ref, @RequestParam @Size(max = 1_000) String path) {
+    ResponseEntity<FileView> file(@PathVariable UUID serverId, @RequestParam @Size(max = BrowseRepositories.MAX_REPOSITORY) String repo,
+            @RequestParam(required = false) @Size(max = BrowseRepositories.MAX_REF) String ref, @RequestParam @Size(max = BrowseRepositories.MAX_PATH) String path) {
         return noStore(new FileView(path, repositories.file(serverId, repo, ref, path)));
-    }
-
-    record FileView(String path, String text) {
     }
 
     @GetMapping("/pulls")
     ResponseEntity<List<RepositoryAnswers.PullSummary>> pulls(@PathVariable UUID serverId,
-            @RequestParam @Size(max = 201) String repo, @RequestParam(defaultValue = "true") boolean open) {
+            @RequestParam @Size(max = BrowseRepositories.MAX_REPOSITORY) String repo, @RequestParam(defaultValue = "true") boolean open) {
         return noStore(repositories.pulls(serverId, repo, open));
     }
 
     @GetMapping("/pulls/{number}")
     ResponseEntity<BrowseRepositories.PullView> pull(@PathVariable UUID serverId, @PathVariable @Min(1) @Max(10_000_000) int number,
-            @RequestParam @Size(max = 201) String repo) {
+            @RequestParam @Size(max = BrowseRepositories.MAX_REPOSITORY) String repo) {
         return noStore(repositories.pull(serverId, repo, number));
     }
 
     @GetMapping("/commits")
     ResponseEntity<List<RepositoryAnswers.Commit>> commits(@PathVariable UUID serverId,
-            @RequestParam @Size(max = 201) String repo, @RequestParam(required = false) @Size(max = 255) String ref) {
+            @RequestParam @Size(max = BrowseRepositories.MAX_REPOSITORY) String repo, @RequestParam(required = false) @Size(max = BrowseRepositories.MAX_REF) String ref) {
         return noStore(repositories.commits(serverId, repo, ref));
+    }
+
+    record FileView(String path, String text) {
     }
 
     private static <T> ResponseEntity<T> noStore(T body) {

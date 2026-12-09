@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../api/client';
+import { repositoryApi } from '../../api/repositories';
 import { Icon } from '../../components/Icon';
 import type { McpServer } from '../../domain/mcps';
 import { crumbs, fileSize, parentOf, type RepoEntry, type RepoFile } from '../../domain/repositories';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { RepoFailed } from './RepositoryView';
+import { RepoFailed } from './RepoFailed';
 
 type Folder = { state: 'loading' } | { state: 'failed'; problem: string } | { state: 'ready'; entries: RepoEntry[] };
 type File = { state: 'none' } | { state: 'loading'; path: string } | { state: 'failed'; path: string; problem: string } | { state: 'ready'; file: RepoFile };
@@ -23,7 +23,7 @@ export function RepositoryCode({ server, repo, branch }: { server: McpServer; re
   const readFolder = useCallback(() => {
     let current = true;
     setFolder({ state: 'loading' });
-    api.repoFolder(server.id, repo, branch, path)
+    repositoryApi.folder(server.id, repo, branch, path)
       .then((entries) => { if (current) setFolder({ state: 'ready', entries }); })
       .catch((error: unknown) => { if (current) setFolder({ state: 'failed', problem: problemMessage(error, t) }); });
     return () => { current = false; };
@@ -35,10 +35,12 @@ export function RepositoryCode({ server, repo, branch }: { server: McpServer; re
     if (entry.folder) { setPath(entry.path); setFile({ state: 'none' }); return; }
     setFile({ state: 'loading', path: entry.path });
     try {
-      const found = await api.repoFile(server.id, repo, branch, entry.path);
-      setFile({ state: 'ready', file: found });
+      const found = await repositoryApi.file(server.id, repo, branch, entry.path);
+      // A slower answer for a file picked before never replaces the one picked last.
+      setFile((now) => now.state === 'loading' && now.path === entry.path ? { state: 'ready', file: found } : now);
     } catch (error) {
-      setFile({ state: 'failed', path: entry.path, problem: problemMessage(error, t) });
+      setFile((now) => now.state === 'loading' && now.path === entry.path
+        ? { state: 'failed', path: entry.path, problem: problemMessage(error, t) } : now);
     }
   }
 

@@ -10,6 +10,7 @@ import com.conxist.agents.AgentMcpTools;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.adapter.api.HttpApiGateway;
 import com.conxist.connectors.adapter.mcp.HttpMcpGateway;
+import com.conxist.connectors.adapter.mcp.PresetSignIn;
 import com.conxist.connectors.adapter.openapi.OpenApiReader;
 import com.conxist.connectors.adapter.plaud.JacksonPlaudAnswers;
 import com.conxist.connectors.adapter.storage.LocalObjectStore;
@@ -62,20 +63,23 @@ class ConnectorsConfiguration {
     /** Timeouts, and no redirects, so a token is never sent to another host. */
     @Bean
     McpGateway mcpGateway(ConnectorsProperties properties, Clock clock) {
+        ConnectorsProperties.GitHub github = properties.github();
+        List<PresetSignIn> presets = github.configured()
+                ? List.of(new PresetSignIn(github.address(), github.authorizationEndpoint(), github.tokenEndpoint(),
+                        github.clientId(), github.clientSecret()))
+                : List.of();
+        return new HttpMcpGateway(noRedirects(properties), properties.allowLoopback(), properties.faviconService(),
+                properties.redirectUri(), clock, presets);
+    }
+
+    /** Timeouts, and no redirects, so a token is never sent to another host. */
+    private static RestClient noRedirects(ConnectorsProperties properties) {
         JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
                 .connectTimeout(properties.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER)
                 .build());
         requests.setReadTimeout(properties.readTimeout());
-        ConnectorsProperties.GitHub github = properties.github();
-        List<HttpMcpGateway.PresetSignIn> presets = github.configured()
-                ? List.of(new HttpMcpGateway.PresetSignIn(github.address(),
-                        github.signIn().resolve("/login/oauth/authorize"),
-                        github.signIn().resolve("/login/oauth/access_token"), github.clientId(),
-                        github.clientSecret()))
-                : List.of();
-        return new HttpMcpGateway(RestClient.builder().requestFactory(requests).build(), properties.allowLoopback(),
-                properties.faviconService(), properties.redirectUri(), clock, presets);
+        return RestClient.builder().requestFactory(requests).build();
     }
 
     /** Custom APIs (ADR 0027): timeouts and no redirects, so a secret never reaches another host. */
@@ -130,16 +134,11 @@ class ConnectorsConfiguration {
     BrowseRepositories browseRepositories(McpServerRepository servers, McpCatalogue catalogue, CallMcpTools toolbox,
             McpCredentials credentials, CurrentWorkspace workspace, ConnectorsProperties properties, Clock clock) {
         ConnectorsProperties.GitHub github = properties.github();
-        JdkClientHttpRequestFactory requests = new JdkClientHttpRequestFactory(HttpClient.newBuilder()
-                .connectTimeout(properties.connectTimeout())
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .build());
-        requests.setReadTimeout(properties.readTimeout());
-        String choose = github.signIn().resolve("/apps/" + (github.appSlug() == null ? "" : github.appSlug().strip())
-                + "/installations/new").toString();
+        // Without the app GitHub is not offered, so nothing asks where to choose its repositories.
+        String choose = github.configured() ? github.chooseRepositories().toString() : "";
         return new BrowseRepositories(servers, catalogue, toolbox, credentials,
-                new HttpGitHubRepositories(RestClient.builder().requestFactory(requests).build(), github.api()),
-                new JacksonGitHubAnswers(), workspace, choose, clock);
+                new HttpGitHubRepositories(noRedirects(properties), github.api()), new JacksonGitHubAnswers(),
+                workspace, choose, clock);
     }
 
     @Bean

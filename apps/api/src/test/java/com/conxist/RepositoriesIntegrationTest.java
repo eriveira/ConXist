@@ -74,8 +74,8 @@ class RepositoriesIntegrationTest {
         String ready = mvc.perform(get("/api/mcps/connections/{id}", connection).header(HEADER, workspace))
                 .andExpect(jsonPath("$.status").value("READY"))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(ready).contains("get_file_contents", "pull_request_read", "create_pull_request")
-                .doesNotContain("merge_pull_request", "push_files", "delete_file");
+        assertThat(ready).contains("get_file_contents", "pull_request_read")
+                .doesNotContain("create_pull_request", "merge_pull_request", "push_files", "delete_file");
     }
 
     @Test
@@ -127,11 +127,31 @@ class RepositoriesIntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(repo(server, workspace, "/branches", "not a repo"))
                 .andExpect(status().isNotFound());
+        mvc.perform(repo(server, workspace, "/branches", "acme/.."))
+                .andExpect(status().isNotFound());
+        mvc.perform(repo(server, workspace, "/commits", "acme/web-app").param("ref", "/main"))
+                .andExpect(status().isNotFound());
+        mvc.perform(repo(server, workspace, "/file", "acme/web-app").param("path", "src\\main.ts"))
+                .andExpect(status().isNotFound());
         mvc.perform(repo(server, workspace, "/pulls", "someone/else"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("repo.unreachable"));
         mvc.perform(get("/api/mcps/{id}/repo", server).header(HEADER, workspace("Someone else")))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void a_code_github_refuses_leaves_the_connection_failed() throws Exception {
+        String workspace = workspace("GitHub refused");
+        String started = connect(workspace).andReturn().getResponse().getContentAsString();
+        String state = UriComponentsBuilder.fromUriString(JsonPath.read(started, "$.signInUrl")).build()
+                .getQueryParams().getFirst("state");
+        // GitHub answers a bad code with 200 and an error.
+        mvc.perform(get("/api/mcps/callback").queryParam("code", "not-a-code").queryParam("state",
+                java.net.URLDecoder.decode(state, StandardCharsets.UTF_8))).andExpect(status().isOk());
+        mvc.perform(get("/api/mcps/connections/{id}", (String) JsonPath.read(started, "$.id")).header(HEADER, workspace))
+                .andExpect(jsonPath("$.status").value("FAILED"))
+                .andExpect(jsonPath("$.error").value("sign-in-refused"));
     }
 
     @Test

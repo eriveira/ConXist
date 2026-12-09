@@ -23,18 +23,20 @@ read-only permissions.
 
 1. **GitHub is a supported server in a new group, Repositories** (`SupportedServer.Group.REPOSITORIES`). It shows in
    Connections › Add only once ConXist's GitHub App is set (`conxist.connectors.github.client-id`, `client-secret`,
-   `app-slug`; the app shows only what works). It can play Source and Tool and starts as both, since the person ticks
-   its tools for agents as they add it.
+   `app-slug`; the app shows only what works). It can play Source and Tool and starts as both, as the mock the owner
+   picked shows (screen 5), since the person ticks its read tools for agents as they add it; the Roles button takes
+   either off.
 2. **Sign-in through ConXist's own app.** `HttpMcpGateway.PresetSignIn` gives GitHub's address a sign-in ConXist
    registered: GitHub's `/login/oauth/authorize` and `/login/oauth/access_token`, the app's client id, PKCE. The client
    secret is sent only to the token endpoint, when exchanging a code and refreshing, and is never stored with a
-   connection. GitHub refuses a code with 200 and an `error`; any token answer with an `error` is a refused sign-in.
+   connection; it is used only for the sign-in of GitHub's own address. GitHub refuses a code with 200 and an `error`; any token answer with an `error` is a refused sign-in.
    User tokens last 8 hours and are refreshed as before (`McpCredentials`).
 3. **Only some tools are offered** (`SupportedServer.offered`, `McpCatalogue.offered`): the reads ConXist's view and
    agents need (`get_file_contents`, `list_branches`, `list_commits`, `get_commit`, `list_pull_requests`,
-   `pull_request_read`, `search_code`, `list_tags`, `get_me`) and two changes that start unticked and ask first
-   (`create_pull_request`, `add_issue_comment`). Merging, pushing, writing or deleting files and branches are never
-   listed, kept, shown or called.
+   `pull_request_read`, `search_code`, `list_tags`, `get_me`), as the app may only read. Every other tool, merging,
+   pushing, writing or deleting included, is never listed, kept, shown or called: the list is checked again at every
+   call, so a tool kept before is refused too. Opening a pull request or commenting waits for a decision on the app's
+   permissions.
 4. **The view in Sources** (`#/sources/mcp/{id}`, `RepositoryView`): the repositories the app was given (GitHub's REST
    API, `GET /user/installations` and each installation's repositories, with the person's own token; at most 500), a
    branch, and Code (a folder beside the open file), Pull requests (open or closed, the picked one with its diff) and
@@ -64,6 +66,7 @@ Then generate a client secret and give the API `CONXIST_GITHUB_APP_CLIENT_ID`, `
 - Public repositories outside the app's installation stay readable by agents' `search_code` and `get_file_contents`, as
   they are to anyone; the view lists only the installation's. REFACTOR LATER: check every agent call's `owner/repo`
   against the installation's list, and let an agent narrow the repositories it reads (mock screen 8).
+- Opening a pull request and commenting (mock screen 3) need write permissions on the app: a later decision.
 - The answers' shapes follow GitHub's MCP server as documented on 2026-12-09 and are read tolerantly; the first real
   sign-in (UAT on the owner's computer) checks them.
 - Next: Bitbucket Cloud through Atlassian's MCP server (`https://mcp.atlassian.com/v2/mcp`, its own sign-in; the

@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useCallback, useEffect, useId, useState } from 'react';
-import { api } from '../../api/client';
+import { repositoryApi } from '../../api/repositories';
 import { Icon } from '../../components/Icon';
 import { Select } from '../../components/Select';
 import type { McpServer } from '../../domain/mcps';
@@ -9,6 +9,7 @@ import { useLanguage, useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { mcpHref } from '../../navigation';
 import { RepositoryCode } from './RepositoryCode';
+import { RepoFailed } from './RepoFailed';
 import { RepositoryPulls } from './RepositoryPulls';
 
 type Load = { state: 'loading' } | { state: 'failed'; problem: string } | { state: 'ready'; found: Repositories };
@@ -32,7 +33,7 @@ export function RepositoryView({ server }: { server: McpServer }) {
   const first = useCallback(() => {
     let current = true;
     setLoad({ state: 'loading' });
-    api.repositories(server.id)
+    repositoryApi.repositories(server.id)
       .then((found) => {
         if (!current) return;
         setLoad({ state: 'ready', found });
@@ -48,7 +49,7 @@ export function RepositoryView({ server }: { server: McpServer }) {
   useEffect(() => {
     if (!repo) return undefined;
     let current = true;
-    api.repoBranches(server.id, repo)
+    repositoryApi.branches(server.id, repo)
       .then((found) => { if (current) setBranches(found); })
       .catch(() => { if (current) setBranches([]); });
     return () => { current = false; };
@@ -131,7 +132,7 @@ function RepositoryCommits({ server, repo, branch }: { server: McpServer; repo: 
   const read = useCallback(() => {
     let current = true;
     setLoad({ state: 'loading' });
-    api.repoCommits(server.id, repo, branch)
+    repositoryApi.commits(server.id, repo, branch)
       .then((commits) => { if (current) setLoad({ state: 'ready', commits }); })
       .catch((error: unknown) => { if (current) setLoad({ state: 'failed', problem: problemMessage(error, t) }); });
     return () => { current = false; };
@@ -155,15 +156,5 @@ function RepositoryCommits({ server, repo, branch }: { server: McpServer; repo: 
         </li>
       ))}
     </ul>
-  );
-}
-
-export function RepoFailed({ problem, onRetry }: { problem: string; onRetry: () => void }) {
-  const t = useT();
-  return (
-    <p className="alert error" role="alert">
-      <Icon name="alert" size={18} /><span className="grow">{problem}</span>
-      <button type="button" className="btn sm" onClick={onRetry}>{t('plaud.retry')}</button>
-    </p>
   );
 }

@@ -12,7 +12,6 @@ import type {
 } from '../domain/integrations';
 import type { ConnectionRole, McpCatalogue, McpCheck, McpConnection, McpServer } from '../domain/mcps';
 import type { PlaudMeetingsPage, PlaudNote, PlaudTranscript } from '../domain/plaud';
-import type { Commit, PullSummary, PullView, RepoEntry, RepoFile, Repositories } from '../domain/repositories';
 import type { ConnectionCheck, LlmProvider, LlmProviders, OfferedModels } from '../domain/settings';
 import type { RunLimits } from '../domain/runLimits';
 import type { Guardrails, GuardrailsChange } from '../domain/guardrails';
@@ -40,7 +39,7 @@ export function setRequestWorkspace(workspaceId: string | null): void {
   currentWorkspace = workspaceId;
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (currentWorkspace) headers.set(WORKSPACE_HEADER, currentWorkspace);
   const response = await fetch(path, { ...init, headers });
@@ -130,7 +129,7 @@ function integrationPath(id: string): string {
   return `/api/integrations/${encodeURIComponent(id)}`;
 }
 
-function mcpPath(serverId: string): string {
+export function mcpPath(serverId: string): string {
   return `/api/mcps/${encodeURIComponent(serverId)}`;
 }
 
@@ -176,19 +175,6 @@ export const api = {
   mcps: () => request<McpServer[]>('/api/mcps'),
   /** The servers ConXist supports, for the Add list (ADR 0030). */
   supportedMcps: () => request<McpCatalogue>('/api/mcps/supported'),
-  repositories: (serverId: string) => request<Repositories>(`${mcpPath(serverId)}/repo`),
-  repoBranches: (serverId: string, repo: string) =>
-    request<string[]>(`${mcpPath(serverId)}/repo/branches?${new URLSearchParams({ repo })}`),
-  repoFolder: (serverId: string, repo: string, ref: string, path: string) =>
-    request<RepoEntry[]>(`${mcpPath(serverId)}/repo/folder?${new URLSearchParams({ repo, ref, path })}`),
-  repoFile: (serverId: string, repo: string, ref: string, path: string) =>
-    request<RepoFile>(`${mcpPath(serverId)}/repo/file?${new URLSearchParams({ repo, ref, path })}`),
-  repoPulls: (serverId: string, repo: string, open: boolean) =>
-    request<PullSummary[]>(`${mcpPath(serverId)}/repo/pulls?${new URLSearchParams({ repo, open: String(open) })}`),
-  repoPull: (serverId: string, repo: string, number: number) =>
-    request<PullView>(`${mcpPath(serverId)}/repo/pulls/${number}?${new URLSearchParams({ repo })}`),
-  repoCommits: (serverId: string, repo: string, ref: string) =>
-    request<Commit[]>(`${mcpPath(serverId)}/repo/commits?${new URLSearchParams({ repo, ref })}`),
   plaudMeetings: (serverId: string, page: number) =>
     request<PlaudMeetingsPage>(`${mcpPath(serverId)}/plaud/meetings?page=${page}`),
   plaudNotes: (serverId: string, fileId: string) =>

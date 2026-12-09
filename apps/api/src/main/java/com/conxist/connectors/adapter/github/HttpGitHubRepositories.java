@@ -21,6 +21,8 @@ public final class HttpGitHubRepositories implements RepositoryHost {
 
     private static final int PER_PAGE = 100;
     private static final int MAX_INSTALLATIONS = 20;
+    /** Pages per installation: enough for {@link #MAX_REPOSITORIES}, and an end however the host answers. */
+    private static final int MAX_PAGES = MAX_REPOSITORIES / PER_PAGE;
     private static final int MAX_ANSWER_BYTES = 2 * 1024 * 1024;
 
     private final RestClient http;
@@ -43,7 +45,7 @@ public final class HttpGitHubRepositories implements RepositoryHost {
             if (id <= 0 || ++seen > MAX_INSTALLATIONS) {
                 continue;
             }
-            for (int page = 1; repositories.size() < MAX_REPOSITORIES; page++) {
+            for (int page = 1; page <= MAX_PAGES && repositories.size() < MAX_REPOSITORIES; page++) {
                 JsonNode listed = get(bearer, "/user/installations/" + id + "/repositories", page)
                         .path("repositories");
                 for (JsonNode repository : listed) {

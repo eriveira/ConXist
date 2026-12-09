@@ -38,10 +38,10 @@ final class McpOAuth {
     private final URI redirectUri;
     private final JsonMapper json;
     private final Clock clock;
-    private final List<HttpMcpGateway.PresetSignIn> presets;
+    private final List<PresetSignIn> presets;
 
     McpOAuth(RestClient http, AddressGuard guard, URI redirectUri, JsonMapper json, Clock clock,
-            List<HttpMcpGateway.PresetSignIn> presets) {
+            List<PresetSignIn> presets) {
         this.http = http;
         this.guard = guard;
         this.redirectUri = redirectUri;
@@ -51,14 +51,16 @@ final class McpOAuth {
     }
 
     /** ConXist's own app for this sign-in, when it is one (ADR 0053); it sends its secret and no resource. */
-    private Optional<HttpMcpGateway.PresetSignIn> preset(McpGateway.SignIn signIn) {
-        return presets.stream().filter(one -> one.clientId().equals(signIn.clientId())
+    private Optional<PresetSignIn> preset(McpGateway.SignIn signIn) {
+        // Bound to the server it is for too: a server that names GitHub's client id and token endpoint as its own
+        // never gets ConXist's secret used for it, nor the token it would bring.
+        return presets.stream().filter(one -> one.isFor(signIn.resource()) && one.clientId().equals(signIn.clientId())
                 && one.tokenEndpoint().equals(signIn.tokenEndpoint())).findFirst();
     }
 
     private void identify(McpGateway.SignIn signIn, MultiValueMap<String, String> form) {
         form.add("client_id", signIn.clientId());
-        Optional<HttpMcpGateway.PresetSignIn> preset = preset(signIn);
+        Optional<PresetSignIn> preset = preset(signIn);
         if (preset.isPresent()) {
             form.add("client_secret", preset.get().clientSecret());
         } else {

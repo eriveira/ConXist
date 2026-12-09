@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../api/client';
+import { repositoryApi } from '../../api/repositories';
 import { Icon } from '../../components/Icon';
 import type { McpServer } from '../../domain/mcps';
 import { diffLine, type PullSummary, type PullView } from '../../domain/repositories';
 import { dateTime } from '../../domain/time';
 import { useLanguage, useT } from '../../i18n/i18n';
 import { knownText, problemMessage } from '../../i18n/problems';
-import { RepoFailed } from './RepositoryView';
+import { RepoFailed } from './RepoFailed';
 
 type List = { state: 'loading' } | { state: 'failed'; problem: string } | { state: 'ready'; pulls: PullSummary[] };
 type Open = { state: 'none' } | { state: 'loading'; number: number } | { state: 'failed'; number: number; problem: string } | { state: 'ready'; view: PullView };
@@ -25,7 +25,7 @@ export function RepositoryPulls({ server, repo }: { server: McpServer; repo: str
   const read = useCallback(() => {
     let current = true;
     setList({ state: 'loading' });
-    api.repoPulls(server.id, repo, showOpen)
+    repositoryApi.pulls(server.id, repo, showOpen)
       .then((pulls) => { if (current) setList({ state: 'ready', pulls }); })
       .catch((error: unknown) => { if (current) setList({ state: 'failed', problem: problemMessage(error, t) }); });
     return () => { current = false; };
@@ -36,9 +36,12 @@ export function RepositoryPulls({ server, repo }: { server: McpServer; repo: str
   async function pick(number: number) {
     setOpen({ state: 'loading', number });
     try {
-      setOpen({ state: 'ready', view: await api.repoPull(server.id, repo, number) });
+      const view = await repositoryApi.pull(server.id, repo, number);
+      // A slower answer for a pull request picked before never replaces the one picked last.
+      setOpen((now) => now.state === 'loading' && now.number === number ? { state: 'ready', view } : now);
     } catch (error) {
-      setOpen({ state: 'failed', number, problem: problemMessage(error, t) });
+      setOpen((now) => now.state === 'loading' && now.number === number
+        ? { state: 'failed', number, problem: problemMessage(error, t) } : now);
     }
   }
 

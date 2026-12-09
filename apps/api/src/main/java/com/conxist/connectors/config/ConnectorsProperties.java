@@ -43,6 +43,27 @@ public record ConnectorsProperties(
     public record GitHub(@NotNull URI address, @NotNull URI signIn, @NotNull URI api, String clientId,
             String clientSecret, String appSlug) {
 
+        /** GitHub's sign-in pages for an app, under {@code signIn}. */
+        public URI authorizationEndpoint() {
+            return signIn.resolve("/login/oauth/authorize");
+        }
+
+        public URI tokenEndpoint() {
+            return signIn.resolve("/login/oauth/access_token");
+        }
+
+        /** Where a person picks which repositories the app may read. */
+        public URI chooseRepositories() {
+            return signIn.resolve("/apps/" + appSlug.strip() + "/installations/new");
+        }
+
+        /** Never prints the secret. */
+        @Override
+        public String toString() {
+            return "GitHub[address=" + address + ", clientId=" + clientId + ", clientSecret=***, appSlug=" + appSlug
+                    + "]";
+        }
+
         public boolean configured() {
             return clientId != null && !clientId.isBlank() && clientSecret != null && !clientSecret.isBlank()
                     && appSlug != null && !appSlug.isBlank();

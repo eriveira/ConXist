@@ -40,6 +40,25 @@ class McpCatalogueTest {
         assertThat(catalogue.startRoles(PLAUD)).containsExactly(ConnectionRole.SOURCE);
     }
 
+    @Test
+    void a_supported_server_offers_only_its_listed_tools_and_any_other_server_all_of_its_own() {
+        URI github = URI.create("https://api.githubcopilot.com/mcp/");
+        McpCatalogue withGitHub = new McpCatalogue(List.of(new SupportedServer("github", "GitHub",
+                SupportedServer.Group.REPOSITORIES, github, Set.of("list_files"))), false);
+        McpTool merge = new McpTool("merge_pull_request", "Merge", "Merges", false, Map.of("type", "object"), false);
+        McpTool read = new McpTool("list_files", "List", "Lists", true, Map.of("type", "object"), false);
+        McpGateway.ServerFacts facts = new McpGateway.ServerFacts("github", "GitHub", null, List.of(read, merge));
+
+        assertThat(withGitHub.offered(github, facts).tools()).containsExactly(read);
+        assertThat(withGitHub.offered(OTHER, facts).tools()).containsExactly(read, merge);
+        // A tool kept before ConXist stopped offering it is refused at the call too.
+        McpServer kept = McpServer.add(UUID.randomUUID(), UUID.randomUUID(), "GitHub", github, McpAuth.OAUTH, null,
+                List.of(read, merge), Set.of("list_files", "merge_pull_request"), Instant.parse("2026-11-29T10:00:00Z"));
+        assertThat(withGitHub.offers(kept, "merge_pull_request")).isFalse();
+        assertThat(withGitHub.offers(kept, "list_files")).isTrue();
+        assertThat(withGitHub.offers(server(OTHER, Set.of()), "merge_pull_request")).isTrue();
+    }
+
     private static McpServer server(URI address, Set<String> allowed) {
         return McpServer.add(UUID.randomUUID(), UUID.randomUUID(), "Server", address, McpAuth.NONE, null,
                 List.of(new McpTool("list_files", "List", "Lists", true, Map.of("type", "object"), false)), allowed,
