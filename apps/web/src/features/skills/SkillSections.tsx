@@ -8,7 +8,7 @@ import {
 import { characterCount } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import { UnknownVariables } from '../agents/AgentSections';
-import { Counter, FieldError, Section } from '../agents/FormParts';
+import { Counter, FieldError, Section } from '../../components/FormParts';
 
 interface SkillSectionsProps {
   draft: SkillDefinition;

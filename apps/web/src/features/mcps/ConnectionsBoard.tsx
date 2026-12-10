@@ -7,7 +7,7 @@ import { CONNECTION_ROLES, type ConnectionRole, type McpServer, withRole } from 
 import { type Translate, useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { problemMessage } from '../../i18n/problems';
-import { McpLogo, McpStatusPill } from './McpParts';
+import { McpLogo, McpStatusPill } from '../../components/McpParts';
 
 /**
  * A card on the board: a connection, or an API (an integration, ADR 0027), which is only ever a tool.

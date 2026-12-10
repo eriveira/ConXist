@@ -8,7 +8,7 @@ import { characterCount } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { BriefField, DraftedBy, DraftingNote, useDrafting, useDraftRequest } from '../tuga/DraftParts';
-import { Counter, FieldError } from './FormParts';
+import { Counter, FieldError } from '../../components/FormParts';
 
 /** Room to paste a longer name and shorten it; the 60-character rule is what counts. */
 const NAME_INPUT_LIMIT = MAX_NAME_LENGTH * 2;

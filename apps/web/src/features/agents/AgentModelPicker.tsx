@@ -3,7 +3,7 @@ import { type AgentModel, EFFORTS } from '../../domain/agents';
 import { type LlmProviders, modelAvailable, modelLabel } from '../../domain/settings';
 import { providerLabel, useT } from '../../i18n/i18n';
 import { settingsHref } from '../../navigation';
-import { FieldError } from './FormParts';
+import { FieldError } from '../../components/FormParts';
 import { Select } from '../../components/Select';
 
 /**

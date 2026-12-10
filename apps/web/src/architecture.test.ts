@@ -30,6 +30,33 @@ function importsOf(file: string): string[] {
   return Array.from(readFileSync(file, 'utf8').matchAll(IMPORT), (match) => targetOf(file, match[1] ?? match[2]));
 }
 
+/** The features each feature imports from (tests left out). Parts two features share live in components. */
+function featureEdges(): Map<string, Set<string>> {
+  const features = join(SRC, 'features');
+  const edges = new Map<string, Set<string>>();
+  for (const file of filesUnder(features).filter((each) => !/\.test\.tsx?$/.test(each))) {
+    const from = relative(features, file).split(/[\\/]/)[0];
+    for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      const specifier = match[1] ?? match[2];
+      if (!specifier.startsWith('.')) continue;
+      const path = relative(features, resolve(dirname(file), specifier));
+      const to = path.split(/[\\/]/)[0];
+      if (path.startsWith('..') || to === from) continue;
+      edges.set(from, (edges.get(from) ?? new Set()).add(to));
+    }
+  }
+  return edges;
+}
+
+/** Each pair of features that import each other, directly or through others. */
+export function cyclesIn(edges: Map<string, Set<string>>): string[] {
+  const reaches = (from: string, to: string, seen = new Set<string>()): boolean =>
+    [...(edges.get(from) ?? [])].some((next) => next === to || (!seen.has(next) && reaches(next, to, seen.add(next))));
+  return [...edges.keys()].flatMap((from) => [...(edges.get(from) ?? [])]
+    .filter((to) => from < to && reaches(to, from))
+    .map((to) => `${from} <-> ${to}`));
+}
+
 describe('architecture', () => {
   it('resolves imports at any depth and in any quote style', () => {
     const file = join(SRC, 'domain', 'deep', 'x.ts');
@@ -45,5 +72,14 @@ describe('architecture', () => {
         .filter((target) => forbidden.includes(target))
         .map((target) => `${relative(SRC, file)} -> ${target}`));
     expect(offenders).toEqual([]);
+  });
+
+  it('finds features that import each other', () => {
+    expect(cyclesIn(new Map([['a', new Set(['b'])], ['b', new Set(['c'])], ['c', new Set(['a'])]]))).toEqual(['a <-> b', 'b <-> c']);
+    expect(cyclesIn(new Map([['a', new Set(['b'])], ['b', new Set<string>()]]))).toEqual([]);
+  });
+
+  it('has no features that import each other', () => {
+    expect(cyclesIn(featureEdges())).toEqual([]);
   });
 });

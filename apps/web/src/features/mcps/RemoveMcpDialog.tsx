@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon';
 import { type McpServer, serverUsers } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { McpLogo } from './McpParts';
+import { McpLogo } from '../../components/McpParts';
 
 /** Asks before removing a server. While agents use its tools it names them, and Remove stays off. */
 export function RemoveMcpDialog({ server, onClose, onRemoved }: {

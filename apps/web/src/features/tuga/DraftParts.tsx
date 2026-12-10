@@ -5,7 +5,7 @@ import type { DraftingSettings } from '../../domain/drafting';
 import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import { settingsHref } from '../../navigation';
-import { Counter } from '../agents/FormParts';
+import { Counter } from '../../components/FormParts';
 
 /**
  * The workspace's drafting settings for New agent and New skill (ADR 0029): null while they load, and also when they

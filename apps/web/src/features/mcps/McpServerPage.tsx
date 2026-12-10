@@ -6,10 +6,10 @@ import { dateTime } from '../../domain/time';
 import { useLanguage, useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
-import { ErrorState, LoadingState, SavedStatus } from '../settings/SettingsParts';
+import { ErrorState, LoadingState, SavedStatus } from '../../components/SettingsParts';
 import { AddMcpDialog } from './AddMcpDialog';
-import { LogoBox } from './McpLogoBox';
-import { McpLogo, McpStatusPill, McpToolTable } from './McpParts';
+import { LogoBox } from '../../components/LogoBox';
+import { McpLogo, McpStatusPill, McpToolTable } from '../../components/McpParts';
 import { RemoveMcpDialog } from './RemoveMcpDialog';
 
 type PageState = { status: 'loading' } | { status: 'error' } | { status: 'gone' } | { status: 'ready'; server: McpServer };

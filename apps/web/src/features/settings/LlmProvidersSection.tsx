@@ -11,7 +11,7 @@ import type { MessageKey } from '../../i18n/messages';
 import { problemMessage } from '../../i18n/problems';
 import { providerBrand } from './ProviderMark';
 import { ProviderRow } from './ProviderRow';
-import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
+import { ErrorState, LoadingState, SavedStatus, SettingsCard } from '../../components/SettingsParts';
 import { Select } from '../../components/Select';
 
 type Loaded = { providers: LlmProviders; agents: AgentSummary[] };

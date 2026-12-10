@@ -7,7 +7,7 @@ import type { StorageConnection } from '../../domain/storage';
 import { type Translate, useT } from '../../i18n/i18n';
 import { AGENTS_HREF, integrationHref, mcpHref, settingsHref, useMcpServerId, useStorageSettings } from '../../navigation';
 import { summary as apiSummary } from '../integrations/IntegrationsSection';
-import { ErrorState, LoadingState, SettingsCard } from '../settings/SettingsParts';
+import { ErrorState, LoadingState, SettingsCard } from '../../components/SettingsParts';
 import { AddMcpDialog } from './AddMcpDialog';
 import { type Connection, ConnectionsBoard } from './ConnectionsBoard';
 import { McpServerPage } from './McpServerPage';

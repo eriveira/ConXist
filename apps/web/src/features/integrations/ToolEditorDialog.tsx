@@ -9,7 +9,7 @@ import {
 } from '../../domain/integrations';
 import { useLanguage, useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { McpLogo } from '../mcps/McpParts';
+import { McpLogo } from '../../components/McpParts';
 import { Select } from '../../components/Select';
 
 const EMPTY: ApiToolDraft = { name: '', section: '', method: 'GET', path: '/', description: '', inputs: [], reads: true, allowed: false };

@@ -6,7 +6,7 @@ import {
 } from '../../domain/runLimits';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { SavedStatus } from './SettingsParts';
+import { SavedStatus } from '../../components/SettingsParts';
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; saved: RunLimits };
 

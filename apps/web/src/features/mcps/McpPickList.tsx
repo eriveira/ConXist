@@ -6,7 +6,7 @@ import type { McpCatalogue, SupportedServer } from '../../domain/mcps';
 import { mcpHref } from '../../navigation';
 import { useT } from '../../i18n/i18n';
 import { knownText } from '../../i18n/problems';
-import { McpLogo } from './McpParts';
+import { McpLogo } from '../../components/McpParts';
 
 /**
  * The servers ConXist supports, by group (ADR 0030). One the workspace has is a link to it; "Your own server" shows

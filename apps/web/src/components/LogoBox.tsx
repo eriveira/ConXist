@@ -1,12 +1,11 @@
 import { type ChangeEvent, type FormEvent, useId, useRef, useState } from 'react';
-import { Icon } from '../../components/Icon';
-import { dateTime } from '../../domain/time';
-import { useLanguage, useT } from '../../i18n/i18n';
-import { problemMessage } from '../../i18n/problems';
+import { Icon } from './Icon';
+import { MAX_LOGO_BYTES } from '../domain/integrations';
+import { dateTime } from '../domain/time';
+import { useLanguage, useT } from '../i18n/i18n';
+import { problemMessage } from '../i18n/problems';
 import { McpLogo } from './McpParts';
 
-/** The largest logo file a person may upload, as the API checks it too (ADR 0027). */
-export const MAX_LOGO_FILE = 100 * 1024;
 const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/svg+xml', 'image/webp', 'image/x-icon', 'image/vnd.microsoft.icon'];
 
 /** What the box changes: an MCP server's logo or a custom API's. */
@@ -69,7 +68,7 @@ export function LogoBox({ target, onAddress, onUpload, onDrop }: {
       setError(t('logo.upload.notImage'));
       return;
     }
-    if (chosenFile.size > MAX_LOGO_FILE) {
+    if (chosenFile.size > MAX_LOGO_BYTES) {
       setError(t('logo.upload.tooBig'));
       return;
     }

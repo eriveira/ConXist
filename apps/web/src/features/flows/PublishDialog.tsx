@@ -5,7 +5,7 @@ import { type FlowGraph, type FlowView } from '../../domain/flows';
 import { MAX_VERSION_NOTE, type VersionChange, nextVersion, versionChanges } from '../../domain/flowVersions';
 import { type Translate, useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { Counter } from '../agents/FormParts';
+import { Counter } from '../../components/FormParts';
 import { type FlowContext, boxName } from './flowText';
 
 interface PublishDialogProps {

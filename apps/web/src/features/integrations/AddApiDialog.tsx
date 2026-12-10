@@ -7,7 +7,7 @@ import {
 } from '../../domain/integrations';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { McpLogo } from '../mcps/McpParts';
+import { McpLogo } from '../../components/McpParts';
 import { ApiConnectionFields, connectionOf, sentConnection } from './ApiConnectionFields';
 import { ApiToolTable } from './ApiToolTable';
 import { ImportDescription, ImportSummary } from './ImportDescription';

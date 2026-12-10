@@ -7,7 +7,7 @@ import {
   type StorageConnection, type StorageToolId,
 } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
-import { McpLogo } from '../mcps/McpParts';
+import { McpLogo } from '../../components/McpParts';
 import { AgentToolGroup } from './AgentToolGroup';
 
 /**

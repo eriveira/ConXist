@@ -5,7 +5,7 @@ import {
   allowedTools, MAX_MCP_TOOLS_PER_AGENT, type McpServer, type McpToolPick, pickAllowed, samePick,
 } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
-import { McpLogo } from '../mcps/McpParts';
+import { McpLogo } from '../../components/McpParts';
 import { AgentToolGroup } from './AgentToolGroup';
 
 /**

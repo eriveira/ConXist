@@ -9,8 +9,8 @@ import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useLanguage, useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
-import { Counter } from '../agents/FormParts';
-import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
+import { Counter } from '../../components/FormParts';
+import { ErrorState, LoadingState, SavedStatus, SettingsCard } from '../../components/SettingsParts';
 import { SuggestedRulesCard } from './SuggestedRulesCard';
 
 type State = { status: 'loading' } | { status: 'error' } | { status: 'ready'; saved: Guardrails };

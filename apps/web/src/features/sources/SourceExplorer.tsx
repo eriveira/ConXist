@@ -5,7 +5,7 @@ import type { McpServer } from '../../domain/mcps';
 import { repositoryHost } from '../../domain/repositories';
 import { useT } from '../../i18n/i18n';
 import { SOURCES_HREF, mcpHref } from '../../navigation';
-import { McpLogo } from '../mcps/McpParts';
+import { McpLogo } from '../../components/McpParts';
 import { PlaudView } from './PlaudView';
 import { RepositoryView } from './RepositoryView';
 

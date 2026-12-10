@@ -20,7 +20,7 @@ import { AgentStatePill } from './AgentStatePill';
 import { AgentTestPanel, type RunBlock } from './AgentTestPanel';
 import { DeleteDialog } from './DeleteDialog';
 import { AgentVersionSummary, HistoryDialog } from './HistoryDialog';
-import { ShownSection } from './FormParts';
+import { ShownSection } from '../../components/FormParts';
 import { SaveStatus } from './SaveStatus';
 import { type ActResult, blockedBy, useAgentEditor } from './useAgentEditor';
 
