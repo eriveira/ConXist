@@ -8,7 +8,7 @@ const FONT_NAME = /font-family\s*:(?!\s*var\()/g;
 const RAW_SHAPE = /(?:border-radius|box-shadow)\s*:(?!\s*(?:var\(|50%|0\b|none\b))[^;]*/g;
 
 /** The product page predates the tokens (AGENTS.md). This budget may only go down. */
-const LANDING_RAW_COLOR_BUDGET = 88;
+const LANDING_RAW_COLOR_BUDGET = 40;
 
 function filesUnder(folder: string): string[] {
   return readdirSync(folder).flatMap((name) => {
