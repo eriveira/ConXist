@@ -39,12 +39,6 @@ class SourceTest {
     }
 
     @Test
-    void rejects_a_provider_that_is_coming_soon() {
-        assertThatThrownBy(() -> Source.add(ID, WORKSPACE, new SourceDraft(Provider.GITHUB, "Code", "me"), NOW))
-                .isInstanceOf(InvalidSource.class).hasMessage("GitHub is coming soon.");
-    }
-
-    @Test
     void requires_a_sign_in_for_a_recorder() {
         assertThatThrownBy(() -> Source.add(ID, WORKSPACE, new SourceDraft(Provider.PLAUD, "Meetings", ""), NOW))
                 .isInstanceOf(InvalidSource.class).hasMessage("Sign in to Plaud first.");

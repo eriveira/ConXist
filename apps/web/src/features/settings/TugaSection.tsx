@@ -11,8 +11,8 @@ import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useLanguage, useT } from '../../i18n/i18n';
 import { settingsHref } from '../../navigation';
 import { AgentModelPicker } from '../agents/AgentModelPicker';
-import { Counter } from '../agents/FormParts';
-import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
+import { Counter } from '../../components/FormParts';
+import { ErrorState, LoadingState, SavedStatus, SettingsCard } from '../../components/SettingsParts';
 import { DraftingCard, WritingGuideCard, WritingRulesCard } from './DraftingCards';
 import { SaveProblem, useCardSave } from './useCardSave';
 

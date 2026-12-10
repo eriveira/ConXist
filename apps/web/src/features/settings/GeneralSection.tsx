@@ -8,7 +8,7 @@ import { problemMessage } from '../../i18n/problems';
 import { useWorkspaceForm } from '../workspaces/useWorkspaceForm';
 import { WorkspaceFields } from '../workspaces/WorkspaceFields';
 import { RunLimitsForm } from './RunLimitsForm';
-import { SavedStatus, SettingsCard } from './SettingsParts';
+import { SavedStatus, SettingsCard } from '../../components/SettingsParts';
 
 /** The workspace's name and description, saved once something changed; its run limits (ADR 0023); then Delete workspace. */
 export function GeneralSection({ workspace, onSaved, canDelete, onDeleted }: {

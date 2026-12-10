@@ -5,7 +5,7 @@ import { Icon } from '../../components/Icon';
 import { type Integration, integrationUsers } from '../../domain/integrations';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { McpLogo } from '../mcps/McpParts';
+import { McpLogo } from '../../components/McpParts';
 
 /** Asks before removing an API. While agents use its tools it names them, and Remove stays off. */
 export function RemoveIntegrationDialog({ integration, onClose, onRemoved }: {

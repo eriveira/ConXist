@@ -9,7 +9,7 @@ import { toolDescription, toolLabel, useLanguage, useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { problemMessage } from '../../i18n/problems';
 import { agentHref, settingsHref, STORAGE_SETTINGS_HREF } from '../../navigation';
-import { ErrorState, LoadingState, SavedStatus, SettingsCard } from './SettingsParts';
+import { ErrorState, LoadingState, SavedStatus, SettingsCard } from '../../components/SettingsParts';
 
 type Storage = { connection: StorageConnection; tools: AgentStorageTool[] } | null | 'error';
 type Ready = { status: 'ready'; switches: ConxistToolSwitch[]; uses: AgentToolUse[]; storage: Storage };

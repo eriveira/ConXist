@@ -40,7 +40,7 @@
 /* one skill's page */
 .skill-md { font-family: var(--cx-font-mono); }
 .skill-page textarea.instructions { font-family: var(--cx-font-mono); font-size: 13.5px; min-height: 280px; }
-.side-card.side-tabs-card, .skill-page .side-card { border-style: solid; padding: 0; overflow: hidden; }
+.skill-page .side-card { border-style: solid; padding: 0; overflow: hidden; }
 .side-tabs { display: flex; border-bottom: 1px solid var(--cx-border); }
 .side-tabs button {
   flex: 1; min-height: 44px; border: 0; background: none; font: inherit; font-weight: 700; color: var(--cx-fg-muted); cursor: pointer;

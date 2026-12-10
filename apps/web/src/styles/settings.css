@@ -189,7 +189,6 @@
 .api-route { color: var(--cx-fg-muted); }
 .api-method { font-weight: 700; color: var(--cx-fg); }
 .api-tools .act { width: 1%; white-space: nowrap; text-align: right; }
-.api-how ul { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 2px; }
 .api-tool-form .api-sub { margin: 18px 0 4px; font-size: 15px; font-weight: 800; }
 .api-tool-form textarea, .api-inputs input[type=text] {
   border: 1px solid var(--cx-input-border); border-radius: var(--cx-radius-sm); background: var(--cx-surface); color: var(--cx-fg); width: 100%;
@@ -276,8 +275,7 @@
 .guardrails-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 320px)); gap: 16px; }
 /* Review fixes (ADR 0027): a wrong field shows it, long addresses wrap, and each input's fields keep a label on phones. */
 .api-tool-form textarea[aria-invalid="true"], .api-inputs input[aria-invalid="true"] { border-color: var(--cx-err-fg); }
-.api-how > div { min-width: 0; }
-.api-how li, .status-line, .field .hint { overflow-wrap: anywhere; }
+.status-line, .field .hint { overflow-wrap: anywhere; }
 @media (max-width: 760px) {
   .api-inputs tr { grid-template-columns: minmax(0, 1fr); }
   .api-inputs td.allow { display: flex; align-items: center; gap: 8px; }
@@ -306,7 +304,7 @@
 .conn-col-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 10px 14px; background: var(--cx-surface); border-bottom: 1px solid var(--cx-border); }
 .conn-col:first-child .conn-col-h { border-radius: var(--cx-radius-md) var(--cx-radius-md) 0 0; }
 .conn-col h3 { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
-.conn-col-lead, .conn-col-empty, .conn-col-no { margin: 0; font-size: 13px; color: var(--cx-fg-muted); }
+.conn-col-empty, .conn-col-no { margin: 0; font-size: 13px; color: var(--cx-fg-muted); }
 .conn-col-empty { padding: 12px 14px; }
 .conn-col-no { font-weight: 700; }
 .conn-board.dragging .conn-col:not(.no) .conn-col-h { border-left: 3px solid var(--cx-accent); }

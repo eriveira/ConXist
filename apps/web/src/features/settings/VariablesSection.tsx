@@ -8,7 +8,7 @@ import {
 import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { ErrorState, LoadingState, SettingsCard } from './SettingsParts';
+import { ErrorState, LoadingState, SettingsCard } from '../../components/SettingsParts';
 
 type ListState = { status: 'loading' } | { status: 'error' } | { status: 'ready'; variables: Variable[] };
 type Editing = { kind: 'new' } | { kind: 'edit'; variable: Variable } | null;

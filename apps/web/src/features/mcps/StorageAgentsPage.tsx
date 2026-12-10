@@ -9,8 +9,8 @@ import {
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
-import { ErrorState, LoadingState, SavedStatus } from '../settings/SettingsParts';
-import { McpLogo } from './McpParts';
+import { ErrorState, LoadingState, SavedStatus } from '../../components/SettingsParts';
+import { McpLogo } from '../../components/McpParts';
 import { Select } from '../../components/Select';
 
 type State =

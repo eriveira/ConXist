@@ -317,11 +317,6 @@ export const api = {
   syncs: (sourceId: string, all: boolean) =>
     request<SyncRun[]>(`/api/sources/${encodeURIComponent(sourceId)}/syncs${all ? '?all=true' : ''}`),
   addSource: (source: NewSource) => postJson<Source>('/api/sources', source),
-  uploadFile: (sourceId: string, file: File) => {
-    const form = new FormData();
-    form.append('file', file);
-    return request<CapturedDocument>(`/api/sources/${sourceId}/files`, { method: 'POST', body: form });
-  },
   startPlaudSignIn: () => request<SignInStart>('/api/recorders/plaud/sign-ins', { method: 'POST' }),
   plaudConnectedAccounts: () => request<ConnectedPlaudAccount[]>('/api/recorders/plaud/connected-accounts'),
   plaudSignInFromConnection: (connectionId: string) => postJson<PlaudSignIn>('/api/recorders/plaud/sign-ins/from-connection', { connectionId }),

@@ -6,7 +6,7 @@ import type { StorageConnection } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { STORAGE_HREF, STORAGE_SETTINGS_HREF } from '../../navigation';
-import { McpLogo } from './McpParts';
+import { McpLogo } from '../../components/McpParts';
 
 /**
  * The workspace's storage on the Connections board (ADR 0033): its bucket and folder, and the key's last 4

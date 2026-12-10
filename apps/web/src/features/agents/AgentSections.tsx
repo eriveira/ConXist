@@ -16,7 +16,7 @@ import { AgentStorageTools } from './AgentStorageTools';
 import { AgentModelPicker } from './AgentModelPicker';
 import { AgentSkills } from './AgentSkills';
 import { AgentToolGroup } from './AgentToolGroup';
-import { Counter, FieldError, Section } from './FormParts';
+import { Counter, FieldError, Section } from '../../components/FormParts';
 
 interface AgentSectionsProps {
   draft: AgentDefinition;

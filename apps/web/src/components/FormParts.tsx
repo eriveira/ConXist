@@ -1,6 +1,6 @@
 import { createContext, useContext, useId, type ReactNode } from 'react';
-import { Icon } from '../../components/Icon';
-import { useT } from '../../i18n/i18n';
+import { Icon } from '../components/Icon';
+import { useT } from '../i18n/i18n';
 
 /** Parts shared by the agent and skill pages. */
 

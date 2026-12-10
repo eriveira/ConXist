@@ -4,7 +4,7 @@ import { type McpServer, serverUsers } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
 import { knownText } from '../../i18n/problems';
 import { exploreHref } from '../../navigation';
-import { McpLogo, McpStatusPill } from '../mcps/McpParts';
+import { McpLogo, McpStatusPill } from '../../components/McpParts';
 
 /**
  * A source read live through its MCP server, on Home (ADR 0030, ADR 0032): what it gives, who uses it, and the way

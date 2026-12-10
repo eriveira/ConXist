@@ -5,8 +5,8 @@ import { Pill } from '../../components/Pill';
 import { type Integration, integrationUsers, shortAddress } from '../../domain/integrations';
 import { type Translate, useT } from '../../i18n/i18n';
 import { AGENTS_HREF, integrationHref, settingsHref, useIntegrationId } from '../../navigation';
-import { ErrorState, LoadingState, SettingsCard } from '../settings/SettingsParts';
-import { McpLogo } from '../mcps/McpParts';
+import { ErrorState, LoadingState, SettingsCard } from '../../components/SettingsParts';
+import { McpLogo } from '../../components/McpParts';
 import { AddApiDialog } from './AddApiDialog';
 import { IntegrationPage, signInShort } from './IntegrationPage';
 

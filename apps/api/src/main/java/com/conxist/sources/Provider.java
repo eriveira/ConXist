@@ -1,26 +1,17 @@
 package com.conxist.sources;
 
-import static com.conxist.sources.Availability.COMING_SOON;
 import static com.conxist.sources.Availability.LIVE;
 import static com.conxist.sources.Availability.PREVIEW;
 import static com.conxist.sources.SourceCategory.CAPTURE;
-import static com.conxist.sources.SourceCategory.REPO;
-import static com.conxist.sources.SourceCategory.STORAGE;
 
-/** Every provider in the Phase 1 scope set by the owner (AGENTS.md). */
+/**
+ * What a kept source is. Only what works is listed (owner, 2026-11-27): repositories and storage are connections
+ * now (ADR 0032, ADR 0055), and what is still planned is on the product page, not here.
+ */
 public enum Provider {
     UPLOAD(CAPTURE, LIVE, "File upload", false),
     /** Preview until one real Plaud Team signs in (ADR 0003); the code path itself is the live one. */
-    PLAUD(CAPTURE, PREVIEW, "Plaud", true),
-    EMAIL(CAPTURE, COMING_SOON, "Email", false),
-    GITHUB(REPO, COMING_SOON, "GitHub", true),
-    BITBUCKET(REPO, COMING_SOON, "Bitbucket", true),
-    R2(STORAGE, COMING_SOON, "Cloudflare R2", false),
-    S3(STORAGE, COMING_SOON, "Amazon S3", false),
-    GOOGLE_DRIVE(STORAGE, COMING_SOON, "Google Drive", true),
-    ICLOUD(STORAGE, COMING_SOON, "iCloud", true),
-    ONEDRIVE(STORAGE, COMING_SOON, "OneDrive / SharePoint", true),
-    CONFLUENCE(STORAGE, COMING_SOON, "Confluence", true);
+    PLAUD(CAPTURE, PREVIEW, "Plaud", true);
 
     private final SourceCategory category;
     private final Availability availability;
@@ -48,9 +39,5 @@ public enum Provider {
 
     public boolean signInRequired() {
         return signInRequired;
-    }
-
-    public boolean canBeAdded() {
-        return availability != COMING_SOON;
     }
 }

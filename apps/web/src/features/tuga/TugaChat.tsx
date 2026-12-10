@@ -7,7 +7,7 @@ import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { problemMessage } from '../../i18n/problems';
 import { settingsHref } from '../../navigation';
-import { Counter } from '../agents/FormParts';
+import { Counter } from '../../components/FormParts';
 import { type ChangeState, TugaChangeCard } from './TugaChangeCard';
 
 /** What the API takes when Tuga's settings could not be read: the same limits the server keeps. */

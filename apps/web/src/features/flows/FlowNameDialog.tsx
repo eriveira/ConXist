@@ -6,7 +6,7 @@ import { MAX_FLOW_DESCRIPTION, MAX_FLOW_NAME, draftOf } from '../../domain/flows
 import { characterCount } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
-import { Counter } from '../agents/FormParts';
+import { Counter } from '../../components/FormParts';
 
 /** New flow: a name and, if the person wants, what the flow does. It opens on an empty canvas. */
 export function NewFlowDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (flowId: string) => void }) {

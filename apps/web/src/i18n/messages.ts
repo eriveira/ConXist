@@ -33,7 +33,6 @@ const en = {
   'app.language': 'Language',
 
   'sources.title': 'Sources',
-  'sources.lead': "Where ConXist reads your team's work. ConXist only reads; it never changes a source.",
   'sources.loading': 'Loading your sources…',
   'sources.error.title': 'We could not reach ConXist.',
   'sources.error.body': 'Check your connection, then try again.',
@@ -55,8 +54,6 @@ const en = {
   'provider.UPLOAD.desc': 'PDF, DOCX, MD or TXT',
   'provider.PLAUD': 'Meeting recorder',
   'provider.PLAUD.desc': 'Plaud recordings and transcripts',
-  'provider.EMAIL': 'Email forwarding',
-  'provider.EMAIL.desc': 'Forward threads to ConXist',
 
 
   'node.documents': '{count} documents',
@@ -128,7 +125,6 @@ const en = {
   'error.generic': 'Something went wrong. Try again.',
   'node.syncFailed': 'Sync failed. Try again.',
   'api.source.provider-required': 'Choose what to connect.',
-  'api.source.coming-soon': 'This source is coming soon.',
   'api.source.name-required': 'Give the source a name.',
   'api.source.name-too-long': 'Keep the name under 80 characters.',
   'api.source.sign-in-required': 'Sign in first.',
@@ -192,7 +188,6 @@ const es: Messages = {
   'app.language': 'Idioma',
 
   'sources.title': 'Fuentes',
-  'sources.lead': 'Donde ConXist lee el trabajo de tu equipo. ConXist solo lee; nunca cambia una fuente.',
   'sources.loading': 'Cargando tus fuentes…',
   'sources.error.title': 'No pudimos conectar con ConXist.',
   'sources.error.body': 'Revisa tu conexión e inténtalo de nuevo.',
@@ -214,8 +209,6 @@ const es: Messages = {
   'provider.UPLOAD.desc': 'PDF, DOCX, MD o TXT',
   'provider.PLAUD': 'Grabadora de reuniones',
   'provider.PLAUD.desc': 'Grabaciones y transcripciones de Plaud',
-  'provider.EMAIL': 'Reenvío de correo',
-  'provider.EMAIL.desc': 'Reenvía hilos a ConXist',
 
 
   'node.documents': '{count} documentos',
@@ -287,7 +280,6 @@ const es: Messages = {
   'error.generic': 'Algo salió mal. Inténtalo de nuevo.',
   'node.syncFailed': 'No se pudo sincronizar. Inténtalo de nuevo.',
   'api.source.provider-required': 'Elige qué conectar.',
-  'api.source.coming-soon': 'Esta fuente llegará pronto.',
   'api.source.name-required': 'Ponle un nombre a la fuente.',
   'api.source.name-too-long': 'Usa un nombre de menos de 80 caracteres.',
   'api.source.sign-in-required': 'Inicia sesión primero.',

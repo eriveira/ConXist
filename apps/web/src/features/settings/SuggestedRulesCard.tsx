@@ -4,8 +4,8 @@ import { Icon } from '../../components/Icon';
 import { hasRule, withRule } from '../../domain/suggestedRules';
 import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
-import { Counter } from '../agents/FormParts';
-import { SavedStatus, SettingsCard } from './SettingsParts';
+import { Counter } from '../../components/FormParts';
+import { SavedStatus, SettingsCard } from '../../components/SettingsParts';
 import { SaveProblem } from './useCardSave';
 
 /** One of a workspace's rule boxes as saved: its text, whether it is the workspace's own, and ConXist's suggestions. */

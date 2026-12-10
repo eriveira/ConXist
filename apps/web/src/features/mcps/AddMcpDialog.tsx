@@ -10,7 +10,7 @@ import {
 import { useT } from '../../i18n/i18n';
 import { problemMessage, problemText } from '../../i18n/problems';
 import { GITHUB_VIEW, GitHubTokenSteps } from './GitHubTokenSteps';
-import { McpLogo, McpToolTable } from './McpParts';
+import { McpLogo, McpToolTable } from '../../components/McpParts';
 import { McpPickList } from './McpPickList';
 
 /** How often the dialog asks whether the person finished on the server's sign-in page. */

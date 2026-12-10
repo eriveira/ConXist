@@ -7,7 +7,7 @@ import {
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
-import { FieldError } from '../agents/FormParts';
+import { FieldError } from '../../components/FormParts';
 import type { Selection } from './FlowBoard';
 import { boxName, boxText, type FlowContext, waitText } from './flowText';
 import { Select } from '../../components/Select';

@@ -289,12 +289,10 @@ class CaptureFlowIntegrationTest {
     }
 
     @Test
-    void a_provider_that_is_coming_soon_cannot_be_added() throws Exception {
+    void a_provider_conxist_does_not_list_cannot_be_added() throws Exception {
         mvc.perform(post("/api/sources").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"provider\":\"GITHUB\",\"name\":\"Code\",\"accountLabel\":\"me\"}"))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.detail").value("GitHub is coming soon."))
-                .andExpect(jsonPath("$.code").value("source.coming-soon"));
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -309,9 +307,9 @@ class CaptureFlowIntegrationTest {
     }
 
     @Test
-    void lists_every_provider_with_its_availability() throws Exception {
+    void lists_only_the_providers_that_work() throws Exception {
         mvc.perform(get("/api/providers"))
-                .andExpect(jsonPath("$", hasSize(11)))
+                .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[?(@.provider=='UPLOAD')].availability").value("LIVE"))
                 .andExpect(jsonPath("$[?(@.provider=='PLAUD')].availability").value("PREVIEW"));
     }

@@ -43,7 +43,8 @@ does not show it for now, owner decision 2026-11-17).
   package (API) and events. See `docs/adr/0002-stack.md` (accepted).
 - `apps/web/`: the web app (the Flows, Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
   free of React; screens live in `features`. Every pick-one list is `components/Select` (ADR 0052); no
-  browser `<select>`.
+  browser `<select>`. Parts two features share (form sections, settings cards, connection parts, the logo box) live in
+  `components`, and no two features import each other (`architecture.test.ts`).
 
 ## Current state (2026-12-09)
 

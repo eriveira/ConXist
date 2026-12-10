@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEv
 import { Icon, type IconName } from '../../components/Icon';
 import { type Box, type FlowGraph, type SourceSettings, sourceKey } from '../../domain/flows';
 import { type Translate, useT } from '../../i18n/i18n';
-import { McpLogo } from '../mcps/McpParts';
+import { McpLogo } from '../../components/McpParts';
 import type { FlowContext } from './flowText';
 
 /** One thing the Add menu can put on the canvas. */

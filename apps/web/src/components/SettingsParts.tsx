@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Icon } from '../../components/Icon';
-import { useT } from '../../i18n/i18n';
+import { Icon } from '../components/Icon';
+import { useT } from '../i18n/i18n';
 
 /** One card of Settings, with its heading and a sentence on what it is for. */
 export function SettingsCard({ id, title, badge, action, children }: {

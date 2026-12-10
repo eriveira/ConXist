@@ -28,9 +28,6 @@ public record Source(UUID id, UUID workspaceId, Provider provider, String name, 
         if (provider == null) {
             throw new InvalidSource("provider-required", "Choose what to connect.");
         }
-        if (!provider.canBeAdded()) {
-            throw new InvalidSource("coming-soon", provider.displayName() + " is coming soon.");
-        }
         return provider;
     }
 

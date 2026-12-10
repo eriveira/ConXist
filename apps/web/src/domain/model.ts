@@ -1,10 +1,8 @@
 /** Shapes the ConXist API returns. They mirror the backend records and carry no behaviour. */
 
 export type Category = 'CAPTURE' | 'REPO' | 'STORAGE';
-export type Availability = 'LIVE' | 'PREVIEW' | 'COMING_SOON';
-export type ProviderId =
-  | 'UPLOAD' | 'PLAUD' | 'EMAIL' | 'GITHUB' | 'BITBUCKET'
-  | 'R2' | 'S3' | 'GOOGLE_DRIVE' | 'ICLOUD' | 'ONEDRIVE' | 'CONFLUENCE';
+export type Availability = 'LIVE' | 'PREVIEW';
+export type ProviderId = 'UPLOAD' | 'PLAUD';
 
 export interface Provider {
   provider: ProviderId;
