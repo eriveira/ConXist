@@ -9,7 +9,7 @@ import { MainNav } from './MainNav';
 import type { RoutePage } from './useRoute';
 
 interface AppHeaderProps {
-  me: Me;
+  me: Me | null;
   onSignOut: () => Promise<boolean>;
   page: RoutePage;
   workspaces: readonly Workspace[];

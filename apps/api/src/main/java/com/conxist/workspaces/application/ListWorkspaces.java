@@ -20,7 +20,7 @@ public final class ListWorkspaces implements WorkspaceDirectory {
     }
 
     public List<WorkspaceView> list() {
-        return workspaces.findAllFor(person.id());
+        return person.signInOff() ? workspaces.findAll() : workspaces.findAllFor(person.id());
     }
 
     @Override

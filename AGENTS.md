@@ -299,7 +299,9 @@ does not show it for now, owner decision 2026-11-17).
   0031), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
   after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order; the
   Guardrails come next. Improve from a run and drafting from the chat come later.
-- Sign-in (ADR 0063, owner 2026-12-10; mock `App/mocks/signin-v2/`): invitation only, with Google or Microsoft
+- Sign-in (ADR 0063, owner 2026-12-10; mock `App/mocks/signin-v2/`), **off for now** (ADR 0064, owner 2026-12-10:
+  `CONXIST_SIGN_IN`, false by default; off, the app works as before, every workspace opens, new ones get no owner,
+  `/api/auth/me` answers 404 `sign-in.off`; tests and test-run keep it on): invitation only, with Google or Microsoft
   (OIDC, PKCE, `prompt=select_account`; a provider shows only when its `CONXIST_GOOGLE_*`/`CONXIST_MICROSOFT_*` client
   is set; only checked emails). A `people` module (`people`, `person_sign_ins`, V43; name and email sealed, email found
   by `SecretBox.fingerprint`): the first person to sign in owns every workspace with no member (`UnownedWorkspaces`);

@@ -161,6 +161,17 @@ describe('Sign-in', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('You signed out.');
   });
 
+  it('opens the app as before, with no sign-in and no Sign out, while sign-in is turned off', async () => {
+    signedIn({ 'GET /api/auth/me': () => ({ status: 404, body: { code: 'sign-in.off' } }) });
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Agents', level: 1 });
+
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /You.*Account and settings/ }));
+    expect(screen.getByRole('combobox', { name: 'Theme' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign out' })).not.toBeInTheDocument();
+  });
+
   it('shows the sign-in page again when the session ends while the app is open', async () => {
     signedIn({ 'GET /api/agents': () => SIGNED_OUT });
     render(<App />);

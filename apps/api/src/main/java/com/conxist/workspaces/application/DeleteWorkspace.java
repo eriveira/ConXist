@@ -33,12 +33,12 @@ public final class DeleteWorkspace {
     /** @param typedName what the person typed to confirm; it must be the workspace's name exactly */
     public void delete(UUID id, String typedName) {
         unitOfWork.inTransaction(() -> {
-            WorkspaceView workspace = workspaces.find(id).filter(found -> workspaces.isMember(id, person.id()))
+            WorkspaceView workspace = workspaces.find(id).filter(found -> person.signInOff() || workspaces.isMember(id, person.id()))
                     .orElseThrow(() -> new NotFound("workspace.not-found", "This workspace no longer exists."));
             if (typedName == null || !workspace.name().equals(typedName.strip())) {
                 throw new RuleViolation("workspace.name-mismatch", "Type the workspace's name exactly to delete it.");
             }
-            if (workspaces.idsFor(person.id()).size() <= 1) {
+            if ((person.signInOff() ? workspaces.ids() : workspaces.idsFor(person.id())).size() <= 1) {
                 throw new RuleViolation("workspace.last", "This is your only workspace. Create another one first.");
             }
             data.forEach(module -> module.deleteAll(id));

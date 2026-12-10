@@ -10,7 +10,8 @@ export type Theme = 'system' | 'light' | 'dark';
 export const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 
 interface AccountMenuProps {
-  me: Me;
+  /** Null while sign-in is turned off (ADR 0064): no person and no Sign out. */
+  me: Me | null;
   /** False when the session couldn't be ended. */
   onSignOut: () => Promise<boolean>;
   theme: Theme;
@@ -48,14 +49,16 @@ export function AccountMenu({ me, onSignOut, theme, onTheme, language, onLanguag
         aria-haspopup="dialog"
         onClick={popover.toggle}
       >
-        <span className="avatar initial" aria-hidden="true">{initial(me)}</span>
-        <span className="user-name">{me.name}</span>
+        {me
+          ? <span className="avatar initial" aria-hidden="true">{initial(me)}</span>
+          : <span className="avatar"><Icon name="user" size={18} /></span>}
+        <span className="user-name">{me ? me.name : t('account.you')}</span>
         <span className="sr-only">, {t('account.button')}</span>
         <Icon name={popover.open ? 'up' : 'down'} size={16} />
       </button>
       {popover.open && (
         <div className="menu account-panel" role="group" aria-label={t('account.button')} data-popover>
-          <p className="account-who"><b>{me.name}</b><small>{me.email}</small></p>
+          {me && <p className="account-who"><b>{me.name}</b><small>{me.email}</small></p>}
           <div className="setting">
             <label htmlFor={themeId}>{t('app.theme')}</label>
             <Select id={themeId} className="sm" value={theme} onChange={onTheme}
@@ -66,9 +69,9 @@ export function AccountMenu({ me, onSignOut, theme, onTheme, language, onLanguag
             <Select id={languageId} className="sm" value={language} onChange={onLanguage}
               options={[{ value: 'en' as Language, label: 'English' }, { value: 'es' as Language, label: 'Español' }]} />
           </div>
-          <button type="button" className="btn ghost account-sign-out" onClick={() => void signOut()} disabled={signingOut}>
+          {me && <button type="button" className="btn ghost account-sign-out" onClick={() => void signOut()} disabled={signingOut}>
             <Icon name="signOut" size={18} /> {t(signingOut ? 'account.signingOut' : 'account.signOut')}
-          </button>
+          </button>}
           {signOutFailed && <p className="account-error" role="alert">{t('account.signOutFailed')}</p>}
         </div>
       )}

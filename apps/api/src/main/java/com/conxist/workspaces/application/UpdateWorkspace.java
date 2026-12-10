@@ -22,7 +22,7 @@ public final class UpdateWorkspace {
 
     public WorkspaceView update(UUID id, String name, String description) {
         return unitOfWork.inTransaction(() -> {
-            WorkspaceView current = workspaces.find(id).filter(found -> workspaces.isMember(id, person.id()))
+            WorkspaceView current = workspaces.find(id).filter(found -> person.signInOff() || workspaces.isMember(id, person.id()))
                     .orElseThrow(() -> new NotFound("workspace.not-found", "This workspace no longer exists."));
             Workspace workspace = Workspace.create(id, name, description, current.createdAt());
             if (!workspaces.updateIfNameFree(workspace)) {

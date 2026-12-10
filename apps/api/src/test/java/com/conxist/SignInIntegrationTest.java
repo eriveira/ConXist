@@ -82,7 +82,7 @@ class SignInIntegrationTest {
             mvc.perform(get("/api/workspaces").session(session))
                     .andExpect(jsonPath("$[*].id", hasItem(before.toString())));
             mvc.perform(get("/api/auth/me").session(session)).andExpect(jsonPath("$.email").value("dana@acme.test"));
-            assertThat(jdbc.sql("select count(*) from people where convert_from(email_sealed, 'LATIN1') like '%dana%'")
+            assertThat(jdbc.sql("select count(*) from people where position(convert_to('dana@acme.test', 'UTF8') in email_sealed) > 0")
                     .query(Long.class).single()).isZero();
             // Back again by the same account: the same person, found through the sealed row.
             MockHttpSession again = signIn("dana@acme.test", "/");

@@ -51,7 +51,7 @@ class RequestWorkspace implements CurrentWorkspace, WorkspaceAccess {
             return id;
         }
         UUID id = parse(request.getRequest().getHeader(HEADER));
-        if (!directory.exists(id) || !directory.isMember(id, person.id())) {
+        if (!directory.exists(id) || !mayAct(id)) {
             throw new NotFound("workspace.not-found", "This workspace no longer exists. Choose another one.");
         }
         request.setAttribute(CHECKED, id, RequestAttributes.SCOPE_REQUEST);
@@ -60,7 +60,7 @@ class RequestWorkspace implements CurrentWorkspace, WorkspaceAccess {
 
     @Override
     public boolean mayAct(UUID workspaceId) {
-        return directory.isMember(workspaceId, person.id());
+        return person.signInOff() || directory.isMember(workspaceId, person.id());
     }
 
     private static ServletRequestAttributes currentRequest() {

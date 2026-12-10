@@ -59,6 +59,8 @@ conxist:
     # Sign in with Google or Microsoft (ADR 0063). A provider without a client id and secret isn't offered. Only the
     # email addresses listed here (comma-separated) may sign in for the first time, besides the very first person.
     invited: ${CONXIST_INVITED_EMAILS:}
+    # Off for now (owner, 2026-12-10, ADR 0064): the app opens without a sign-in, as before, until this is true.
+    enabled: ${CONXIST_SIGN_IN:false}
     google:
       client-id: ${CONXIST_GOOGLE_CLIENT_ID:}
       client-secret: ${CONXIST_GOOGLE_CLIENT_SECRET:}

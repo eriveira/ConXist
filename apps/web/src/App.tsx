@@ -78,11 +78,11 @@ function Session(settings: SettingsProps) {
     return <SignInPage reason={state.reason} onDismiss={dismiss} {...settings} />;
   }
   // Keyed by person, so nothing of one person's session stays on screen for the next.
-  return <Workspaces key={state.me.id} me={state.me} onSignOut={signOut} {...settings} />;
+  return <Workspaces key={state.me?.id ?? 'this-machine'} me={state.me} onSignOut={signOut} {...settings} />;
 }
 
 /** First run asks for a workspace; after that, the header and the current page. */
-function Workspaces({ me, onSignOut, ...settings }: SettingsProps & { me: Me; onSignOut: () => Promise<boolean> }) {
+function Workspaces({ me, onSignOut, ...settings }: SettingsProps & { me: Me | null; onSignOut: () => Promise<boolean> }) {
   const t = translator(settings.language);
   const { state, retry, switchTo, created, updated, deleted, refresh } = useWorkspaces();
   const [page, go] = useRoute();

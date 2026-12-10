@@ -29,7 +29,9 @@ public final class CreateWorkspace {
                 throw new InvalidWorkspace("name-taken",
                         "A workspace named \"" + workspace.name() + "\" already exists.");
             }
-            workspaces.addOwner(workspace.id(), person.id(), workspace.createdAt());
+            if (!person.signInOff()) {
+                workspaces.addOwner(workspace.id(), person.id(), workspace.createdAt());
+            }
             return new WorkspaceView(workspace.id(), workspace.name(), workspace.description(), 0,
                     workspace.createdAt());
         });

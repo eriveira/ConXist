@@ -2,11 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api, whenSignedOut } from '../../api/client';
 import { refusalIn, type Me, type SignInReason } from '../../domain/session';
 
+const SIGN_IN_OFF = 'sign-in.off';
+
 export type SessionState =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'signed-out'; reason: SignInReason | null }
-  | { status: 'signed-in'; me: Me };
+  /** {@code me} is null while sign-in is turned off on this ConXist (ADR 0064): the app opens as before. */
+  | { status: 'signed-in'; me: Me | null };
 
 /**
  * Who is signed in (ADR 0063). A refused sign-in comes back as `#/sign-in/{why}`: the reason is read once and the
@@ -21,7 +24,8 @@ export function useSession() {
     try {
       setState({ status: 'signed-in', me: await api.me() });
     } catch (error) {
-      setState(error instanceof ApiError && error.status === 401 ? { status: 'signed-out', reason } : { status: 'error' });
+      if (error instanceof ApiError && error.code === SIGN_IN_OFF) setState({ status: 'signed-in', me: null });
+      else setState(error instanceof ApiError && error.status === 401 ? { status: 'signed-out', reason } : { status: 'error' });
     }
   }, []);
 
