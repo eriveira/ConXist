@@ -38,7 +38,7 @@ export function EditConnectionDialog({ integration, onClose, onDone }: {
   }
 
   return (
-    <Dialog title={t('api.edit.title', { name: integration.name })} subtitle={t('api.edit.subtitle')}
+    <Dialog title={t('api.edit.title', { name: integration.name })}
       icon={<McpLogo name={integration.name} icon={integration.icon} size="sm" />} closeLabel={t('dialog.close')}
       onClose={onClose} step="edit" closable={!busy} focusFirst="input"
       footer={(
@@ -54,7 +54,6 @@ export function EditConnectionDialog({ integration, onClose, onDone }: {
         {error && <p className="alert error" role="alert"><Icon name="alert" /> {error}</p>}
         <ApiConnectionFields value={connection} problem={problem} busy={busy} editing={integration}
           onChange={(next) => { setProblem(null); setConnection(next); }} />
-        <p className="note"><Icon name="lock" size={14} /> {t('api.edit.secretNote')}</p>
       </form>
     </Dialog>
   );

@@ -39,7 +39,6 @@ export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
     <section className="page settings-page" aria-labelledby="settings-title">
       <div className="page-h">
         <h1 id="settings-title" ref={title} tabIndex={-1}>{t('settings.title')}</h1>
-        <p>{t('settings.lead', { name: workspace.name })}</p>
       </div>
       <div className="settings-layout">
         <nav ref={nav} className="settings-nav" aria-label={t('settings.sections')}>

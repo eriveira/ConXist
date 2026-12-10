@@ -95,7 +95,6 @@ export function AddMenu({ providers, onChoose, open: openFromPage, onOpenChange 
                   <span className="nico"><Icon name={CATEGORY_ICON[id]} /></span>
                   <span className="mtext">
                     <span className="mname">{t(`category.${id}` as MessageKey)}</span>
-                    <span className="mdesc">{t(`category.${id}.desc` as MessageKey)}</span>
                   </span>
                   <span className="chev"><Icon name="chevron" size={18} /></span>
                 </button>

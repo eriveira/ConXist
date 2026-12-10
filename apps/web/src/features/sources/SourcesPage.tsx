@@ -121,14 +121,13 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
       <div className="page-h">
         <h1 id="sources-title">{t('sources.title')}</h1>
         <AddMenu providers={providers} onChoose={chooseProvider} open={addMenuOpen} onOpenChange={setAddMenuOpen} />
-        <p>{t('sources.page.lead')}</p>
       </div>
       <div className={`home-layout${explore || (exploringStorage && known) ? ' exploring' : ''}`}>
         <div className="source-groups">
             <>
               {sources.length > 0 && (
                 <section className="lane" aria-labelledby="sources-kept">
-                  <div className="lane-h"><h2 id="sources-kept">{t('sources.kept.title')}</h2><p>{t('sources.kept.lead')}</p></div>
+                  <div className="lane-h"><h2 id="sources-kept">{t('sources.kept.title')}</h2></div>
                   <div className="lane-nodes source-nodes">
                     {sources.map((source) => (
                       <SourceCard
@@ -149,7 +148,7 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
                 </section>
               )}
               <section className="lane" aria-labelledby="sources-live">
-                <div className="lane-h"><h2 id="sources-live">{t('sources.live.title')}</h2><p>{t('sources.live.lead')}</p></div>
+                <div className="lane-h"><h2 id="sources-live">{t('sources.live.title')}</h2></div>
                 {live.length > 0 && (
                   <div className="lane-nodes source-nodes">
                     {live.map((server) => <McpSourceCard key={server.id} server={server} open={server.id === explore} />)}

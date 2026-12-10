@@ -56,7 +56,7 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
     ? <p className="alert error" role="note"><Icon name="alert" /> {t('settings.drafting.notReady')}</p> : null;
 
   return (
-    <SettingsCard id="tuga-drafting" title={t('settings.drafting')} lead={t('settings.drafting.lead')}>
+    <SettingsCard id="tuga-drafting" title={t('settings.drafting')}>
       <form noValidate onSubmit={submit} className="drafting-form">
         <SaveProblem save={save} onReload={onReload} />
         {status}
@@ -71,9 +71,6 @@ export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps 
           <>
             <fieldset className="drafting-part">
               <legend>{t('settings.drafting.model')}</legend>
-              <p className="hint">
-                {t('settings.drafting.model.lead')} <a href={settingsHref('llm')}>{t('settings.drafting.model.link')}</a>.
-              </p>
               <div className="drafting-choices">
                 <label><input type="radio" name="drafting-model" checked={!ownModel}
                   onChange={() => change(setOwnModel)(false)} /> {t('settings.drafting.model.tuga')}</label>
@@ -114,8 +111,7 @@ export function WritingRulesCard({ saved, onSaved, onReload }: CardProps) {
   const t = useT();
   const save = useCardSave(api.saveDrafting, onSaved);
   return (
-    <SuggestedRulesCard id="tuga-writing-rules" title={t('settings.drafting.rules')}
-      lead={t('settings.drafting.rules.lead')} label={t('settings.drafting.rules.label')}
+    <SuggestedRulesCard id="tuga-writing-rules" title={t('settings.drafting.rules')} label={t('settings.drafting.rules.label')}
       hint={t('settings.drafting.rules.hint')} save={save} onReload={onReload}
       rules={{ text: saved.writingRules, edited: saved.writingRulesEdited, suggested: saved.suggestedWritingRules,
         more: saved.moreWritingRules, max: saved.maxWritingRules }}
@@ -178,7 +174,7 @@ export function WritingGuideCard({ saved, onSaved, onReload }: CardProps) {
   );
 
   return (
-    <SettingsCard id="tuga-guide" title={t('settings.guide')} lead={t('settings.guide.lead')} badge={badge}
+    <SettingsCard id="tuga-guide" title={t('settings.guide')} badge={badge}
       action={actions}>
       {edited && <div className="edited-note" role="note">{t('settings.guide.editedBody', { date: changedOn })}</div>}
       {mode !== 'restore' && <SaveProblem save={save} onReload={onReload} />}

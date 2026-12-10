@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
+import { VariableTextarea } from '../../components/VariableTextarea';
 import { Pill } from '../../components/Pill';
 import {
   type AgentDefinition, MAX_INSTRUCTIONS_LENGTH, MAX_NAME_LENGTH, MAX_PURPOSE_LENGTH, toggled,
@@ -42,11 +43,12 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
     : nameLength(draft) > MAX_NAME_LENGTH ? t('api.agent.name-too-long') : null;
   const purposeLength = characterCount(draft.purpose.trim());
   const instructionsLength = characterCount(draft.instructions.trimEnd());
+  const variables = choices.status === 'ready' ? choices.variables : null;
 
   return (
     <fieldset className="agent-sections" disabled={disabled}>
       <legend className="sr-only">{t('agent.sections')}</legend>
-      <Section number={1} title={t('agent.section.about')} lead={t('agent.section.about.lead')}>
+      <Section number={1} title={t('agent.section.about')}>
         <div className="field">
           <label htmlFor={ids.name}>{t('agent.name')}</label>
           <input id={ids.name} type="text" value={draft.name} onChange={(event) => onChange({ name: event.target.value })}
@@ -57,8 +59,8 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
         </div>
         <div className="field">
           <label htmlFor={ids.purpose}>{t('agent.purpose')}</label>
-          <textarea id={ids.purpose} rows={2} value={draft.purpose} placeholder={t('agent.purpose.placeholder')}
-            onChange={(event) => onChange({ purpose: event.target.value })}
+          <VariableTextarea id={ids.purpose} rows={2} value={draft.purpose} placeholder={t('agent.purpose.placeholder')}
+            variables={variables} onChange={(purpose) => onChange({ purpose })}
             aria-invalid={purposeLength > MAX_PURPOSE_LENGTH || undefined}
             aria-describedby={`${purposeLength > MAX_PURPOSE_LENGTH ? ids.purposeError : ''} ${ids.purposeCount}`.trim()} />
           {purposeLength > MAX_PURPOSE_LENGTH && <FieldError id={ids.purposeError}>{t('api.agent.purpose-too-long')}</FieldError>}
@@ -66,31 +68,28 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
         </div>
       </Section>
 
-      <Section number={2} title={t('agent.section.instructions')} lead={t('agent.section.instructions.lead')}>
+      <Section number={2} title={t('agent.section.instructions')}>
         <div className="field">
           <label htmlFor={ids.instructions} className="sr-only">{t('agent.section.instructions')}</label>
-          <textarea id={ids.instructions} className="instructions" rows={9} value={draft.instructions}
-            placeholder={t('agent.instructions.placeholder')}
+          <VariableTextarea id={ids.instructions} className="instructions" rows={9} value={draft.instructions}
+            placeholder={t('agent.instructions.placeholder')} variables={variables}
             aria-describedby={`${instructionsLength > MAX_INSTRUCTIONS_LENGTH ? ids.instructionsError : ''} ${ids.hint} ${ids.instructionsCount}`.trim()}
-            onChange={(event) => onChange({ instructions: event.target.value })}
+            onChange={(instructions) => onChange({ instructions })}
             aria-invalid={instructionsLength > MAX_INSTRUCTIONS_LENGTH || undefined} />
           {instructionsLength > MAX_INSTRUCTIONS_LENGTH
             && <FieldError id={ids.instructionsError}>{t('api.agent.instructions-too-long')}</FieldError>}
-          <span id={ids.hint} className="hint"><Icon name="lock" size={14} /> {t('agent.instructions.safety')}</span>
           <Counter id={ids.instructionsCount} count={instructionsLength} max={MAX_INSTRUCTIONS_LENGTH} />
         </div>
-        {choices.status === 'ready' && choices.variables && (
-          <UnknownVariables text={`${draft.purpose}\n${draft.instructions}`} variables={choices.variables} />
-        )}
+        {variables && <UnknownVariables text={`${draft.purpose}\n${draft.instructions}`} variables={variables} />}
       </Section>
 
-      <Section number={3} title={t('agent.section.skills')} lead={t('agent.section.skills.lead')}>
+      <Section number={3} title={t('agent.section.skills')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
           {({ skills }) => <AgentSkills draft={draft} pinned={pinned} skills={skills} onChange={onChange} />}
         </ChoicesState>
       </Section>
 
-      <Section number={4} title={t('agent.section.tools')} lead={t('agent.section.tools.lead')}>
+      <Section number={4} title={t('agent.section.tools')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
           {({ tools: all, mcps, storage, offForAgents }) => {
             // A tool switched off for agents is not offered; one the draft still has stays, to take off (ADR 0040).
@@ -136,10 +135,9 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
             );
           }}
         </ChoicesState>
-        <p className="note"><Icon name="info" size={14} /> {t('agent.tools.changeNote')}</p>
       </Section>
 
-      <Section number={5} title={t('agent.section.model')} lead={t('agent.section.model.lead')}>
+      <Section number={5} title={t('agent.section.model')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
           {({ providers }) => <AgentModelPicker value={draft.model} providers={providers} onChange={(model) => onChange({ model })} />}
         </ChoicesState>
@@ -171,8 +169,8 @@ function ChoicesState({ choices, onRetry, children }: {
   return <>{children(choices)}</>;
 }
 
-/** The {{name}}s the agent writes that the workspace has no variable for: a run leaves them as written. */
-function UnknownVariables({ text, variables }: { text: string; variables: Variable[] }) {
+/** The {{name}}s a text uses that the workspace has no variable for: a run leaves them as written. */
+export function UnknownVariables({ text, variables }: { text: string; variables: readonly Variable[] }) {
   const t = useT();
   const unknown = unknownVariables(text, variables);
   if (unknown.length === 0) return null;

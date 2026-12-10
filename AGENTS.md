@@ -140,7 +140,9 @@ does not show it for now, owner decision 2026-11-17).
 - Variables (ADR 0018, owner 2026-11-27): Settings › Variables replaces Topics. A name (letters, digits, underscores,
   starting with a letter; unique ignoring case) and a value up to 2,000 characters, up to 100 per workspace, edited in
   place. Agents' and skills' instructions use one as `{{name}}`; a run puts the value in its place, and a name the
-  workspace lacks stays as written (the agent page says so). V19 moved each workspace's topics into one `topics`
+  workspace lacks stays as written (the agent and skill pages say so). Typing `{{` in an agent's purpose or
+  instructions, or a skill's instructions, lists the workspace's variables to pick from (`components/VariableTextarea`,
+  owner 2026-12-09). V19 moved each workspace's topics into one `topics`
   variable and renamed `workspace_topics` to `workspace_topics_v13` (dropped later). Values are not for secrets.
 - Storage (ADR 0033, owner 2026-11-29): a workspace connects one Cloudflare R2 bucket (and folder) from Settings ›
   Connections › Add › Keep files, with an R2 API token for that bucket, in three steps (owner, 2026-11-29): the key,
@@ -242,8 +244,8 @@ does not show it for now, owner decision 2026-11-17).
   wrote its file is done. Flow versions (ADR 0058, V41 `flow_versions`, `flow_runs.version`; mock
   `App/mocks/flows-versions-v1/`): Publish keeps the draft as the next numbered version (note up to 200, refused when
   empty, with problems, or doing what the live version does; positions don't count, `FlowGraph.sameWork`), the newest is
-  live; the page shows "vN live", "Draft · changes not published" with a banner and Discard changes, and Publish names
-  what changed (`versionChanges`). Run now runs the live version (`flow-run.not-published` before the first publish);
+  live; a dot on Publish (no banner or label, owner 2026-12-09) says the draft has changes the live version lacks, Discard changes
+  is in the Versions dialog behind one question, and Publish names what changed (`versionChanges`). Run now runs the live version (`flow-run.not-published` before the first publish);
   its menu runs the draft (`?draft=true`); Runs show the version or Draft. Versions (a dialog) opens one read-only on the
   canvas and restores it into the draft; `FlowsUsingAgents` also counts the live version's agents. Allow a change,
   automatic starts (live version only) and the "Changes in flows" agent setting come next (mock:
@@ -263,6 +265,10 @@ does not show it for now, owner decision 2026-11-17).
   and counted as reads. Both hosts share the view: `BrowseRepositories` checks inputs and makes calls, each host is a
   `RepositoryTools` (`GitHubRepositoryTools`, `BitbucketRepositoryTools`). `mvn spring-boot:test-run` runs a fake
   Atlassian server (workspace `acme`).
+- Servers that sign in (ADR 0061, owner 2026-12-09): a supported server whose `SupportedServer.tokenPrefix` is null
+  (Plaud, Bitbucket) only signs in on its own page: the connection view has `takesTokens: false`, the dialog offers no
+  token, a pasted one is refused (`mcp.token-not-taken`) and a missing sign-in is `mcp.sign-in-unavailable`, never the
+  token step. A failed refresh is logged with its status and OAuth error code.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
@@ -335,6 +341,9 @@ does not show it for now, owner decision 2026-11-17).
 
 ## Project rules
 
+- No explanatory lines (owner, 2026-12-09): pages, dialogs and fields carry no lead, subtitle or hint that only
+  explains; a placeholder shows the shape. What stays: errors, counters, warnings before a change, empty states, the
+  reason a button is disabled, and text for screen readers.
 - The app shows only what works: no "coming soon" items, menus or pages (owner, 2026-11-27). What is coming is
   described on the product page, marked "coming soon" there.
 - Only supported sources can be added, and each gets its own view; a source joins the list through a mock, the

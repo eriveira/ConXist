@@ -40,7 +40,6 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const nameId = useId();
-  const hintId = useId();
   const errorId = useId();
   const trimmed = name.trim();
   const tooLong = characterCount(trimmed) > MAX_NAME_LENGTH;
@@ -110,7 +109,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
 
   if (step.kind === 'drafting') {
     return (
-      <Dialog {...common} subtitle={t('drafting.agent.subtitle')} onClose={cancelDraft} step="drafting"
+      <Dialog {...common} onClose={cancelDraft} step="drafting"
         footer={(
           <>
             <span className="grow" />
@@ -130,7 +129,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
     const fits = nameReady && characterCount(edited.purpose.trim()) <= MAX_PURPOSE_LENGTH
       && characterCount(edited.instructions.trimEnd()) <= MAX_INSTRUCTIONS_LENGTH;
     return (
-      <Dialog {...common} subtitle={t('drafting.agent.previewSubtitle')} onClose={onClose} step="preview" wide
+      <Dialog {...common} onClose={onClose} step="preview" wide
         focusFirst="textarea"
         footer={(
           <>
@@ -150,7 +149,6 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
           <DraftedBy label={t('drafting.agent.by')} />
           <DraftFields name={name} purpose={edited.purpose} instructions={edited.instructions} busy={busy}
             onName={setName} onChange={change} />
-          <p className="hint">{t('drafting.agent.after')}</p>
         </form>
       </Dialog>
     );
@@ -177,7 +175,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
   }
 
   return (
-    <Dialog {...common} subtitle={canDraft ? t('drafting.agent.lead') : t('agents.new.subtitle')} onClose={onClose}
+    <Dialog {...common} onClose={onClose}
       step="name" focusFirst="input"
       footer={(
         <>
@@ -206,11 +204,9 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
           <label htmlFor={nameId}>{t('agent.name')}</label>
           {/* Typing may run past the limit so a pasted name can be trimmed; the counted limit is checked below. */}
           <input id={nameId} type="text" value={name} maxLength={NAME_INPUT_LIMIT}
-            aria-invalid={tooLong || undefined} aria-describedby={tooLong ? errorId : hintId}
+            aria-invalid={tooLong || undefined} aria-describedby={tooLong ? errorId : undefined}
             onChange={(event) => setName(event.target.value)} />
-          {tooLong
-            ? <span id={errorId} className="hint error-text">{t('api.agent.name-too-long')}</span>
-            : <span id={hintId} className="hint">{t('agents.new.hint')}</span>}
+          {tooLong && <span id={errorId} className="hint error-text">{t('api.agent.name-too-long')}</span>}
         </div>
         {canDraft && drafting && (
           <BriefField label={t('drafting.agent.brief')} example={t('drafting.agent.example')} value={brief}
@@ -265,7 +261,6 @@ function DraftFields({ name, purpose, instructions, busy, onName, onChange }: {
           aria-describedby={`${instructionsOver ? ids.instructionsError : ''} ${ids.hint} ${ids.instructionsCount}`.trim()}
           onChange={(event) => onChange({ instructions: event.target.value })} />
         {instructionsOver && <FieldError id={ids.instructionsError}>{t('api.agent.instructions-too-long')}</FieldError>}
-        <span id={ids.hint} className="hint"><Icon name="lock" size={14} /> {t('agent.instructions.safety')}</span>
         <Counter id={ids.instructionsCount} count={instructionsLength} max={MAX_INSTRUCTIONS_LENGTH} />
       </div>
     </>

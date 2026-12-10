@@ -7,7 +7,6 @@ import {
   type StorageConnection, type StorageToolId,
 } from '../../domain/storage';
 import { useT } from '../../i18n/i18n';
-import { STORAGE_SETTINGS_HREF } from '../../navigation';
 import { McpLogo } from '../mcps/McpParts';
 import { AgentToolGroup } from './AgentToolGroup';
 
@@ -57,9 +56,6 @@ export function AgentStorageTools({ draft, storage, settings, onChange, locked }
         <div className="agent-folders">
           <FolderPicks kind="read" settings={settings} folders={access.read} onChange={(read) => set({ read })} />
           {writes && <FolderPicks kind="write" settings={settings} folders={access.write} onChange={(write) => set({ write })} />}
-          <p className="hint">
-            {t('agent.storage.foldersHint')} <a href={STORAGE_SETTINGS_HREF}>{t('agent.storage.settings')}</a>.
-          </p>
         </div>
       )}
     </AgentToolGroup>

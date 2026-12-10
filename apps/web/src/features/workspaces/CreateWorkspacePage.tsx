@@ -26,7 +26,6 @@ export function CreateWorkspacePage({ onCreated }: { onCreated: (workspace: Work
         <form className="setup-card" onSubmit={create} noValidate aria-labelledby="first-run-title">
           <div className="setup-body">
             <h1 id="first-run-title">{t('workspace.first.title')}</h1>
-            <p className="lead">{t('workspace.first.lead')}</p>
             <WorkspaceFields form={form} />
           </div>
           <footer className="setup-foot">

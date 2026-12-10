@@ -4,10 +4,10 @@ import { AGENTS_HREF, SKILLS_HREF } from '../../navigation';
 
 /**
  * The head of the Agents and Skills lists, the two tabs under the Agents menu item (ADR 0053): the title Agents, the
- * tabs (links, so each has its own address), then the list's lead and its buttons.
+ * tabs (links, so each has its own address), then the list's buttons.
  */
-export function AgentsHead({ current, titleId, lead, children }: {
-  current: 'agents' | 'skills'; titleId: string; lead: string; children: ReactNode;
+export function AgentsHead({ current, titleId, children }: {
+  current: 'agents' | 'skills'; titleId: string; children: ReactNode;
 }) {
   const t = useT();
   return (
@@ -18,7 +18,6 @@ export function AgentsHead({ current, titleId, lead, children }: {
         <a className="tab" href={SKILLS_HREF} aria-current={current === 'skills' ? 'page' : undefined}>{t('skills.title')}</a>
       </nav>
       <div className="page-h page-h-lead">
-        <p>{lead}</p>
         <div className="page-h-actions">{children}</div>
       </div>
     </>

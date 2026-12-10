@@ -17,7 +17,7 @@ import org.slf4j.LoggerFactory;
 /**
  * Connects to an MCP server from its address (ADR 0017). ConXist finds how to sign in itself: it calls the server
  * without a credential, and when the server asks for one it uses the server's own sign-in (OAuth) if it offers one,
- * else it asks for a token. A pasted token is checked with the server before anything goes on.
+ * else it asks for a token, unless the server is one that only signs in (ADR 0061). A pasted token is checked with the server before anything goes on.
  */
 public final class ConnectMcpServer {
 
@@ -59,6 +59,9 @@ public final class ConnectMcpServer {
         Connection started = new Connection(UUID.randomUUID(), workspaceId, serverId, uri, Status.FAILED, null, null,
                 null, null, null, null, null, connections.now());
         if (pasted.isPresent()) {
+            if (!catalogue.takesTokens(uri)) {
+                throw new InvalidMcp("token-not-taken", "This service signs in on its own page, not with a token.");
+            }
             if (!catalogue.takesToken(uri, pasted.get())) {
                 // GitHub (ADR 0060): a classic or app token reaches more than the repositories a person picks.
                 throw new InvalidMcp("token-kind", "This service takes only the kind of token its steps make.");
@@ -114,6 +117,11 @@ public final class ConnectMcpServer {
             signIn = gateway.signInFor(started.address()).map(found -> catalogue.narrowed(started.address(), found));
         } catch (McpGateway.Unreachable | McpGateway.AddressRefused | McpGateway.SignInRefused | McpGateway.NotMcp none) {
             signIn = Optional.empty();
+        }
+        if (signIn.isEmpty() && !catalogue.takesTokens(started.address())) {
+            // A server that only signs in (ADR 0061): its sign-in is not answering now; a token is never the way round.
+            log.warn("MCP server on {} offers no sign-in ConXist can use now", started.address().getHost());
+            throw new InvalidMcp("sign-in-unavailable", "Its sign-in page isn't answering. Try again in a moment.");
         }
         if (signIn.isEmpty()) {
             return views.connection(connections.save(new Connection(started.id(), started.workspaceId(),

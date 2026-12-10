@@ -94,7 +94,7 @@ export function McpsSection() {
   );
 
   return (
-    <SettingsCard id="settings-mcps" title={t('settings.mcps')} lead={t('mcp.lead')}
+    <SettingsCard id="settings-mcps" title={t('settings.mcps')}
       action={state.status === 'ready' && (connections.length > 0 || storage || loaded === 'error') && add}>
       <p className="save-status" role="status">
         {notice && (

@@ -4,7 +4,8 @@ import { firstFocusable, useFocusTrap } from './useFocusTrap';
 
 interface DialogProps {
   title: string;
-  subtitle: string;
+  /** A short line under the title: a name, or a warning such as "This can't be undone". Never an explanation. */
+  subtitle?: string;
   icon: ReactNode;
   closeLabel: string;
   onClose: () => void;
@@ -43,12 +44,12 @@ export function Dialog({ title, subtitle, icon, closeLabel, onClose, step, closa
 
   return (
     <div className="scrim">
-      <div ref={panel} className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={subtitleId}>
+      <div ref={panel} className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={subtitle ? subtitleId : undefined}>
         <header className="m-head">
           <span className="nico">{icon}</span>
           <div>
             <h2 id={titleId}>{title}</h2>
-            <p id={subtitleId}>{subtitle}</p>
+            {subtitle && <p id={subtitleId}>{subtitle}</p>}
           </div>
           <button type="button" className="x" onClick={onClose} aria-label={closeLabel} disabled={!closable}>
             <Icon name="close" />

@@ -75,7 +75,7 @@ export function VariablesSection() {
 
   return (
     <div ref={card}>
-    <SettingsCard id="settings-variables" title={t('settings.variables')} lead={t('settings.variables.lead')}
+    <SettingsCard id="settings-variables" title={t('settings.variables')}
       action={state.status === 'ready' && editing === null && (
         <button type="button" className="btn primary sm" disabled={full} data-add
           onClick={() => { setNotice(null); setEditing({ kind: 'new' }); }}>
@@ -147,7 +147,7 @@ function VariableForm({ variable, onCancel, onSaved }: {
   const [refused, setRefused] = useState<{ field: 'name' | 'value' | null; at: number }>({ field: null, at: 0 });
   const nameInput = useRef<HTMLInputElement>(null);
   const valueInput = useRef<HTMLTextAreaElement>(null);
-  const ids = { name: useId(), nameHint: useId(), nameError: useId(), value: useId(), valueHint: useId(), valueError: useId() };
+  const ids = { name: useId(), nameError: useId(), value: useId(), valueHint: useId(), valueError: useId() };
   const count = characterCount(value);
 
   useEffect(() => { nameInput.current?.focus(); }, []);
@@ -201,9 +201,8 @@ function VariableForm({ variable, onCancel, onSaved }: {
           autoComplete="off" spellCheck={false} placeholder="company_name"
           onChange={(event) => { setName(limitCharacters(event.target.value, MAX_VARIABLE_NAME)); setNameError(null); }}
           aria-invalid={nameError ? true : undefined}
-          aria-describedby={nameError ? `${ids.nameError} ${ids.nameHint}` : ids.nameHint} />
+          aria-describedby={nameError ? ids.nameError : undefined} />
         {nameError && <span id={ids.nameError} className="field-error"><Icon name="alert" size={16} /> {nameError}</span>}
-        <span id={ids.nameHint} className="hint">{t('settings.variable.name.hint')}</span>
       </div>
       <div className="field">
         <label htmlFor={ids.value}>{t('settings.variable.value')}</label>

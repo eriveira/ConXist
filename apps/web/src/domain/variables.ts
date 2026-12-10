@@ -31,3 +31,41 @@ export function unknownVariables(text: string, variables: readonly Variable[]): 
 }
 
 export const byVariableName = (a: Variable, b: Variable) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+
+/** A {{name}} being typed: where its {{ starts and the letters after it, up to the caret. */
+export interface TypedVariable {
+  start: number;
+  query: string;
+}
+
+const TYPING = /\{\{\s*([A-Za-z0-9_]*)$/;
+/** How far back from the caret a {{ is looked for: a name is at most this long, plus its braces and spaces. */
+const LOOK_BACK = MAX_VARIABLE_NAME + 8;
+
+/** The {{name}} the caret is in the middle of typing, or null when it is not after an open {{. */
+export function typedVariable(text: string, caret: number): TypedVariable | null {
+  const before = text.slice(Math.max(0, caret - LOOK_BACK), caret);
+  const found = TYPING.exec(before);
+  if (!found) return null;
+  return { start: caret - found[0].length, query: found[1] };
+}
+
+/** The workspace's variables for what is typed: names that start with it first, then names that hold it, A to Z. */
+export function suggestedVariables(variables: readonly Variable[], query: string): Variable[] {
+  const wanted = query.toLowerCase();
+  const starts = variables.filter((variable) => variable.name.toLowerCase().startsWith(wanted));
+  const holds = variables.filter((variable) => !variable.name.toLowerCase().startsWith(wanted)
+    && variable.name.toLowerCase().includes(wanted));
+  return [...starts.sort(byVariableName), ...holds.sort(byVariableName)];
+}
+
+/**
+ * The text with the typed {{… replaced by {{name}}, and where the caret goes: after the closing braces. Braces already
+ * closing it right after the caret are reused, not doubled.
+ */
+export function withVariable(text: string, typed: TypedVariable, caret: number, name: string): { text: string; caret: number } {
+  const closing = /^[A-Za-z0-9_]*\s*\}\}/.exec(text.slice(caret));
+  const end = closing ? caret + closing[0].length : caret;
+  const used = `{{${name}}}`;
+  return { text: text.slice(0, typed.start) + used + text.slice(end), caret: typed.start + used.length };
+}

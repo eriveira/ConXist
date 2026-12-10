@@ -8,7 +8,7 @@ import type { MessageKey } from '../../i18n/messages';
  * the line above its models.
  */
 const KNOWN: Record<string, {
-  mark: string; brand: MessageKey; keyStart: string; computerKey: string; modelsLead?: MessageKey;
+  mark: string; brand: MessageKey; keyStart: string; computerKey: string;
 }> = {
   // Anthropic's mark (Simple Icons, CC0), drawn in the text color so it follows the theme.
   anthropic: {
@@ -23,7 +23,6 @@ const KNOWN: Record<string, {
     brand: 'settings.brand.openai',
     keyStart: 'sk-...',
     computerKey: 'CONXIST_OPENAI_API_KEY',
-    modelsLead: 'settings.models.lead.openai',
   },
 };
 
@@ -46,12 +45,6 @@ export function providerKeyStart(provider: string): string {
 /** The setting on this computer that holds the provider's key, as the API's settings name it. */
 export function providerComputerKey(provider: string): string {
   return KNOWN[provider]?.computerKey ?? '';
-}
-
-/** The line above the provider's models: its own where its list leaves some out, else the general one. */
-export function providerModelsLead(t: Translate, provider: string): string {
-  const known = KNOWN[provider];
-  return t(known?.modelsLead ?? 'settings.models.lead', { provider: providerBrand(t, provider) });
 }
 
 /** The provider's short name, such as Anthropic, for sentences; its full label when ConXist has no short one. */

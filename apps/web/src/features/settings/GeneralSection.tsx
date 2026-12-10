@@ -25,7 +25,7 @@ export function GeneralSection({ workspace, onSaved, canDelete, onDeleted }: {
   );
 
   return (
-    <SettingsCard id="settings-general" title={t('settings.general')} lead={t('settings.general.lead')}>
+    <SettingsCard id="settings-general" title={t('settings.general')}>
       <form noValidate onSubmit={(event) => { event.preventDefault(); setSaved(false); void form.submit(); }}
         onChange={() => setSaved(false)}>
         <WorkspaceFields form={form} />

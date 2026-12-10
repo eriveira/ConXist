@@ -5,7 +5,6 @@ import {
   allowedTools, MAX_MCP_TOOLS_PER_AGENT, type McpServer, type McpToolPick, pickAllowed, samePick,
 } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
-import { settingsHref } from '../../navigation';
 import { McpLogo } from '../mcps/McpParts';
 import { AgentToolGroup } from './AgentToolGroup';
 
@@ -64,9 +63,6 @@ export function AgentMcpTools({ draft, servers, onChange, locked }: {
         </p>
       ))}
       {full && <p className="hint">{t('agent.tools.mcpFull', { max: MAX_MCP_TOOLS_PER_AGENT })}</p>}
-      <p className="hint">
-        {t('agent.tools.mcpMore')} <a href={settingsHref('mcps')}>{t('agent.tools.mcpSettings')}</a>.
-      </p>
     </>
   );
 }

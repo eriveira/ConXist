@@ -119,8 +119,7 @@ export function StorageView({ storage, onChanged }: StorageViewProps) {
       <div className="grow">
         <h2 id="storage-title" ref={title} tabIndex={-1}>{storage?.name ?? t('storage.conxist.name')}</h2>
         <p className="muted small">
-          {storage ? t('storage.view.lead', { place: storage.place })
-            : <>{t('storage.conxist.lead')} <a href={settingsHref('mcps')}>{t('storage.conxist.connect')}</a></>}
+          {storage ? storage.place : <a href={settingsHref('mcps')}>{t('storage.conxist.connect')}</a>}
         </p>
       </div>
       <a className="btn sm ghost" href={settingsHref('mcps')} aria-label={t('storage.view.settingsLabel')}>
@@ -436,7 +435,6 @@ function StorageFile({ file, onClose }: { file: StorageFileEntry; onClose: () =>
           <h4 className="storage-text-h">{file.document ? t('storage.file.readText') : t('storage.file.fileText')}</h4>
           <pre className="storage-text">{text.text}</pre>
           {text.cut && <p className="muted small">{t('storage.file.cut')}</p>}
-          <p className="note">{t('storage.file.data')}</p>
         </>
       )}
     </section>

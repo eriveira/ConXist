@@ -76,7 +76,6 @@ describe('AgentPage', () => {
     const effort = screen.getByRole('slider', { name: 'Effort' });
     expect(effort).toHaveValue('0');
     expect(effort).toHaveAttribute('aria-valuetext', 'Low');
-    expect(screen.getByText('Quick and low cost, for simple jobs.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'History' })).toBeDisabled();
     expect(await accessibilityViolations(container)).toEqual([]);
   });
@@ -360,7 +359,6 @@ describe('AgentPage', () => {
     expect(within(group).queryByRole('checkbox', { name: /create_doc/ })).not.toBeInTheDocument();
     expect(screen.getByText('old_tool is no longer allowed in this workspace.')).toBeInTheDocument();
     expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Remove the MCP tools that are no longer allowed.');
-    expect(screen.getByRole('link', { name: 'Settings › Connections' })).toHaveAttribute('href', '#/settings/mcps');
     expect(await accessibilityViolations(container)).toEqual([]);
 
     await userEvent.click(within(group).getByRole('checkbox', { name: /search_docs/ }));
@@ -379,7 +377,7 @@ describe('AgentPage', () => {
     });
     render(<AgentPage agentId={ID} />);
 
-    await screen.findByRole('link', { name: 'Settings › Connections' });
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: /Plaud/ })).not.toBeInTheDocument();
   });
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Variable } from '../../domain/variables';
 import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { useNotice } from '../../components/useNotice';
@@ -52,6 +53,11 @@ export function SkillPage({ skillId }: { skillId: string }) {
   }, []);
 
   useEffect(loadContext, [loadContext]);
+  const [variables, setVariables] = useState<Variable[] | null>(null);
+  useEffect(() => {
+    // Suggested while {{ is typed; without them the instructions still work as plain text.
+    api.variables().then(setVariables, () => setVariables(null));
+  }, []);
 
   useEffect(() => {
     if (ready) headingRef.current?.focus();
@@ -159,7 +165,7 @@ export function SkillPage({ skillId }: { skillId: string }) {
         </div>
       )}
       <div className="agent-layout">
-        <SkillSections draft={draft} onChange={editor.edit}
+        <SkillSections draft={draft} variables={variables} onChange={editor.edit}
           disabled={archived || save === 'conflict'} />
         <SkillSide skill={skill} draft={draft} context={context} onRetryContext={loadContext} />
       </div>

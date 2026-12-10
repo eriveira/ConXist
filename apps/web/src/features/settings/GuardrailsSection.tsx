@@ -123,7 +123,6 @@ function BaseRuleCard({ saved, onSaved, onReload }: CardProps) {
 
   return (
     <SettingsCard id="guardrails-base" title={t('settings.guardrails.base')}
-      lead={edited ? t('settings.guardrails.base.leadEdited') : t('settings.guardrails.base.lead')}
       badge={badge} action={actions}>
       {edited && (
         <div className="edited-note" role="note">
@@ -217,8 +216,7 @@ function RulesCard({ saved, onSaved, onReload }: CardProps) {
   const t = useT();
   const save = useSave(onSaved);
   return (
-    <SuggestedRulesCard id="guardrails-rules" title={t('settings.guardrails.rules')}
-      lead={t('settings.guardrails.rules.lead')} label={t('settings.guardrails.rules.label')}
+    <SuggestedRulesCard id="guardrails-rules" title={t('settings.guardrails.rules')} label={t('settings.guardrails.rules.label')}
       hint={t('settings.guardrails.rules.hint')} save={save} onReload={onReload}
       rules={{ text: saved.rules, edited: saved.rulesEdited, suggested: saved.suggestedRules, more: saved.moreRules,
         max: saved.maxRules }}
@@ -254,7 +252,7 @@ function CopyGuardCard({ saved, onSaved, onReload }: CardProps) {
         max: saved.maxCopyWords });
 
   return (
-    <SettingsCard id="guardrails-copy" title={t('settings.guardrails.copy')} lead={t('settings.guardrails.copy.lead')}
+    <SettingsCard id="guardrails-copy" title={t('settings.guardrails.copy')}
       badge={<span className="always-on"><Icon name="check" size={14} /> {t('settings.guardrails.copy.on')}</span>}>
       <div className="copy-example">
         <strong>{t('settings.guardrails.copy.exampleTitle')}</strong> {t('settings.guardrails.copy.example')}

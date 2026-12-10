@@ -7,15 +7,14 @@ import { useT } from '../../i18n/i18n';
 /** Which numbered section shows when a form shows one at a time, as an agent opened in a flow does (ADR 0050); null: all. */
 export const ShownSection = createContext<number | null>(null);
 
-/** A numbered part of a long form, with a one-line lead. */
-export function Section({ number, title, lead, children }: { number: number; title: string; lead: string; children: ReactNode }) {
+/** A numbered part of a long form: its title says what it holds (owner, 2026-12-09: no line explaining it). */
+export function Section({ number, title, children }: { number: number; title: string; children: ReactNode }) {
   const id = useId();
   const shown = useContext(ShownSection);
   if (shown !== null && shown !== number) return null;
   return (
     <section className="agent-section" aria-labelledby={id}>
       <h2 id={id}><span className="step-no" aria-hidden="true">{number}</span> {title}</h2>
-      <p className="lead">{lead}</p>
       {children}
     </section>
   );

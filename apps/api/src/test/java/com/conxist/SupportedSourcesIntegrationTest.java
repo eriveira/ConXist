@@ -207,6 +207,18 @@ class SupportedSourcesIntegrationTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[" + roles + "]}"));
     }
 
+    @Test
+    void plaud_signs_in_on_its_own_page_and_never_takes_a_token() throws Exception {
+        String workspace = workspace("Signs in only");
+        connect(workspace, plaud.mcpUrl().toString())
+                .andExpect(jsonPath("$.status").value("SIGNING_IN"))
+                .andExpect(jsonPath("$.takesTokens").value(false));
+        mvc.perform(post("/api/mcps/connections").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"address\":\"" + plaud.mcpUrl() + "\",\"token\":\"pasted-token\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("mcp.token-not-taken"));
+    }
+
     private static String draft(int revision, String server) {
         return """
                 {"revision":%d,"draft":{"name":"Note taker","purpose":"","instructions":"List the meetings.",

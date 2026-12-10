@@ -76,7 +76,6 @@ export const sourceEn = {
   'doc.foundNone': 'No lines match',
   'doc.noLines': 'This transcript has no lines.',
   'doc.truncated': 'This meeting is longer than ConXist keeps, so the end is missing here. Plaud still has all of it.',
-  'history.lead': 'Every check of Plaud, newest first. Kept for 90 days.',
   'history.show': 'Show',
   'history.show.changes': 'Imports and problems',
   'history.show.all': 'All checks',
@@ -103,7 +102,6 @@ export const sourceEn = {
   'history.emptyAll.title': 'No checks yet',
   'history.emptyAll.body': 'ConXist checks Plaud every few minutes. Checks show here as they happen.',
   'api.document.not-found': 'This document is no longer in ConXist.',
-  'history.note': '"Waiting" counts recordings Plaud is still transcribing and picked recordings not imported yet; later checks bring them in. "Already here" counts meetings ConXist already had or that you deleted.',
 };
 
 export const sourceEs: Record<keyof typeof sourceEn, string> = {
@@ -183,7 +181,6 @@ export const sourceEs: Record<keyof typeof sourceEn, string> = {
   'doc.foundNone': 'Ninguna línea coincide',
   'doc.noLines': 'Esta transcripción no tiene líneas.',
   'doc.truncated': 'Esta reunión es más larga de lo que ConXist guarda, así que aquí falta el final. Plaud la tiene completa.',
-  'history.lead': 'Cada revisión de Plaud, la más reciente primero. Se guarda 90 días.',
   'history.show': 'Mostrar',
   'history.show.changes': 'Importaciones y problemas',
   'history.show.all': 'Todas las revisiones',
@@ -210,5 +207,4 @@ export const sourceEs: Record<keyof typeof sourceEn, string> = {
   'history.emptyAll.title': 'Aún no hay revisiones',
   'history.emptyAll.body': 'ConXist revisa Plaud cada pocos minutos. Las revisiones aparecen aquí a medida que ocurren.',
   'api.document.not-found': 'Este documento ya no está en ConXist.',
-  'history.note': '"En espera" cuenta grabaciones que Plaud aún transcribe y grabaciones elegidas aún sin importar; las revisiones siguientes las traen. "Ya estaban" cuenta reuniones que ConXist ya tenía o que eliminaste.',
 };

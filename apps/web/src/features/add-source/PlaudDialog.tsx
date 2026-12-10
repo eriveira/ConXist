@@ -146,7 +146,7 @@ export function PlaudDialog({ onClose, onCaptured }: PlaudDialogProps) {
   })();
 
   return (
-    <Dialog title={t('plaud.title')} subtitle={t('plaud.subtitle')} icon={<Icon name="mic" />}
+    <Dialog title={t('plaud.title')} icon={<Icon name="mic" />}
       closeLabel={t('dialog.close')} onClose={onClose} footer={footer} step={step} closable={!busy}
       wide={step === 'recordings'}>
       {STEPS.includes(step) && (
@@ -169,7 +169,6 @@ export function PlaudDialog({ onClose, onCaptured }: PlaudDialogProps) {
               <PlaudAccountChoice busy={signIn.starting} signingInOnPlaud={waitingForPlaud} onUse={signIn.fromConnection} onAnother={signIn.start}
                 onLeave={onClose} signInOnPlaud={(
                   <>
-                    <p className="lead">{t('plaud.signIn.lead')}</p>
                     {signIn.state.phase === 'waiting' ? (
                       <SignInWaiting ref={reopenRef} authorizationUrl={signIn.state.authorizationUrl} blocked={signIn.state.blocked} />
                     ) : (
@@ -181,13 +180,11 @@ export function PlaudDialog({ onClose, onCaptured }: PlaudDialogProps) {
                 )} />
             )}
             <p className="sr-only" role="status">{account ? t('plaud.signedInAs', { account: account.accountLabel }) : ''}</p>
-            <p className="note"><Icon name="lock" size={16} /><span>{t('plaud.readOnly')}</span></p>
           </>
         )}
         {step === 'recordings' && (
           <>
             <h3>{t('plaud.recordings.heading')}</h3>
-            <p className="lead">{t('plaud.recordings.lead')}</p>
             {account && <RecordingPicker signInId={account.signInId} picked={picked} onPickedChange={setPicked} />}
             <label className="check">
               <input type="checkbox" checked={importNew} onChange={(event) => setImportNew(event.target.checked)} />
@@ -202,7 +199,6 @@ export function PlaudDialog({ onClose, onCaptured }: PlaudDialogProps) {
         {step === 'review' && (
           <>
             <h3>{t('plaud.review.heading')}</h3>
-            <p className="lead">{t('plaud.review.lead')}</p>
             <div className="field">
               <label htmlFor={nameId}>{t('plaud.review.name')}</label>
               <input id={nameId} type="text" value={name} maxLength={MAX_SOURCE_NAME_LENGTH} onChange={(event) => setName(event.target.value)} />

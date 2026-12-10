@@ -125,7 +125,6 @@ export function RepositoryView({ server, host }: { server: McpServer; host: stri
         {tab === 'pulls' && <RepositoryPulls key={repo} server={server} repo={repo} />}
         {tab === 'commits' && <RepositoryCommits key={`${repo}@${branch}`} server={server} repo={repo} branch={branch} />}
       </div>
-      <p className="muted small">{t('repo.plain')}</p>
     </>
   );
 }

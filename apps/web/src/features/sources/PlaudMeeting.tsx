@@ -142,7 +142,6 @@ export function PlaudMeeting({ server, meeting }: { server: McpServer; meeting: 
             ))}
           </>
         )}
-        <p className="muted small">{t('plaud.plain')}</p>
       </div>
     </article>
   );

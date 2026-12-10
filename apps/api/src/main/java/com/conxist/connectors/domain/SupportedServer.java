@@ -18,7 +18,8 @@ import java.util.TreeSet;
  *                repository's merge, push and delete are never offered)
  * @param readScopes the sign-in scopes ConXist may ask for: reads only (ADR 0057); empty asks for what the server lists
  * @param tokenPrefix what a pasted token must start with; empty takes any (ADR 0060: GitHub takes only fine-grained
- *                    tokens, {@code github_pat_}, which are limited to the repositories and permissions picked)
+ *                    tokens, {@code github_pat_}, which are limited to the repositories and permissions picked); null
+ *                    takes none: the server signs in on its own page and ConXist never asks for a token (ADR 0061)
  */
 public record SupportedServer(String id, String name, Group group, URI address, Set<String> offered,
         Set<String> readScopes, String tokenPrefix) {
@@ -40,12 +41,17 @@ public record SupportedServer(String id, String name, Group group, URI address, 
 
     public SupportedServer(String id, String name, Group group, URI address, Set<String> offered,
             Set<String> readScopes) {
-        this(id, name, group, address, offered, readScopes, "");
+        this(id, name, group, address, offered, readScopes, null);
+    }
+
+    /** Whether a person may paste a token for the server at all (ADR 0061: Plaud and Bitbucket only sign in). */
+    public boolean takesTokens() {
+        return tokenPrefix != null;
     }
 
     /** Whether ConXist keeps this pasted token for the server: one of the kind it takes (ADR 0060). */
     public boolean takes(String token) {
-        return token != null && token.startsWith(tokenPrefix);
+        return takesTokens() && token != null && token.startsWith(tokenPrefix);
     }
 
     /**
@@ -90,7 +96,6 @@ public record SupportedServer(String id, String name, Group group, URI address, 
         Objects.requireNonNull(address, "address");
         offered = Set.copyOf(Objects.requireNonNull(offered, "offered"));
         readScopes = Set.copyOf(Objects.requireNonNull(readScopes, "readScopes"));
-        Objects.requireNonNull(tokenPrefix, "tokenPrefix");
     }
 
     /**

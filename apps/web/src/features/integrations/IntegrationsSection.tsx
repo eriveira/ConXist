@@ -81,7 +81,7 @@ export function IntegrationsSection() {
 
   return (
     <div ref={card}>
-    <SettingsCard id="settings-integrations" title={t('settings.integrations')} lead={t('api.lead')}
+    <SettingsCard id="settings-integrations" title={t('settings.integrations')}
       action={integrations.length > 0 && add}>
       <p className="save-status" role="status">
         {notice && (

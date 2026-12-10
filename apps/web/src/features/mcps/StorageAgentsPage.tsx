@@ -79,9 +79,6 @@ export function StorageAgentsPage() {
         <h2 id="storage-agents-title">{storage.name}</h2>
       </div>
       <p className="lead mcp-address">{t('storage.agents.lead', { place: storage.place })}</p>
-      <p className="note"><Icon name="info" size={14} />
-        <span>{t('storage.agents.toolsMoved')} <a href={settingsHref('tools')}>{t('storage.agents.toolsLink')}</a>.</span>
-      </p>
       <div className="cx-tools-status"><SavedStatus saved={saved && !busy} /></div>
       {problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>}
       <StorageFolders folders={settings.folders} sources={sources} busy={busy}
@@ -118,7 +115,6 @@ function StorageFolders({ folders, sources, busy, onSet, onTuga, onRemove }: {
   return (
     <section className="storage-folders" aria-labelledby={heading}>
       <h3 id={heading}>{t('storage.agents.folders')}</h3>
-      <p className="hint">{t('storage.agents.folders.lead')}</p>
       {folders.length === 0 ? <p className="muted">{t('storage.agents.folders.none')}</p> : (
         <ul className="storage-folder-list">
           {folders.map((folder) => {
@@ -186,8 +182,6 @@ function StorageFolders({ folders, sources, busy, onSet, onTuga, onRemove }: {
           </button>
         </form>
       )}
-      <p className="note"><Icon name="info" size={14} /> {t('storage.agents.folders.note')}</p>
-      <p className="note"><Icon name="info" size={14} /> {t('storage.agents.tugaNote')}</p>
     </section>
   );
 }

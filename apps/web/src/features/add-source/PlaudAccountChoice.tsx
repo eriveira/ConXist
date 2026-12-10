@@ -56,7 +56,6 @@ export function PlaudAccountChoice({ busy, signingInOnPlaud, onUse, onAnother, o
   return (
     <>
       <h3>{t('plaud.connected.heading')}</h3>
-      <p className="lead">{t('plaud.connected.lead')}</p>
       <ul className="account-choices" role="list">
         {accounts.map((account) => (
           <li key={account.connectionId}>

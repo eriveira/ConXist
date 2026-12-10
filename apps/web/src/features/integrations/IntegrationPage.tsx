@@ -168,17 +168,6 @@ export function IntegrationPage({ integrationId, newTool, onRemoved }: {
       )}
       <ApiToolTable apiName={integration.name} tools={integration.tools} allowed={allowed} busy={busy} query={query}
         onToggle={(names, allow) => void toggle(names, allow)} onEdit={(tool) => setOpen({ dialog: 'tool', tool })} />
-      <div className="note api-how">
-        <Icon name="info" size={14} />
-        <div>
-          <b>{t('api.how.title')}</b>
-          <ul>
-            <li>{t('api.how.address', { address: integration.address })}</li>
-            <li>{t('api.how.guardrails')}</li>
-            <li>{t('api.how.data')}</li>
-          </ul>
-        </div>
-      </div>
       {open?.dialog === 'tool' && (
         <ToolEditorDialog integration={integration} tool={open.tool} onClose={close}
           onSaved={(next, note) => { close(); show(next); setCheck({ state: 'note', text: note }); }} />
@@ -247,7 +236,7 @@ function ImportDialog({ integration, onClose, onDone }: {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ApiImport | null>(null);
   return (
-    <Dialog title={t('api.import.title', { name: integration.name })} subtitle={t('api.import.subtitle')}
+    <Dialog title={t('api.import.title', { name: integration.name })}
       icon={<McpLogo name={integration.name} icon={integration.icon} size="sm" />} closeLabel={t('dialog.close')}
       onClose={() => (result ? onDone(result.integration) : onClose())} step={result ? 'done' : 'import'} closable={!busy}
       focusFirst={result ? undefined : 'input[type=text]'}

@@ -264,14 +264,12 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
               <button type="button" className="link" onClick={() => openSignIn(connection)}>{t('mcp.signIn.reopen')}</button>
             </p>
           </>
-        ) : (
-          <>
-            <p>{t('mcp.signIn.help')}</p>
-            <button type="button" className="link mcp-switch"
-              onClick={() => { setError(null); setStep({ kind: 'token', asked: false, connection }); }}>
-              {t('mcp.signIn.useToken')}
-            </button>
-          </>
+        ) : connection.takesTokens && (
+          // A server that only signs in (Plaud, Bitbucket: ADR 0061) is never offered a token.
+          <button type="button" className="link mcp-switch"
+            onClick={() => { setError(null); setStep({ kind: 'token', asked: false, connection }); }}>
+            {t('mcp.signIn.useToken')}
+          </button>
         )}
       </div>
     );
@@ -294,9 +292,10 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
           <label htmlFor={ids.token}>{t('mcp.token.label')}</label>
           <input id={ids.token} className="input" type="password" autoComplete="new-password" data-1p-ignore data-lpignore="true"
             spellCheck={false} value={token} maxLength={8000} disabled={busy}
-            aria-invalid={error ? true : undefined} aria-describedby={error ? `${ids.help} ${ids.error}` : ids.help}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={[github ? ids.help : '', error ? ids.error : ''].join(' ').trim() || undefined}
             onChange={(event) => { setToken(event.target.value); setError(null); }} />
-          <small id={ids.help} className="hint">{t(github ? 'mcp.token.github.hint' : 'mcp.token.hint')}</small>
+          {github && <small id={ids.help} className="hint">{t('mcp.token.github.hint')}</small>}
           {alert}
         </div>
         {current.connection?.status === 'SIGNING_IN' && (
@@ -338,7 +337,6 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
           <p className="alert info"><Icon name="info" /> {t('mcp.tools.empty')}</p>
         ) : (
           <>
-            <p>{t('mcp.tools.help')}</p>
             <div className="mcp-selrow">
               <span className="hint" aria-live="polite">{t('mcp.tools.ticked', { count: allowed.size, total: connection.tools.length })}</span>
               <span>
@@ -356,7 +354,6 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
         {connection.tools.length > 0 && (
           <McpToolTable server={{ name }} tools={connection.tools} allowed={allowed} onToggle={toggle} />
         )}
-        <p className="note"><Icon name="info" size={14} /> {t('mcp.tools.fromServer')}</p>
       </div>
     );
     footer = (
@@ -382,7 +379,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   return (
     <Dialog
       title={title}
-      subtitle={t('mcp.dialog.subtitle')}
+     
       icon={<Icon name="vendor" />}
       closeLabel={t('dialog.close')}
       onClose={onClose}

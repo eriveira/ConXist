@@ -43,7 +43,7 @@ export function SkillsPage({ creating }: { creating: boolean }) {
 
   return (
     <section className="page agents-page" aria-labelledby="skills-title">
-      <AgentsHead current="skills" titleId="skills-title" lead={t('skills.lead')}>
+      <AgentsHead current="skills" titleId="skills-title">
         <button type="button" className="btn" onClick={() => setImporting(true)}>
           <Icon name="upload" /> {t('skills.import')}
         </button>

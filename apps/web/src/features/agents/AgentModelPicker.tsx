@@ -63,7 +63,6 @@ export function AgentModelPicker({ value, providers, onChange }: {
         <div className="effort-ticks" aria-hidden="true">
           {EFFORTS.map((level) => <span key={level}>{t(`agent.effort.${level}`)}</span>)}
         </div>
-        {value && <p id={id('effort-hint')} className="hint">{t(`agent.effort.${value.effort}.desc`)}</p>}
       </div>
     </>
   );

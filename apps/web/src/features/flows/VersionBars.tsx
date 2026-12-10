@@ -33,36 +33,3 @@ export function OpenVersionBar({ version, canRestore, restoring, onRestore, onBa
     </div>
   );
 }
-
-interface DraftChangedBarProps {
-  liveVersion: number;
-  asking: boolean;
-  /** False while the draft is not saved, or changed in another tab. */
-  canDiscard: boolean;
-  restoring: boolean;
-  onAsk: (asking: boolean) => void;
-  onDiscard: () => void;
-}
-
-/** While the draft differs from the live version: what runs until Publish, and Discard changes after a question. */
-export function DraftChangedBar({ liveVersion, asking, canDiscard, restoring, onAsk, onDiscard }: DraftChangedBarProps) {
-  const t = useT();
-  return (
-    <div className="alert info flow-version-bar">
-      <Icon name="info" />
-      <p>{asking ? t('flows.version.discardAsk', { version: liveVersion }) : t('flows.version.banner', { version: liveVersion })}</p>
-      {asking ? (
-        <>
-          <button type="button" className="btn danger" disabled={restoring || !canDiscard} onClick={onDiscard}>
-            {t('flows.version.discardYes')}
-          </button>
-          <button type="button" className="btn" onClick={() => onAsk(false)}>{t('flows.version.keep')}</button>
-        </>
-      ) : (
-        <button type="button" className="btn" disabled={!canDiscard} onClick={() => onAsk(true)}>
-          {t('flows.version.discard')}
-        </button>
-      )}
-    </div>
-  );
-}
