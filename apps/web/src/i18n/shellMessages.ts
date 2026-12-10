@@ -30,6 +30,7 @@ export const shellEn = {
   'api.workspace.required': 'Choose a workspace first.',
 
   'account.button': 'Account and settings',
+  'account.you': 'You',
 
 };
 
@@ -64,5 +65,6 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   'api.workspace.required': 'Primero elige un espacio de trabajo.',
 
   'account.button': 'Cuenta y ajustes',
+  'account.you': 'Tú',
 
 };

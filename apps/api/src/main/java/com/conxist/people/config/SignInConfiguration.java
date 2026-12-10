@@ -29,7 +29,9 @@ import com.conxist.people.adapter.web.OfferedProviders;
 import com.conxist.people.application.PersonRepository;
 import com.conxist.people.application.SignIn;
 import com.conxist.platform.UnitOfWork;
+import com.conxist.platform.CurrentPerson;
 import com.conxist.platform.UnownedWorkspaces;
+import com.conxist.people.adapter.security.SessionCurrentPerson;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -86,12 +88,25 @@ class SignInConfiguration {
 
     @Bean
     OfferedProviders offeredProviders(SignInProperties properties) {
-        return new OfferedProviders(new ArrayList<>(registrations(properties).keySet()));
+        return new OfferedProviders(properties.enabled() ? new ArrayList<>(registrations(properties).keySet()) : List.of());
     }
 
     @Bean
-    SecurityFilterChain signInChain(HttpSecurity http, SignIn signIn, ClientRegistrationRepository registrations)
-            throws Exception {
+    CurrentPerson currentPerson(SignInProperties properties) {
+        return new SessionCurrentPerson(properties.enabled());
+    }
+
+    @Bean
+    SecurityFilterChain signInChain(HttpSecurity http, SignIn signIn, ClientRegistrationRepository registrations,
+            SignInProperties properties) throws Exception {
+        if (!properties.enabled()) {
+            // Sign-in is off (ADR 0064): every request is answered as before ADR 0063, on this machine only.
+            return http
+                    .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+                    .requestCache(cache -> cache.disable())
+                    .csrf(AbstractHttpConfigurer::disable)
+                    .build();
+        }
         // PKCE on top of the client secret, as OAuth 2.1 asks of every client.
         DefaultOAuth2AuthorizationRequestResolver start =
                 new DefaultOAuth2AuthorizationRequestResolver(registrations, SIGN_IN);

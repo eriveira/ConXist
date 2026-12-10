@@ -4,12 +4,12 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Sign-in settings (ADR 0063). A provider without a client id isn't offered. {@code invited} lists the email addresses
+ * Sign-in settings (ADR 0063). {@code enabled} turns sign-in on; off, the app works as before it (ADR 0064). A provider without a client id isn't offered. {@code invited} lists the email addresses
  * that may sign in for the first time. The endpoint addresses default to the provider's own; tests point them at a
  * fake.
  */
 @ConfigurationProperties("conxist.sign-in")
-public record SignInProperties(List<String> invited, Provider google, Provider microsoft) {
+public record SignInProperties(boolean enabled, List<String> invited, Provider google, Provider microsoft) {
 
     public SignInProperties {
         invited = invited == null ? List.of() : invited.stream().filter(email -> !email.isBlank()).toList();

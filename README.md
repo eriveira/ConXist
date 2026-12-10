@@ -59,8 +59,9 @@ real customer data on your own computer only.
 
 ### Sign in
 
-ConXist is invitation only (ADR 0063). People sign in with Google or Microsoft;
-set at least one client for the API:
+Sign-in is off for now (ADR 0064): the app opens without one, as before. To turn
+it on, set `CONXIST_SIGN_IN=true`. ConXist is then invitation only (ADR 0063):
+people sign in with Google or Microsoft; set at least one client for the API:
 
 ```sh
 export CONXIST_GOOGLE_CLIENT_ID=...      CONXIST_GOOGLE_CLIENT_SECRET=...

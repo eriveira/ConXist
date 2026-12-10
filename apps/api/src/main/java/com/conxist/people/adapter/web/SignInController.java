@@ -2,6 +2,8 @@ package com.conxist.people.adapter.web;
 
 import java.util.List;
 import com.conxist.people.PersonPrincipal;
+import com.conxist.platform.CurrentPerson;
+import com.conxist.platform.NotFound;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 class SignInController {
 
     private final OfferedProviders offered;
+    private final CurrentPerson current;
 
-    SignInController(OfferedProviders offered) {
+    SignInController(OfferedProviders offered, CurrentPerson current) {
         this.offered = offered;
+        this.current = current;
     }
 
     /** Which sign-in buttons to show. Open to anyone. */
@@ -29,9 +33,12 @@ class SignInController {
         return offered.ids();
     }
 
-    /** Who is signed in; 401 for no one. */
+    /** Who is signed in; 401 for no one, and 404 {@code sign-in.off} while sign-in is turned off (ADR 0064). */
     @GetMapping("/me")
     ResponseEntity<Me> me(@AuthenticationPrincipal PersonPrincipal person) {
+        if (current.signInOff()) {
+            throw new NotFound("sign-in.off", "Sign-in is turned off on this ConXist.");
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(new Me(person.personId().toString(), person.name(), person.email()));
     }

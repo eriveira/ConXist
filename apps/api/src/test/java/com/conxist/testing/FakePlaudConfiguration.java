@@ -139,6 +139,8 @@ public class FakePlaudConfiguration {
             registry.add("conxist.sign-in.google.jwk-set-uri", () -> signIn.base() + "/jwks");
             registry.add("conxist.sign-in.google.issuer", () -> signIn.base().toString());
             registry.add("conxist.sign-in.invited", () -> "dana@acme.test");
+            // Tests and mvn spring-boot:test-run sign in through the fake Google; CONXIST_SIGN_IN=false tries it off.
+            registry.add("conxist.sign-in.enabled", () -> System.getenv().getOrDefault("CONXIST_SIGN_IN", "true"));
         };
     }
 }
