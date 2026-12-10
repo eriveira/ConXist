@@ -40,5 +40,5 @@ which the earlier row already had: "An MCP server with this name is already in t
 - One row per service and no second sign-in. The row keeps only Bitbucket's reads (ADR 0057); Jira and Confluence
   tools it had are gone, and the move is refused while an agent uses one.
 - A sign-in made before ADR 0057 may carry more scopes than Bitbucket's reads; ConXist still offers and calls only
-  those reads. If the earlier sign-in lacks Bitbucket's scopes, the view asks to sign in again.
+  those reads. If the earlier sign-in reaches no Bitbucket tool (it was made without Bitbucket's scopes), Add signs in again for Bitbucket's read scopes instead of offering no tools (owner, 2026-12-10: "atlassian-mcp-server offers 0 tools"); the new sign-in replaces the row's on the move. When even a new sign-in gets no Bitbucket tool, the dialog says an Atlassian admin may need to allow Bitbucket for Atlassian's MCP server.
 - No migration. No change on screen beyond the name the tools step starts with.

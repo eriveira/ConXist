@@ -99,6 +99,42 @@ class BitbucketReusesAtlassianIntegrationTest {
     }
 
     @Test
+    void a_sign_in_without_bitbuckets_scopes_asks_to_sign_in_again_before_the_move() throws Exception {
+        String workspace = workspace("Atlassian without Bitbucket");
+        atlassian.grantBitbucket(false);
+        String server;
+        try {
+            server = addAtlassian(workspace);
+        } finally {
+            atlassian.grantBitbucket(true);
+        }
+
+        // The row's sign-in reaches no Bitbucket tool there: sign in again rather than offer nothing.
+        String started = mvc.perform(post("/api/mcps/connections").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serverId\":\"" + server + "\",\"address\":\"" + atlassian.mcpUrl() + "\"}"))
+                .andExpect(jsonPath("$.status").value("SIGNING_IN"))
+                .andReturn().getResponse().getContentAsString();
+        signIn(JsonPath.read(started, "$.signInUrl"));
+        String ready = mvc.perform(get("/api/mcps/connections/{id}", (String) JsonPath.read(started, "$.id"))
+                        .header(HEADER, workspace))
+                .andExpect(jsonPath("$.status").value("READY"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(ready).contains("listBitbucketRepositories");
+
+        mvc.perform(post("/api/mcps/{id}/move", server).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"name\":\"Bitbucket\","
+                                + "\"allowedTools\":" + BITBUCKET_READS + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.view").value("bitbucket"));
+        // The new sign-in replaced the old one, so the view reads Bitbucket.
+        mvc.perform(get("/api/mcps/{id}/repo", server).header(HEADER, workspace))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.repositories[*].fullName").value(Matchers.contains("acme/web-app", "acme/api")));
+    }
+
+    @Test
     void a_connection_is_not_moved_to_another_service_nor_signed_in_again_by_a_move() throws Exception {
         String workspace = workspace("Atlassian guarded");
         String server = addAtlassian(workspace);

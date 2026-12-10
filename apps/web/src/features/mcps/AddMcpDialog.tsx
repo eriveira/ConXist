@@ -8,7 +8,7 @@ import {
   type SupportedServer,
 } from '../../domain/mcps';
 import { useT } from '../../i18n/i18n';
-import { problemMessage, problemText } from '../../i18n/problems';
+import { knownText, problemMessage, problemText } from '../../i18n/problems';
 import { GITHUB_VIEW, GitHubTokenSteps } from './GitHubTokenSteps';
 import { McpLogo, McpToolTable } from '../../components/McpParts';
 import { McpPickList } from './McpPickList';
@@ -346,7 +346,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
             onChange={(event) => { setName(event.target.value); setError(null); }} />
         </div>
         {connection.tools.length === 0 ? (
-          <p className="alert info"><Icon name="info" /> {t('mcp.tools.empty')}</p>
+          <p className="alert info"><Icon name="info" /> {knownText(`mcp.tools.empty.${listed?.id ?? server?.view}`, 'mcp.tools.empty', t)}</p>
         ) : (
           <>
             <div className="mcp-selrow">
