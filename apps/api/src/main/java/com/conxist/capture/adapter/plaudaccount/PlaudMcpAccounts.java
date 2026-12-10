@@ -97,6 +97,11 @@ public class PlaudMcpAccounts implements PlaudAccounts {
     }
 
     @Override
+    public Optional<UUID> waitingWorkspace(String state) {
+        return state == null ? Optional.empty() : store.waitingWorkspace(state, clock.instant().minus(SIGN_IN_TIME));
+    }
+
+    @Override
     public void finishSignIn(String state, String code, String error) {
         if (state == null) {
             return;

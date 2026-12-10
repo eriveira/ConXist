@@ -23,6 +23,8 @@ logging:
     # Spring AI logs a whole prompt (meetings, instructions, tool results) at DEBUG; customer data is never logged in
     # full (AGENTS.md), so it stays at WARN even when the rest of Spring is turned up.
     org.springframework.ai: WARN
+    # Spring Security logs a signed-in token, with the provider's email and name claims, at DEBUG (ADR 0063).
+    org.springframework.security: INFO
 
 # Spring AI's observations never carry customer text (AGENTS.md), even once a registry is wired in: no prompt, answer,
 # error text or tool input and result. False is Spring AI 2.1's default; set here so no default can turn it on.
@@ -40,11 +42,29 @@ spring.ai:
   vectorstore.observations.log-query-response: false
 
 server:
-  # No sign-in yet (ADR 0002): the API only listens on this machine, and refuses to start otherwise.
+  # Hosting isn't decided (ADR 0002): the API only listens on this machine, and refuses to start otherwise.
   address: 127.0.0.1
   port: ${CONXIST_API_PORT:8080}
+  servlet:
+    session:
+      # A signed-in session (ADR 0063) ends after 8 hours without a request.
+      timeout: 8h
+      cookie:
+        name: CONXIST_SESSION
+        http-only: true
+        same-site: lax
 
 conxist:
+  sign-in:
+    # Sign in with Google or Microsoft (ADR 0063). A provider without a client id and secret isn't offered. Only the
+    # email addresses listed here (comma-separated) may sign in for the first time, besides the very first person.
+    invited: ${CONXIST_INVITED_EMAILS:}
+    google:
+      client-id: ${CONXIST_GOOGLE_CLIENT_ID:}
+      client-secret: ${CONXIST_GOOGLE_CLIENT_SECRET:}
+    microsoft:
+      client-id: ${CONXIST_MICROSOFT_CLIENT_ID:}
+      client-secret: ${CONXIST_MICROSOFT_CLIENT_SECRET:}
   capture:
     max-file-bytes: 26214400 # 25 MB
     max-text-characters: 2000000

@@ -19,6 +19,7 @@ import com.conxist.connectors.application.BrowseStorage;
 import com.conxist.platform.RuleViolation;
 import com.conxist.testing.FakePlaudConfiguration;
 import com.conxist.testing.FakeR2Server;
+import com.conxist.testing.TestPersonConfiguration;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -351,9 +353,11 @@ class AgentStorageIntegrationTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HEADER, workspace);
         RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
+        SecurityContextHolder.getContext().setAuthentication(TestPersonConfiguration.signedIn(TestPersonConfiguration.TEST_PERSON));
         try {
             return call.get();
         } finally {
+            SecurityContextHolder.clearContext();
             RequestContextHolder.resetRequestAttributes();
         }
     }

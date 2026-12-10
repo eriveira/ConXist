@@ -38,7 +38,7 @@ does not show it for now, owner decision 2026-11-17).
   shared standards.
 
 - `apps/api/`: the API. Spring Boot with Spring Modulith; each top-level package
-  is a module (`platform`, `sources`, `capture`, `hub`, `workspaces`, `agents`, `runs`, `connectors`, `flows`) with `domain`,
+  is a module (`platform`, `people`, `sources`, `capture`, `hub`, `workspaces`, `agents`, `runs`, `connectors`, `flows`) with `domain`,
   `application`, `adapter` and `config` inside. Modules talk through their root
   package (API) and events. See `docs/adr/0002-stack.md` (accepted).
 - `apps/web/`: the web app (the Flows, Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
@@ -46,7 +46,7 @@ does not show it for now, owner decision 2026-11-17).
   browser `<select>`. Parts two features share (form sections, settings cards, connection parts, the logo box) live in
   `components`, and no two features import each other (`architecture.test.ts`).
 
-## Current state (2026-12-09)
+## Current state (2026-12-10)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -299,8 +299,20 @@ does not show it for now, owner decision 2026-11-17).
   0031), and ConXist's writing guide (`DraftPrompt.DEFAULT_GUIDE`), editable
   after a warning and restorable. Its fixed rules (`DraftPrompt.RULES`) say the brief is the only order; the
   Guardrails come next. Improve from a run and drafting from the chat come later.
-- No sign-in yet: any workspace on the machine can be named, and the API listens on 127.0.0.1 only.
-  Nothing is deployed. Hosting is not decided.
+- Sign-in (ADR 0063, owner 2026-12-10; mock `App/mocks/signin-v2/`): invitation only, with Google or Microsoft
+  (OIDC, PKCE, `prompt=select_account`; a provider shows only when its `CONXIST_GOOGLE_*`/`CONXIST_MICROSOFT_*` client
+  is set; only checked emails). A `people` module (`people`, `person_sign_ins`, V43; name and email sealed, email found
+  by `SecretBox.fingerprint`): the first person to sign in owns every workspace with no member (`UnownedWorkspaces`);
+  with `CONXIST_INVITED_EMAILS` set only those get in, the first too. The same email from the other provider is
+  refused (`other-provider`), never joined. Plaud and MCP sign-in callbacks need the session and the state's
+  workspace (`WorkspaceAccess`). Workspaces
+  belong to people (`workspace_members`, OWNER): a person lists and reaches only their own, another's is
+  `workspace.not-found` (platform port `CurrentPerson` in `RequestWorkspace`). Session cookie `CONXIST_SESSION`
+  (HttpOnly, SameSite=Lax, 8 hours); 401 `sign-in.required` shows the sign-in page again; `LocalOriginFilter` stands
+  in for CSRF tokens while the API listens on 127.0.0.1 only. The sign-in page is the brand panel with the tilted,
+  animated flow scene and Light/Dark/System; the account menu has the person's name, email and Sign out. Tests sign
+  in as `TestPersonConfiguration.TEST_PERSON`; `mvn spring-boot:test-run` runs `FakeSignInServer` as Google. Nothing
+  is deployed. Hosting is not decided.
 
 ## Brand
 

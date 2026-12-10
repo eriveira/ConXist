@@ -10,6 +10,7 @@ import com.conxist.capture.application.PlaudAccounts.SignIn;
 import com.conxist.capture.application.PlaudAccounts.SignInStart;
 import com.conxist.capture.application.PlaudAccounts.SignInStatus;
 import com.conxist.capture.domain.PlaudAccountConnection;
+import com.conxist.platform.WorkspaceAccess;
 import com.conxist.platform.RuleViolation;
 import com.conxist.sources.Provider;
 import com.conxist.sources.SourceCatalog;
@@ -28,9 +29,11 @@ public final class SignInToPlaud {
     private final ListPlaudRecordings recordings;
     private final RecordingPicks picks;
     private final CaptureContext context;
+    private final WorkspaceAccess access;
 
     public SignInToPlaud(SourceCatalog catalog, PlaudAccounts plaud, PlaudAccountConnections connections,
-            PlaudTeamConnections teams, ListPlaudRecordings recordings, RecordingPicks picks, CaptureContext context) {
+            PlaudTeamConnections teams, ListPlaudRecordings recordings, RecordingPicks picks, CaptureContext context,
+            WorkspaceAccess access) {
         this.sources = new CaptureSources(catalog);
         this.plaud = plaud;
         this.connections = connections;
@@ -38,6 +41,7 @@ public final class SignInToPlaud {
         this.recordings = recordings;
         this.picks = picks;
         this.context = context;
+        this.access = access;
     }
 
     public SignInStart start() {
@@ -89,6 +93,10 @@ public final class SignInToPlaud {
 
     /** Called when Plaud's page sends the person back. Never throws: the waiting dialog reads the outcome. */
     public void finish(String state, String code, String error) {
+        // Someone else's state never saves this person's Plaud account into a workspace that isn't theirs (ADR 0063).
+        if (plaud.waitingWorkspace(state).filter(workspace -> !access.mayAct(workspace)).isPresent()) {
+            return;
+        }
         plaud.finishSignIn(state, code, error);
     }
 

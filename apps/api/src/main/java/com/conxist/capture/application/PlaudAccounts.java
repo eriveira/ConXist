@@ -28,6 +28,9 @@ public interface PlaudAccounts {
     /** Plaud sent the person back with a code, or with an error when they cancelled. */
     void finishSignIn(String state, String code, String error);
 
+    /** The workspace a sign-in still waiting for Plaud was started for. */
+    Optional<UUID> waitingWorkspace(String state);
+
     Optional<SignIn> signIn(UUID workspaceId, UUID signInId);
 
     /**

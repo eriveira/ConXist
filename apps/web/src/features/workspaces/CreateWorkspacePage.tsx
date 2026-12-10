@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import logoLight from '@brand/assets/logo/conxist-logo-horizontal-transparent.png';
 import logoDark from '@brand/assets/logo/conxist-logo-horizontal-reversed.png';
 import type { Workspace } from '../../domain/workspaces';
@@ -6,8 +6,14 @@ import { useT } from '../../i18n/i18n';
 import { useCreateWorkspace } from './useWorkspaceForm';
 import { WorkspaceFields } from './WorkspaceFields';
 
+interface CreateWorkspacePageProps {
+  onCreated: (workspace: Workspace) => void;
+  /** The person's corner (who is signed in, Sign out), drawn by the shell. */
+  account: ReactNode;
+}
+
 /** First run: before anything else, the person names their workspace. One step. */
-export function CreateWorkspacePage({ onCreated }: { onCreated: (workspace: Workspace) => void }) {
+export function CreateWorkspacePage({ onCreated, account }: CreateWorkspacePageProps) {
   const t = useT();
   const form = useCreateWorkspace(onCreated);
 
@@ -21,6 +27,7 @@ export function CreateWorkspacePage({ onCreated }: { onCreated: (workspace: Work
       <header className="first-run-top">
         <img className="logo-l" src={logoLight} alt="ConXist.ai" />
         <img className="logo-d" src={logoDark} alt="ConXist.ai" />
+        {account}
       </header>
       <main className="first-run-main">
         <form className="setup-card" onSubmit={create} noValidate aria-labelledby="first-run-title">

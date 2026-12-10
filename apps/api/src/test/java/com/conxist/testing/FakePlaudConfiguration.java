@@ -7,6 +7,7 @@ import java.util.function.Supplier;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.test.context.DynamicPropertyRegistrar;
 
@@ -20,9 +21,11 @@ import org.springframework.test.context.DynamicPropertyRegistrar;
  * starts with {@code sk-fake-} and is never this computer's key. Three fake MCP servers ({@link FakeMcpServers}) log
  * their addresses at start, and a fake custom API ({@link FakeApiServer}) takes any {@code X-Api-Key} that starts
  * with {@code nw_fake} and logs its address and its OpenAPI description's. A fake Cloudflare R2 ({@link FakeR2Server})
- * logs the account, bucket and key that work with it.
+ * logs the account, bucket and key that work with it. A fake Google sign-in ({@link FakeSignInServer}, ADR 0063) lets
+ * the person pick who signs in; Dana is invited.
  */
 @TestConfiguration(proxyBeanMethods = false)
+@Import(TestPersonConfiguration.class)
 public class FakePlaudConfiguration {
 
     @Bean(destroyMethod = "close")
@@ -82,10 +85,19 @@ public class FakePlaudConfiguration {
         return atlassian;
     }
 
+    @Bean(destroyMethod = "close")
+    FakeSignInServer fakeSignIn() throws IOException {
+        FakeSignInServer signIn = new FakeSignInServer();
+        LoggerFactory.getLogger(FakeSignInServer.class).info(
+                "Fake Google sign-in on {}: pick Alex or Dana (invited), Sam (not invited) or Robin (unchecked email)",
+                signIn.base());
+        return signIn;
+    }
+
     @Bean
     DynamicPropertyRegistrar fakePlaudProperties(FakePlaudServer fake, FakePlaudMcpServer mcp,
             FakeClaudeServer claude, FakeOpenAiServer openAi, FakeR2Server r2, FakeGitHubServer github,
-            FakeAtlassianServer atlassian, Environment environment) {
+            FakeAtlassianServer atlassian, FakeSignInServer signIn, Environment environment) {
         // ConXist's own GitHub App is set unless a test (conxist.testing.github-app=false) or a person
         // (CONXIST_FAKE_GITHUB_APP=false) leaves it out; GitHub then asks for a pasted token (ADR 0060).
         Supplier<Boolean> app = () -> !"false".equals(System.getenv("CONXIST_FAKE_GITHUB_APP"))
@@ -119,6 +131,14 @@ public class FakePlaudConfiguration {
                     () -> app.get() ? FakeGitHubServer.CLIENT_SECRET : "");
             registry.add("conxist.connectors.github.app-slug", () -> app.get() ? FakeGitHubServer.APP_SLUG : "");
             registry.add("conxist.connectors.bitbucket-address", () -> atlassian.mcpUrl().toString());
+            // "Continue with Google" signs in on the fake (ADR 0063); Alex, the first, owns what's there, Dana is invited.
+            registry.add("conxist.sign-in.google.client-id", () -> FakeSignInServer.CLIENT_ID);
+            registry.add("conxist.sign-in.google.client-secret", () -> FakeSignInServer.CLIENT_SECRET);
+            registry.add("conxist.sign-in.google.authorization-uri", () -> signIn.base() + "/authorize");
+            registry.add("conxist.sign-in.google.token-uri", () -> signIn.base() + "/token");
+            registry.add("conxist.sign-in.google.jwk-set-uri", () -> signIn.base() + "/jwks");
+            registry.add("conxist.sign-in.google.issuer", () -> signIn.base().toString());
+            registry.add("conxist.sign-in.invited", () -> "dana@acme.test");
         };
     }
 }

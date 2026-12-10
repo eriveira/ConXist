@@ -14,8 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Until sign-in exists, answers only requests addressed to this machine from pages on this machine. This blocks
- * DNS rebinding (a foreign site whose name points at 127.0.0.1) and cross-site posts from other origins.
+ * Answers only requests addressed to this machine from pages on this machine. This blocks DNS rebinding (a foreign
+ * site whose name points at 127.0.0.1) and cross-site posts from other origins; with the SameSite=Lax session cookie
+ * it stands in for CSRF tokens (ADR 0063).
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 1)

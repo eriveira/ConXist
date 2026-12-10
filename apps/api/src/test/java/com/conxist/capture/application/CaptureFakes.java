@@ -411,6 +411,8 @@ final class CaptureFakes {
         final List<LocalDate> datesAsked = new ArrayList<>();
         boolean signedOut;
         boolean down;
+        /** The workspace every waiting sign-in was started for; none = unknown states. */
+        UUID waitingFor;
         int transcriptCalls;
         int listCalls;
 
@@ -473,6 +475,11 @@ final class CaptureFakes {
             UUID id = UUID.randomUUID();
             signIns.put(id, new SignIn(id, SignInStatus.WAITING, null, null));
             return new SignInStart(id, java.net.URI.create("https://plaud.test/authorize?state=" + id));
+        }
+
+        @Override
+        public Optional<UUID> waitingWorkspace(String state) {
+            return Optional.ofNullable(waitingFor);
         }
 
         @Override

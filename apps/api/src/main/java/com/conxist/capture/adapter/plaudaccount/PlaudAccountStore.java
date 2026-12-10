@@ -39,6 +39,17 @@ class PlaudAccountStore {
     }
 
     /** The sign-in this {@code state} belongs to, if it is still waiting and was started after {@code notBefore}. */
+    Optional<UUID> waitingWorkspace(String state, Instant notBefore) {
+        return jdbc.sql("""
+                select workspace_id from plaud_sign_ins
+                where state = :state and status = 'WAITING' and started_at >= :notBefore
+                """)
+                .param("state", state)
+                .param("notBefore", Timestamp.from(notBefore))
+                .query(UUID.class)
+                .optional();
+    }
+
     Optional<Waiting> waiting(String state, Instant notBefore) {
         return jdbc.sql("""
                 select id, verifier_sealed from plaud_sign_ins

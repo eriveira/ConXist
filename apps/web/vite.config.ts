@@ -12,7 +12,8 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     fs: { allow: ['.', brandFolder] },
-    proxy: { '/api': apiTarget },
+    // The API sees the app's own address, so a sign-in comes back to the app, not to the API's port (ADR 0063).
+    proxy: { '/api': { target: apiTarget, changeOrigin: false } },
   },
   test: {
     environment: 'jsdom',

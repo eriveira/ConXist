@@ -54,8 +54,29 @@ another way.
 Uploaded files, captured text (including meeting transcripts) and recorder
 private keys are encrypted at rest with `CONXIST_SECRETS_KEY` (ADR 0004). Keep
 that key out of the database and its backups: without it the data cannot be
-read, and losing it loses the data. The API has no sign-in yet and listens only
-on this machine, so use real customer data on your own computer only.
+read, and losing it loses the data. The API listens only on this machine, so use
+real customer data on your own computer only.
+
+### Sign in
+
+ConXist is invitation only (ADR 0063). People sign in with Google or Microsoft;
+set at least one client for the API:
+
+```sh
+export CONXIST_GOOGLE_CLIENT_ID=...      CONXIST_GOOGLE_CLIENT_SECRET=...
+export CONXIST_MICROSOFT_CLIENT_ID=...   CONXIST_MICROSOFT_CLIENT_SECRET=...
+export CONXIST_INVITED_EMAILS=dana@example.com,sam@example.com
+```
+
+Register the redirect address `http://127.0.0.1:5173/api/auth/callback/google`
+(or `/microsoft`) with the provider, and open the app at that same address. The
+first person to sign in owns every workspace already on the computer; with
+`CONXIST_INVITED_EMAILS` set, only those addresses get in, the first person too.
+For Microsoft work accounts, add the optional `xms_edov` claim to the app
+registration, or they are refused as not checked. Taking an address off the list
+doesn't stop someone who already signed in. `mvn
+spring-boot:test-run` signs in through a fake Google instead: pick Alex or Dana
+(invited), Sam (not invited) or Robin (email not checked).
 
 ## Test it
 

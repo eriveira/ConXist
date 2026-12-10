@@ -1,5 +1,6 @@
 import logoLight from '@brand/assets/logo/conxist-logo-horizontal-transparent.png';
 import logoDark from '@brand/assets/logo/conxist-logo-horizontal-reversed.png';
+import type { Me } from '../../domain/session';
 import type { Workspace } from '../../domain/workspaces';
 import type { Language } from '../../i18n/messages';
 import { WorkspaceSwitcher } from '../workspaces/WorkspaceSwitcher';
@@ -8,6 +9,8 @@ import { MainNav } from './MainNav';
 import type { RoutePage } from './useRoute';
 
 interface AppHeaderProps {
+  me: Me;
+  onSignOut: () => Promise<boolean>;
   page: RoutePage;
   workspaces: readonly Workspace[];
   current: Workspace;
@@ -33,7 +36,7 @@ export function AppHeader(props: AppHeaderProps) {
         onNew={props.onNewWorkspace} onOpen={props.onOpenSwitcher} />
       <span className="divider" aria-hidden="true" />
       <MainNav page={props.page} />
-      <AccountMenu theme={props.theme} onTheme={props.onTheme} language={props.language} onLanguage={props.onLanguage} />
+      <AccountMenu me={props.me} onSignOut={props.onSignOut} theme={props.theme} onTheme={props.onTheme} language={props.language} onLanguage={props.onLanguage} />
     </header>
   );
 }

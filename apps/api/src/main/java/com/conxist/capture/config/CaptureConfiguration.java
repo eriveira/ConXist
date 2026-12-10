@@ -25,6 +25,7 @@ import com.conxist.capture.MeetingLibrary;
 import com.conxist.capture.application.SyncHistory;
 import com.conxist.capture.adapter.plaud.JdbcRecorderKeys;
 import com.conxist.capture.adapter.plaud.PlaudTeamClient;
+import com.conxist.platform.WorkspaceAccess;
 import com.conxist.platform.SecretBox;
 import com.conxist.capture.application.ConnectPlaudTeam;
 import com.conxist.capture.application.ListRecorderConnections;
@@ -118,8 +119,9 @@ class CaptureConfiguration {
 
     @Bean
     SignInToPlaud signInToPlaud(SourceCatalog catalog, PlaudAccounts plaud, PlaudAccountConnections accounts,
-            PlaudTeamConnections teams, ListPlaudRecordings recordings, RecordingPicks picks, CaptureContext context) {
-        return new SignInToPlaud(catalog, plaud, accounts, teams, recordings, picks, context);
+            PlaudTeamConnections teams, ListPlaudRecordings recordings, RecordingPicks picks, CaptureContext context,
+            WorkspaceAccess access) {
+        return new SignInToPlaud(catalog, plaud, accounts, teams, recordings, picks, context, access);
     }
 
     /** Plaud's APIs: timeouts, and no redirects, so a token is never sent to another host. */

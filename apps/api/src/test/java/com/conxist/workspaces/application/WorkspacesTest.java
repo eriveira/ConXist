@@ -3,12 +3,14 @@ package com.conxist.workspaces.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import com.conxist.platform.CurrentPerson;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 import com.conxist.sources.Provider;
@@ -20,14 +22,22 @@ import org.junit.jupiter.api.Test;
 
 class WorkspacesTest {
 
+    private static final UUID ALEX = UUID.randomUUID();
+    private static final UUID DANA = UUID.randomUUID();
+
     private final InMemoryWorkspaces repository = new InMemoryWorkspaces();
-    private final CreateWorkspace create = new CreateWorkspace(repository, new ImmediateUnitOfWork(), TestClock.fixed());
-    private final ListWorkspaces list = new ListWorkspaces(repository);
+    private UUID signedIn = ALEX;
+    private final CurrentPerson person = () -> signedIn;
+    private final CreateWorkspace create =
+            new CreateWorkspace(repository, new ImmediateUnitOfWork(), TestClock.fixed(), person);
+    private final ListWorkspaces list = new ListWorkspaces(repository, person);
+    private final ClaimUnownedWorkspaces claim = new ClaimUnownedWorkspaces(repository, TestClock.fixed());
     private final CountSources count = new CountSources(repository);
-    private final UpdateWorkspace update = new UpdateWorkspace(repository, new ImmediateUnitOfWork());
+    private final UpdateWorkspace update = new UpdateWorkspace(repository, new ImmediateUnitOfWork(), person);
     private final List<String> purged = new ArrayList<>();
     private final DeleteWorkspace delete = new DeleteWorkspace(repository,
-            List.of(module("agents", 40), module("capture", 20), module("sources", 30)), new ImmediateUnitOfWork());
+            List.of(module("agents", 40), module("capture", 20), module("sources", 30)), new ImmediateUnitOfWork(),
+            person);
 
     @Test
     void a_created_workspace_is_listed_with_no_sources() {
@@ -122,6 +132,33 @@ class WorkspacesTest {
         assertThat(list.exists(acme.id())).isTrue();
     }
 
+    @Test
+    void a_person_sees_and_changes_only_the_workspaces_they_belong_to() {
+        WorkspaceView alexs = create.create("Acme", "");
+        signedIn = DANA;
+        WorkspaceView danas = create.create("Globex", "");
+
+        assertThat(list.list()).extracting(WorkspaceView::id).containsExactly(danas.id());
+        assertThat(list.isMember(danas.id(), DANA)).isTrue();
+        assertThat(list.isMember(alexs.id(), DANA)).isFalse();
+        assertThatThrownBy(() -> update.update(alexs.id(), "Mine", "")).isInstanceOf(NotFound.class);
+        assertThatThrownBy(() -> delete.delete(alexs.id(), "Acme")).isInstanceOf(NotFound.class);
+        assertCode(() -> delete.delete(danas.id(), "Globex"), "workspace.last");
+    }
+
+    @Test
+    void the_workspaces_nobody_owns_go_to_the_person_given_them() {
+        repository.saveIfNameFree(Workspace.create(UUID.randomUUID(), "Before sign-in", "", TestClock.NOW));
+        signedIn = DANA;
+        WorkspaceView danas = create.create("Globex", "");
+        signedIn = ALEX;
+
+        assertThat(claim.giveTo(ALEX)).isEqualTo(1);
+
+        assertThat(list.list()).extracting(WorkspaceView::name).containsExactly("Before sign-in");
+        assertThat(list.isMember(danas.id(), ALEX)).isFalse();
+    }
+
     private com.conxist.platform.WorkspaceData module(String name, int order) {
         return new com.conxist.platform.WorkspaceData() {
             @Override
@@ -150,6 +187,39 @@ class WorkspacesTest {
 
         private final List<Workspace> workspaces = new ArrayList<>();
         private final Set<List<UUID>> sources = new HashSet<>();
+        private final Set<List<UUID>> members = new HashSet<>();
+
+        @Override
+        public List<WorkspaceView> findAllFor(UUID personId) {
+            return findAll().stream().filter(w -> isMember(w.id(), personId)).toList();
+        }
+
+        @Override
+        public List<UUID> idsFor(UUID personId) {
+            return findAllFor(personId).stream().map(WorkspaceView::id).toList();
+        }
+
+        @Override
+        public boolean isMember(UUID workspaceId, UUID personId) {
+            return members.contains(List.of(workspaceId, personId));
+        }
+
+        @Override
+        public void addOwner(UUID workspaceId, UUID personId, Instant at) {
+            members.add(List.of(workspaceId, personId));
+        }
+
+        @Override
+        public int giveUnownedTo(UUID personId, Instant at) {
+            int given = 0;
+            for (Workspace workspace : workspaces) {
+                if (members.stream().noneMatch(pair -> pair.get(0).equals(workspace.id()))) {
+                    members.add(List.of(workspace.id(), personId));
+                    given++;
+                }
+            }
+            return given;
+        }
 
         @Override
         public boolean saveIfNameFree(Workspace workspace) {
