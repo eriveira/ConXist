@@ -112,6 +112,17 @@ public record SupportedServer(String id, String name, Group group, URI address, 
                 && port(address) == port(other) && path(address).equals(path(other));
     }
 
+    /**
+     * Another address of the same service: same scheme, host and port, but not this server's own address, such as an
+     * Atlassian MCP server a workspace added before ConXist offered Bitbucket on it. Its sign-in is the service's, so
+     * the connection can move here and keep it.
+     */
+    public boolean sameServiceAs(URI other) {
+        return other != null && other.getRawUserInfo() == null && !isAt(other)
+                && address.getScheme().equalsIgnoreCase(String.valueOf(other.getScheme()))
+                && address.getHost().equalsIgnoreCase(String.valueOf(other.getHost())) && port(address) == port(other);
+    }
+
     private static int port(URI uri) {
         if (uri.getPort() != -1) {
             return uri.getPort();

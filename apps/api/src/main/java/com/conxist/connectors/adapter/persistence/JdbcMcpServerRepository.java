@@ -124,6 +124,37 @@ class JdbcMcpServerRepository implements McpServerRepository {
     }
 
     @Override
+    public boolean moveTo(McpServer server, URI from, McpCredential credential) {
+        try {
+            return jdbc.sql("""
+                    update mcp_servers set name = :name, address = :address, auth = :auth, icon = :icon,
+                        tools = cast(:tools as jsonb), status = :status, checked_at = :checkedAt,
+                        plays_source = :source, plays_storage = :storage, plays_tool = :tool,
+                        credential_sealed = coalesce(:sealed, credential_sealed)
+                    where workspace_id = :workspaceId and id = :id and address = :from
+                    """)
+                    .param("id", server.id())
+                    .param("workspaceId", server.workspaceId())
+                    .param("from", from.toString())
+                    .param("name", server.name())
+                    .param("address", server.address().toString())
+                    .param("auth", server.auth().name())
+                    .param("icon", server.icon())
+                    .param("tools", json.writeValueAsString(server.tools().stream().map(StoredTool::of).toList()))
+                    .param("status", server.status().name())
+                    .param("checkedAt", Timestamp.from(server.checkedAt()))
+                    .param("source", plays(server, ConnectionRole.SOURCE), Types.BOOLEAN)
+                    .param("storage", plays(server, ConnectionRole.STORAGE), Types.BOOLEAN)
+                    .param("tool", plays(server, ConnectionRole.TOOL), Types.BOOLEAN)
+                    .param("sealed", credential == null ? null : seal(server.workspaceId(), server.id(), credential),
+                            Types.BINARY)
+                    .update() > 0;
+        } catch (DuplicateKeyException taken) {
+            return false;
+        }
+    }
+
+    @Override
     public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) {
         return jdbc.sql("""
                 update mcp_servers set plays_source = :source, plays_storage = :storage, plays_tool = :tool

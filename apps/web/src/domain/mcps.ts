@@ -50,10 +50,15 @@ export interface McpServer {
 export interface SupportedServer {
   id: string;
   name: string;
-  group: 'SOURCES';
+  group: 'SOURCES' | 'REPOSITORIES';
   address: string;
   /** This workspace's server at that address, when it was added already. */
   serverId: string | null;
+  /**
+   * The workspace's server at another address of the same service (an Atlassian server added before Bitbucket):
+   * adding this one moves that connection here and keeps its sign-in.
+   */
+  sameService: { id: string; name: string } | null;
 }
 
 export interface McpCatalogue {

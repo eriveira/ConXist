@@ -135,6 +135,17 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
                 checkedAt, roles);
     }
 
+    /**
+     * The same connection at another address of its service, signing in as {@code newAuth}: the tools the person
+     * allowed there, of those that address lists. What it played stays the caller's to set.
+     */
+    public McpServer movedTo(URI newAddress, McpAuth newAuth, String newIcon, List<McpTool> listed,
+            Set<String> allowed, Instant now) {
+        return new McpServer(id, workspaceId, name, Objects.requireNonNull(newAddress, "newAddress"), newAuth,
+                newIcon == null ? icon : newIcon, logo, listed.stream().map(tool -> tool.withAllowed(false)).toList(), Status.WORKS, addedAt, now, roles)
+                .allow(allowed);
+    }
+
     /** The logo to show: the one a person chose, else the one ConXist found; null when there is neither. */
     public String shownIcon() {
         return logo != null ? logo.image() : icon;

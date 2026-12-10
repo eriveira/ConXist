@@ -23,6 +23,20 @@ class McpCatalogueTest {
             List.of(new SupportedServer("plaud", "Plaud", SupportedServer.Group.SOURCES, PLAUD)), false);
 
     @Test
+    void a_connection_moves_only_to_a_supported_address_of_its_own_service_and_never_from_a_supported_one() {
+        URI bitbucket = URI.create("https://mcp.atlassian.com/v2/mcp?tools=all");
+        URI jira = URI.create("https://mcp.atlassian.com/v2/mcp");
+        McpCatalogue withBitbucket = new McpCatalogue(List.of(new SupportedServer("plaud", "Plaud",
+                SupportedServer.Group.SOURCES, PLAUD), new SupportedServer("bitbucket", "Bitbucket",
+                SupportedServer.Group.REPOSITORIES, bitbucket)), false);
+        assertThat(withBitbucket.movesTo(jira, bitbucket)).map(SupportedServer::id).contains("bitbucket");
+        assertThat(withBitbucket.movesTo(OTHER, bitbucket)).isEmpty();
+        assertThat(withBitbucket.movesTo(jira, PLAUD)).isEmpty();
+        assertThat(withBitbucket.movesTo(jira, OTHER)).isEmpty();
+        assertThat(withBitbucket.movesTo(bitbucket, bitbucket)).isEmpty();
+    }
+
+    @Test
     void a_server_added_before_roles_plays_what_it_did() {
         assertThat(catalogue.roles(server(PLAUD, Set.of())))
                 .containsExactlyInAnyOrder(ConnectionRole.SOURCE, ConnectionRole.TOOL);

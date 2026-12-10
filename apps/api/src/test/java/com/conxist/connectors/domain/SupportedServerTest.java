@@ -83,4 +83,19 @@ class SupportedServerTest {
         assertThat(github.takesTokens()).isTrue();
         assertThat(github.takes("github_pat_x")).isTrue();
     }
+
+    @Test
+    void another_address_on_the_same_host_is_the_same_service_and_nothing_else_is() {
+        SupportedServer bitbucket = new SupportedServer("bitbucket", "Bitbucket", SupportedServer.Group.REPOSITORIES,
+                URI.create("https://mcp.atlassian.com/v2/mcp?tools=all"));
+        assertThat(bitbucket.sameServiceAs(URI.create("https://mcp.atlassian.com/v1/sse"))).isTrue();
+        assertThat(bitbucket.sameServiceAs(URI.create("https://MCP.atlassian.com/v2/mcp"))).isTrue();
+        // Its own address is not another one; other hosts, schemes, ports and users are not the service.
+        assertThat(bitbucket.sameServiceAs(URI.create("https://mcp.atlassian.com/v2/mcp?tools=all"))).isFalse();
+        assertThat(bitbucket.sameServiceAs(URI.create("https://mcp.atlassian.com.evil.test/v2/mcp"))).isFalse();
+        assertThat(bitbucket.sameServiceAs(URI.create("http://mcp.atlassian.com/v2/mcp"))).isFalse();
+        assertThat(bitbucket.sameServiceAs(URI.create("https://mcp.atlassian.com:8443/v2/mcp"))).isFalse();
+        assertThat(bitbucket.sameServiceAs(URI.create("https://x@mcp.atlassian.com/v2/mcp"))).isFalse();
+        assertThat(bitbucket.sameServiceAs(null)).isFalse();
+    }
 }

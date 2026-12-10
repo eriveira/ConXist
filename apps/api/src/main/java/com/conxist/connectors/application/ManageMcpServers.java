@@ -2,6 +2,7 @@ package com.conxist.connectors.application;
 
 import java.net.URI;
 import java.time.Clock;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,9 +12,11 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import com.conxist.agents.AgentBriefs;
 import com.conxist.connectors.application.McpConnections.Connection;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.InvalidMcp;
 import com.conxist.connectors.domain.Logo;
 import com.conxist.connectors.domain.McpServer;
+import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -136,7 +139,7 @@ public final class ManageMcpServers {
     public McpViews.ServerView signedInAgain(UUID serverId, UUID connectionId) {
         McpServer server = load(serverId);
         Connection connection = ready(server.workspaceId(), connectionId);
-        if (!serverId.equals(connection.serverId())) {
+        if (!serverId.equals(connection.serverId()) || !server.address().equals(connection.address())) {
             throw new InvalidMcp("connection-for-server", "This connection is for another server.");
         }
         servers.saveCredential(server.workspaceId(), serverId, connection.credential());
@@ -146,6 +149,44 @@ public final class ManageMcpServers {
         connections.forget(connectionId);
         log.info("Workspace {} signed in to MCP server {} again", server.workspaceId(), serverId);
         return views.server(listed);
+    }
+
+    /**
+     * Moves the server to the supported address a connection for it reached, another of the same service (Bitbucket on
+     * the Atlassian server the workspace already has): one connection per service, no second sign-in. It keeps its
+     * sign-in unless the connection signed in again, takes the name and the ticked tools of those the address lists,
+     * and plays what the supported server starts as, with what it played that it still can. A tool agents use must
+     * stay ticked.
+     */
+    public McpViews.ServerView moveTo(UUID serverId, UUID connectionId, String name, Set<String> allowed) {
+        McpServer server = load(serverId);
+        Connection connection = ready(server.workspaceId(), connectionId);
+        if (!serverId.equals(connection.serverId())
+                || catalogue.movesTo(server.address(), connection.address()).isEmpty()) {
+            throw new InvalidMcp("connection-for-server", "This connection is for another server.");
+        }
+        List<AgentBriefs.McpToolUse> blocking = views.usesOf(serverId).stream()
+                .filter(use -> !allowed.contains(use.tool())).toList();
+        if (!blocking.isEmpty()) {
+            throw new Conflict("mcp.tool-in-use", "An agent uses " + blocking.getFirst().tool()
+                    + ". Remove it from " + agentNames(blocking) + " first.");
+        }
+        McpCredential credential = connection.credential();
+        Set<ConnectionRole> roles = EnumSet.copyOf(catalogue.startRoles(connection.address()));
+        Set<ConnectionRole> playable = catalogue.playable(connection.address());
+        catalogue.roles(server).stream().filter(playable::contains).forEach(roles::add);
+        McpServer moved = server.renamed(name == null ? server.name() : name)
+                .movedTo(connection.address(), credential == null ? server.auth() : credential.auth(),
+                        connection.facts().icon(), connection.facts().tools(), allowed, clock.instant())
+                .withRoles(roles);
+        if (!servers.moveTo(moved, server.address(), credential)) {
+            load(serverId);
+            throw nameTaken(moved.name());
+        }
+        connections.forget(connectionId);
+        log.info("Workspace {} moved MCP server {} to {} ({} tools allowed)", server.workspaceId(), serverId,
+                catalogue.at(moved.address()).map(SupportedServer::id).orElse("?"), allowed.size());
+        return views.server(moved);
     }
 
     /**

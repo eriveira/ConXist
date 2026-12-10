@@ -505,6 +505,50 @@ describe('Settings › Connections', () => {
     expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ serverId: SERVER_ID, token: 'ghp_classic' });
   });
 
+  it('moves the Atlassian connection the workspace has to Bitbucket, with its own sign-in and name', async () => {
+    const BITBUCKET_ADDRESS = 'https://mcp.atlassian.com/v2/mcp?tools=all';
+    const ATLASSIAN: McpServer = { ...SERVER, name: 'atlassian-mcp-server', address: 'https://mcp.atlassian.com/v1/sse' };
+    const calls = stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [ATLASSIAN] }),
+      'GET /api/mcps/supported': () => ({ body: { servers: [{ id: 'bitbucket', name: 'Bitbucket', group: 'REPOSITORIES',
+        address: BITBUCKET_ADDRESS, serverId: null, sameService: { id: SERVER_ID, name: 'atlassian-mcp-server' } }],
+      ownServers: false } }),
+      'POST /api/mcps/connections': () => ({ body: ready({ serverId: SERVER_ID, auth: null, suggestedName: 'atlassian-mcp-server',
+        tools: [tool('listBitbucketRepositories', true)], takesTokens: false }) }),
+      [`POST /api/mcps/${SERVER_ID}/move`]: () => ({ body: { ...ATLASSIAN, address: BITBUCKET_ADDRESS, view: 'bitbucket',
+        roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] } }),
+    });
+    open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    const repositories = await within(dialog).findByRole('region', { name: 'Repositories' });
+    await userEvent.click(within(repositories).getByRole('button', { name: /Bitbucket/ }));
+
+    expect(await within(dialog).findByLabelText('Name in ConXist')).toHaveValue('atlassian-mcp-server');
+    expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ serverId: SERVER_ID, address: BITBUCKET_ADDRESS });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(bodyOf(calls, `POST /api/mcps/${SERVER_ID}/move`)).toEqual({
+      connectionId: 'c1', name: 'atlassian-mcp-server', allowedTools: ['listBitbucketRepositories'] }));
+    expect(calls.some((call) => call.key === 'POST /api/mcps')).toBe(false);
+  });
+
+  it('names a new connection to a supported server after the service, not the server’s own name', async () => {
+    stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [] }),
+      'GET /api/mcps/supported': () => ({ body: { servers: [{ id: 'bitbucket', name: 'Bitbucket', group: 'REPOSITORIES',
+        address: 'https://mcp.atlassian.com/v2/mcp?tools=all', serverId: null, sameService: null }], ownServers: false } }),
+      'POST /api/mcps/connections': () => ({ body: ready({ suggestedName: 'atlassian-mcp-server',
+        tools: [tool('listBitbucketRepositories', true)], takesTokens: false }) }),
+    });
+    open('#/settings/mcps');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
+    await userEvent.click(await within(dialog).findByRole('button', { name: /Bitbucket/ }));
+    expect(await within(dialog).findByLabelText('Name in ConXist')).toHaveValue('Bitbucket');
+  });
+
   it('links a supported server this workspace added already', async () => {
     stubApi({
       'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [SERVER] }),

@@ -41,8 +41,15 @@ public final class McpViews {
      * A server in the Add list (ADR 0030).
      *
      * @param serverId the workspace's server at this address, when it was added already
+     * @param sameService the workspace's server at another address of the same service, when it has one and none is at
+     *                    this address: adding this one moves it here and keeps its sign-in
      */
-    public record SupportedView(String id, String name, String group, URI address, UUID serverId) {
+    public record SupportedView(String id, String name, String group, URI address, UUID serverId,
+            SameServiceView sameService) {
+    }
+
+    /** A connection the workspace has on the same service as a supported server. */
+    public record SameServiceView(UUID id, String name) {
     }
 
     /** @param ownServers whether a person may also add a server or an API by its address */

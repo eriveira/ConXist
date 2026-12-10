@@ -126,6 +126,12 @@ class McpServersController {
         return servers.signedInAgain(serverId, request.connectionId());
     }
 
+    /** Moves the server to the address of the same service its connection reached, keeping its sign-in. */
+    @PostMapping("/{serverId}/move")
+    McpViews.ServerView move(@PathVariable UUID serverId, @Valid @RequestBody AddRequest request) {
+        return servers.moveTo(serverId, request.connectionId(), request.name(), Set.copyOf(request.allowedTools()));
+    }
+
     @GetMapping("/{serverId}/uses")
     List<McpViews.AgentUseView> uses(@PathVariable UUID serverId) {
         return servers.uses(serverId);
