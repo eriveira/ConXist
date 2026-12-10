@@ -34,6 +34,14 @@ public final class McpCatalogue {
     }
 
     /**
+     * The supported server a connection at {@code from} may move to, at {@code to}: another address of the same service
+     * (an Atlassian server a workspace added before, for Bitbucket), so it keeps its sign-in.
+     */
+    public Optional<SupportedServer> movesTo(URI from, URI to) {
+        return at(from).isPresent() ? Optional.empty() : at(to).filter(supported -> supported.sameServiceAs(from));
+    }
+
+    /**
      * What the server lists, less the tools ConXist doesn't offer for it (ADR 0055), so a tool it never offers is never
      * kept, shown or called.
      */

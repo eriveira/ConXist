@@ -21,12 +21,21 @@ public final class McpServerViews {
         this.catalogue = catalogue;
     }
 
-    /** The supported servers, each with the workspace's server at its address when it was added. */
+    /**
+     * The supported servers, each with the workspace's server at its address when it was added, else one on another
+     * address of the same service that isn't another supported server's.
+     */
     McpViews.CatalogueView catalogue(List<McpServer> added) {
-        return new McpViews.CatalogueView(catalogue.all().stream().map(supported -> new McpViews.SupportedView(
-                supported.id(), supported.name(), supported.group().name(), supported.address(),
-                added.stream().filter(server -> supported.isAt(server.address())).map(McpServer::id).findFirst()
-                        .orElse(null))).toList(), catalogue.ownServers());
+        return new McpViews.CatalogueView(catalogue.all().stream().map(supported -> {
+            UUID at = added.stream().filter(server -> supported.isAt(server.address())).map(McpServer::id).findFirst()
+                    .orElse(null);
+            McpViews.SameServiceView same = at != null ? null : added.stream()
+                    .filter(server -> supported.sameServiceAs(server.address()))
+                    .filter(server -> catalogue.at(server.address()).isEmpty())
+                    .map(server -> new McpViews.SameServiceView(server.id(), server.name())).findFirst().orElse(null);
+            return new McpViews.SupportedView(supported.id(), supported.name(), supported.group().name(),
+                    supported.address(), at, same);
+        }).toList(), catalogue.ownServers());
     }
 
     /** The current workspace's agents' uses of MCP tools, by server and tool. */

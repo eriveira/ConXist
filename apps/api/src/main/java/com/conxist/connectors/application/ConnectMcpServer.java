@@ -8,6 +8,7 @@ import java.util.UUID;
 import com.conxist.connectors.application.McpConnections.Connection;
 import com.conxist.connectors.application.McpConnections.Status;
 import com.conxist.connectors.domain.InvalidMcp;
+import com.conxist.connectors.domain.McpAuth;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -31,12 +32,14 @@ public final class ConnectMcpServer {
     private final McpServerRepository servers;
     private final McpServerViews views;
     private final McpCatalogue catalogue;
+    private final McpCredentials credentials;
     private final CurrentWorkspace workspace;
     private final SecureRandom random = new SecureRandom();
 
     public ConnectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, McpCatalogue catalogue, CurrentWorkspace workspace) {
+            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace) {
         this.gateway = gateway;
+        this.credentials = credentials;
         this.connections = connections;
         this.servers = servers;
         this.views = views;
@@ -45,19 +48,33 @@ public final class ConnectMcpServer {
     }
 
     /**
-     * Starts a connection to the address, or to an added server that signs in again ({@code serverId}).
+     * Starts a connection to the address, to an added server that signs in again ({@code serverId}), or for an added
+     * server that moves to the address, another of its service's ({@code serverId} and {@code address}).
      *
      * @param token a token the person pasted, or null to let ConXist find how to sign in
      */
     public McpViews.ConnectionView start(String address, String token, UUID serverId) {
         UUID workspaceId = workspace.id();
-        URI uri = serverId == null ? checked(address) : server(workspaceId, serverId).address();
+        boolean moving = serverId != null && address != null && !address.isBlank();
+        McpServer added = serverId == null ? null : server(workspaceId, serverId);
+        URI uri = serverId == null || moving ? checked(address) : added.address();
         if (serverId == null && !catalogue.allows(uri)) {
             throw new InvalidMcp("not-supported", "ConXist connects only to the MCP servers in its list for now.");
+        }
+        if (moving && catalogue.movesTo(added.address(), uri).isEmpty()) {
+            throw new InvalidMcp("not-same-service", "This connection is for another service.");
         }
         Optional<String> pasted = pastedToken(token);
         Connection started = new Connection(UUID.randomUUID(), workspaceId, serverId, uri, Status.FAILED, null, null,
                 null, null, null, null, null, connections.now());
+        if (moving && pasted.isEmpty()) {
+            Optional<McpGateway.ServerFacts> reused = withItsSignIn(added, uri);
+            if (reused.isPresent()) {
+                // Ready with no credential of its own: the server keeps the one it has.
+                log.info("Workspace {} reached {} with MCP server {}'s sign-in", workspaceId, uri.getHost(), serverId);
+                return views.connection(connections.save(started.ready(null, reused.get())));
+            }
+        }
         if (pasted.isPresent()) {
             if (!catalogue.takesTokens(uri)) {
                 throw new InvalidMcp("token-not-taken", "This service signs in on its own page, not with a token.");
@@ -134,6 +151,35 @@ public final class ConnectMcpServer {
         return views.connection(connections.save(new Connection(started.id(), started.workspaceId(),
                 started.serverId(), started.address(), Status.SIGNING_IN, signIn.get(), state, verifier, url, null,
                 null, null, started.startedAt())));
+    }
+
+    /**
+     * What the address lists with the sign-in the added server already has, refreshed if it must be; empty when it
+     * has none the address takes, or the service refuses it there, so the person signs in. A token is reused only where
+     * a token of its kind is taken (ADR 0060, ADR 0061).
+     */
+    private Optional<McpGateway.ServerFacts> withItsSignIn(McpServer server, URI uri) {
+        if (server.auth() == McpAuth.NONE) {
+            return Optional.empty();
+        }
+        try {
+            String used = credentials.bearer(server);
+            if (server.auth() == McpAuth.TOKEN && !catalogue.takesToken(uri, used)) {
+                return Optional.empty();
+            }
+            try {
+                return Optional.of(catalogue.offered(uri, gateway.list(uri, used, catalogue.keeps(uri))));
+            } catch (McpGateway.SignInRefused refused) {
+                if (server.auth() != McpAuth.OAUTH) {
+                    return Optional.empty();
+                }
+                return Optional.of(catalogue.offered(uri,
+                        gateway.list(uri, credentials.refreshed(server, used), catalogue.keeps(uri))));
+            }
+        } catch (McpGateway.SignInRefused | McpGateway.NotMcp | McpGateway.Unreachable
+                | McpGateway.AddressRefused failed) {
+            return Optional.empty();
+        }
     }
 
     private McpGateway.ServerFacts listWithToken(URI uri, String token) {

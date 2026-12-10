@@ -1,5 +1,6 @@
 package com.conxist.connectors.application;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,13 @@ public interface McpServerRepository {
      * a person chose. False when the name is taken by another of its servers.
      */
     boolean update(McpServer server);
+
+    /**
+     * Moves the server to another address of the same service (Bitbucket on the Atlassian server a workspace already
+     * has): its address, name, tools, status and roles, and the credential when one is given, else the one it has.
+     * False when it is no longer at {@code from}, or the name is taken by another of its servers.
+     */
+    boolean moveTo(McpServer server, URI from, McpCredential credential);
 
     /**
      * Sets only the status, such as when a server refuses ConXist's sign-in during a call: the rest of the row may have

@@ -48,7 +48,13 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   const [error, setError] = useState<string | null>(null);
   const started = useRef(false);
   const ids = { address: useId(), token: useId(), name: useId(), help: useId(), error: useId() };
-  const [listed, setListed] = useState<SupportedServer | null>(null);
+  const [listed, setListedState] = useState<SupportedServer | null>(null);
+  // Read when a connection is ready, which may be in the same turn as the pick.
+  const picked = useRef<SupportedServer | null>(null);
+  function setListed(supported: SupportedServer | null) {
+    picked.current = supported;
+    setListedState(supported);
+  }
   const github = (listed?.id ?? server?.view) === GITHUB_VIEW;
   // A server from the list goes by its name; one added by its address, by its host.
   const host = listed?.name ?? server?.name ?? hostOf(server?.address ?? address.trim());
@@ -64,7 +70,9 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
       }
       return;
     }
-    setName((connection.suggestedName ?? host).slice(0, MAX_MCP_NAME));
+    // A server from the list goes by the service's name, or the name of the connection it moves (ADR 0062).
+    const from = picked.current;
+    setName((from?.sameService?.name ?? from?.name ?? connection.suggestedName ?? host).slice(0, MAX_MCP_NAME));
     setAllowed(new Set(readTools(connection.tools).map((tool) => tool.name)));
     setStep({ kind: 'tools', connection });
   }
@@ -84,7 +92,9 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     setError(null);
     setStep({ kind: 'checking' });
     try {
-      const start = server ? { serverId: server.id } : { address: to.trim() };
+      const moving = !server && picked.current?.sameService ? picked.current.sameService.id : null;
+      const start = server ? { serverId: server.id }
+        : moving ? { serverId: moving, address: to.trim() } : { address: to.trim() };
       answered(await api.startMcpConnection(withToken ? { ...start, token: withToken } : start), back);
     } catch (problem) {
       setError(problemMessage(problem, t));
@@ -172,7 +182,9 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     setBusy(true);
     setError(null);
     try {
-      onAdded(await api.addMcp(connection.id, name.trim(), [...allowed]));
+      onAdded(await (connection.serverId
+        ? api.moveMcp(connection.serverId, connection.id, name.trim(), [...allowed])
+        : api.addMcp(connection.id, name.trim(), [...allowed])));
     } catch (problem) {
       setError(problemMessage(problem, t));
       setBusy(false);

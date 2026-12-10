@@ -270,6 +270,12 @@ does not show it for now, owner decision 2026-11-17).
   (Plaud, Bitbucket) only signs in on its own page: the connection view has `takesTokens: false`, the dialog offers no
   token, a pasted one is refused (`mcp.token-not-taken`) and a missing sign-in is `mcp.sign-in-unavailable`, never the
   token step. A failed refresh is logged with its status and OAuth error code.
+- One connection per service (ADR 0062, owner 2026-12-10): Add lists, for a supported server not yet added, the
+  workspace's connection at another address on its host (`SupportedServer.sameServiceAs`, `sameService` in
+  `/api/mcps/supported`), such as an Atlassian server added before Bitbucket. Picking it starts the connection with
+  `serverId` and the supported address, reuses the row's sign-in (a sign-in only when it doesn't work there), and Add
+  moves the row (`POST /api/mcps/{id}/move`, `McpCatalogue.movesTo`); tools agents use must stay ticked. A new
+  connection to a supported server is named after the service.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing

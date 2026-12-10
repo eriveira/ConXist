@@ -57,6 +57,7 @@ class CallMcpToolsTest {
             return true;
         }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
+        public boolean moveTo(McpServer server, java.net.URI from, McpCredential credential) { return false; }
         public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) {
             McpServer found = stored.get(serverId);
             if (found == null) return false;

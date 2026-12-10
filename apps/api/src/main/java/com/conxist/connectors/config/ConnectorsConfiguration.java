@@ -172,8 +172,8 @@ class ConnectorsConfiguration {
 
     @Bean
     ConnectMcpServer connectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, McpCatalogue catalogue, CurrentWorkspace workspace) {
-        return new ConnectMcpServer(gateway, connections, servers, views, catalogue, workspace);
+            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace) {
+        return new ConnectMcpServer(gateway, connections, servers, views, catalogue, credentials, workspace);
     }
 
     @Bean
