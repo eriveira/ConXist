@@ -1,0 +1,225 @@
+/* Sign-in page (ADR 0063, mock App/mocks/signin-v2). The brand panel on the left is always dark. */
+.signin {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  background: var(--cx-surface);
+  color: var(--cx-fg);
+}
+
+.signin-hero {
+  --si-fg: color-mix(in srgb, var(--cx-white) 92%, var(--cx-sky));
+  --si-muted: color-mix(in srgb, var(--cx-white) 58%, var(--cx-navy));
+  --si-faint: color-mix(in srgb, var(--cx-white) 38%, var(--cx-navy));
+  --si-line: color-mix(in srgb, var(--cx-navy), var(--cx-white) 8%);
+  --si-card: color-mix(in srgb, var(--cx-ink) 60%, var(--cx-night));
+  --si-dim: color-mix(in srgb, var(--cx-navy), var(--cx-white) 18%);
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  padding: 44px 56px 36px;
+  color: var(--si-fg);
+  background:
+    radial-gradient(60% 55% at 28% 18%, color-mix(in srgb, var(--cx-electric) 32%, transparent) 0%, transparent 70%),
+    radial-gradient(50% 45% at 70% 100%, color-mix(in srgb, var(--cx-glow) 14%, transparent) 0%, transparent 70%),
+    var(--cx-abyss);
+}
+.signin-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: .55;
+  background-image: radial-gradient(color-mix(in srgb, var(--si-muted) 22%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, var(--cx-abyss) 0%, color-mix(in srgb, var(--cx-abyss) 35%, transparent) 75%, transparent 100%);
+}
+.signin-hero > * { position: relative; }
+.signin-logo { height: 40px; width: auto; display: block; align-self: flex-start; }
+.signin-claim { margin: 18px 0 0; font-size: clamp(34px, 3.3vw, 48px); line-height: 1.06; font-weight: 800; letter-spacing: -.02em; }
+.signin-claim span {
+  display: block;
+  background: linear-gradient(135deg, var(--cx-sky) 0%, var(--cx-glow) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.signin-lede { margin: 0; max-width: 470px; color: var(--si-muted); font-size: 16px; }
+.signin-pillars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; max-width: 640px; }
+.signin-pillars h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; }
+.signin-pillars p { margin: 0; font-size: 14px; color: var(--si-muted); }
+.signin-legal { margin: auto 0 0; font-size: 12px; color: var(--si-muted); }
+
+/* The tilted scene: a floor grid, the app window tilted, cards floating above it. */
+.scene-box { position: relative; height: calc(var(--k, 1) * 470px); }
+.scene {
+  position: relative;
+  width: 640px;
+  height: 450px;
+  margin-top: 8px;
+  transform: scale(var(--k, 1));
+  transform-origin: left top;
+  perspective: 1700px;
+  perspective-origin: 40% 20%;
+}
+.scene-floor {
+  position: absolute; left: -30%; right: -30%; top: 48%; height: 520px;
+  transform: rotateX(78deg); transform-origin: top;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--cx-sky) 16%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--cx-sky) 16%, transparent) 1px, transparent 1px);
+  background-size: 44px 44px;
+  mask-image: radial-gradient(60% 60% at 50% 20%, var(--cx-abyss) 0%, transparent 75%);
+}
+.scene-tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(16deg) rotateY(-22deg) rotateZ(4deg); }
+.scene-drift { position: absolute; inset: 0; transform-style: preserve-3d; animation: scene-drift 9s ease-in-out infinite; }
+@keyframes scene-drift { 50% { transform: rotateY(4deg) rotateX(-2deg) translateY(-6px); } }
+.scene-win {
+  position: absolute; left: 0; top: 64px; width: 580px; overflow: hidden;
+  border-radius: var(--cx-radius-md);
+  border: 1px solid var(--si-dim);
+  background: color-mix(in srgb, var(--cx-ink) 45%, var(--cx-abyss));
+  box-shadow: var(--cx-shadow-glow);
+}
+.scene-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-bottom: 1px solid var(--si-line); }
+.scene-bar i { width: 8px; height: 8px; border-radius: 50%; background: var(--si-dim); }
+.scene-bar span {
+  margin-left: 10px; padding: 2px 8px; font: 11px var(--cx-font-mono); color: var(--si-muted);
+  background: var(--si-card); border: 1px solid var(--si-line); border-radius: var(--cx-radius-sm);
+}
+.scene-tabs { display: flex; gap: 4px; padding: 8px 12px 0; font-size: 12px; color: var(--si-muted); border-bottom: 1px solid var(--si-line); }
+.scene-tabs > * { padding: 5px 10px 7px; white-space: nowrap; }
+.scene-tabs b { color: var(--si-fg); font-weight: 600; border-bottom: 2px solid var(--cx-glow); }
+.scene-canvas {
+  position: relative; height: 250px;
+  background-image: radial-gradient(color-mix(in srgb, var(--si-muted) 18%, transparent) 1px, transparent 1.2px);
+  background-size: 18px 18px;
+}
+.scene-canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scene-stop-a { stop-color: var(--cx-sky); }
+.scene-stop-b { stop-color: var(--cx-glow); }
+.scene-wire { fill: none; stroke: url(#signin-lit); stroke-width: 2; stroke-dasharray: 5 6; animation: scene-flow 1.1s linear infinite; }
+.scene-wire.dim { stroke: var(--si-dim); animation: none; }
+@keyframes scene-flow { to { stroke-dashoffset: -26; } }
+.scene-nd {
+  position: absolute; width: 120px; padding: 7px 10px 8px;
+  border-radius: var(--cx-radius-sm); border: 1px solid var(--si-line); background: var(--si-card);
+  font-size: 12.5px; font-weight: 600; line-height: 1.25;
+}
+.scene-nd em { display: block; margin-bottom: 2px; font-style: normal; font-weight: 500; font-size: 10px; color: var(--si-muted); }
+.scene-nd small { display: block; font-weight: 400; font-size: 10.5px; color: var(--si-muted); }
+.scene-nd.done { border-color: color-mix(in srgb, var(--cx-success) 55%, transparent); }
+.scene-nd.now { border-color: var(--cx-glow); animation: scene-pulse 2s ease-in-out infinite; }
+@keyframes scene-pulse { 50% { box-shadow: var(--cx-shadow-glow); } }
+.at-gh { left: 8px; top: 30px; }
+.at-pl { left: 8px; top: 164px; }
+.at-ag { left: 196px; top: 97px; }
+.at-gt { left: 360px; top: 97px; }
+.at-sv { left: 350px; top: 186px; opacity: .55; }
+.scene-pkt {
+  position: absolute; left: 0; top: 0; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%; background: var(--cx-glow); box-shadow: var(--cx-shadow-glow);
+  offset-rotate: 0deg; animation: scene-move 2.4s linear infinite;
+}
+.scene-pkt.p1 { offset-path: path("M128 58 C 170 58, 160 125, 196 125"); }
+.scene-pkt.p2 { offset-path: path("M128 192 C 170 192, 160 125, 196 125"); animation-delay: -1.2s; }
+.scene-pkt.p3 { offset-path: path("M316 125 H 360"); animation-duration: 1.4s; }
+@keyframes scene-move {
+  from { offset-distance: 0%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  to { offset-distance: 100%; opacity: 0; }
+}
+.scene-card {
+  position: absolute; padding: 10px 12px; font-size: 12px;
+  border-radius: var(--cx-radius-md); border: 1px solid color-mix(in srgb, var(--cx-electric) 35%, var(--si-line));
+  background: color-mix(in srgb, var(--si-card) 94%, transparent);
+  box-shadow: var(--cx-shadow-pop);
+  animation: scene-bob 6s ease-in-out infinite;
+}
+@keyframes scene-bob { 50% { translate: 0 -8px; } }
+.scene-head { margin-bottom: 6px; font-weight: 700; font-size: 12px; }
+.c-log { left: 300px; top: 336px; width: 280px; transform: translateZ(90px); }
+.c-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; color: var(--si-muted); font-size: 11.5px; }
+.c-log time { margin-right: 8px; font: 10.5px var(--cx-font-mono); color: var(--si-faint); }
+.c-log .wait { color: var(--cx-glow); }
+.c-models { left: 170px; top: 14px; width: 200px; transform: translateZ(120px); animation-delay: -2s; }
+.scene-m { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-weight: 600; }
+.scene-m small { margin-left: auto; font-weight: 400; color: var(--si-muted); font-size: 11px; }
+.scene-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cx-success); }
+.c-gate { left: 410px; top: 96px; width: 200px; transform: translateZ(150px); animation-delay: -4s; border-color: color-mix(in srgb, var(--cx-glow) 55%, transparent); }
+.scene-gate { display: flex; gap: 6px; }
+.scene-gate span { padding: 4px 10px; border-radius: var(--cx-radius-sm); font-weight: 700; font-size: 11.5px; border: 1px solid var(--si-line); }
+.scene-gate .ok { background: var(--cx-sky); color: var(--cx-abyss); border-color: var(--cx-sky); }
+.c-hub { left: -8px; top: 372px; width: 250px; transform: translateZ(70px); animation-delay: -3s; }
+.scene-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.scene-chips span { padding: 2px 8px; border-radius: var(--cx-radius-pill); border: 1px solid var(--si-line); font-size: 11px; }
+@media (prefers-reduced-motion: reduce) {
+  .scene-drift, .scene-card, .scene-wire, .scene-nd.now { animation: none; }
+  .scene-pkt { display: none; }
+}
+
+/* The sign-in side, in the page's theme. */
+.signin-side { position: relative; display: flex; align-items: center; justify-content: center; padding: 88px 40px 96px; }
+.signin-switches { position: absolute; top: 24px; right: 28px; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.signin-toggle {
+  display: inline-flex; padding: 3px;
+  border-radius: var(--cx-radius-pill); border: 1px solid var(--cx-border); background: var(--cx-surface-raised);
+}
+.signin-toggle button {
+  min-height: 30px; padding: 5px 12px; border: 0; background: none; border-radius: var(--cx-radius-pill);
+  font: inherit; font-size: 14px; color: var(--cx-fg-muted); cursor: pointer;
+}
+.signin-toggle button[aria-pressed="true"] { background: var(--cx-accent-soft); color: var(--cx-accent-text); font-weight: 600; }
+.signin-box { width: 100%; max-width: 400px; }
+.signin-box h2 { margin: 0 0 22px; font-size: 30px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; }
+.signin-providers { display: grid; gap: 12px; }
+.signin-provider {
+  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 18px;
+  border-radius: var(--cx-radius-md); border: 1px solid var(--cx-input-border); background: var(--cx-surface-raised);
+  color: var(--cx-fg); font-weight: 600; font-size: 16px; text-decoration: none;
+  transition: border-color .12s, outline-color .12s;
+  outline: 3px solid transparent;
+}
+.signin-provider:hover { border-color: var(--cx-action); outline-color: var(--cx-accent-soft); }
+.signin-provider:focus-visible { outline: 2px solid var(--cx-action); outline-offset: 2px; }
+.signin-provider[aria-disabled="true"] { cursor: default; opacity: .55; border-color: var(--cx-border); outline-color: transparent; }
+.signin-provider.busy { opacity: 1; border-color: var(--cx-action); }
+.signin-provider img { width: 20px; height: 20px; flex: none; }
+.signin-spin {
+  width: 18px; height: 18px; flex: none; border-radius: 50%;
+  border: 2px solid var(--cx-accent-soft); border-top-color: var(--cx-action);
+  animation: signin-spin .8s linear infinite;
+}
+@keyframes signin-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .signin-spin { animation-duration: 2.4s; } }
+.signin-notice { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 18px; padding: 12px 14px; border-radius: var(--cx-radius-sm); font-size: 14px; }
+.signin-notice svg { flex: none; margin-top: 2px; }
+.signin-notice.err { background: var(--cx-err-bg); color: var(--cx-err-fg); }
+.signin-notice.info { background: var(--cx-soon-bg); color: var(--cx-fg); }
+.signin-link {
+  padding: 0; border: 0; background: none; font: inherit; font-weight: 600; cursor: pointer;
+  color: var(--cx-accent-text); text-decoration: underline; text-underline-offset: 3px;
+}
+.signin-notice.err .signin-link { color: inherit; }
+.signin-wait { color: var(--cx-fg-muted); }
+
+@media (max-width: 960px) {
+  .signin { grid-template-columns: 1fr; }
+  .signin-hero { padding: 24px 24px 28px; gap: 14px; }
+  .signin-hero::before { opacity: .35; }
+  .signin-logo { height: 32px; }
+  .signin-claim { margin-top: 10px; font-size: 32px; }
+  .signin-legal { display: none; }
+  .signin-pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; }
+  .signin-side { flex-direction: column; align-items: center; padding: 32px 24px 64px; }
+  .signin-switches { position: static; justify-content: center; margin: 0 0 24px; }
+  /* Back from a refused sign-in, the reason and the buttons come first on a phone. */
+  .signin.has-reason .signin-side { order: -1; }
+}
+@media (min-width: 961px) and (max-width: 1180px) {
+  .signin-hero { padding: 36px 36px 30px; }
+  .signin-pillars { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}

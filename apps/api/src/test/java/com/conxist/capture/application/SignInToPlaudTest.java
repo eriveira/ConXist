@@ -40,7 +40,17 @@ class SignInToPlaudTest {
             new ImmediateUnitOfWork(), clock);
     private final ListPlaudRecordings recordings = new ListPlaudRecordings(account, documents, context);
     private final SignInToPlaud signIn = new SignInToPlaud(sources, account, connections, teams, recordings, picks,
-            context);
+            context, workspace -> workspace.equals(FixedWorkspace.standard().id()));
+
+    @Test
+    void a_sign_in_started_for_a_workspace_the_person_is_not_in_is_not_finished_by_them() {
+        SignInStart started = signIn.start();
+        account.waitingFor = UUID.randomUUID();
+
+        signIn.finish(started.signInId().toString(), "code", null);
+
+        assertThat(account.signIns.get(started.signInId()).status()).isEqualTo(SignInStatus.WAITING);
+    }
 
     @Test
     void a_sign_in_waits_until_plaud_sends_the_person_back_and_then_names_the_account() {

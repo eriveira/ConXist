@@ -30,8 +30,6 @@ export const shellEn = {
   'api.workspace.required': 'Choose a workspace first.',
 
   'account.button': 'Account and settings',
-  'account.you': 'You',
-  'account.local': 'ConXist runs only on this computer, without sign-in.',
 
 };
 
@@ -66,7 +64,5 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   'api.workspace.required': 'Primero elige un espacio de trabajo.',
 
   'account.button': 'Cuenta y ajustes',
-  'account.you': 'Tú',
-  'account.local': 'ConXist solo funciona en esta computadora, sin inicio de sesión.',
 
 };

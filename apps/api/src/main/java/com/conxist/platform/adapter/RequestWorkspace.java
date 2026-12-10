@@ -3,7 +3,9 @@ package com.conxist.platform.adapter;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import com.conxist.platform.CurrentPerson;
 import com.conxist.platform.CurrentWorkspace;
+import com.conxist.platform.WorkspaceAccess;
 import com.conxist.platform.NotFound;
 import com.conxist.platform.RuleViolation;
 import com.conxist.platform.WorkspaceDirectory;
@@ -14,11 +16,13 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Reads the workspace from the request's {@value #HEADER} header and checks that it exists, once per request. Only
- * requests that act on a workspace read it, so listing or creating workspaces works without one.
+ * Reads the workspace from the request's {@value #HEADER} header and checks that it exists and that the signed-in
+ * person belongs to it (ADR 0063), once per request. A workspace the person doesn't belong to answers as missing, so
+ * its existence isn't revealed. Only requests that act on a workspace read it, so listing or creating workspaces works
+ * without one.
  */
 @Component
-class RequestWorkspace implements CurrentWorkspace {
+class RequestWorkspace implements CurrentWorkspace, WorkspaceAccess {
 
     static final String HEADER = "X-Workspace-Id";
     /** Only the full 36-character form; {@link UUID#fromString} alone also takes short forms such as 0-0-0-0-1. */
@@ -27,9 +31,11 @@ class RequestWorkspace implements CurrentWorkspace {
     private static final String CHECKED = RequestWorkspace.class.getName() + ".checked";
 
     private final WorkspaceDirectory directory;
+    private final CurrentPerson person;
 
-    RequestWorkspace(WorkspaceDirectory directory) {
+    RequestWorkspace(WorkspaceDirectory directory, CurrentPerson person) {
         this.directory = directory;
+        this.person = person;
     }
 
     @Override
@@ -45,11 +51,16 @@ class RequestWorkspace implements CurrentWorkspace {
             return id;
         }
         UUID id = parse(request.getRequest().getHeader(HEADER));
-        if (!directory.exists(id)) {
+        if (!directory.exists(id) || !directory.isMember(id, person.id())) {
             throw new NotFound("workspace.not-found", "This workspace no longer exists. Choose another one.");
         }
         request.setAttribute(CHECKED, id, RequestAttributes.SCOPE_REQUEST);
         return id;
+    }
+
+    @Override
+    public boolean mayAct(UUID workspaceId) {
+        return directory.isMember(workspaceId, person.id());
     }
 
     private static ServletRequestAttributes currentRequest() {

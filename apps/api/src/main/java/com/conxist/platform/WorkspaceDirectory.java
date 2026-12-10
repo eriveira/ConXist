@@ -10,4 +10,7 @@ public interface WorkspaceDirectory {
 
     /** Every workspace, for work that runs outside a request (the scheduled recorder check). */
     List<UUID> ids();
+
+    /** Whether the person may open the workspace (ADR 0063). */
+    boolean isMember(UUID workspaceId, UUID personId);
 }

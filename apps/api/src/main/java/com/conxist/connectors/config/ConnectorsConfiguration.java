@@ -54,6 +54,7 @@ import com.conxist.connectors.adapter.bitbucket.BitbucketRepositoryTools;
 import com.conxist.connectors.application.BrowseRepositories;
 import com.conxist.connectors.application.RepositoryTools;
 import com.conxist.platform.CurrentWorkspace;
+import com.conxist.platform.WorkspaceAccess;
 import com.conxist.platform.SecretBox;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -172,8 +173,9 @@ class ConnectorsConfiguration {
 
     @Bean
     ConnectMcpServer connectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace) {
-        return new ConnectMcpServer(gateway, connections, servers, views, catalogue, credentials, workspace);
+            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace,
+            WorkspaceAccess access) {
+        return new ConnectMcpServer(gateway, connections, servers, views, catalogue, credentials, workspace, access);
     }
 
     @Bean

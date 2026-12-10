@@ -3,8 +3,8 @@ package com.conxist.platform;
 import java.util.UUID;
 
 /**
- * The workspace the current request acts for: the one the app names in each request (ADR 0007). There is no
- * sign-in yet, so any workspace on this machine may be named (ADR 0002).
+ * The workspace the current request acts for: the one the app names in each request (ADR 0007), and only one the
+ * signed-in person belongs to (ADR 0063).
  */
 public interface CurrentWorkspace {
 

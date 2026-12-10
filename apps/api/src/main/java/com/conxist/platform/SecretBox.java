@@ -1,9 +1,11 @@
 package com.conxist.platform;
 
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -43,6 +45,24 @@ public final class SecretBox {
             return ByteBuffer.allocate(NONCE_BYTES + sealed.length).put(nonce).put(sealed).array();
         } catch (GeneralSecurityException failure) {
             throw new IllegalStateException("Could not encrypt a secret", failure);
+        }
+    }
+
+    /**
+     * A keyed fingerprint (HMAC-SHA256) of a value, to find a sealed value by what it says without storing it: the same
+     * value and purpose always give the same bytes, and nobody without the key can compute or reverse them. The HMAC
+     * key is derived from the secrets key for the purpose, so it never doubles as the encryption key.
+     */
+    public byte[] fingerprint(byte[] value, String purpose) {
+        try {
+            Mac derive = Mac.getInstance("HmacSHA256");
+            derive.init(new SecretKeySpec(key.getEncoded(), "HmacSHA256"));
+            byte[] purposeKey = derive.doFinal(("conxist-fingerprint:" + purpose).getBytes(StandardCharsets.UTF_8));
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(purposeKey, "HmacSHA256"));
+            return mac.doFinal(value);
+        } catch (GeneralSecurityException failure) {
+            throw new IllegalStateException("Could not fingerprint a value", failure);
         }
     }
 

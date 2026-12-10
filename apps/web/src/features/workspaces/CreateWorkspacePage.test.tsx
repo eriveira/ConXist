@@ -11,7 +11,7 @@ describe('CreateWorkspacePage', () => {
 
   it('asks for a name before creating, and keeps focus on the name', async () => {
     const calls = stubApi({});
-    const { container } = render(<CreateWorkspacePage onCreated={vi.fn()} />);
+    const { container } = render(<CreateWorkspacePage onCreated={vi.fn()} account={null} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));
 
@@ -25,7 +25,7 @@ describe('CreateWorkspacePage', () => {
 
   it('counts the description as the person types, up to 500 characters', async () => {
     stubApi({});
-    render(<CreateWorkspacePage onCreated={vi.fn()} />);
+    render(<CreateWorkspacePage onCreated={vi.fn()} account={null} />);
     const description = screen.getByLabelText(/Description/);
 
     await userEvent.type(description, 'Specs and meetings for Acme.');
@@ -39,7 +39,7 @@ describe('CreateWorkspacePage', () => {
   it('creates the workspace with the trimmed name and description', async () => {
     const calls = stubApi({ 'POST /api/workspaces': () => ({ status: 201, body: CREATED }) });
     const onCreated = vi.fn();
-    render(<CreateWorkspacePage onCreated={onCreated} />);
+    render(<CreateWorkspacePage onCreated={onCreated} account={null} />);
 
     await userEvent.type(screen.getByLabelText('Workspace name'), '  Acme Product ');
     await userEvent.type(screen.getByLabelText(/Description/), 'Specs ');
@@ -51,7 +51,7 @@ describe('CreateWorkspacePage', () => {
 
   it('says so under the name when the name is taken', async () => {
     stubApi({ 'POST /api/workspaces': () => ({ status: 422, body: { code: 'workspace.name-taken', detail: 'taken' } }) });
-    render(<CreateWorkspacePage onCreated={vi.fn()} />);
+    render(<CreateWorkspacePage onCreated={vi.fn()} account={null} />);
 
     await userEvent.type(screen.getByLabelText('Workspace name'), 'Acme');
     await userEvent.click(screen.getByRole('button', { name: 'Create' }));

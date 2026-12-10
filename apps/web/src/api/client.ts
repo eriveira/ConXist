@@ -7,6 +7,7 @@ import type {
 import type { MeetingChanges } from '../domain/meetingEdits';
 import type { RecordingList } from '../domain/recordings';
 import type { Workspace } from '../domain/workspaces';
+import type { Me } from '../domain/session';
 import type {
   ApiConnection, ApiImport, ApiToolDraft, ApiTry, Integration, IntegrationCheck,
 } from '../domain/integrations';
@@ -46,12 +47,23 @@ export function requestWorkspace(): string | null {
   return currentWorkspace;
 }
 
+/** Called when the API says no one is signed in any more (ADR 0063), so the app can show its sign-in page. */
+let onSignedOut: () => void = () => {};
+
+export function whenSignedOut(listener: () => void): void {
+  onSignedOut = listener;
+}
+
+const NOT_SIGNED_IN = 'sign-in.required';
+const ME = '/api/auth/me';
+
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (currentWorkspace) headers.set(WORKSPACE_HEADER, currentWorkspace);
   const response = await fetch(path, { ...init, headers });
   if (!response.ok) {
     const problem = await problemOf(response);
+    if (response.status === 401 && problem.code === NOT_SIGNED_IN && path !== ME) onSignedOut();
     throw new ApiError(response.status, problem.code, problem.detail);
   }
   if (response.status === 204) return undefined as T;
@@ -65,6 +77,7 @@ async function download(path: string): Promise<Blob> {
   const response = await fetch(path, { headers });
   if (!response.ok) {
     const problem = await problemOf(response);
+    if (response.status === 401 && problem.code === NOT_SIGNED_IN) onSignedOut();
     throw new ApiError(response.status, problem.code, problem.detail);
   }
   return response.blob();
@@ -141,6 +154,10 @@ export function mcpPath(serverId: string): string {
 }
 
 export const api = {
+  /** Who is signed in; an ApiError with status 401 when no one is. */
+  me: () => request<Me>(ME),
+  signInProviders: () => request<string[]>('/api/auth/providers'),
+  signOut: () => request<void>('/api/auth/sign-out', { method: 'POST' }),
   workspaces: () => request<Workspace[]>('/api/workspaces'),
   createWorkspace: (workspace: NewWorkspace) => postJson<Workspace>('/api/workspaces', workspace),
   /** A new name and description for a workspace; names stay unique. */

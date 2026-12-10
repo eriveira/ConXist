@@ -56,8 +56,12 @@
   background: var(--cx-ink); color: var(--cx-white);
 }
 .account-panel { left: auto; right: 0; width: 300px; display: flex; flex-direction: column; gap: 10px; padding: 12px; }
-.account-note { margin: 0; display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--cx-fg-muted); }
-.account-note svg { flex: none; margin-top: 2px; }
+.avatar.initial { background: var(--cx-action); color: var(--cx-on-action); font-weight: 800; font-size: 14px; }
+.account-who { margin: 0; padding: 0 2px 10px; border-bottom: 1px solid var(--cx-border); font-size: 14px; overflow-wrap: anywhere; }
+.account-who b { display: block; }
+.account-who small { color: var(--cx-fg-muted); font-size: 12px; }
+.account-sign-out { justify-content: flex-start; padding-left: 2px; }
+.account-error { margin: 0; color: var(--cx-err-fg); font-size: 14px; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 700; font-size: 14px; }
 .setting .select { min-width: 140px; }
 
@@ -74,6 +78,7 @@
 
 /* first run */
 .first-run { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.first-run-top .account-menu { margin-left: auto; }
 .first-run-top { display: flex; align-items: center; min-height: 64px; padding: 0 24px; background: var(--cx-surface-raised); border-bottom: 1px solid var(--cx-border); }
 .first-run-main { flex: 1; display: flex; align-items: flex-start; justify-content: center; padding: 64px 16px 48px; }
 .setup-card {

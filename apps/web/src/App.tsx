@@ -7,7 +7,7 @@ import { SkillPage } from './features/skills/SkillPage';
 import { SkillsPage } from './features/skills/SkillsPage';
 import type { Workspace } from './domain/workspaces';
 import { AppHeader } from './features/shell/AppHeader';
-import { THEMES, type Theme } from './features/shell/AccountMenu';
+import { AccountMenu, THEMES, type Theme } from './features/shell/AccountMenu';
 import { FlowPage } from './features/flows/FlowPage';
 import { waitingChanged } from './features/flows/useWaiting';
 import { FlowsPage } from './features/flows/FlowsPage';
@@ -21,6 +21,9 @@ import { CreateWorkspacePage } from './features/workspaces/CreateWorkspacePage';
 import { NewWorkspaceDialog } from './features/workspaces/NewWorkspaceDialog';
 import { useWorkspaces } from './features/workspaces/useWorkspaces';
 import { I18nProvider, translator } from './i18n/i18n';
+import { SignInPage } from './features/signin/SignInPage';
+import { useSession } from './features/signin/useSession';
+import type { Me } from './domain/session';
 import { LANGUAGES, type Language } from './i18n/messages';
 import { type AgentsRoute, exploreHref, useAgentsRoute, useFlowId, useRoute as useSourceRoute } from './navigation';
 import { readPreference, savePreference } from './preferences';
@@ -41,7 +44,7 @@ export function App() {
 
   return (
     <I18nProvider language={language}>
-      <Workspaces theme={theme} onTheme={setTheme} language={language} onLanguage={setLanguage} />
+      <Session theme={theme} onTheme={setTheme} language={language} onLanguage={setLanguage} />
     </I18nProvider>
   );
 }
@@ -53,8 +56,33 @@ interface SettingsProps {
   onLanguage: (language: Language) => void;
 }
 
+/** No one signed in shows the sign-in page (ADR 0063); a signed-in person gets their workspaces. */
+function Session(settings: SettingsProps) {
+  const t = translator(settings.language);
+  const { state, retry, signOut, dismiss } = useSession();
+  if (state.status === 'loading') {
+    return <div className="page-state full" role="status"><Icon name="sync" /> {t('workspace.loading')}</div>;
+  }
+  if (state.status === 'error') {
+    return (
+      <div className="page-state full" role="alert">
+        <div className="panel">
+          <h1>{t('workspace.error.title')}</h1>
+          <p>{t('workspace.error.body')}</p>
+          <button type="button" className="btn primary" onClick={retry}>{t('workspace.retry')}</button>
+        </div>
+      </div>
+    );
+  }
+  if (state.status === 'signed-out') {
+    return <SignInPage reason={state.reason} onDismiss={dismiss} {...settings} />;
+  }
+  // Keyed by person, so nothing of one person's session stays on screen for the next.
+  return <Workspaces key={state.me.id} me={state.me} onSignOut={signOut} {...settings} />;
+}
+
 /** First run asks for a workspace; after that, the header and the current page. */
-function Workspaces(settings: SettingsProps) {
+function Workspaces({ me, onSignOut, ...settings }: SettingsProps & { me: Me; onSignOut: () => Promise<boolean> }) {
   const t = translator(settings.language);
   const { state, retry, switchTo, created, updated, deleted, refresh } = useWorkspaces();
   const [page, go] = useRoute();
@@ -91,11 +119,13 @@ function Workspaces(settings: SettingsProps) {
       </div>
     );
   }
-  if (state.status === 'none') return <CreateWorkspacePage onCreated={onCreated} />;
+  if (state.status === 'none') {
+    return <CreateWorkspacePage onCreated={onCreated} account={<AccountMenu me={me} onSignOut={onSignOut} {...settings} />} />;
+  }
 
   return (
     <div className="app">
-      <AppHeader page={page} workspaces={state.workspaces} current={state.current}
+      <AppHeader me={me} onSignOut={onSignOut} page={page} workspaces={state.workspaces} current={state.current}
         onSwitch={(workspace) => { setNotice(null); switchTo(workspace); }} onNewWorkspace={() => setNewOpen(true)} onOpenSwitcher={refresh}
         {...settings} />
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>

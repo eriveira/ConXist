@@ -11,6 +11,7 @@ import com.conxist.connectors.domain.InvalidMcp;
 import com.conxist.connectors.domain.McpAuth;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.platform.CurrentWorkspace;
+import com.conxist.platform.WorkspaceAccess;
 import com.conxist.platform.NotFound;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,10 +35,12 @@ public final class ConnectMcpServer {
     private final McpCatalogue catalogue;
     private final McpCredentials credentials;
     private final CurrentWorkspace workspace;
+    private final WorkspaceAccess access;
     private final SecureRandom random = new SecureRandom();
 
     public ConnectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace) {
+            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace,
+            WorkspaceAccess access) {
         this.gateway = gateway;
         this.credentials = credentials;
         this.connections = connections;
@@ -45,6 +48,7 @@ public final class ConnectMcpServer {
         this.views = views;
         this.catalogue = catalogue;
         this.workspace = workspace;
+        this.access = access;
     }
 
     /**
@@ -103,9 +107,17 @@ public final class ConnectMcpServer {
         return views.connection(connections.find(workspace.id(), connectionId).orElseThrow(ConnectMcpServer::gone));
     }
 
-    /** The server's sign-in page sends the person back here, with a code or an error. Unknown states do nothing. */
+    /**
+     * The server's sign-in page sends the person back here, with a code or an error. Unknown states do nothing, and so
+     * does a state that names a workspace the signed-in person isn't in (ADR 0063).
+     */
     public void finish(String state, String code, String error) {
         connections.claim(state).ifPresent(connection -> {
+            if (!access.mayAct(connection.workspaceId())) {
+                log.warn("An MCP sign-in for workspace {} came back to someone outside it", connection.workspaceId());
+                connections.save(connection.failed("sign-in-refused"));
+                return;
+            }
             if (error != null || code == null || code.isEmpty()) {
                 log.info("Workspace {} did not finish signing in to an MCP server", connection.workspaceId());
                 connections.save(connection.failed("sign-in-refused"));

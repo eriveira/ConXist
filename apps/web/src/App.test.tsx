@@ -4,11 +4,13 @@ import { accessibilityViolations } from './a11y';
 import { App } from './App';
 import { PROVIDERS, stubApi, choose } from './testing';
 
+const ME = { id: 'p1', name: 'Alex Rivera', email: 'alex@acme.test' };
 const ACME = { id: 'w1', name: 'Acme Product', description: '', sourceCount: 2, createdAt: '2026-11-18T12:00:00Z' };
 const PAYMENTS = { id: 'w2', name: 'Payments Platform', description: '', sourceCount: 0, createdAt: '2026-11-19T12:00:00Z' };
 
 function api(workspaces: object[], routes: Parameters<typeof stubApi>[0] = {}) {
   return stubApi({
+    'GET /api/auth/me': () => ({ body: ME }),
     'GET /api/workspaces': () => ({ body: workspaces }),
     'GET /api/providers': () => ({ body: PROVIDERS }),
     'GET /api/sources': () => ({ body: [] }),
@@ -162,13 +164,15 @@ describe('App', () => {
       .toEqual({ name: 'Acme Checkout', description: '' });
   });
 
-  it('keeps theme and language in the account menu, and says ConXist runs only on this computer', async () => {
+  it('shows who is signed in, with theme and language, in the account menu', async () => {
     api([ACME]);
     render(<App />);
     await screen.findByRole('heading', { name: 'Agents', level: 1 });
 
-    await userEvent.click(screen.getByRole('button', { name: /Account and settings/ }));
-    expect(screen.getByText(/runs only on this computer/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Alex Rivera.*Account and settings/ }));
+    const panel = screen.getByRole('group', { name: 'Account and settings' });
+    expect(within(panel).getByText('alex@acme.test')).toBeInTheDocument();
+    expect(within(panel).getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
     await choose(screen.getByRole('combobox', { name: 'Language' }), 'Español');
     const menu = screen.getByRole('navigation', { name: 'Principal' });
     expect(await within(menu).findByRole('link', { name: 'Agentes' })).toHaveAttribute('aria-current', 'page');
@@ -184,7 +188,7 @@ describe('App', () => {
   });
 
   it('offers Retry when ConXist cannot be reached', async () => {
-    stubApi({ 'GET /api/workspaces': () => ({ status: 500, body: {} }) });
+    stubApi({ 'GET /api/auth/me': () => ({ body: ME }), 'GET /api/workspaces': () => ({ status: 500, body: {} }) });
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'We could not reach ConXist.' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
