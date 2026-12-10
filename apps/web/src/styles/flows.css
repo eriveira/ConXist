@@ -22,11 +22,10 @@
 .flow-runs-card { left: 0; top: calc(100% + 8px); width: min(340px, calc(100vw - 32px)); }
 
 .flow-build { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.board-hint { margin: 0 auto; max-width: 72ch; text-align: center; font-size: 12.5px; color: var(--cx-fg-muted); }
 .board-area { position: relative; min-width: 0; }
 /* An agent opened from its box (ADR 0050): it grows out of the box into a large card over the faded flow. */
 .flow-build { position: relative; }
-.flow-build.agent-open .board-area, .flow-build.agent-open .board-hint { opacity: .3; pointer-events: none; transition: opacity .3s; }
+.flow-build.agent-open .board-area { opacity: .3; pointer-events: none; transition: opacity .3s; }
 .flow-agent {
   position: absolute; z-index: 20; inset: 0 0 auto; max-height: calc(100vh - 140px); min-height: 480px; overflow: auto;
   padding: 16px clamp(14px, 2vw, 24px) 24px; transform-origin: 0 0;

@@ -22,6 +22,7 @@ export const MAX_API_TOOLS = 200;
 export const MAX_TOOL_DESCRIPTION = 1000;
 export const MAX_TOOL_INPUTS = 30;
 export const MAX_DESCRIPTION_BYTES = 2 * 1024 * 1024;
+/** The largest logo file a person may upload, as the API checks it too (ADR 0027). */
 export const MAX_LOGO_BYTES = 100 * 1024;
 export const TOOL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 export const INPUT_NAME = /^[A-Za-z_][A-Za-z0-9_.-]{0,63}$/;

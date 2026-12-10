@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
-import { canBeAdded, isCategoryOpen, providersIn } from '../../domain/providers';
+import { isCategoryOpen, providersIn } from '../../domain/providers';
 import { CATEGORIES, type Category, type Provider, type ProviderId } from '../../domain/model';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { providerDescription, providerName } from './providerText';
 
 const CATEGORY_ICON: Record<Category, IconName> = { CAPTURE: 'mic', REPO: 'repo', STORAGE: 'storage' };
-const PROVIDER_ICON: Partial<Record<ProviderId, IconName>> = { UPLOAD: 'upload', PLAUD: 'mic', EMAIL: 'mail' };
+const PROVIDER_ICON: Partial<Record<ProviderId, IconName>> = { UPLOAD: 'upload', PLAUD: 'mic' };
 
 interface AddMenuProps {
   providers: readonly Provider[];
@@ -128,7 +128,7 @@ function ProviderList({ category, providers, onBack, onChoose }: ProviderListPro
         )}
         {t(`category.${category}` as MessageKey)}
       </div>
-      {providersIn(category, providers).filter(canBeAdded).map((provider) => {
+      {providersIn(category, providers).map((provider) => {
         const description = providerDescription(provider, t);
         return (
           <button key={provider.provider} type="button" className="mitem" onClick={() => onChoose(provider)}>

@@ -6,7 +6,7 @@ import { PROVIDERS } from '../../testing';
 import { AddMenu } from './AddMenu';
 
 /** A second category that can be added, so the menu asks for the category first. */
-const WITH_REPO: Provider[] = [...PROVIDERS, { provider: 'BITBUCKET', category: 'REPO', availability: 'LIVE', displayName: 'Bitbucket', signInRequired: true }];
+const WITH_REPO: Provider[] = [...PROVIDERS, { ...PROVIDERS[1], category: 'REPO' }];
 
 describe('AddMenu', () => {
   it('goes straight to the providers when only one category can be added', async () => {

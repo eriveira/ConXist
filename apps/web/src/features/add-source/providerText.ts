@@ -6,7 +6,6 @@ import type { MessageKey } from '../../i18n/messages';
 const TRANSLATED: Partial<Record<ProviderId, { name: MessageKey; description: MessageKey }>> = {
   UPLOAD: { name: 'provider.UPLOAD', description: 'provider.UPLOAD.desc' },
   PLAUD: { name: 'provider.PLAUD', description: 'provider.PLAUD.desc' },
-  EMAIL: { name: 'provider.EMAIL', description: 'provider.EMAIL.desc' },
 };
 
 export function providerName(provider: Provider, t: Translate): string {

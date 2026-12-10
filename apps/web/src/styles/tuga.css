@@ -75,7 +75,6 @@
 }
 
 /* Settings › Tuga */
-.tuga-settings-lead { margin: 0 0 4px; color: var(--cx-fg-muted); max-width: 72ch; }
 .tuga-before {
   margin: 0 0 12px; padding: 10px 12px; font-size: 14px; color: var(--cx-fg-muted); max-width: 72ch;
   border: 1px dashed var(--cx-edge); border-radius: var(--cx-radius-sm); background: var(--cx-surface);
