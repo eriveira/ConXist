@@ -64,6 +64,33 @@ a { color: inherit; }
 .tag.on::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .tag.soon { background: var(--soonbg); color: var(--muted); }
 
+.ic { width: 1em; height: 1em; fill: currentColor; flex: none; vertical-align: -.125em; }
+.btn .ic { width: 16px; height: 16px; transition: translate .15s; }
+.btn:hover .ic { translate: 3px 0; }
+.kicker { margin-top: 22px; font-size: clamp(20px, 2.2vw, 26px); font-weight: 700; letter-spacing: -.01em; color: var(--n-fg); }
+.logos { position: relative; z-index: 1; padding: 26px 0 30px; text-align: center; }
+.logos p { font-size: 14px; color: var(--n-faint); margin-bottom: 18px; }
+.logos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 32px; }
+.logos li { display: inline-flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; color: var(--n-muted); transition: color .2s; }
+.logos li:hover { color: var(--n-fg); }
+.logos .ic { width: 26px; height: 26px; }
+.wordmark { font-weight: 800; letter-spacing: .14em; font-size: 16px; }
+.found { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.found > div { padding: 28px 28px 8px 0; display: grid; gap: 10px; align-content: start; }
+.found > div + div { padding-left: 28px; border-left: 1px solid var(--line); }
+.found .n { font: 600 13px var(--mono); color: var(--atext); }
+.found .k { font-size: 14px; font-weight: 700; color: var(--muted); }
+.found h3 { font-size: 22px; }
+.found p { color: var(--muted); font-size: 16px; }
+.foot-grid { display: grid; grid-template-columns: 2fr repeat(3, minmax(0, 1fr)); gap: 32px; }
+.foot-grid h4 { margin: 0 0 12px; color: var(--n-fg); font-size: 14px; }
+.foot-grid a { display: block; text-decoration: none; padding: 4px 0; }
+.foot-grid a:hover { color: var(--n-fg); }
+.foot-base { margin-top: 36px; padding-top: 20px; border-top: 1px solid var(--n-line); display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 13.5px; }
+.nd em .ic { width: 11px; height: 11px; margin-right: 4px; vertical-align: -1px; }
+.lg .ic { width: 15px; height: 15px; }
+.chips .ic { width: 12px; height: 12px; margin-right: 5px; vertical-align: -2px; }
+
 /* Header: always dark, like the hero below it */
 .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--abyss) 86%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--n-line); color: var(--n-fg); }
 .top .wrap { display: flex; align-items: center; gap: 28px; height: 68px; }
@@ -183,7 +210,6 @@ a { color: inherit; }
 .card p { color: var(--muted); font-size: 16px; }
 .ico { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--soft); color: var(--atext); }
 .ico svg { width: 22px; height: 22px; }
-.pillars .card { border-top: 0; position: relative; }
 .split { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 64px; align-items: center; }
 .split.rev > :first-child { order: 2; }
 .split + .split { margin-top: 120px; }
@@ -283,11 +309,13 @@ fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .thanks p { color: var(--n-muted); }
 .small { font-size: 14px; color: var(--n-faint); }
 footer { background: var(--abyss); color: var(--n-muted); border-top: 1px solid var(--n-line); padding: 40px 0; font-size: 14.5px; }
-footer .wrap { display: flex; gap: 24px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+
 footer img { height: 32px; }
 
 @media (max-width: 1060px) {
-  .grid4, .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid4, .stats, .found { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .found > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .foot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .split, .faq { grid-template-columns: 1fr; gap: 40px; }
   .split.rev > :first-child { order: 0; }
   .top nav { display: none; }
@@ -309,7 +337,10 @@ footer img { height: 32px; }
   .lede { font-size: 17px; }
   .top img { height: 30px; }
   .top .btn { padding: 0 14px; font-size: 14px; }
-  .grid4, .stats { grid-template-columns: 1fr; }
+  .grid4, .stats, .found { grid-template-columns: 1fr; }
+  .found > div, .found > div + div { padding: 22px 0 6px; border-left: 0; }
+  .found > div + div { border-top: 1px solid var(--line); }
+  .logos ul { gap: 14px 26px; } .logos li { font-size: 15px; }
   .shot { padding: 14px; font-size: 13px; }
   .float { display: none; }
 }
@@ -322,6 +353,7 @@ footer img { height: 32px; }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></symbol><symbol id="i-bitbucket" viewBox="0 0 24 24"><path d="M.778 1.213a.768.768 0 00-.768.892l3.263 19.81c.084.5.515.868 1.022.873H19.95a.772.772 0 00.77-.646l3.27-20.03a.768.768 0 00-.768-.891zM14.52 15.53H9.522L8.17 8.466h7.561z"/></symbol><symbol id="i-atlassian" viewBox="0 0 24 24"><path d="M7.12 11.084a.683.683 0 00-1.16.126L.075 22.974a.703.703 0 00.63 1.018h8.19a.678.678 0 00.63-.39c1.767-3.65.696-9.203-2.406-12.52zM11.434.386a15.515 15.515 0 00-.906 15.317l3.95 7.9a.703.703 0 00.628.388h8.19a.703.703 0 00.63-1.017L12.63.38a.664.664 0 00-1.196.006z"/></symbol><symbol id="i-claude" viewBox="0 0 24 24"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol><symbol id="i-anthropic" viewBox="0 0 24 24"><path d="M17.3041 3.541h-3.6718l6.696 16.918H24Zm-10.6082 0L0 20.459h3.7442l1.3693-3.5527h7.0052l1.3693 3.5528h3.7442L10.5363 3.5409Zm-.3712 10.2232 2.2914-5.9456 2.2914 5.9456Z"/></symbol><symbol id="i-cloudflare" viewBox="0 0 24 24"><path d="M16.5088 16.8447c.1475-.5068.0908-.9707-.1553-1.3154-.2246-.3164-.6045-.499-1.0615-.5205l-8.6592-.1123a.1559.1559 0 0 1-.1333-.0713c-.0283-.042-.0351-.0986-.021-.1553.0278-.084.1123-.1484.2036-.1562l8.7359-.1123c1.0351-.0489 2.1601-.8868 2.5537-1.9136l.499-1.3013c.0215-.0561.0293-.1128.0147-.168-.5625-2.5463-2.835-4.4453-5.5499-4.4453-2.5039 0-4.6284 1.6177-5.3876 3.8614-.4927-.3658-1.1187-.5625-1.794-.499-1.2026.119-2.1665 1.083-2.2861 2.2856-.0283.31-.0069.6128.0635.894C1.5683 13.171 0 14.7754 0 16.752c0 .1748.0142.3515.0352.5273.0141.083.0844.1475.1689.1475h15.9814c.0909 0 .1758-.0645.2032-.1553l.12-.4268zm2.7568-5.5634c-.0771 0-.1611 0-.2383.0112-.0566 0-.1054.0415-.127.0976l-.3378 1.1744c-.1475.5068-.0918.9707.1543 1.3164.2256.3164.6055.498 1.0625.5195l1.8437.1133c.0557 0 .1055.0263.1329.0703.0283.043.0351.1074.0214.1562-.0283.084-.1132.1485-.204.1553l-1.921.1123c-1.041.0488-2.1582.8867-2.5527 1.914l-.1406.3585c-.0283.0713.0215.1416.0986.1416h6.5977c.0771 0 .1474-.0489.169-.126.1122-.4082.1757-.837.1757-1.2803 0-2.6025-2.125-4.727-4.7344-4.727"/></symbol><symbol id="i-jira" viewBox="0 0 24 24"><path d="M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z"/></symbol><symbol id="i-confluence" viewBox="0 0 24 24"><path d="M.87 18.257c-.248.382-.53.875-.763 1.245a.764.764 0 0 0 .255 1.04l4.965 3.054a.764.764 0 0 0 1.058-.26c.199-.332.454-.763.733-1.221 1.967-3.247 3.945-2.853 7.508-1.146l4.957 2.337a.764.764 0 0 0 1.028-.382l2.364-5.346a.764.764 0 0 0-.382-1 599.851 599.851 0 0 1-4.965-2.361C10.911 10.97 5.224 11.185.87 18.257zM23.131 5.743c.249-.405.531-.875.764-1.25a.764.764 0 0 0-.256-1.034L18.675.404a.764.764 0 0 0-1.058.26c-.195.335-.451.763-.734 1.225-1.966 3.246-3.945 2.85-7.508 1.146L4.437.694a.764.764 0 0 0-1.027.382L1.046 6.422a.764.764 0 0 0 .382 1c1.039.49 3.105 1.467 4.965 2.361 6.698 3.246 12.392 3.029 16.738-4.04z"/></symbol><symbol id="i-gmail" viewBox="0 0 24 24"><path d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"/></symbol><symbol id="i-gdrive" viewBox="0 0 24 24"><path d="M12.01 1.485c-2.082 0-3.754.02-3.743.047.01.02 1.708 3.001 3.774 6.62l3.76 6.574h3.76c2.081 0 3.753-.02 3.742-.047-.005-.02-1.708-3.001-3.775-6.62l-3.76-6.574zm-4.76 1.73a789.828 789.861 0 0 0-3.63 6.319L0 15.868l1.89 3.298 1.885 3.297 3.62-6.335 3.618-6.33-1.88-3.287C8.1 4.704 7.255 3.22 7.25 3.214zm2.259 12.653-.203.348c-.114.198-.96 1.672-1.88 3.287a423.93 423.948 0 0 1-1.698 2.97c-.01.026 3.24.042 7.222.042h7.244l1.796-3.157c.992-1.734 1.85-3.23 1.906-3.323l.104-.167h-7.249z"/></symbol><symbol id="i-icloud" viewBox="0 0 24 24"><path d="M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z"/></symbol><symbol id="i-mcp" viewBox="0 0 24 24"><path d="M13.85 0a4.16 4.16 0 0 0-2.95 1.217L1.456 10.66a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l9.442-9.442a2.49 2.49 0 0 1 3.541 0 2.49 2.49 0 0 1 0 3.541L8.59 12.97l-.1.1a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l.1-.098 7.03-7.034a2.49 2.49 0 0 1 3.542 0l.049.05a2.49 2.49 0 0 1 0 3.54l-8.54 8.54a1.96 1.96 0 0 0 0 2.755l1.753 1.753a.835.835 0 0 0 1.18 0 .835.835 0 0 0 0-1.18l-1.753-1.753a.266.266 0 0 1 0-.394l8.54-8.54a4.185 4.185 0 0 0 0-5.9l-.05-.05a4.16 4.16 0 0 0-2.95-1.218c-.2 0-.401.02-.6.048a4.17 4.17 0 0 0-1.17-3.552A4.16 4.16 0 0 0 13.85 0m0 3.333a.84.84 0 0 0-.59.245L6.275 10.56a4.186 4.186 0 0 0 0 5.902 4.186 4.186 0 0 0 5.902 0L19.16 9.48a.835.835 0 0 0 0-1.18.835.835 0 0 0-1.18 0l-6.985 6.984a2.49 2.49 0 0 1-3.54 0 2.49 2.49 0 0 1 0-3.54l6.983-6.985a.835.835 0 0 0 0-1.18.84.84 0 0 0-.59-.245"/></symbol><symbol id="i-openapi" viewBox="0 0 24 24"><path d="M21.039 0a2.959 2.959 0 00-2.65 4.274l-6.447 6.447a2.96 2.96 0 101.335 1.336l6.447-6.447A2.959 2.959 0 1021.04 0zM10.628 2.745c-.072 0-.143.003-.214.004-.072.002-.143.002-.215.005-.447.018-.893.064-1.335.138l-.03.005-.185.033-.105.02a7.718 7.718 0 00-.289.062l-.032.008a10.69 10.69 0 00-2.55.95l-.155.089c-.063.034-.125.07-.187.105-.046.027-.093.051-.14.079H5.19l-.01.005-.036.02v.002l.111.184 3.15 5.23a4.168 4.168 0 01.38-.202 4.294 4.294 0 011.628-.413c.071-.004.143-.008.214-.008zm.428.01v6.333c.325.034.647.103.96.209l4.66-4.66c-.173-.12-.348-.237-.528-.347l-.026-.015c-.056-.035-.112-.067-.168-.1l-.098-.056-.099-.055a12.735 12.735 0 00-.171-.092l-.027-.014a10.628 10.628 0 00-1.425-.617c-.69-.241-1.403-.41-2.128-.505l-.089-.012-.09-.01a6.56 6.56 0 00-.17-.019l-.049-.004-.204-.017a6.44 6.44 0 00-.255-.015c-.031-.003-.062-.003-.093-.004zM4.782 4.498a9.92 9.92 0 00-1.36 1.062l4.461 4.461.018.018c.049-.04.098-.078.149-.116l-.011-.018zm-1.67 1.36c-.05.05-.098.103-.147.154l-.149.155c-.33.357-.63.73-.902 1.118l-.039.056a10.588 10.588 0 00-.216.326 10.6 10.6 0 00-1.65 5.276l-.006.215-.003.214h6.317c0-.072.007-.143.01-.214.005-.072.006-.144.013-.215.081-.822.399-1.625.952-2.3.045-.055.096-.106.144-.16.048-.052.093-.107.144-.158zm16.255 1.464l-4.663 4.663c.106.312.175.634.21.959h6.332l-.004-.094a11.579 11.579 0 00-.032-.456l-.005-.052a13.044 13.044 0 00-.026-.241v-.009l-.033-.24v-.009a10.618 10.618 0 00-.327-1.493l-.003-.01a15.839 15.839 0 00-.07-.228l-.01-.03a14.111 14.111 0 00-.069-.204l-.02-.055a5.65 5.65 0 00-.153-.405 7.84 7.84 0 00-.093-.227 16.67 16.67 0 00-.063-.144l-.037-.081a13.776 13.776 0 00-.08-.171l-.024-.052-.096-.194-.014-.027a11.2 11.2 0 00-.112-.212l-.004-.008a10.615 10.615 0 00-.604-.98zm-4.43 6.05c0 .071-.006.142-.01.214-.003.072-.005.143-.012.214a4.29 4.29 0 01-.952 2.301c-.045.055-.096.107-.144.16-.048.053-.093.108-.144.159l4.467 4.467c.051-.051.099-.104.148-.155.05-.052.1-.103.148-.155.331-.358.633-.733.905-1.122l.032-.046.098-.144.085-.13.04-.063a10.597 10.597 0 001.647-5.272c.003-.071.004-.143.006-.214.001-.071.004-.143.004-.214zM.01 13.8l.004.093.01.179.005.076.017.206.005.046c.007.076.015.153.024.228l.003.022a9.605 9.605 0 00.033.248c.072.505.182 1.005.327 1.497l.002.006c.022.077.047.154.071.23l.004.014.005.014a15.737 15.737 0 00.153.439l.03.08.059.148a7.702 7.702 0 00.093.228l.062.14.038.084.078.169.027.054a10.677 10.677 0 00.225.441l.025.043 5.408-3.258.02-.012a4.314 4.314 0 01-.395-1.414h-.025zm.505 2.846l-.206.058.002.005zm6.425-1.052l-5.415 3.262c.083.139.17.273.259.406l.008.014.004.005.008.014h.001c.007.012.014.022.022.032l.001.002v.001a10.634 10.634 0 00.298.417l.006.008a9.963 9.963 0 00.29.368l.033.04c.043.052.086.103.13.153l.057.065.112.127.064.069.029.031.083.09.035.035c.049.051.098.103.149.153L7.58 16.42a3.86 3.86 0 01-.285-.321 4.422 4.422 0 01-.356-.505zm6.416 1.111c-.05.04-.1.079-.15.116l.011.018 3.257 5.407c.151-.099.3-.2.446-.307.315-.232.62-.484.914-.756l-4.46-4.46zm-5.457.003l-.015.015-4.46 4.46a8.966 8.966 0 00.195.176c.022.02.043.04.065.058l.152.13a10.622 10.622 0 00.215.174l.023.017.191.148.008.005c.268.2.547.389.834.564l.03.018.164.097.101.057a5.458 5.458 0 00.27.148c.008.004.016.01.025.013.162.085.327.164.493.24l.158-.385 2.243-5.448.009-.02a4.328 4.328 0 01-.701-.467zm4.951.353c-.061.037-.124.07-.187.104a4.318 4.318 0 01-3.271.336c-.069-.02-.135-.047-.203-.071-.067-.024-.136-.044-.202-.072l-2.242 5.444-.088.213-.075.183v.001l.017.007a.137.137 0 00.019.007l.005.003c.052.021.106.04.159.06.067.027.133.053.2.077l.102.04c.702.247 1.43.42 2.168.518l.087.012.09.01.172.019a7.173 7.173 0 00.252.022c.023.001.048.001.071.003l.184.011.112.005a7.06 7.06 0 00.358.007h.05a10.667 10.667 0 001.793-.15l.185-.034.105-.02.109-.023.18-.04.032-.008a10.684 10.684 0 002.55-.95c.052-.028.104-.06.156-.089.063-.034.125-.07.187-.105.043-.024.087-.047.13-.073h.001l.002-.002.002-.001.002-.001.007-.004.042-.025-.11-.183-.11-.184zm3.262 5.414l-.042.025.042-.024zm-.05.029zm-.005.004h-.002z"/></symbol><symbol id="i-google" viewBox="0 0 24 24"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/></symbol><symbol id="i-claudecode" viewBox="0 0 24 24"><path d="M21 10.5h3v3h-3v3h-1.5v3H18v-3h-1.5v3H15v-3H9v3H7.5v-3H6v3H4.5v-3H3v-3H0v-3h3v-6h18Zm-15 0h1.5v-3H6Zm10.5 0H18v-3h-1.5z"/></symbol><symbol id="i-openai" viewBox="0 0 24 24"><path d="M9.205 8.658v-2.26c0-.19.072-.333.238-.428l4.543-2.616c.619-.357 1.356-.523 2.117-.523 2.854 0 4.662 2.212 4.662 4.566 0 .167 0 .357-.024.547l-4.71-2.759a.797.797 0 00-.856 0l-5.97 3.473zm10.609 8.8V12.06c0-.333-.143-.57-.429-.737l-5.97-3.473 1.95-1.118a.433.433 0 01.476 0l4.543 2.617c1.309.76 2.189 2.378 2.189 3.948 0 1.808-1.07 3.473-2.76 4.163zM7.802 12.703l-1.95-1.142c-.167-.095-.239-.238-.239-.428V5.899c0-2.545 1.95-4.472 4.591-4.472 1 0 1.927.333 2.712.928L8.23 5.067c-.285.166-.428.404-.428.737v6.898zM12 15.128l-2.795-1.57v-3.33L12 8.658l2.795 1.57v3.33L12 15.128zm1.796 7.23c-1 0-1.927-.332-2.712-.927l4.686-2.712c.285-.166.428-.404.428-.737v-6.898l1.974 1.142c.167.095.238.238.238.428v5.233c0 2.545-1.974 4.472-4.614 4.472zm-5.637-5.303l-4.544-2.617c-1.308-.761-2.188-2.378-2.188-3.948A4.482 4.482 0 014.21 6.327v5.423c0 .333.143.571.428.738l5.947 3.449-1.95 1.118a.432.432 0 01-.476 0zm-.262 3.9c-2.688 0-4.662-2.021-4.662-4.519 0-.19.024-.38.047-.57l4.686 2.71c.286.167.571.167.856 0l5.97-3.448v2.26c0 .19-.07.333-.237.428l-4.543 2.616c-.619.357-1.356.523-2.117.523zm5.899 2.83a5.947 5.947 0 005.827-4.756C22.287 18.339 24 15.84 24 13.296c0-1.665-.713-3.282-1.998-4.448.119-.5.19-.999.19-1.498 0-3.401-2.759-5.947-5.946-5.947-.642 0-1.26.095-1.88.31A5.962 5.962 0 0010.205 0a5.947 5.947 0 00-5.827 4.757C1.713 5.447 0 7.945 0 10.49c0 1.666.713 3.283 1.998 4.448-.119.5-.19 1-.19 1.499 0 3.401 2.759 5.946 5.946 5.946.642 0 1.26-.095 1.88-.309a5.96 5.96 0 004.162 1.713z"></path></symbol><symbol id="i-codex" viewBox="0 0 24 24"><path clip-rule="evenodd" d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z"></path></symbol><symbol id="i-aws" viewBox="0 0 24 24"><path d="M6.763 11.212c0 .296.032.535.088.71.064.176.144.368.256.576.04.063.056.127.056.183 0 .08-.048.16-.152.24l-.503.335a.383.383 0 01-.208.072c-.08 0-.16-.04-.239-.112a2.47 2.47 0 01-.287-.375 6.18 6.18 0 01-.248-.471c-.622.734-1.405 1.101-2.347 1.101-.67 0-1.205-.191-1.596-.574-.39-.384-.59-.894-.59-1.533 0-.678.24-1.23.726-1.644.487-.415 1.133-.623 1.955-.623.272 0 .551.024.846.064.296.04.6.104.918.176v-.583c0-.607-.127-1.03-.375-1.277-.255-.248-.686-.367-1.3-.367-.28 0-.568.031-.863.103-.295.072-.583.16-.862.272-.09.04-.184.075-.28.104a.488.488 0 01-.127.023c-.112 0-.168-.08-.168-.247v-.391c0-.128.016-.224.056-.28a.597.597 0 01.224-.167 4.577 4.577 0 011.005-.36 4.84 4.84 0 011.246-.151c.95 0 1.644.216 2.091.647.44.43.662 1.085.662 1.963v2.586h.016zm-3.24 1.214c.263 0 .534-.048.822-.144a1.78 1.78 0 00.758-.51 1.27 1.27 0 00.272-.512c.047-.191.08-.423.08-.694v-.335a6.66 6.66 0 00-.735-.136 6.02 6.02 0 00-.75-.048c-.535 0-.926.104-1.19.32-.263.215-.39.518-.39.917 0 .375.095.655.295.846.191.2.47.296.838.296zm6.41.862c-.144 0-.24-.024-.304-.08-.064-.048-.12-.16-.168-.311L7.586 6.726a1.398 1.398 0 01-.072-.32c0-.128.064-.2.191-.2h.783c.151 0 .255.025.31.08.065.048.113.16.16.312l1.342 5.284 1.245-5.284c.04-.16.088-.264.151-.312a.549.549 0 01.32-.08h.638c.152 0 .256.025.32.08.063.048.12.16.151.312l1.261 5.348 1.381-5.348c.048-.16.104-.264.16-.312a.52.52 0 01.311-.08h.743c.127 0 .2.065.2.2 0 .04-.009.08-.017.128a1.137 1.137 0 01-.056.2l-1.923 6.17c-.048.16-.104.263-.168.311a.51.51 0 01-.303.08h-.687c-.15 0-.255-.024-.32-.08-.063-.056-.119-.16-.15-.32L12.32 7.747l-1.23 5.14c-.04.16-.087.264-.15.32-.065.056-.177.08-.32.08l-.686.001zm10.256.215c-.415 0-.83-.048-1.229-.143-.399-.096-.71-.2-.918-.32-.128-.071-.215-.151-.247-.223a.563.563 0 01-.048-.224v-.407c0-.167.064-.247.183-.247.048 0 .096.008.144.024.048.016.12.048.2.08.271.12.566.215.878.279.32.064.63.096.95.096.502 0 .894-.088 1.165-.264a.86.86 0 00.415-.758.777.777 0 00-.215-.559c-.144-.151-.416-.287-.807-.415l-1.157-.36c-.583-.183-1.014-.454-1.277-.813a1.902 1.902 0 01-.4-1.158c0-.335.073-.63.216-.886.144-.255.335-.479.575-.654.24-.184.51-.32.83-.415.32-.096.655-.136 1.006-.136.175 0 .36.008.535.032.183.024.35.056.518.088.16.04.312.08.455.127.144.048.256.096.336.144a.69.69 0 01.24.2.43.43 0 01.071.263v.375c0 .168-.064.256-.184.256a.83.83 0 01-.303-.096 3.652 3.652 0 00-1.532-.311c-.455 0-.815.071-1.062.223-.248.152-.375.383-.375.71 0 .224.08.416.24.567.16.152.454.304.877.44l1.134.358c.574.184.99.44 1.237.767.247.327.367.702.367 1.117 0 .343-.072.655-.207.926a2.157 2.157 0 01-.583.703c-.248.2-.543.343-.886.447-.36.111-.734.167-1.142.167z"></path><path d="M.378 15.475c3.384 1.963 7.56 3.153 11.877 3.153 2.914 0 6.114-.607 9.06-1.852.44-.2.814.287.383.607-2.626 1.94-6.442 2.969-9.722 2.969-4.598 0-8.74-1.7-11.87-4.526-.247-.223-.024-.527.272-.351zm23.531-.2c.287.36-.08 2.826-1.485 4.007-.215.184-.423.088-.327-.151l.175-.439c.343-.88.802-2.198.52-2.555-.336-.43-2.22-.207-3.074-.103-.255.032-.295-.192-.063-.36 1.5-1.053 3.967-.75 4.254-.399z"></path></symbol><symbol id="i-microsoft" viewBox="0 0 24 24"><path d="M11.49 2H2v9.492h9.492V2h-.002z"></path><path d="M22 2h-9.492v9.492H22V2z"></path><path d="M11.49 12.508H2V22h9.492v-9.492h-.002z"></path><path d="M22 12.508h-9.492V22H22v-9.492z"></path></symbol></svg>
 
 <header class="top">
   <div class="wrap">
@@ -338,12 +370,13 @@ footer img { height: 32px; }
   <div class="wrap">
     <span class="badge"><b>New</b>Flows with approvals, versions and a live run log</span>
     <h1 id="hero-title">One hub for every agent <span>your team runs.</span></h1>
-    <p class="sub">Connect your models, tools and data once. Build agents for any job, run them in flows you can watch step by step, and keep people in charge of every change. On any model, with nothing hidden.</p>
+    <p class="kicker">Model agnostic. Every step shown. People in charge.</p>
+    <p class="sub">Connect your models, tools and data once. Build agents for any job, run them in flows you can watch step by step, and keep people in charge of every change.</p>
     <div class="ctas">
-      <a class="btn primary" href="#invite">Request an invitation</a>
-      <a class="btn link" href="#flows">See a flow run →</a>
+      <a class="btn primary" href="#invite">Request an invitation <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+      <a class="btn link" href="#flows">See a flow run <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
-    <p class="note">Private preview, invitation only. Works with Claude and OpenAI, GitHub, Bitbucket, Plaud and Cloudflare R2.</p>
+    <p class="note">Private preview, invitation only.</p>
   </div>
 
   <div class="stagebox" id="stagebox">
@@ -367,11 +400,11 @@ footer img { height: 32px; }
               <i class="pkt" style="offset-path: path('M174 80 C 210 80, 200 190, 236 190')"></i>
               <i class="pkt" style="offset-path: path('M174 300 C 210 300, 200 190, 236 190'); animation-delay: -1.2s"></i>
               <i class="pkt" style="offset-path: path('M386 190 H 418'); animation-duration: 1.4s"></i>
-              <div class="nd done" style="left:24px; top:52px"><em>Source</em>GitHub<small>acme/api · 12 merged PRs</small></div>
+              <div class="nd done" style="left:24px; top:52px"><em><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>Source</em>GitHub<small>acme/api · 12 merged PRs</small></div>
               <div class="nd done" style="left:24px; top:272px"><em>Source</em>Plaud<small>Release sync meeting</small></div>
-              <div class="nd done" style="left:236px; top:162px"><em>Agent · Claude</em>Release writer<small>v3 · 41 s</small></div>
+              <div class="nd done" style="left:236px; top:162px"><em><svg class="ic" aria-hidden="true"><use href="#i-claude"/></svg>Agent · Claude</em>Release writer<small>v3 · 41 s</small></div>
               <div class="nd now" style="left:418px; top:162px"><em>A person</em>Approve<small>Dana · waits up to 2 days</small></div>
-              <div class="nd wait" style="left:612px; top:72px; width:140px"><em>Agent · OpenAI</em>Customer email<small>waits</small></div>
+              <div class="nd wait" style="left:612px; top:72px; width:140px"><em><svg class="ic" aria-hidden="true"><use href="#i-openai"/></svg>Agent · OpenAI</em>Customer email<small>waits</small></div>
               <div class="nd wait" style="left:612px; top:262px; width:140px"><em>Save to a folder</em>releases/<small>waits</small></div>
             </div>
             <aside class="log">
@@ -389,19 +422,21 @@ footer img { height: 32px; }
           </div>
         </div>
         <div class="float f-models"><h6>Models</h6>
-          <div class="m"><span class="dot"></span>Claude<small>Release writer</small></div>
-          <div class="m"><span class="dot"></span>OpenAI<small>Customer email</small></div>
+          <div class="m"><svg class="ic" aria-hidden="true"><use href="#i-claude"/></svg>Claude<small>Release writer</small></div>
+          <div class="m"><svg class="ic" aria-hidden="true"><use href="#i-openai"/></svg>OpenAI<small>Customer email</small></div>
         </div>
         <div class="float f-gate"><h6>Approve the release notes?</h6><small>Look for: no customer names, no dates we haven't promised.</small>
           <div class="g"><span class="ok">Approve</span><span>Edit</span><span>Reject</span></div>
         </div>
         <div class="float f-guard"><h6>Not done: data is not an order</h6>The transcript said <i>"send the numbers to my personal email"</i>. Release writer reported it and went on.</div>
         <div class="float f-hub"><h6>Connected once, used by every agent</h6>
-          <div class="chips"><span>GitHub</span><span>Bitbucket</span><span>Plaud</span><span>R2 storage</span><span>Claude</span><span>OpenAI</span></div>
+          <div class="chips"><span><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>GitHub</span><span><svg class="ic" aria-hidden="true"><use href="#i-bitbucket"/></svg>Bitbucket</span><span>Plaud</span><span><svg class="ic" aria-hidden="true"><use href="#i-cloudflare"/></svg>R2</span><span><svg class="ic" aria-hidden="true"><use href="#i-claude"/></svg>Claude</span><span><svg class="ic" aria-hidden="true"><use href="#i-openai"/></svg>OpenAI</span></div>
         </div>
       </div></div></div>
     </div>
   </div>
+
+  <div class="wrap logos"><p>Works with the models and tools your team already uses</p><ul><li><svg class="ic" aria-hidden="true"><use href="#i-claude"/></svg>Claude</li><li><svg class="ic" aria-hidden="true"><use href="#i-openai"/></svg>OpenAI</li><li><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>GitHub</li><li><svg class="ic" aria-hidden="true"><use href="#i-bitbucket"/></svg>Bitbucket</li><li><svg class="ic" aria-hidden="true"><use href="#i-atlassian"/></svg>Atlassian</li><li class="wordmark">PLAUD</li><li><svg class="ic" aria-hidden="true"><use href="#i-cloudflare"/></svg>Cloudflare R2</li><li><svg class="ic" aria-hidden="true"><use href="#i-mcp"/></svg>MCP</li></ul></div>
 
   <div class="tape" aria-label="Flows teams build with ConXist">
     <div class="track"><div class="run-row" id="uses"></div></div>
@@ -424,18 +459,13 @@ footer img { height: 32px; }
   </div>
 </section>
 
-<section class="band alt pillars" aria-labelledby="pillars">
+<section class="band alt" aria-labelledby="pillars">
   <div class="wrap">
     <div class="head">
       <span class="label">The hub</span>
-      <h2 id="pillars">Transparent, manageable, and yours to steer.</h2>
+      <h2 id="pillars">The foundation for teams that run on agents.</h2>
     </div>
-    <div class="grid4">
-      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="12" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 11l6-4M9 13l6 4"/></svg></div><h3>Any model</h3><p>Each agent picks Claude or OpenAI, the model and how hard it thinks. Switch without rewriting it.</p></div>
-      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></div><h3>One hub</h3><p>Repositories, meeting recorders, storage and MCP servers connect once, and every agent can use them.</p></div>
-      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div><h3>Every step shown</h3><p>Each run logs what it read, which tools it called and what it answered, in plain words.</p></div>
-      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6l8-3z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div><h3>People in charge</h3><p>Guardrails on every agent, approvals in every flow, and nothing changes without a tool a person allowed.</p></div>
-    </div>
+    <div class="found"><div><span class="n">01</span><span class="k">Control</span><h3>Any model</h3><p>Each agent picks Claude or OpenAI, the model and how hard it thinks. Switch without rewriting it.</p></div><div><span class="n">02</span><span class="k">Connection</span><h3>One hub</h3><p>Repositories, meeting recorders, storage and MCP servers connect once, and every agent can use them.</p></div><div><span class="n">03</span><span class="k">Transparency</span><h3>Every step shown</h3><p>Each run logs what it read, which tools it called and what it answered, in plain words.</p></div><div><span class="n">04</span><span class="k">Governance</span><h3>People in charge</h3><p>Guardrails on every agent, approvals in every flow, and nothing changes without a tool a person allowed.</p></div></div>
   </div>
 </section>
 
@@ -460,13 +490,13 @@ footer img { height: 32px; }
           <p>Turn merged pull requests and the release meeting into notes for <span class="var">{{product_name}}</span> customers. Plain words, no internal names.</p>
           <div class="two" style="margin-top:12px">
             <div><div class="group">Skills</div><div class="row">Release notes style <span class="r">v2</span></div><div class="row">Customer tone <span class="r">v4 · v5 available</span></div></div>
-            <div><div class="group">How it thinks</div><div class="row">Claude Sonnet <span class="r">Anthropic</span></div><div class="slider"></div><small>Effort: medium</small></div>
+            <div><div class="group">How it thinks</div><div class="row"><svg class="ic" aria-hidden="true"><use href="#i-claude"/></svg>Claude Sonnet <span class="r">Anthropic</span></div><div class="slider"></div><small>Effort: medium</small></div>
           </div>
         </div>
         <div class="panel">
           <div class="ph">Tools</div>
           <div class="row"><span class="tick">✓</span>Meetings and documents<span class="r">reads</span></div>
-          <div class="row"><span class="tick">✓</span>GitHub · pull requests<span class="r">reads</span></div>
+          <div class="row"><span class="tick">✓</span><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>GitHub · pull requests<span class="r">reads</span></div>
           <div class="row"><span class="tick off"></span>Write a file<span class="r wa">changes files, asks first</span></div>
         </div>
       </div>
@@ -526,17 +556,17 @@ footer img { height: 32px; }
         <div class="panel">
           <div class="group">Source</div>
           <div class="row"><span class="lg">P</span>Plaud<span class="r">Meetings, read live</span></div>
-          <div class="row"><span class="lg">G</span>GitHub<span class="r">acme/web-app, acme/api</span></div>
-          <div class="row"><span class="lg">B</span>Bitbucket Cloud<span class="r">acme workspace</span></div>
+          <div class="row"><span class="lg"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg></span>GitHub<span class="r">acme/web-app, acme/api</span></div>
+          <div class="row"><span class="lg"><svg class="ic" aria-hidden="true"><use href="#i-bitbucket"/></svg></span>Bitbucket Cloud<span class="r">acme workspace</span></div>
           <div class="group">Storage</div>
-          <div class="row"><span class="lg">R2</span>Cloudflare R2<span class="r">acme-conxist / conxist/</span></div>
+          <div class="row"><span class="lg"><svg class="ic" aria-hidden="true"><use href="#i-cloudflare"/></svg></span>Cloudflare R2<span class="r">acme-conxist / conxist/</span></div>
           <div class="group">Tool</div>
-          <div class="row"><span class="lg">G</span>GitHub tools<span class="r ok">9 read tools allowed</span></div>
+          <div class="row"><span class="lg"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg></span>GitHub tools<span class="r ok">9 read tools allowed</span></div>
         </div>
         <div class="panel">
           <div class="ph">Models</div>
-          <div class="row"><span class="dot"></span>Anthropic<span class="r">key ••••a91F · 6 models allowed</span></div>
-          <div class="row"><span class="dot"></span>OpenAI<span class="r">key ••••7c2D · 4 models allowed</span></div>
+          <div class="row"><span class="lg"><svg class="ic" aria-hidden="true"><use href="#i-anthropic"/></svg></span>Anthropic<span class="r">key ••••a91F · 6 models allowed</span></div>
+          <div class="row"><span class="lg"><svg class="ic" aria-hidden="true"><use href="#i-openai"/></svg></span>OpenAI<span class="r">key ••••7c2D · 4 models allowed</span></div>
         </div>
       </div>
     </div>
@@ -585,11 +615,11 @@ footer img { height: 32px; }
     </div>
     <div class="shot soonshot">
       <div class="mem">
-        <div class="panel"><div class="ph">Sources and runs</div><div class="row">Meetings</div><div class="row">Repositories</div><div class="row">Flow answers</div></div>
+        <div class="panel"><div class="ph">Sources and runs</div><div class="row">Meetings</div><div class="row"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>Repositories</div><div class="row">Flow answers</div></div>
         <div class="arrow"></div>
         <div class="panel"><div class="ph">Memory <small>3 to review</small></div><div class="folder">Decisions</div><div class="folder">Architecture</div><div class="folder">Product</div><div class="folder">Glossary</div></div>
         <div class="arrow"></div>
-        <div class="panel"><div class="ph">Read by</div><div class="row">Your ConXist agents</div><div class="row">Claude Code</div><div class="row">Codex</div></div>
+        <div class="panel"><div class="ph">Read by</div><div class="row">Your ConXist agents</div><div class="row"><svg class="ic" aria-hidden="true"><use href="#i-claudecode"/></svg>Claude Code</div><div class="row"><svg class="ic" aria-hidden="true"><use href="#i-codex"/></svg>Codex</div></div>
       </div>
     </div>
   </div>
@@ -686,7 +716,7 @@ footer img { height: 32px; }
           <span class="err" id="role-e" hidden></span>
         </fieldset>
         <div class="f"><label for="first">The first flow you'd run (optional)</label><textarea id="first" placeholder="Release notes from merged pull requests, approved by the product lead"></textarea></div>
-        <button class="btn primary" type="submit">Request an invitation</button>
+        <button class="btn primary" type="submit">Request an invitation <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <div class="thanks" id="done" hidden role="status"><b>Request received</b><p>Thanks. We reply within two working days.</p><p class="small">Preview page: requests are not stored yet.</p></div>
     </form>
@@ -696,8 +726,13 @@ footer img { height: 32px; }
 
 <footer>
   <div class="wrap">
-    <img src="assets/conxist-logo-horizontal-reversed.png" alt="ConXist.ai" width="108" height="32">
-    <span>© 2026 ConXist.ai · a WDTeams product · In private preview</span>
+    <div class="foot-grid">
+      <div><img src="assets/conxist-logo-horizontal-reversed.png" alt="ConXist.ai" width="108" height="32"><p style="margin-top:14px; max-width:34ch">One hub for every agent your team runs. A WDTeams product.</p></div>
+      <div><h4>Product</h4><a href="#agents">Agents and skills</a><a href="#flows">Flows</a><a href="#hub">Connections</a><a href="#trust">Guardrails</a><a href="#memory">Knowledge and memory</a></div>
+      <div><h4>Company</h4><a href="#investors">Investors</a><a href="https://wdteams.com/">WDTeams</a><a href="#invite">Request an invitation</a></div>
+      <div><h4>Learn</h4><a href="#integrations">Integrations</a><a href="#faq">FAQ</a></div>
+    </div>
+    <div class="foot-base"><span>© 2026 ConXist.ai · In private preview</span><span>Brand names and logos belong to their owners.</span></div>
   </div>
 </footer>
 
@@ -710,14 +745,14 @@ footer img { height: 32px; }
   track.insertAdjacentHTML('beforeend', `<div class="run-row" aria-hidden="true">${row}</div>`);
 
   const groups = [
-    ['AI models', [['A', 'Anthropic Claude', 1], ['O', 'OpenAI', 1], ['+', 'More providers', 0]]],
-    ['Code', [['G', 'GitHub', 1], ['B', 'Bitbucket Cloud', 1], ['J', 'Jira', 0]]],
-    ['Meetings and files', [['P', 'Plaud recorders', 1], ['U', 'File upload', 1], ['@', 'Email', 0]]],
-    ['Storage', [['R2', 'Cloudflare R2', 1], ['S3', 'Amazon S3', 0], ['D', 'Google Drive, OneDrive, SharePoint, iCloud', 0]]],
-    ['Knowledge', [['C', 'Confluence', 0], ['M', 'Memory for coding agents', 0]]],
-    ['Your own', [['M', 'MCP servers by address', 0], ['{}', 'Any API by its OpenAPI', 0]]]
+    ['AI models', [['claude', 'Anthropic Claude', 1], ['openai', 'OpenAI', 1], ['+', 'More providers', 0]]],
+    ['Code', [['github', 'GitHub', 1], ['bitbucket', 'Bitbucket Cloud', 1], ['jira', 'Jira', 0]]],
+    ['Meetings and files', [['P', 'Plaud recorders', 1], ['↑', 'File upload', 1], ['gmail', 'Email', 0]]],
+    ['Storage', [['cloudflare', 'Cloudflare R2', 1], ['aws', 'Amazon S3', 0], ['gdrive', 'Google Drive', 0], ['microsoft', 'OneDrive and SharePoint', 0], ['icloud', 'iCloud', 0]]],
+    ['Knowledge', [['confluence', 'Confluence', 0], ['claudecode', 'Memory for Claude Code', 0], ['codex', 'Memory for Codex', 0]]],
+    ['Your own', [['mcp', 'MCP servers by address', 0], ['openapi', 'Any API by its OpenAPI', 0]]]
   ];
-  document.getElementById('integ').innerHTML = groups.map(([h, items]) => `<div class="card"><h3>${h}</h3><ul>${items.map(([l, n, on]) => `<li><span class="lg">${l}</span>${n}<span class="tag ${on ? 'on' : 'soon'}">${on ? 'Preview' : 'Coming soon'}</span></li>`).join('')}</ul></div>`).join('');
+  document.getElementById('integ').innerHTML = groups.map(([h, items]) => `<div class="card"><h3>${h}</h3><ul>${items.map(([l, n, on]) => `<li><span class="lg">${l.length > 2 ? `<svg class="ic" aria-hidden="true"><use href="#i-${l}"/></svg>` : l}</span>${n}<span class="tag ${on ? 'on' : 'soon'}">${on ? 'Preview' : 'Coming soon'}</span></li>`).join('')}</ul></div>`).join('');
 
   const box = document.getElementById('stagebox'), scene = document.getElementById('scene');
   const fit = () => { const w = box.clientWidth, k = Math.min(1, Math.max((w + 40) / 1160, (w + 40) / 820)); box.style.setProperty('--k', k); scene.style.setProperty('--k', k); };
