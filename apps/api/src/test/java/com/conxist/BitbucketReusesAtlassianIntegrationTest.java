@@ -64,7 +64,7 @@ class BitbucketReusesAtlassianIntegrationTest {
         String server = addAtlassian(workspace);
 
         mvc.perform(get("/api/mcps/supported").header(HEADER, workspace))
-                .andExpect(jsonPath("$.servers[?(@.id == 'bitbucket')].serverId").value(Matchers.empty()))
+                .andExpect(jsonPath("$.servers[?(@.id == 'bitbucket')].serverId").value(Matchers.contains(Matchers.nullValue())))
                 .andExpect(jsonPath("$.servers[?(@.id == 'bitbucket')].sameService.id").value(Matchers.contains(server)))
                 .andExpect(jsonPath("$.servers[?(@.id == 'bitbucket')].sameService.name")
                         .value(Matchers.contains("atlassian-mcp-server")));
