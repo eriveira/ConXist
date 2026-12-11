@@ -320,6 +320,61 @@ describe('AgentPage', () => {
     expect(bodyOf(calls, `PUT /api/agents/${ID}`).definition.mcpTools).toEqual([{ serverId, tool: 'search_docs' }]);
   });
 
+  it('selects all of a group\'s tools, or none, and only while they fit the limit per agent', async () => {
+    const serverId = '66666666-6666-6666-6666-666666666666';
+    const tools = [
+      { name: 'search_docs', title: 'Search', description: 'Finds docs.', readOnly: true, allowed: true, usedBy: [] },
+      { name: 'create_doc', title: 'Create', description: 'Makes a doc.', readOnly: false, allowed: true, usedBy: [] },
+    ];
+    const server = {
+      id: serverId, name: 'Acme Docs', address: 'https://mcp.acme.test/mcp', auth: 'NONE', icon: null, logo: null, status: 'WORKS',
+      addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z', view: null, roles: ['TOOL'], playable: ['TOOL'], tools,
+    };
+    const calls = api(AGENT, {
+      'GET /api/mcps': () => ({ body: [server] }),
+      [`PUT /api/agents/${ID}`]: (init) => ({ body: { ...AGENT, revision: 2, definition: JSON.parse(String(init?.body)).definition } }),
+    });
+    render(<AgentPage agentId={ID} />);
+
+    const fold = await screen.findByRole('button', { name: /Acme Docs/ });
+    await userEvent.click(fold);
+    const group = screen.getByRole('group', { name: /Acme Docs/ });
+    const all = within(group).getByRole('checkbox', { name: 'Select all' });
+    await userEvent.click(all);
+    expect(fold).toHaveTextContent('2 of 2 picked · 1 can change things');
+    expect(all).toBeChecked();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    expect(bodyOf(calls, `PUT /api/agents/${ID}`).definition.mcpTools)
+      .toEqual([{ serverId, tool: 'search_docs' }, { serverId, tool: 'create_doc' }]);
+
+    await userEvent.click(all);
+    expect(fold).toHaveTextContent('None picked of 2');
+    await userEvent.click(within(group).getByRole('checkbox', { name: /search_docs/ }));
+    expect(all).toBePartiallyChecked();
+
+    // The ConXist group picks all of its tools too.
+    const conxist = screen.getByRole('group', { name: 'ConXist' });
+    await userEvent.click(within(conxist).getByRole('checkbox', { name: 'Select all' }));
+    expect(within(conxist).getAllByRole('checkbox').every((box) => (box as HTMLInputElement).checked)).toBe(true);
+  });
+
+  it('offers no Select all that would go over the MCP tools an agent may use', async () => {
+    const serverId = '66666666-6666-6666-6666-666666666666';
+    const tools = Array.from({ length: 31 }, (_, index) => ({
+      name: `tool_${index}`, title: '', description: '', readOnly: true, allowed: true, usedBy: [],
+    }));
+    api(AGENT, { 'GET /api/mcps': () => ({ body: [{
+      id: serverId, name: 'Big Server', address: 'https://mcp.big.test/mcp', auth: 'NONE', icon: null, logo: null, status: 'WORKS',
+      addedAt: '2026-11-27T10:00:00Z', checkedAt: '2026-11-27T10:00:00Z', view: null, roles: ['TOOL'], playable: ['TOOL'], tools,
+    }] }) });
+    render(<AgentPage agentId={ID} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: /Big Server/ }));
+    const all = within(screen.getByRole('group', { name: /Big Server/ })).getByRole('checkbox', { name: 'Select all' });
+    expect(all).toBeDisabled();
+    expect(all).toHaveAccessibleDescription('An agent can use up to 30 MCP tools.');
+  });
+
   it('offers no tools of a connection that is only a source', async () => {
     api(AGENT, {
       'GET /api/mcps': () => ({ body: [{ id: '66666666-6666-6666-6666-666666666666', name: 'Plaud', address: 'https://mcp.plaud.ai/mcp',

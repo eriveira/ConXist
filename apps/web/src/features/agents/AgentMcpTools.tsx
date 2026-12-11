@@ -31,12 +31,18 @@ export function AgentMcpTools({ draft, servers, onChange, locked }: {
       {usable.map((server) => {
         const tools = allowedTools(server);
         const picks = tools.filter((tool) => has({ serverId: server.id, tool: tool.name }));
+        const others = draft.mcpTools.filter((pick) => pick.serverId !== server.id);
+        const fits = others.length + tools.length <= MAX_MCP_TOOLS_PER_AGENT;
         return (
         <AgentToolGroup key={server.id} mark={<McpLogo name={server.name} icon={server.icon} size="sm" />}
           title={<>{server.name}{' '}
             <Pill tone="info">{t('kind' in server && server.kind === 'api' ? 'api.kind' : 'agent.tools.mcp')}</Pill></>}
           picked={picks.length} total={tools.length} changing={picks.filter((tool) => !tool.readOnly).length}
-          startOpen={picks.length > 0} locked={locked}>
+          startOpen={picks.length > 0} locked={locked}
+          onAll={(all) => onChange({
+            mcpTools: all ? [...others, ...tools.map((tool) => ({ serverId: server.id, tool: tool.name }))] : others,
+          })}
+          allBlocked={fits ? undefined : t('agent.tools.mcpFull', { max: MAX_MCP_TOOLS_PER_AGENT })}>
           {tools.map((tool) => {
             const pick = { serverId: server.id, tool: tool.name };
             const on = has(pick);

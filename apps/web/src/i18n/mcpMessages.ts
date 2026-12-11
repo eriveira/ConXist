@@ -53,6 +53,7 @@ export const mcpEn = {
   'mcp.state.UNREACHABLE': 'The server did not answer when last asked. Check now to try again.',
 
   'mcp.table.allowed': 'Allowed',
+  'mcp.tools.allReads': 'Allow all tools that read',
   'mcp.table.tool': 'Tool',
   'mcp.table.kind': 'Kind',
   'mcp.table.allow': 'Allow {name}',
@@ -220,6 +221,7 @@ export const mcpEs: Record<keyof typeof mcpEn, string> = {
   'mcp.state.UNREACHABLE': 'El servidor no respondió la última vez. Revisa ahora para intentarlo de nuevo.',
 
   'mcp.table.allowed': 'Permitida',
+  'mcp.tools.allReads': 'Permitir todas las que leen',
   'mcp.table.tool': 'Herramienta',
   'mcp.table.kind': 'Tipo',
   'mcp.table.allow': 'Permitir {name}',

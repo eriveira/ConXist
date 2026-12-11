@@ -132,6 +132,12 @@
 .mcp-wait { display: flex; gap: 8px; align-items: center; }
 .mcp-switch { align-self: flex-start; }
 .mcp-empty-add { margin-top: 12px; }
+/* Ticks every tool that only reads, above the tools table; tools that change things keep their own question. */
+.tool-all-bar {
+  display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 14px; cursor: pointer;
+  font-size: 14px; font-weight: 700; border-bottom: 1px solid var(--cx-border); background: var(--cx-surface);
+}
+.tool-all-bar input { width: 24px; height: 24px; margin: 0; accent-color: var(--cx-action); cursor: pointer; flex: none; }
 .mcp-tools .mono { font-family: var(--cx-font-mono); font-size: 14px; overflow-wrap: anywhere; }
 .mcp-tools .kind { width: 1%; white-space: nowrap; }
 .mcp-tools tbody th small { overflow-wrap: anywhere; }

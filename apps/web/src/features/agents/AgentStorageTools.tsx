@@ -35,7 +35,8 @@ export function AgentStorageTools({ draft, storage, settings, onChange, locked }
       title={<>{storage.name} <Pill tone="info">{t('agent.storage.kind')}</Pill></>}
       picked={access.tools.length} total={allowed.length}
       changing={access.tools.filter((tool) => tool === 'write_file' || tool === 'delete_file').length}
-      startOpen={access.tools.length > 0} locked={locked}>
+      startOpen={access.tools.length > 0} locked={locked}
+      onAll={(all) => set({ tools: all ? allowed.map((tool) => tool.tool) : [] })}>
       {allowed.map((tool) => (
         <label key={tool.tool}>
           <input type="checkbox" checked={access.tools.includes(tool.tool)} onChange={() => toggle(tool.tool)} />

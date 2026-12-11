@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { MixedCheckbox } from '../components/MixedCheckbox';
 import { Pill } from '../components/Pill';
 import { type McpServer, type McpStatus, type McpTool, safeIcon } from '../domain/mcps';
 import { useT } from '../i18n/i18n';
@@ -23,12 +24,16 @@ export function McpStatusPill({ status }: { status: McpStatus }) {
 /**
  * The tools a server lists, with a box to allow each. A tool that changes things starts unticked and asks first:
  * the warning is answered in the table, so it works inside a dialog too, and the tick is the approval for every later
- * use. A tool agents use stays ticked until it is turned off in those agents. Names and descriptions are the
- * server's text, shown as text only.
+ * use. A tool agents use stays ticked until it is turned off in those agents. With two tools that read or more, a box
+ * above the table ticks every tool that only reads, or takes them all off but those agents use; it never touches a
+ * tool that changes things, which keeps its own question. Names and descriptions are the server's text, shown as text
+ * only.
  */
-export function McpToolTable({ server, tools, allowed, busy, fresh, onToggle, words }: {
+export function McpToolTable({ server, tools, allowed, busy, fresh, onToggle, onMany, words }: {
   server: Pick<McpServer, 'name'>; tools: readonly McpTool[]; allowed: ReadonlySet<string>; busy?: string | null;
   fresh?: ReadonlySet<string>; onToggle: (tool: McpTool) => void;
+  /** The tools that only read whose tick changes, all at once, and whether they become allowed. */
+  onMany?: (names: string[], allow: boolean) => void;
   /** What a tool that changes things says, when ConXist itself knows what it changes (its storage, ADR 0037). */
   words?: { changesNote: string; warnBody: string; warnUndo: string };
 }) {
@@ -58,8 +63,27 @@ export function McpToolTable({ server, tools, allowed, busy, fresh, onToggle, wo
     requestAnimationFrame(() => boxOf(tool.name)?.focus());
   }
 
+  const reads = tools.filter((tool) => tool.readOnly);
+  const readsOn = reads.filter((tool) => allowed.has(tool.name));
+  const allReads = readsOn.length === reads.length;
+
+  function toggleReads() {
+    if (busy || !onMany) return;
+    const names = allReads
+      ? readsOn.filter((tool) => !tool.usedBy.length).map((tool) => tool.name)
+      : reads.filter((tool) => !allowed.has(tool.name)).map((tool) => tool.name);
+    if (names.length) onMany(names, !allReads);
+  }
+
   return (
     <div className="presets-wrap">
+      {onMany && reads.length > 1 && (
+        <label className="tool-all-bar">
+          <MixedCheckbox checked={allReads} mixed={readsOn.length > 0 && !allReads}
+            aria-disabled={Boolean(busy) || undefined} onChange={toggleReads} />
+          {t('mcp.tools.allReads')}
+        </label>
+      )}
       <table className="presets mcp-tools">
         <caption className="sr-only">{t('mcp.tools.title', { name: server.name, count: tools.length })}</caption>
         <thead>

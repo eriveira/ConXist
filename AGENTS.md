@@ -122,8 +122,10 @@ does not show it for now, owner decision 2026-11-17).
   keep working). ConXist finds the sign-in (the server's OAuth sign-in, else a pasted token, else public), shows its logo
   (else the icon its site links, else a public favicon service by host name; or one the person sets by its image address, fetched once and kept,
   V24; ADR 0022) and tools, and the workspace ticks the tools agents may use. Read tools
-  (`readOnlyHint`) come ticked; tools that change things start unticked and ask first (ADR 0022). An agent's
-  Tools section lists them by server, and test runs call them, results as data. A tool or server agents use cannot
+  (`readOnlyHint`) come ticked; tools that change things start unticked and ask first (ADR 0022). "Allow all tools
+  that read" above a server's tools ticks or clears only its reads (owner, 2026-12-11), never one that changes things,
+  and keeps those agents use. An agent's Tools section lists them by server, each group with Select all (every tool the
+  workspace allows there, or none; not past the 30 MCP tools an agent may use), and test runs call them, results as data. A tool or server agents use cannot
   be unticked or removed. `mvn spring-boot:test-run` runs three fake MCP servers (OAuth, token `mcp-fake-token`,
   public).
 - Integrations (ADR 0027, owner 2026-11-28; replaces GitHub, Bitbucket and Gmail, ADR 0019 to 0021; its APIs show

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api, type DateRange } from '../../api/client';
 import { Icon } from '../../components/Icon';
+import { MixedCheckbox } from '../../components/MixedCheckbox';
 import { Pill } from '../../components/Pill';
 import {
   dayOf, grouped, isSortedByDay, matching, pageCount, pageOf, RECORDING_SORTS, RECORDINGS_PER_PAGE, sorted,
@@ -242,12 +243,8 @@ function DayGroup({ day, recordings, wholeDay, picked, toggle, language, t }: Da
 function Tick({ checked, mixed, disabled, onChange, label }: {
   checked: boolean; mixed: boolean; disabled?: boolean; onChange: (on: boolean) => void; label?: string;
 }) {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = mixed;
-  }, [mixed]);
-  return <input ref={ref} type="checkbox" className="pick-check" checked={checked} disabled={disabled} aria-label={label}
-    onChange={(event) => onChange(event.target.checked)} />;
+  return <MixedCheckbox className="pick-check" checked={checked} mixed={mixed} disabled={disabled} aria-label={label}
+    onChange={onChange} />;
 }
 
 /** A recording the workspace already holds is shown, so the list matches Plaud, but cannot be picked twice. */
