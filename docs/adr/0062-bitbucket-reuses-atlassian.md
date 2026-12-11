@@ -1,7 +1,7 @@
 # 0062. Bitbucket reuses the Atlassian connection a workspace already has
 
-- Status: Proposed (owner, 2026-12-10: "after adding Bitbucket Repo, the app ask to add the MCP, however the MCP was
-  already added"; accepted with the pull request)
+- Status: Superseded by ADR 0065 (owner, 2026-12-11). Parts 1 (same service) and the reused sign-in stay; the move to
+  Bitbucket's address is gone: the connection keeps its address and tools, and gains the Repository role.
 - Date: 2026-12-10
 - Deciders: owner, Claude
 - Builds on: ADR 0057 (Bitbucket through Atlassian's MCP server), ADR 0030 (supported servers), ADR 0032 (roles),

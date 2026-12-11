@@ -114,8 +114,14 @@ export function McpServerPage({ serverId, onRemoved }: { serverId: string; onRem
         <SavedStatus saved={saved} />
       </div>
       {problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>}
-      <McpToolTable server={server} tools={server.tools} allowed={allowed} busy={saving}
-        fresh={check.state === 'done' ? new Set(check.check.newTools) : undefined} onToggle={(tool) => void toggle(tool)} />
+      {/* A connection that reads a code host through it (ADR 0065) shows its own tools, then the host's. */}
+      {toolGroups(server).map((group) => (
+        <section key={group.name} className="mcp-tool-group" aria-label={group.label ? group.name : undefined}>
+          {group.label && <h4>{group.name}</h4>}
+          <McpToolTable server={server} tools={group.tools} allowed={allowed} busy={saving}
+            fresh={check.state === 'done' ? new Set(check.check.newTools) : undefined} onToggle={(tool) => void toggle(tool)} />
+        </section>
+      ))}
       {dialog === 'signIn' && (
         <AddMcpDialog server={server} onClose={() => setDialog(null)}
           onAdded={(next) => { setDialog(null); setCheck({ state: 'idle' }); setState({ status: 'ready', server: next }); }} />
@@ -145,4 +151,15 @@ function CheckResult({ check }: { check: Check }) {
     failed = true;
   }
   return <p className={failed ? 'status-line failed' : 'status-line'} role="status">{text}</p>;
+}
+
+/** Its tools in one group, or, when it reads a code host through it, its own and then the host's, each named. */
+function toolGroups(server: McpServer): { name: string; label: boolean; tools: McpServer['tools'] }[] {
+  const through = server.through;
+  if (!through || through.tools.length === 0) return [{ name: server.name, label: false, tools: server.tools }];
+  const host = new Set(through.tools);
+  return [
+    { name: server.name, label: true, tools: server.tools.filter((tool) => !host.has(tool.name)) },
+    { name: through.name, label: true, tools: server.tools.filter((tool) => host.has(tool.name)) },
+  ].filter((group) => group.tools.length > 0);
 }

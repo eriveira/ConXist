@@ -1,10 +1,13 @@
 package com.conxist.connectors.application;
 
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Predicate;
 import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
 import com.conxist.connectors.domain.McpTool;
@@ -34,11 +37,67 @@ public final class McpCatalogue {
     }
 
     /**
-     * The supported server a connection at {@code from} may move to, at {@code to}: another address of the same service
-     * (an Atlassian server a workspace added before, for Bitbucket), so it keeps its sign-in.
+     * The code host a connection at {@code address} can read through another address of its service (ADR 0065): Bitbucket
+     * for an Atlassian server a workspace added before ConXist offered Bitbucket. None for a supported server's own
+     * address.
      */
-    public Optional<SupportedServer> movesTo(URI from, URI to) {
-        return at(from).isPresent() ? Optional.empty() : at(to).filter(supported -> supported.sameServiceAs(from));
+    public Optional<SupportedServer> through(URI address) {
+        return at(address).isPresent() ? Optional.empty() : servers.stream()
+                .filter(supported -> supported.group() == SupportedServer.Group.REPOSITORIES)
+                .filter(supported -> supported.sameServiceAs(address)).findFirst();
+    }
+
+    /** The code host at {@code to} that a connection at {@code from} can read through, keeping its own address. */
+    public Optional<SupportedServer> repositoryThrough(URI from, URI to) {
+        return through(from).filter(supported -> supported.isAt(to));
+    }
+
+    /**
+     * The code host whose view the server opens: its own when it is one, else the one it reads through while it plays
+     * Repository (ADR 0065).
+     */
+    public Optional<SupportedServer> repository(McpServer server) {
+        Optional<SupportedServer> own = at(server.address())
+                .filter(supported -> supported.group() == SupportedServer.Group.REPOSITORIES);
+        return own.isPresent() ? own
+                : through(server.address()).filter(supported -> plays(server, ConnectionRole.REPOSITORY));
+    }
+
+    /** The id of the view the server opens in Sources, if it has one (ADR 0030, ADR 0065). */
+    public Optional<String> view(McpServer server) {
+        return at(server.address()).or(() -> repository(server)).map(SupportedServer::id);
+    }
+
+    /**
+     * Where a tool of the server is called: while it plays Repository, a tool of the code host it reads through goes to
+     * that host's address, with the server's own sign-in (ADR 0065); every other tool to the server's own address.
+     */
+    public URI addressFor(McpServer server, String tool) {
+        return reading(server).filter(supported -> supported.offered().contains(tool))
+                .map(SupportedServer::address).orElse(server.address());
+    }
+
+    /** The server's tools that come from the code host it reads through while it plays Repository; else none. */
+    public Set<String> toolsThrough(McpServer server) {
+        return reading(server).map(supported -> server.tools().stream().map(McpTool::name)
+                .filter(supported.offered()::contains).collect(Collectors.toSet())).orElse(Set.of());
+    }
+
+    /** The code host the server reads through, while it plays Repository and ConXist names that host's tools. */
+    private Optional<SupportedServer> reading(McpServer server) {
+        return through(server.address()).filter(supported -> !supported.offered().isEmpty())
+                .filter(supported -> plays(server, ConnectionRole.REPOSITORY));
+    }
+
+    /**
+     * What a connection that also plays Repository lists (ADR 0065): its own tools, then the code host's. A name both
+     * list is the host's, as {@link #addressFor} calls it there.
+     */
+    public static McpGateway.ServerFacts withRepository(McpGateway.ServerFacts own, McpGateway.ServerFacts host) {
+        Set<String> hosts = host.tools().stream().map(McpTool::name).collect(Collectors.toSet());
+        List<McpTool> tools = new ArrayList<>(own.tools().stream().filter(tool -> !hosts.contains(tool.name())).toList());
+        tools.addAll(host.tools());
+        return new McpGateway.ServerFacts(own.name(), own.title(), own.icon(), tools);
     }
 
     /**
@@ -101,9 +160,18 @@ public final class McpCatalogue {
         return ownServers;
     }
 
-    /** The roles a server at this address can play (ADR 0032): a server ConXist has no view for only serves agents. */
-    public Set<ConnectionRole> playable(URI address) {
-        return at(address).map(SupportedServer::playable).orElse(Set.of(ConnectionRole.TOOL));
+    /**
+     * The roles the server can play (ADR 0032): a server ConXist has no view for only serves agents. One that reads a code
+     * host through it keeps Repository while it plays it; it gets it only from Add, which checks the sign-in reaches the
+     * host (ADR 0065).
+     */
+    public Set<ConnectionRole> playable(McpServer server) {
+        Optional<SupportedServer> supported = at(server.address());
+        if (supported.isPresent()) {
+            return supported.get().playable();
+        }
+        return through(server.address()).isPresent() && plays(server, ConnectionRole.REPOSITORY)
+                ? Set.of(ConnectionRole.REPOSITORY, ConnectionRole.TOOL) : Set.of(ConnectionRole.TOOL);
     }
 
     /** The roles a server starts in when a person adds it. */
@@ -113,14 +181,22 @@ public final class McpCatalogue {
 
     /**
      * The roles the server plays: the one place that answers it. A server added before roles plays what it did: a tool,
-     * and a source too when ConXist has a view for it.
+     * and what its view plays too when ConXist has one. A code host that played Source before Repository was a role
+     * plays Repository (ADR 0065).
      */
     public Set<ConnectionRole> roles(McpServer server) {
-        if (server.roles() != null) {
-            return server.roles();
+        Optional<SupportedServer> supported = at(server.address());
+        if (server.roles() == null) {
+            return supported.map(found -> Set.of(found.view(), ConnectionRole.TOOL)).orElse(Set.of(ConnectionRole.TOOL));
         }
-        return at(server.address()).isPresent() ? Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL)
-                : Set.of(ConnectionRole.TOOL);
+        if (supported.isPresent() && supported.get().view() == ConnectionRole.REPOSITORY
+                && server.roles().contains(ConnectionRole.SOURCE)) {
+            Set<ConnectionRole> roles = EnumSet.copyOf(server.roles());
+            roles.remove(ConnectionRole.SOURCE);
+            roles.add(ConnectionRole.REPOSITORY);
+            return Set.copyOf(roles);
+        }
+        return server.roles();
     }
 
     /** Whether the server plays this role. */

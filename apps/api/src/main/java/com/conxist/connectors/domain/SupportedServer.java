@@ -2,7 +2,9 @@ package com.conxist.connectors.domain;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -68,9 +70,38 @@ public record SupportedServer(String id, String name, Group group, URI address, 
         return String.join(" ", kept.isEmpty() ? new TreeSet<>(readScopes) : kept);
     }
 
-    /** The roles it can play (ADR 0032): a source has a view, and its tools may serve agents too. */
+    /**
+     * One sign-in for a connection that reads this code host through it (ADR 0065): the scopes it had (else those its
+     * sign-in lists), less any of this host's that ConXist doesn't read with, plus this host's reads. A scope names
+     * this host when it holds its id, such as {@code write:bitbucket:...}, so a write to the host is never asked for.
+     */
+    public String scopeWith(String had, String listed) {
+        Set<String> scopes = new LinkedHashSet<>();
+        for (String each : (had == null ? "" : had).split(" ")) {
+            boolean hostsOwn = each.toLowerCase(Locale.ROOT).contains(id.toLowerCase(Locale.ROOT));
+            if (!each.isBlank() && (!hostsOwn || readScopes.contains(each))) {
+                scopes.add(each);
+            }
+        }
+        String reads = scope(listed);
+        if (reads != null) {
+            scopes.addAll(List.of(reads.split(" ")));
+        }
+        scopes.removeIf(String::isBlank);
+        return scopes.isEmpty() ? null : String.join(" ", scopes);
+    }
+
+    /**
+     * The roles it can play (ADR 0032): a source or a repository has a view (ADR 0065), and its tools may serve agents
+     * too.
+     */
     public Set<ConnectionRole> playable() {
-        return Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL);
+        return Set.of(view(), ConnectionRole.TOOL);
+    }
+
+    /** The role its view plays: Source, or Repository for a code host (ADR 0065). */
+    public ConnectionRole view() {
+        return group == Group.REPOSITORIES ? ConnectionRole.REPOSITORY : ConnectionRole.SOURCE;
     }
 
     /**
@@ -80,7 +111,7 @@ public record SupportedServer(String id, String name, Group group, URI address, 
     public Set<ConnectionRole> startRoles() {
         return switch (group) {
             case SOURCES -> Set.of(ConnectionRole.SOURCE);
-            case REPOSITORIES -> Set.of(ConnectionRole.SOURCE, ConnectionRole.TOOL);
+            case REPOSITORIES -> Set.of(ConnectionRole.REPOSITORY, ConnectionRole.TOOL);
         };
     }
 
@@ -115,7 +146,7 @@ public record SupportedServer(String id, String name, Group group, URI address, 
     /**
      * Another address of the same service: same scheme, host and port, but not this server's own address, such as an
      * Atlassian MCP server a workspace added before ConXist offered Bitbucket on it. Its sign-in is the service's, so
-     * the connection can move here and keep it.
+     * that connection can read this server's tools too (ADR 0065).
      */
     public boolean sameServiceAs(URI other) {
         return other != null && other.getRawUserInfo() == null && !isAt(other)

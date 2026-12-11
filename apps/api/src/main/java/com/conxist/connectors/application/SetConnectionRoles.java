@@ -15,7 +15,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Gives a connection its roles (ADR 0032), from Settings › Connections: by dragging its card into a column or with its
- * Roles button. Only roles the service can play; at least one; and it stays a tool while agents use its tools.
+ * Roles button. Only roles the service can play; at least one; and it stays a tool while agents use its tools. A
+ * connection that reads a code host through it and stops playing Repository no longer lists that host's tools, unless
+ * agents use one (ADR 0065).
  */
 public final class SetConnectionRoles {
 
@@ -37,7 +39,7 @@ public final class SetConnectionRoles {
     public McpViews.ServerView set(UUID serverId, Set<ConnectionRole> roles) {
         McpServer server = load(serverId);
         McpServer changed = server.withRoles(roles);
-        Set<ConnectionRole> playable = catalogue.playable(server.address());
+        Set<ConnectionRole> playable = catalogue.playable(server);
         if (!playable.containsAll(roles)) {
             throw new InvalidMcp("role-not-playable", server.name() + " can't play that role.");
         }
@@ -49,7 +51,20 @@ public final class SetConnectionRoles {
                         + String.join(", ", agents) + " first.");
             }
         }
-        if (!servers.saveRoles(server.workspaceId(), serverId, changed.roles())) {
+        Set<String> through = catalogue.toolsThrough(server);
+        boolean leaves = !roles.contains(ConnectionRole.REPOSITORY) && !through.isEmpty();
+        if (leaves) {
+            Set<String> agents = views.usesOf(serverId).stream().filter(use -> through.contains(use.tool()))
+                    .map(use -> use.agentName()).collect(Collectors.toCollection(TreeSet::new));
+            if (!agents.isEmpty()) {
+                throw new Conflict("mcp.repository-tools-in-use", "Agents use " + server.name()
+                        + "'s repository tools. Remove them from " + String.join(", ", agents) + " first.");
+            }
+            changed = changed.without(through);
+        }
+        boolean saved = leaves ? servers.saveWithRoles(changed, null)
+                : servers.saveRoles(server.workspaceId(), serverId, changed.roles());
+        if (!saved) {
             throw gone();
         }
         log.info("Workspace {} gave MCP server {} the roles {}", server.workspaceId(), serverId,

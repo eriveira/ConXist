@@ -23,17 +23,39 @@ class McpCatalogueTest {
             List.of(new SupportedServer("plaud", "Plaud", SupportedServer.Group.SOURCES, PLAUD)), false);
 
     @Test
-    void a_connection_moves_only_to_a_supported_address_of_its_own_service_and_never_from_a_supported_one() {
+    void a_connection_reads_a_code_host_through_another_address_of_its_service_and_calls_its_tools_there() {
         URI bitbucket = URI.create("https://mcp.atlassian.com/v2/mcp?tools=all");
         URI jira = URI.create("https://mcp.atlassian.com/v2/mcp");
         McpCatalogue withBitbucket = new McpCatalogue(List.of(new SupportedServer("plaud", "Plaud",
                 SupportedServer.Group.SOURCES, PLAUD), new SupportedServer("bitbucket", "Bitbucket",
-                SupportedServer.Group.REPOSITORIES, bitbucket)), false);
-        assertThat(withBitbucket.movesTo(jira, bitbucket)).map(SupportedServer::id).contains("bitbucket");
-        assertThat(withBitbucket.movesTo(OTHER, bitbucket)).isEmpty();
-        assertThat(withBitbucket.movesTo(jira, PLAUD)).isEmpty();
-        assertThat(withBitbucket.movesTo(jira, OTHER)).isEmpty();
-        assertThat(withBitbucket.movesTo(bitbucket, bitbucket)).isEmpty();
+                SupportedServer.Group.REPOSITORIES, bitbucket, Set.of("listBitbucketRepositories"))), false);
+        assertThat(withBitbucket.repositoryThrough(jira, bitbucket)).map(SupportedServer::id).contains("bitbucket");
+        assertThat(withBitbucket.repositoryThrough(OTHER, bitbucket)).isEmpty();
+        assertThat(withBitbucket.repositoryThrough(jira, PLAUD)).isEmpty();
+        assertThat(withBitbucket.repositoryThrough(bitbucket, bitbucket)).isEmpty();
+
+        McpServer atlassian = server(jira, Set.of("list_files")).withRoles(Set.of(ConnectionRole.TOOL));
+        // Repository comes only from Add, which checks the sign-in; once played it can be taken off.
+        assertThat(withBitbucket.playable(atlassian)).containsExactly(ConnectionRole.TOOL);
+        assertThat(withBitbucket.view(atlassian)).isEmpty();
+        McpServer reading = atlassian.withRoles(Set.of(ConnectionRole.REPOSITORY, ConnectionRole.TOOL));
+        assertThat(withBitbucket.playable(reading))
+                .containsExactlyInAnyOrder(ConnectionRole.REPOSITORY, ConnectionRole.TOOL);
+        assertThat(withBitbucket.view(reading)).contains("bitbucket");
+        assertThat(withBitbucket.addressFor(reading, "listBitbucketRepositories")).isEqualTo(bitbucket);
+        assertThat(withBitbucket.addressFor(reading, "list_files")).isEqualTo(jira);
+    }
+
+    @Test
+    void a_code_host_that_played_source_before_repository_was_a_role_plays_repository() {
+        URI github = URI.create("https://api.githubcopilot.com/mcp/");
+        McpCatalogue withGitHub = new McpCatalogue(List.of(new SupportedServer("github", "GitHub",
+                SupportedServer.Group.REPOSITORIES, github)), false);
+        assertThat(withGitHub.roles(server(github, Set.of()).withRoles(Set.of(ConnectionRole.SOURCE,
+                ConnectionRole.TOOL)))).containsExactlyInAnyOrder(ConnectionRole.REPOSITORY, ConnectionRole.TOOL);
+        assertThat(withGitHub.roles(server(github, Set.of())))
+                .containsExactlyInAnyOrder(ConnectionRole.REPOSITORY, ConnectionRole.TOOL);
+        assertThat(withGitHub.startRoles(github)).containsExactlyInAnyOrder(ConnectionRole.REPOSITORY, ConnectionRole.TOOL);
     }
 
     @Test
@@ -49,7 +71,7 @@ class McpCatalogueTest {
     void roles_a_person_gave_win_and_a_server_without_a_view_only_serves_agents() {
         assertThat(catalogue.roles(server(PLAUD, Set.of("list_files")).withRoles(Set.of(ConnectionRole.SOURCE))))
                 .containsExactly(ConnectionRole.SOURCE);
-        assertThat(catalogue.playable(OTHER)).containsExactly(ConnectionRole.TOOL);
+        assertThat(catalogue.playable(server(OTHER, Set.of()))).containsExactly(ConnectionRole.TOOL);
         assertThat(catalogue.startRoles(OTHER)).containsExactly(ConnectionRole.TOOL);
         assertThat(catalogue.startRoles(PLAUD)).containsExactly(ConnectionRole.SOURCE);
     }

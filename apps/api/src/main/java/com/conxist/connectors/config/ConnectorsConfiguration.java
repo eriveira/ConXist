@@ -41,6 +41,7 @@ import com.conxist.connectors.application.McpConnections;
 import com.conxist.connectors.application.KeepThroughPlaud;
 import com.conxist.connectors.application.McpCredentials;
 import com.conxist.connectors.application.McpGateway;
+import com.conxist.connectors.application.McpListing;
 import com.conxist.connectors.application.McpServerRepository;
 import com.conxist.connectors.application.McpServerViews;
 import com.conxist.connectors.application.ObjectStore;
@@ -172,17 +173,24 @@ class ConnectorsConfiguration {
     }
 
     @Bean
-    ConnectMcpServer connectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace,
-            WorkspaceAccess access) {
-        return new ConnectMcpServer(gateway, connections, servers, views, catalogue, credentials, workspace, access);
+    McpListing mcpListing(McpGateway gateway, McpCatalogue catalogue) {
+        return new McpListing(gateway, catalogue);
+    }
+
+    @Bean
+    ConnectMcpServer connectMcpServer(McpGateway gateway, McpListing listing, McpConnections connections,
+            McpServerRepository servers, McpServerViews views, McpCatalogue catalogue, McpCredentials credentials,
+            CurrentWorkspace workspace, WorkspaceAccess access) {
+        return new ConnectMcpServer(gateway, listing, connections, servers, views, catalogue, credentials, workspace,
+                access);
     }
 
     @Bean
     ManageMcpServers manageMcpServers(McpServerRepository servers, McpConnections connections,
-            McpCredentials credentials, McpGateway gateway, McpServerViews views, McpCatalogue catalogue,
-            CurrentWorkspace workspace, Clock clock) {
-        return new ManageMcpServers(servers, connections, credentials, gateway, views, catalogue, workspace, clock);
+            McpCredentials credentials, McpGateway gateway, McpListing listing, McpServerViews views,
+            McpCatalogue catalogue, CurrentWorkspace workspace, Clock clock) {
+        return new ManageMcpServers(servers, connections, credentials, gateway, listing, views, catalogue, workspace,
+                clock);
     }
 
     @Bean

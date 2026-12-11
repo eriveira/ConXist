@@ -69,7 +69,7 @@ class CallApiToolsTest {
             return false;
         }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
-        public boolean moveTo(McpServer server, java.net.URI from, McpCredential credential) { return false; }
+        public boolean saveWithRoles(McpServer server, McpCredential credential) { return false; }
         public boolean saveRoles(UUID workspaceId, UUID serverId, java.util.Set<com.conxist.connectors.domain.ConnectionRole> roles) {
             return false;
         }

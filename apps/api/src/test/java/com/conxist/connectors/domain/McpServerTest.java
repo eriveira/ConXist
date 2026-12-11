@@ -112,6 +112,28 @@ class McpServerTest {
         assertCode(() -> before.withRoles(Set.of()), "mcp.role-required");
     }
 
+    @Test
+    void reading_a_code_host_too_keeps_every_tool_and_tick_it_had_and_allows_only_the_picked_new_ones() {
+        McpServer before = server(Set.of("search", "create")).withRoles(Set.of(ConnectionRole.TOOL));
+        McpServer reading = before.readingAlso(List.of(tool("listRepos", true), tool("getFile", true),
+                tool("search", true)), Set.of("listRepos"), McpAuth.OAUTH, NOW);
+
+        // A name both list is the host's now: its tick is the person's pick, never carried over.
+        assertThat(reading.tools()).extracting(McpTool::name).containsExactly("get", "create", "listRepos", "getFile",
+                "search");
+        assertThat(reading.allows("search")).isFalse();
+        assertThat(reading.allows("create")).isTrue();
+        assertThat(reading.allows("get")).isFalse();
+        assertThat(reading.allows("listRepos")).isTrue();
+        assertThat(reading.allows("getFile")).isFalse();
+        assertThat(reading.auth()).isEqualTo(McpAuth.OAUTH);
+        assertThat(reading.address()).isEqualTo(before.address());
+        assertCode(() -> before.readingAlso(List.of(tool("listRepos", true)), Set.of("merge"), McpAuth.NONE, NOW),
+                "mcp.tool-unknown");
+        assertThat(reading.without(Set.of("listRepos", "getFile")).tools()).extracting(McpTool::name)
+                .containsExactly("get", "create", "search");
+    }
+
     private static McpServer server(Set<String> allowed) {
         return McpServer.add(UUID.randomUUID(), UUID.randomUUID(), "Acme", URI.create("https://mcp.acme.test/mcp"),
                 McpAuth.NONE, "data:image/png;base64,AA==",

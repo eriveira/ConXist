@@ -126,10 +126,13 @@ class McpServersController {
         return servers.signedInAgain(serverId, request.connectionId());
     }
 
-    /** Moves the server to the address of the same service its connection reached, keeping its sign-in. */
-    @PostMapping("/{serverId}/move")
-    McpViews.ServerView move(@PathVariable UUID serverId, @Valid @RequestBody AddRequest request) {
-        return servers.moveTo(serverId, request.connectionId(), request.name(), Set.copyOf(request.allowedTools()));
+    /**
+     * Gives the server the Repository role (ADR 0065): it reads the repositories its connection reached on another
+     * address of its service, and keeps everything it had.
+     */
+    @PostMapping("/{serverId}/repository")
+    McpViews.ServerView addRepository(@PathVariable UUID serverId, @Valid @RequestBody RepositoryRequest request) {
+        return servers.addRepository(serverId, request.connectionId(), Set.copyOf(request.allowedTools()));
     }
 
     @GetMapping("/{serverId}/uses")
@@ -151,7 +154,11 @@ class McpServersController {
             @NotNull @Size(max = McpServer.MAX_TOOLS) List<@NotNull @Pattern(regexp = McpTool.NAME_PATTERN) String> allowedTools) {
     }
 
-    record RolesRequest(@NotNull @Size(max = 3) List<@NotNull ConnectionRole> roles) {
+    record RepositoryRequest(@NotNull UUID connectionId,
+            @NotNull @Size(max = McpServer.MAX_TOOLS) List<@NotNull @Pattern(regexp = McpTool.NAME_PATTERN) String> allowedTools) {
+    }
+
+    record RolesRequest(@NotNull @Size(max = 4) List<@NotNull ConnectionRole> roles) {
     }
 
     record UpdateRequest(@Size(max = McpServer.MAX_NAME_LENGTH * 2) String name,

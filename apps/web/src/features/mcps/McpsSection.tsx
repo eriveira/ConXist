@@ -5,6 +5,7 @@ import { asToolServer, type Integration } from '../../domain/integrations';
 import { allowedTools, hostOf, type McpServer, serverUsers } from '../../domain/mcps';
 import type { StorageConnection } from '../../domain/storage';
 import { type Translate, useT } from '../../i18n/i18n';
+import type { MessageKey } from '../../i18n/messages';
 import { AGENTS_HREF, integrationHref, mcpHref, settingsHref, useMcpServerId, useStorageSettings } from '../../navigation';
 import { summary as apiSummary } from '../integrations/IntegrationsSection';
 import { ErrorState, LoadingState, SettingsCard } from '../../components/SettingsParts';
@@ -18,7 +19,7 @@ import { StorageCard } from './StorageCard';
 type ListState =
   | { status: 'loading' } | { status: 'error' }
   | { status: 'ready'; servers: McpServer[]; apis: Integration[]; storage: StorageConnection | null | 'error' };
-type Notice = { kind: 'added' | 'removed'; name: string } | { kind: 'stored'; place: string } | { kind: 'unstored' } | null;
+type Notice = { kind: 'added' | 'removed'; name: string } | { kind: 'roles'; name: string; roles: string } | { kind: 'stored'; place: string } | { kind: 'unstored' } | null;
 
 const byName = (a: McpServer, b: McpServer) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
@@ -66,6 +67,12 @@ export function McpsSection() {
 
   function added(server: McpServer) {
     setAdding(false);
+    // A connection that only gained a role (Bitbucket through Atlassian, ADR 0065) says so, not that it was added.
+    if (servers.some((other) => other.id === server.id)) {
+      setState({ status: 'ready', apis, storage, servers: servers.map((other) => (other.id === server.id ? server : other)) });
+      setNotice({ kind: 'roles', name: server.name, roles: server.roles.map((role) => t(`conn.role.${role}` as MessageKey)).join(', ') });
+      return;
+    }
     setState({ status: 'ready', apis, storage, servers: [...servers.filter((other) => other.id !== server.id), server].sort(byName) });
     setNotice({ kind: 'added', name: server.name });
   }
@@ -101,6 +108,7 @@ export function McpsSection() {
           <>
             <Icon name="check" size={16} />{' '}
             {notice.kind === 'stored' ? t('storage.connected', { place: notice.place })
+              : notice.kind === 'roles' ? t('conn.roles.saved', { name: notice.name, roles: notice.roles })
               : notice.kind === 'unstored' ? t('storage.disconnected')
                 : t(notice.kind === 'added' ? 'mcp.added' : 'mcp.removed', { name: notice.name })}
             {notice.kind === 'added' && <> <a href={AGENTS_HREF}>{t('mcp.useInAgent')}</a></>}

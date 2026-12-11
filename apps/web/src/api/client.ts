@@ -266,9 +266,9 @@ export const api = {
   uploadMcpLogo: (serverId: string, image: string) => putJson<McpServer>(`${mcpPath(serverId)}/logo`, { image }),
   /** Goes back to the logo ConXist found. */
   dropMcpLogo: (serverId: string) => request<McpServer>(`${mcpPath(serverId)}/logo`, { method: 'DELETE' }),
-  /** Moves a server to the address of the same service its connection reached, keeping its sign-in. */
-  moveMcp: (serverId: string, connectionId: string, name: string, allowedTools: string[]) =>
-    postJson<McpServer>(`${mcpPath(serverId)}/move`, { connectionId, name, allowedTools }),
+  /** Gives the connection the Repository role, reading the code host its connection reached (ADR 0065). */
+  addMcpRepository: (serverId: string, connectionId: string, allowedTools: string[]) =>
+    postJson<McpServer>(`${mcpPath(serverId)}/repository`, { connectionId, allowedTools }),
   mcpSignedIn: (serverId: string, connectionId: string) =>
     postJson<McpServer>(`${mcpPath(serverId)}/credential`, { connectionId }),
   removeMcp: (serverId: string) => request<void>(mcpPath(serverId), { method: 'DELETE' }),

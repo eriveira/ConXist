@@ -55,15 +55,16 @@ export function SourceExplorer({ serverId }: { serverId: string }) {
   }
 
   const { server } = load;
-  const isSource = server.roles.includes('SOURCE');
   const host = repositoryHost(server.view);
+  // A code host's view opens while it plays Repository; any other view, while it plays Source (ADR 0065).
+  const isSource = server.roles.includes(host ? 'REPOSITORY' : 'SOURCE');
   return (
     <aside className="explorer source-page" aria-labelledby="explorer-title">
       <div className="explorer-h">
         <McpLogo name={server.name} icon={server.icon} />
         <div className="grow">
           <h2 id="explorer-title" ref={title} tabIndex={-1}>{server.name}</h2>
-          <p className="muted small">{!isSource || !server.view ? t('explore.notSource') : host ? t('repo.lead', { host }) : t('plaud.lead')}</p>
+          <p className="muted small">{!isSource || !server.view ? t(host ? 'explore.notRepository' : 'explore.notSource') : host ? t('repo.lead', { host }) : t('plaud.lead')}</p>
         </div>
         <a className="btn sm ghost" href={mcpHref(server.id)} aria-label={t('explore.settingsLabel', { name: server.name })}>
           <Icon name="settings" size={16} /> {t('plaud.settings')}

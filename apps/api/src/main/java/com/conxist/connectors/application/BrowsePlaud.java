@@ -152,7 +152,7 @@ public final class BrowsePlaud implements LiveMeetings {
         if (server.status() == McpServer.Status.SIGN_IN_NEEDED) {
             throw signInNeeded(server);
         }
-        McpToolbox.Result result = toolbox.callForView(new McpToolbox.ToolRef(serverId, tool), arguments);
+        McpToolbox.Result result = toolbox.callForView(ConnectionRole.SOURCE, new McpToolbox.ToolRef(serverId, tool), arguments);
         if (result.error()) {
             // Only ids: an error may quote what Plaud holds.
             log.info("Workspace {}: Plaud view call {} on MCP server {} failed", server.workspaceId(), tool, serverId);

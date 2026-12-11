@@ -25,8 +25,8 @@ export interface Connection {
 const roleName = (role: ConnectionRole, t: Translate) => t(`conn.role.${role}` as MessageKey);
 
 /**
- * Settings › Connections (ADR 0035): one table, a group of rows per role, Sources, Storage and Tools, top to bottom; a
- * connection with two roles has a row in both. Dragging a row up or down into another group moves it from that role to
+ * Settings › Connections (ADR 0035, ADR 0065): one table, a group of rows per role, Sources, Repositories, Storage and
+ * Tools, top to bottom, then the APIs under Integrations; a connection with two roles has a row in both. Dragging a row up or down into another group moves it from that role to
  * the other, and a group it can't play is dimmed and takes no drop. The row's Roles button does the same with a
  * keyboard or a screen reader: it gives or takes off one role, or moves the row to another role as a drag does. A connection keeps at least one role.
  */
@@ -47,6 +47,7 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
   /** Tools that change things, ticked while it was not a tool: giving it Tool lets agents use them, so it asks first. */
   const [confirm, setConfirm] = useState<{ server: McpServer; roles: ConnectionRole[]; changers: string[] } | null>(null);
   const refocus = useRef<string | null>(null);
+  const apis = connections.filter((connection) => connection.api);
 
   // Taking a role off removes the row from that group; focus goes to its Roles button in a group it still shows in.
   useEffect(() => {
@@ -168,7 +169,7 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
       )}
       <div className={`conn-board${dragging ? ' dragging' : ''}`}>
         {CONNECTION_ROLES.map((role) => {
-          const here = connections.filter((connection) => connection.server.roles.includes(role));
+          const here = connections.filter((connection) => !connection.api && connection.server.roles.includes(role));
           const dim = !!dragging && !dragging.playable.includes(role);
           return (
             <section key={role} aria-labelledby={`conn-col-${role}`} data-role={role}
@@ -193,6 +194,19 @@ export function ConnectionsBoard({ connections, storage, onChanged }: {
             </section>
           );
         })}
+        {apis.length > 0 && (
+          <section aria-labelledby="conn-col-INTEGRATIONS" className={`conn-col role-INTEGRATIONS${dragging ? ' no' : ''}`}>
+            <div className="conn-col-h">
+              <h3 id="conn-col-INTEGRATIONS"><span className="role-dot INTEGRATIONS" aria-hidden="true" />{t('conn.col.INTEGRATIONS')}</h3>
+            </div>
+            <ul className="conn-cards">
+              {apis.map((connection) => (
+                <ConnectionCard key={connection.server.id} connection={connection} role="TOOL" saving={false}
+                  busy={!!saving || !!confirm} onPointerDown={() => undefined} onRoles={() => undefined} />
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
       <p className="save-status" role="status">
         {saving ? t('conn.roles.saving') : said && <><Icon name={said.ok ? 'check' : 'info'} size={16} /> {said.text}</>}
@@ -230,7 +244,7 @@ function ConnectionCard({ connection, role, saving, busy, onPointerDown, onRoles
       <div className="conn-foot">
         <span className="conn-chips">
           {isApi && <span className="role-chip">{t('conn.api')}</span>}
-          {server.roles.map((each) => <span key={each} className={`role-chip ${each}`}>{roleName(each, t)}</span>)}
+          {!isApi && server.roles.map((each) => <span key={each} className={`role-chip ${each}`}>{roleName(each, t)}</span>)}
         </span>
         <span className="conn-actions">
           {!isApi && (

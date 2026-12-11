@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Repository
 class JdbcMcpServerRepository implements McpServerRepository {
 
-    private static final String COLUMNS = "id, workspace_id, name, address, auth, icon, logo, logo_address, logo_at, tools, status, added_at, checked_at, plays_source, plays_storage, plays_tool";
+    private static final String COLUMNS = "id, workspace_id, name, address, auth, icon, logo, logo_address, logo_at, tools, status, added_at, checked_at, plays_source, plays_repository, plays_storage, plays_tool";
 
     private final JdbcClient jdbc;
     private final SecretBox box;
@@ -64,9 +64,10 @@ class JdbcMcpServerRepository implements McpServerRepository {
         try {
             return jdbc.sql("""
                     insert into mcp_servers (id, workspace_id, name, address, auth, icon, tools, status,
-                        credential_sealed, added_at, checked_at, plays_source, plays_storage, plays_tool)
+                        credential_sealed, added_at, checked_at, plays_source, plays_repository, plays_storage,
+                        plays_tool)
                     select :id, :workspaceId, :name, :address, :auth, :icon, cast(:tools as jsonb), :status, :sealed,
-                        :addedAt, :checkedAt, :source, :storage, :tool
+                        :addedAt, :checkedAt, :source, :repository, :storage, :tool
                     where not exists (select 1 from mcp_servers
                         where workspace_id = :workspaceId and lower(name) = lower(:name))
                     """)
@@ -82,6 +83,7 @@ class JdbcMcpServerRepository implements McpServerRepository {
                     .param("addedAt", Timestamp.from(server.addedAt()))
                     .param("checkedAt", Timestamp.from(server.checkedAt()))
                     .param("source", plays(server, ConnectionRole.SOURCE), Types.BOOLEAN)
+                    .param("repository", plays(server, ConnectionRole.REPOSITORY), Types.BOOLEAN)
                     .param("storage", plays(server, ConnectionRole.STORAGE), Types.BOOLEAN)
                     .param("tool", plays(server, ConnectionRole.TOOL), Types.BOOLEAN)
                     .update() > 0;
@@ -124,45 +126,40 @@ class JdbcMcpServerRepository implements McpServerRepository {
     }
 
     @Override
-    public boolean moveTo(McpServer server, URI from, McpCredential credential) {
-        try {
-            return jdbc.sql("""
-                    update mcp_servers set name = :name, address = :address, auth = :auth, icon = :icon,
-                        tools = cast(:tools as jsonb), status = :status, checked_at = :checkedAt,
-                        plays_source = :source, plays_storage = :storage, plays_tool = :tool,
-                        credential_sealed = coalesce(:sealed, credential_sealed)
-                    where workspace_id = :workspaceId and id = :id and address = :from
-                    """)
-                    .param("id", server.id())
-                    .param("workspaceId", server.workspaceId())
-                    .param("from", from.toString())
-                    .param("name", server.name())
-                    .param("address", server.address().toString())
-                    .param("auth", server.auth().name())
-                    .param("icon", server.icon())
-                    .param("tools", json.writeValueAsString(server.tools().stream().map(StoredTool::of).toList()))
-                    .param("status", server.status().name())
-                    .param("checkedAt", Timestamp.from(server.checkedAt()))
-                    .param("source", plays(server, ConnectionRole.SOURCE), Types.BOOLEAN)
-                    .param("storage", plays(server, ConnectionRole.STORAGE), Types.BOOLEAN)
-                    .param("tool", plays(server, ConnectionRole.TOOL), Types.BOOLEAN)
-                    .param("sealed", credential == null ? null : seal(server.workspaceId(), server.id(), credential),
-                            Types.BINARY)
-                    .update() > 0;
-        } catch (DuplicateKeyException taken) {
-            return false;
-        }
+    public boolean saveWithRoles(McpServer server, McpCredential credential) {
+        return jdbc.sql("""
+                update mcp_servers set auth = :auth, tools = cast(:tools as jsonb), status = :status,
+                    checked_at = :checkedAt, plays_source = :source, plays_repository = :repository,
+                    plays_storage = :storage, plays_tool = :tool,
+                    credential_sealed = coalesce(:sealed, credential_sealed)
+                where workspace_id = :workspaceId and id = :id
+                """)
+                .param("id", server.id())
+                .param("workspaceId", server.workspaceId())
+                .param("auth", server.auth().name())
+                .param("tools", json.writeValueAsString(server.tools().stream().map(StoredTool::of).toList()))
+                .param("status", server.status().name())
+                .param("checkedAt", Timestamp.from(server.checkedAt()))
+                .param("source", plays(server, ConnectionRole.SOURCE), Types.BOOLEAN)
+                .param("repository", plays(server, ConnectionRole.REPOSITORY), Types.BOOLEAN)
+                .param("storage", plays(server, ConnectionRole.STORAGE), Types.BOOLEAN)
+                .param("tool", plays(server, ConnectionRole.TOOL), Types.BOOLEAN)
+                .param("sealed", credential == null ? null : seal(server.workspaceId(), server.id(), credential),
+                        Types.BINARY)
+                .update() > 0;
     }
 
     @Override
     public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) {
         return jdbc.sql("""
-                update mcp_servers set plays_source = :source, plays_storage = :storage, plays_tool = :tool
+                update mcp_servers set plays_source = :source, plays_repository = :repository,
+                    plays_storage = :storage, plays_tool = :tool
                 where workspace_id = :workspaceId and id = :id
                 """)
                 .param("workspaceId", workspaceId)
                 .param("id", serverId)
                 .param("source", roles.contains(ConnectionRole.SOURCE))
+                .param("repository", roles.contains(ConnectionRole.REPOSITORY))
                 .param("storage", roles.contains(ConnectionRole.STORAGE))
                 .param("tool", roles.contains(ConnectionRole.TOOL))
                 .update() > 0;
@@ -232,6 +229,9 @@ class JdbcMcpServerRepository implements McpServerRepository {
         Set<ConnectionRole> roles = EnumSet.noneOf(ConnectionRole.class);
         if (row.getBoolean("plays_source")) {
             roles.add(ConnectionRole.SOURCE);
+        }
+        if (row.getBoolean("plays_repository")) {
+            roles.add(ConnectionRole.REPOSITORY);
         }
         if (row.getBoolean("plays_storage")) {
             roles.add(ConnectionRole.STORAGE);

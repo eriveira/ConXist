@@ -57,7 +57,7 @@ class CallMcpToolsTest {
             return true;
         }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
-        public boolean moveTo(McpServer server, java.net.URI from, McpCredential credential) { return false; }
+        public boolean saveWithRoles(McpServer server, McpCredential credential) { return false; }
         public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) {
             McpServer found = stored.get(serverId);
             if (found == null) return false;
@@ -105,7 +105,7 @@ class CallMcpToolsTest {
     void a_run_never_calls_a_server_that_is_not_a_tool_and_a_view_never_calls_one_that_is_not_a_source() {
         McpServer server = added();
         McpToolbox.ToolRef ref = new McpToolbox.ToolRef(server.id(), "search_docs");
-        assertThat(toolbox.callForView(ref, Map.of()).text()).contains("no longer allowed");
+        assertThat(toolbox.callForView(ConnectionRole.SOURCE, ref, Map.of()).text()).contains("no longer allowed");
 
         stored.put(server.id(), server.withRoles(Set.of(ConnectionRole.SOURCE)));
         McpToolbox.Result refused = toolbox.call(ref, Map.of("query", "x"));
@@ -113,7 +113,7 @@ class CallMcpToolsTest {
         assertThat(refused.error()).isTrue();
         assertThat(refused.text()).contains("no longer allowed");
         assertThat(sent).isEmpty();
-        assertThat(toolbox.callForView(ref, Map.of("query", "x")).error()).isFalse();
+        assertThat(toolbox.callForView(ConnectionRole.SOURCE, ref, Map.of("query", "x")).error()).isFalse();
     }
 
     @Test

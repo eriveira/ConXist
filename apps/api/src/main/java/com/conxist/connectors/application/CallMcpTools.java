@@ -1,5 +1,6 @@
 package com.conxist.connectors.application;
 
+import java.net.URI;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -24,7 +25,8 @@ import org.slf4j.LoggerFactory;
 /**
  * The current workspace's MCP tools, and its APIs' tools (ADR 0027), as a run offers and calls them (ADR 0017). A tool
  * is offered and called only while the workspace allows it and its connection plays Tool (ADR 0032), checked again on
- * every call; a source's view calls the allowed tools of a connection that plays Source ({@link #callForView}). What a tool answers is
+ * every call; a source's or a repository's view calls the allowed tools of a connection that plays its role
+ * ({@link #callForView}). What a tool answers is
  * untrusted data, cut to {@link #MAX_ANSWER_CHARACTERS}; a run wraps it as data before the model reads it.
  */
 public final class CallMcpTools implements McpToolbox {
@@ -118,11 +120,14 @@ public final class CallMcpTools implements McpToolbox {
     }
 
     /**
-     * Calls an allowed tool of a connection that plays Source, for its view while a person looks (ADR 0030, ADR 0032).
-     * Never an agent's path: a run calls only through {@link #call}, which needs Tool.
+     * Calls an allowed tool of a connection that plays the view's role, Source or Repository, while a person looks
+     * (ADR 0030, ADR 0032, ADR 0065). Never an agent's path: a run calls only through {@link #call}, which needs Tool.
      */
-    public Result callForView(ToolRef ref, Map<String, Object> arguments) {
-        return callServer(ref, arguments, ConnectionRole.SOURCE);
+    public Result callForView(ConnectionRole view, ToolRef ref, Map<String, Object> arguments) {
+        if (view != ConnectionRole.SOURCE && view != ConnectionRole.REPOSITORY) {
+            throw new IllegalArgumentException("A view plays Source or Repository");
+        }
+        return callServer(ref, arguments, view);
     }
 
     private Result callServer(ToolRef ref, Map<String, Object> arguments, ConnectionRole role) {
@@ -223,11 +228,13 @@ public final class CallMcpTools implements McpToolbox {
     }
 
     private McpGateway.ToolAnswer callWithRefresh(McpServer server, String tool, Map<String, Object> arguments) {
+        // A code host's tool a connection reads through goes to that host, with the connection's sign-in (ADR 0065).
+        URI at = catalogue.addressFor(server, tool);
         String used = credentials.bearer(server);
         try {
-            return gateway.call(server.address(), used, tool, arguments);
+            return gateway.call(at, used, tool, arguments);
         } catch (McpGateway.SignInRefused refused) {
-            return gateway.call(server.address(), credentials.refreshed(server, used), tool, arguments);
+            return gateway.call(at, credentials.refreshed(server, used), tool, arguments);
         }
     }
 

@@ -38,7 +38,7 @@ describe('Settings › Connections', () => {
     window.location.hash = '';
   });
 
-  it('shows each connection in the groups of its roles, and an API among the tools', async () => {
+  it('shows each connection in the groups of its roles, and an API under Integrations', async () => {
     const plaud: McpServer = { ...SERVER, id: '77777777-7777-7777-7777-777777777777', name: 'Plaud', view: 'plaud',
       roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] };
     stubApi({
@@ -55,8 +55,11 @@ describe('Settings › Connections', () => {
     const tools = await column('Tools');
     expect(within(tools).getByRole('link', { name: 'Manage Plaud' })).toBeInTheDocument();
     expect(within(tools).getByRole('link', { name: 'Manage Acme Docs' })).toBeInTheDocument();
-    expect(within(tools).getByRole('link', { name: 'Manage Northwind CRM' })).toHaveAttribute('href', '#/settings/integrations/i1');
-    expect(within(tools).queryByRole('button', { name: 'Roles of Northwind CRM' })).not.toBeInTheDocument();
+    expect(within(tools).queryByRole('link', { name: 'Manage Northwind CRM' })).not.toBeInTheDocument();
+    const integrations = await column('Integrations');
+    expect(within(integrations).getByRole('link', { name: 'Manage Northwind CRM' })).toHaveAttribute('href', '#/settings/integrations/i1');
+    expect(within(integrations).queryByRole('button', { name: 'Roles of Northwind CRM' })).not.toBeInTheDocument();
+    expect(await column('Repositories')).toHaveTextContent('No repositories yet. Add GitHub or Bitbucket.');
     expect(await column('Storage')).toHaveTextContent('No storage connected. Uploaded files are kept in ConXist, encrypted.');
     expect(await accessibilityViolations(container)).toEqual([]);
   });
@@ -364,6 +367,25 @@ describe('Settings › Connections', () => {
     expect(within(dialog).getByRole('button', { name: 'Remove' })).toBeDisabled();
   });
 
+  it('a connection’s page shows its own tools, then those of the code host it reads through', async () => {
+    const reading: McpServer = { ...SERVER, name: 'atlassian-mcp-server', view: 'bitbucket',
+      tools: [tool('discover', true, true), tool('listBitbucketRepositories', true, true)],
+      roles: ['REPOSITORY', 'TOOL'], playable: ['REPOSITORY', 'TOOL'],
+      through: { name: 'Bitbucket', tools: ['listBitbucketRepositories'] } };
+    stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [reading] }),
+      [`GET /api/mcps/${SERVER_ID}`]: () => ({ body: reading }),
+    });
+    const { container } = open(`#/settings/mcps/${SERVER_ID}`);
+
+    const own = await screen.findByRole('region', { name: 'atlassian-mcp-server' });
+    expect(within(own).getByRole('checkbox', { name: 'Allow discover' })).toBeChecked();
+    expect(within(own).queryByRole('checkbox', { name: 'Allow listBitbucketRepositories' })).not.toBeInTheDocument();
+    const host = screen.getByRole('region', { name: 'Bitbucket' });
+    expect(within(host).getByRole('checkbox', { name: 'Allow listBitbucketRepositories' })).toBeChecked();
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
   it('a server’s page shows a logo fetched from an address, says when it is not an image, and goes back', async () => {
     const BRAND = 'data:image/svg+xml;base64,PHN2Zy8+';
     const chosen = { ...SERVER, icon: BRAND, logo: { address: 'https://acme.test/logo.svg', fetchedAt: '2026-11-27T16:00:00Z' } };
@@ -505,9 +527,10 @@ describe('Settings › Connections', () => {
     expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ serverId: SERVER_ID, token: 'ghp_classic' });
   });
 
-  it('moves the Atlassian connection the workspace has to Bitbucket, with its own sign-in and name', async () => {
+  it('makes the Atlassian connection the workspace has a Repository too, keeping its name and tools', async () => {
     const BITBUCKET_ADDRESS = 'https://mcp.atlassian.com/v2/mcp?tools=all';
-    const ATLASSIAN: McpServer = { ...SERVER, name: 'atlassian-mcp-server', address: 'https://mcp.atlassian.com/v1/sse' };
+    const ATLASSIAN: McpServer = { ...SERVER, name: 'atlassian-mcp-server', address: 'https://mcp.atlassian.com/v2/mcp',
+      roles: ['TOOL'], playable: ['TOOL'] };
     const calls = stubApi({
       'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [ATLASSIAN] }),
       'GET /api/mcps/supported': () => ({ body: { servers: [{ id: 'bitbucket', name: 'Bitbucket', group: 'REPOSITORIES',
@@ -515,22 +538,31 @@ describe('Settings › Connections', () => {
       ownServers: false } }),
       'POST /api/mcps/connections': () => ({ body: ready({ serverId: SERVER_ID, auth: null, suggestedName: 'atlassian-mcp-server',
         tools: [tool('listBitbucketRepositories', true)], takesTokens: false }) }),
-      [`POST /api/mcps/${SERVER_ID}/move`]: () => ({ body: { ...ATLASSIAN, address: BITBUCKET_ADDRESS, view: 'bitbucket',
-        roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'] } }),
+      [`POST /api/mcps/${SERVER_ID}/repository`]: () => ({ body: { ...ATLASSIAN, view: 'bitbucket',
+        roles: ['REPOSITORY', 'TOOL'], playable: ['REPOSITORY', 'TOOL'] } }),
     });
-    open('#/settings/mcps');
+    const { container } = open('#/settings/mcps');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add' }));
     const dialog = screen.getByRole('dialog', { name: 'Add an MCP' });
     const repositories = await within(dialog).findByRole('region', { name: 'Repositories' });
-    await userEvent.click(within(repositories).getByRole('button', { name: /Bitbucket/ }));
+    const bitbucket = within(repositories).getByRole('button', { name: /Bitbucket/ });
+    expect(bitbucket).toHaveTextContent('Through atlassian-mcp-server, already connected');
+    await userEvent.click(bitbucket);
 
-    expect(await within(dialog).findByLabelText('Name in ConXist')).toHaveValue('atlassian-mcp-server');
+    expect(await within(dialog).findByText(/atlassian-mcp-server becomes a Repository too/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Bitbucket through atlassian-mcp-server' })).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Name in ConXist')).not.toBeInTheDocument();
     expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ serverId: SERVER_ID, address: BITBUCKET_ADDRESS });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(bodyOf(calls, `POST /api/mcps/${SERVER_ID}/move`)).toEqual({
-      connectionId: 'c1', name: 'atlassian-mcp-server', allowedTools: ['listBitbucketRepositories'] }));
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Add Repository' }));
+    await waitFor(() => expect(bodyOf(calls, `POST /api/mcps/${SERVER_ID}/repository`)).toEqual({
+      connectionId: 'c1', allowedTools: ['listBitbucketRepositories'] }));
     expect(calls.some((call) => call.key === 'POST /api/mcps')).toBe(false);
+    expect(await screen.findByText('atlassian-mcp-server plays Repository, Tool now.')).toBeInTheDocument();
+    const column = async (name: string) => (await screen.findByRole('heading', { level: 3, name })).closest('section')!;
+    expect(within(await column('Repositories')).getByRole('link', { name: 'Manage atlassian-mcp-server' })).toBeInTheDocument();
+    expect(within(await column('Tools')).getByRole('link', { name: 'Manage atlassian-mcp-server' })).toBeInTheDocument();
   });
 
   it('names a new connection to a supported server after the service, not the server’s own name', async () => {

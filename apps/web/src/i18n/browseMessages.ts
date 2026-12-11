@@ -12,6 +12,7 @@ export const browseEn = {
   'mcp.pick.loading': 'Loading the servers ConXist supports…',
   'sources.kept.title': 'Kept in ConXist',
   'sources.live.title': 'Read live',
+  'sources.repositories.title': 'Repositories',
   'sources.live.empty': 'Connect Plaud to read your meetings here, live.',
   'sources.live.add': 'Add a connection',
   'sources.live.noView': 'Agents can use it. ConXist has no view for it.',
@@ -98,7 +99,7 @@ export const browseEn = {
   'api.repo.sign-in-needed': 'GitHub needs you to sign in again in Settings › Connections.',
   'api.repo.unreachable': 'GitHub couldn’t show this. It may have moved, or the repository isn’t one ConXist was given.',
   'api.repo.unreadable': 'GitHub answered in a way ConXist can’t read. Try again later.',
-  'api.repo.not-a-source': 'This connection isn’t a source. Give it the Source role in Settings › Connections.',
+  'api.repo.not-a-repository': 'This connection isn’t a repository. Give it the Repository role in Settings › Connections.',
 } as const;
 
 export const browseEs: Record<keyof typeof browseEn, string> = {
@@ -114,6 +115,7 @@ export const browseEs: Record<keyof typeof browseEn, string> = {
   'mcp.pick.loading': 'Cargando los servidores que ConXist admite…',
   'sources.kept.title': 'Guardadas en ConXist',
   'sources.live.title': 'Leídas en vivo',
+  'sources.repositories.title': 'Repositorios',
   'sources.live.empty': 'Conecta Plaud para leer aquí tus reuniones, en vivo.',
   'sources.live.add': 'Añadir una conexión',
   'sources.live.noView': 'Los agentes pueden usarlo. ConXist no tiene una vista para él.',
@@ -200,5 +202,5 @@ export const browseEs: Record<keyof typeof browseEn, string> = {
   'api.repo.sign-in-needed': 'GitHub necesita que vuelvas a iniciar sesión en Ajustes › Conexiones.',
   'api.repo.unreachable': 'GitHub no pudo mostrar esto. Puede que se haya movido, o que el repositorio no sea uno que se le dio a ConXist.',
   'api.repo.unreadable': 'GitHub respondió de una forma que ConXist no puede leer. Inténtalo más tarde.',
-  'api.repo.not-a-source': 'Esta conexión no es una fuente. Dale el rol Fuente en Ajustes › Conexiones.',
+  'api.repo.not-a-repository': 'Esta conexión no es un repositorio. Dale el rol Repositorio en Ajustes › Conexiones.',
 };

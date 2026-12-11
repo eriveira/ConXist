@@ -4,6 +4,7 @@ import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -136,14 +137,33 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
     }
 
     /**
-     * The same connection at another address of its service, signing in as {@code newAuth}: the tools the person
-     * allowed there, of those that address lists. What it played stays the caller's to set.
+     * Reads these tools of another address of its service too (ADR 0065: Bitbucket's, on the Atlassian connection the
+     * workspace already has), signing in as {@code newAuth}. What it had stays as it was, ticks included; a name both
+     * list is the new address's, as calls go there. Of the new tools exactly {@code allowedMore} are allowed. Refused
+     * when both lists together pass {@link #MAX_TOOLS}, rather than cut any.
      */
-    public McpServer movedTo(URI newAddress, McpAuth newAuth, String newIcon, List<McpTool> listed,
-            Set<String> allowed, Instant now) {
-        return new McpServer(id, workspaceId, name, Objects.requireNonNull(newAddress, "newAddress"), newAuth,
-                newIcon == null ? icon : newIcon, logo, listed.stream().map(tool -> tool.withAllowed(false)).toList(), Status.WORKS, addedAt, now, roles)
-                .allow(allowed);
+    public McpServer readingAlso(List<McpTool> more, Set<String> allowedMore, McpAuth newAuth, Instant now) {
+        Set<String> moreNames = new HashSet<>();
+        more.forEach(tool -> moreNames.add(tool.name()));
+        if (!moreNames.containsAll(allowedMore)) {
+            throw new InvalidMcp("tool-unknown", "This server no longer lists one of these tools. Check for new tools.");
+        }
+        List<McpTool> merged = new ArrayList<>(tools.stream().filter(tool -> !moreNames.contains(tool.name())).toList());
+        more.forEach(tool -> merged.add(tool.withAllowed(false)));
+        if (merged.size() > MAX_TOOLS) {
+            throw new InvalidMcp("too-many-tools", "This connection would list more than " + MAX_TOOLS
+                    + " tools. Untick or remove some first.");
+        }
+        Set<String> allowed = new HashSet<>(allowedMore);
+        tools.stream().filter(McpTool::allowed).map(McpTool::name).filter(name -> !moreNames.contains(name))
+                .forEach(allowed::add);
+        return new McpServer(id, workspaceId, name, address, Objects.requireNonNull(newAuth, "newAuth"), icon, logo,
+                merged, Status.WORKS, addedAt, now, roles).allow(allowed);
+    }
+
+    /** No longer lists these tools, such as Bitbucket's when it stops playing Repository (ADR 0065). */
+    public McpServer without(Set<String> names) {
+        return withTools(tools.stream().filter(tool -> !names.contains(tool.name())).toList());
     }
 
     /** The logo to show: the one a person chose, else the one ConXist found; null when there is neither. */

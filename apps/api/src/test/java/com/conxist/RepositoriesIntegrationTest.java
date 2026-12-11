@@ -84,7 +84,7 @@ class RepositoriesIntegrationTest {
         String server = addGitHub(workspace);
         mvc.perform(get("/api/mcps/{id}", server).header(HEADER, workspace))
                 .andExpect(jsonPath("$.view").value("github"))
-                .andExpect(jsonPath("$.roles").value(Matchers.contains("SOURCE", "TOOL")));
+                .andExpect(jsonPath("$.roles").value(Matchers.contains("REPOSITORY", "TOOL")));
 
         mvc.perform(get("/api/mcps/{id}/repo", server).header(HEADER, workspace))
                 .andExpect(status().isOk())
