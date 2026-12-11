@@ -62,10 +62,10 @@ class FlowsIntegrationTest {
                 .andExpect(jsonPath("$.graph.runs.until").value("2027-03-31"))
                 .andExpect(jsonPath("$.graph.boxes[0].source.folder").value("inbox/"))
                 .andExpect(jsonPath("$.graph.boxes[2].save.folder").value("requirements/"))
-                // Agents can't read "inbox/" (it was never turned on), and the agent was never published.
+                // Agents can't read "inbox/" (it was never turned on), and the empty agent has things to fix.
                 .andExpect(jsonPath("$.problems[0].code").value("source-unavailable"))
                 .andExpect(jsonPath("$.problems[0].boxId").value("start"))
-                .andExpect(jsonPath("$.problems[1].code").value("agent-unavailable"))
+                .andExpect(jsonPath("$.problems[1].code").value("agent-not-ready"))
                 .andExpect(jsonPath("$.problems[1].boxId").value("agent"));
 
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
