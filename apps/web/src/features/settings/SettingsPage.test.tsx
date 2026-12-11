@@ -8,7 +8,7 @@ import { SettingsPage } from './SettingsPage';
 
 const WORKSPACE = { id: 'w1', name: 'Acme Product', description: 'Checkout', sourceCount: 2, createdAt: '2026-11-18T12:00:00Z' };
 const agent = (name: string, model: AgentSummary['model']): AgentSummary => ({
-  id: name, name, purpose: '', status: 'ACTIVE', publishedVersion: 0, draftPublished: false, model,
+  id: name, name, purpose: '', status: 'ACTIVE', ready: true, model,
   skills: [], updatedAt: '2026-11-24T00:00:00Z',
 });
 const OFFERED: OfferedModels = {

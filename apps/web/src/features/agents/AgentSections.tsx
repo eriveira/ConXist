@@ -5,7 +5,7 @@ import { Pill } from '../../components/Pill';
 import {
   type AgentDefinition, MAX_INSTRUCTIONS_LENGTH, MAX_NAME_LENGTH, MAX_PURPOSE_LENGTH, toggled,
 } from '../../domain/agents';
-import type { PinnedSkill } from '../../domain/skills';
+import type { FollowedSkill } from '../../domain/skills';
 import { unknownVariables, type Variable } from '../../domain/variables';
 import { characterCount } from '../../domain/workspaces';
 import { toolDescription, toolLabel, useT } from '../../i18n/i18n';
@@ -21,7 +21,7 @@ import { Counter, FieldError, Section } from '../../components/FormParts';
 interface AgentSectionsProps {
   draft: AgentDefinition;
   /** What the server said about the skills of the saved draft. */
-  pinned: PinnedSkill[];
+  followed: FollowedSkill[];
   onChange: (change: Partial<AgentDefinition>) => void;
   disabled: boolean;
   choices: Choices;
@@ -32,7 +32,7 @@ interface AgentSectionsProps {
  * The parts of an agent, grouped the way a person thinks about them: what it is, what it does, what it uses and how it
  * thinks. Run limits are the workspace's (ADR 0023), in Settings › General.
  */
-export function AgentSections({ draft, pinned, onChange, disabled, choices, onRetryChoices }: AgentSectionsProps) {
+export function AgentSections({ draft, followed, onChange, disabled, choices, onRetryChoices }: AgentSectionsProps) {
   const t = useT();
   const ids = {
     name: useId(), purpose: useId(), instructions: useId(), hint: useId(),
@@ -85,7 +85,7 @@ export function AgentSections({ draft, pinned, onChange, disabled, choices, onRe
 
       <Section number={3} title={t('agent.section.skills')}>
         <ChoicesState choices={choices} onRetry={onRetryChoices}>
-          {({ skills }) => <AgentSkills draft={draft} pinned={pinned} skills={skills} onChange={onChange} />}
+          {({ skills }) => <AgentSkills draft={draft} followed={followed} skills={skills} onChange={onChange} />}
         </ChoicesState>
       </Section>
 

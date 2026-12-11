@@ -668,7 +668,7 @@ public final class FlowRunner {
 
         private Given agent(Box box, AtomicInteger calls) {
             Given in = input(box);
-            AgentRuns.Result result = agents.run(box.agent().agentId(), box.agent().version(), in.title(), in.text(),
+            AgentRuns.Result result = agents.run(box.agent().agentId(), in.title(), in.text(),
                     step -> {
                         if ("TOOL".equals(step.kind())) {
                             calls.incrementAndGet();

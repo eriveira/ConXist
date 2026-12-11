@@ -17,17 +17,17 @@ const STYLE_ID = '44444444-4444-4444-4444-444444444444';
 const SUMMARY_ID = '55555555-5555-5555-5555-555555555555';
 const SKILLS: SkillSummary[] = [
   { id: SUMMARY_ID, name: 'Meeting summary', description: 'When summarizing a meeting.', source: 'YOURS', status: 'ACTIVE',
-    publishedVersion: 1, draftPublished: true, updatedAt: '2026-11-21T00:00:00Z' },
+    ready: true, updatedAt: '2026-11-21T00:00:00Z' },
   { id: STYLE_ID, name: 'Acme style', description: 'When writing for customers.', source: 'YOURS', status: 'ACTIVE',
-    publishedVersion: 3, draftPublished: true, updatedAt: '2026-11-21T00:00:00Z' },
+    ready: true, updatedAt: '2026-11-21T00:00:00Z' },
 ];
 const DRAFT: AgentDefinition = {
   name: 'Summarizer', purpose: 'Summarizes meetings.', instructions: 'Summarize the meeting.', skills: [],
   tools: ['GET_TRANSCRIPT'], mcpTools: [], model: { provider: 'anthropic', model: 'claude-haiku-5-5', effort: 'LOW' },
 };
 const AGENT: Agent = {
-  id: ID, status: 'ACTIVE', revision: 1, draft: DRAFT, publishedVersion: 0, draftPublished: false, problems: [], skills: [],
-  versions: [], createdAt: '2026-11-20T10:00:00Z', updatedAt: '2026-11-20T10:00:00Z',
+  id: ID, status: 'ACTIVE', revision: 1, definition: DRAFT, problems: [], skills: [],
+  createdAt: '2026-11-20T10:00:00Z', updatedAt: '2026-11-20T10:00:00Z',
 };
 
 function api(agent: Agent, routes: Parameters<typeof stubApi>[0] = {}) {
@@ -61,7 +61,7 @@ describe('AgentPage', () => {
     const heading = await screen.findByRole('heading', { name: 'Summarizer', level: 1 });
     // The page moves focus once it has loaded; under a busy test run that can land a moment after the heading shows.
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.getByText('Draft, not published')).toBeInTheDocument();
+    expect(screen.queryByText('Needs attention')).not.toBeInTheDocument();
     for (const section of ['What it is', 'Instructions', 'Skills', 'Tools', 'How it thinks']) {
       expect(screen.getByRole('region', { name: new RegExp(section) })).toBeInTheDocument();
     }
@@ -76,17 +76,16 @@ describe('AgentPage', () => {
     const effort = screen.getByRole('slider', { name: 'Effort' });
     expect(effort).toHaveValue('0');
     expect(effort).toHaveAttribute('aria-valuetext', 'Low');
-    expect(screen.getByRole('button', { name: 'History' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /History|Publish/ })).not.toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
   });
 
   it('opened in a flow, shows one part at a time in tabs, with Try it last and a way back', async () => {
     api(AGENT);
     const onClose = vi.fn();
-    const { container } = render(<AgentPage agentId={ID} inFlow={{ onClose, version: 2 }} />);
+    const { container } = render(<AgentPage agentId={ID} inFlow={{ onClose }} />);
 
     expect(await screen.findByRole('heading', { name: 'Summarizer', level: 2 })).toBeInTheDocument();
-    expect(screen.getByText(/This flow uses v2\. What you change here goes to the agent’s draft/)).toBeInTheDocument();
     const tabs = screen.getByRole('tablist', { name: 'Parts of the agent' });
     expect(within(tabs).getAllByRole('tab').map((tab) => tab.textContent))
       .toEqual(['What it is', 'Instructions', 'Skills', 'Tools', 'How it thinks', 'Try it']);
@@ -107,11 +106,11 @@ describe('AgentPage', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('saves changes as a draft after a pause, based on the revision it read', async () => {
+  it('saves changes after a pause, based on the revision it read', async () => {
     const calls = api(AGENT, {
-      [`PUT /api/agents/${ID}/draft`]: (init) => {
-        const { draft } = JSON.parse(String(init?.body)) as { draft: AgentDefinition };
-        return { body: { ...AGENT, revision: 2, draft } };
+      [`PUT /api/agents/${ID}`]: (init) => {
+        const { definition } = JSON.parse(String(init?.body)) as { definition: AgentDefinition };
+        return { body: { ...AGENT, revision: 2, definition } };
       },
     });
     render(<AgentPage agentId={ID} />);
@@ -121,38 +120,37 @@ describe('AgentPage', () => {
     fireEvent.change(screen.getByRole('slider', { name: 'Effort' }), { target: { value: '2' } });
     expect(screen.getByRole('slider', { name: 'Effort' })).toHaveAttribute('aria-valuetext', 'High');
 
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    const sent = bodyOf(calls, `PUT /api/agents/${ID}/draft`);
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    const sent = bodyOf(calls, `PUT /api/agents/${ID}`);
     expect(sent.revision).toBe(1);
-    expect(sent.draft.model).toEqual({ provider: 'anthropic', model: 'claude-opus-5-5', effort: 'HIGH' });
-    expect(sent.draft).not.toHaveProperty('knowledgeSources');
-    expect(calls.filter((call) => call.key === `PUT /api/agents/${ID}/draft`)).toHaveLength(1);
+    expect(sent.definition.model).toEqual({ provider: 'anthropic', model: 'claude-opus-5-5', effort: 'HIGH' });
+    expect(sent.definition).not.toHaveProperty('knowledgeSources');
+    expect(calls.filter((call) => call.key === `PUT /api/agents/${ID}`)).toHaveLength(1);
   });
 
-  it('keeps Publish off and says why until the draft is ready', async () => {
-    api({ ...AGENT, draft: { ...DRAFT, instructions: '' }, problems: ['instructions-required'] });
+  it('says what to fix before the agent can run', async () => {
+    api({ ...AGENT, definition: { ...DRAFT, instructions: '' }, problems: ['instructions-required'] });
     render(<AgentPage agentId={ID} />);
 
-    expect(await screen.findByRole('button', { name: 'Publish' })).toBeDisabled();
-    expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Write the instructions.');
+    expect(await screen.findByText('Needs attention')).toBeInTheDocument();
+    expect(screen.getByText('Before it can run').parentElement).toHaveTextContent('Write the instructions.');
   });
 
   it('marks a model that can no longer run and clears the problem once another is picked', async () => {
-    const calls = api({ ...AGENT, draft: { ...DRAFT, model: { provider: 'anthropic', model: 'claude-retired', effort: 'LOW' } },
+    const calls = api({ ...AGENT, definition: { ...DRAFT, model: { provider: 'anthropic', model: 'claude-retired', effort: 'LOW' } },
       problems: ['model-unavailable'] }, {
-      [`PUT /api/agents/${ID}/draft`]: (init) => ({ body: { ...AGENT, revision: 2, draft: JSON.parse(String(init?.body)).draft } }),
+      [`PUT /api/agents/${ID}`]: (init) => ({ body: { ...AGENT, revision: 2, definition: JSON.parse(String(init?.body)).definition } }),
     });
     render(<AgentPage agentId={ID} />);
 
     const model = await screen.findByRole('combobox', { name: 'Model' });
     expect(model).toHaveTextContent('claude-retired (can’t run now)');
     expect(model).toHaveAccessibleDescription(/Its model can’t run here now/);
-    expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Its model can’t run here now.');
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    expect(screen.getByText('Before it can run').parentElement).toHaveTextContent('Its model can’t run here now.');
 
     await choose(model, 'Claude Haiku 5.5');
-    expect(screen.queryByText('Before you publish')).not.toBeInTheDocument();
-    await waitFor(() => expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.model)
+    expect(screen.queryByText('Before it can run')).not.toBeInTheDocument();
+    await waitFor(() => expect(bodyOf(calls, `PUT /api/agents/${ID}`).definition.model)
       .toEqual({ provider: 'anthropic', model: 'claude-haiku-5-5', effort: 'LOW' }), { timeout: 3000 });
   });
 
@@ -165,33 +163,17 @@ describe('AgentPage', () => {
 
     await waitFor(() => expect(screen.getByText('Not saved: fix the marked field')).toBeInTheDocument());
     await new Promise((resolve) => setTimeout(resolve, 900));
-    expect(calls.some((call) => call.key === `PUT /api/agents/${ID}/draft`)).toBe(false);
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
+    expect(calls.some((call) => call.key === `PUT /api/agents/${ID}`)).toBe(false);
     expect(screen.getByRole('button', { name: 'Archive' })).toBeDisabled();
     expect(name).toHaveAccessibleDescription(/Give your agent a name\./);
 
     await userEvent.type(name, 'Summarizer');
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    expect(calls.some((call) => call.key === `PUT /api/agents/${ID}/draft`)).toBe(false);
-  });
-
-  it('publishes the next version', async () => {
-    const calls = api(AGENT, {
-      [`POST /api/agents/${ID}/publish`]: () => ({ body: { ...AGENT, revision: 2, publishedVersion: 1, draftPublished: true, versions: [{ number: 1, publishedAt: '2026-11-20T11:00:00Z' }] } }),
-    });
-    render(<AgentPage agentId={ID} />);
-
-    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
-
-    expect(await screen.findByText('Published as v1.')).toBeInTheDocument();
-    expect(bodyOf(calls, `POST /api/agents/${ID}/publish`)).toEqual({ revision: 1 });
-    expect(screen.getByText('Live v1')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'History (1)' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    expect(calls.some((call) => call.key === `PUT /api/agents/${ID}`)).toBe(false);
   });
 
   it('stops editing and offers Reload when the agent changed in another tab', async () => {
-    api(AGENT, { [`PUT /api/agents/${ID}/draft`]: () => ({ status: 409, body: { code: 'agent.changed' } }) });
+    api(AGENT, { [`PUT /api/agents/${ID}`]: () => ({ status: 409, body: { code: 'agent.changed' } }) });
     render(<AgentPage agentId={ID} />);
 
     await userEvent.type(await screen.findByLabelText('Purpose'), ' Fast.');
@@ -201,44 +183,14 @@ describe('AgentPage', () => {
     expect(screen.getByLabelText('Purpose')).toBeDisabled();
   });
 
-  it('puts an earlier version back in the draft after asking', async () => {
-    const published = {
-      ...AGENT, revision: 5, publishedVersion: 2, draftPublished: true,
-      versions: [{ number: 2, publishedAt: '2026-11-20T12:00:00Z' }, { number: 1, publishedAt: '2026-11-20T11:00:00Z' }],
-    };
-    const calls = api(published, {
-      [`GET /api/agents/${ID}/versions/1`]: () => ({ body: { agentId: ID, number: 1, publishedAt: '2026-11-20T11:00:00Z', definition: { ...DRAFT, name: 'First summarizer' } } }),
-      [`POST /api/agents/${ID}/versions/1/restore`]: () => ({ body: { ...published, revision: 6, draftPublished: false, draft: { ...DRAFT, name: 'First summarizer' } } }),
-    });
-    render(<AgentPage agentId={ID} />);
-
-    await userEvent.click(await screen.findByRole('button', { name: 'History (2)' }));
-    const dialog = screen.getByRole('dialog', { name: 'History' });
-    const first = within(dialog).getAllByRole('listitem')[1];
-    await userEvent.click(within(first).getByRole('button', { name: 'View v1' }));
-    expect(await within(first).findByText('First summarizer')).toBeInTheDocument();
-    await userEvent.click(within(first).getByRole('button', { name: 'Restore v1' }));
-    expect(within(first).getByText('Put v1 in your draft? Nothing changes until you publish.')).toBeInTheDocument();
-    expect(await accessibilityViolations(dialog)).toEqual([]);
-    await userEvent.click(within(within(first).getByRole('group')).getByRole('button', { name: 'Restore' }));
-
-    expect(await screen.findByText('v1 is in your draft. Publish to use it again.')).toBeInTheDocument();
-    expect(bodyOf(calls, `POST /api/agents/${ID}/versions/1/restore`)).toEqual({ revision: 5 });
-    expect(screen.getByRole('heading', { name: 'First summarizer', level: 1 })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it('shows an archived agent read-only with a way to bring it back', async () => {
-    const calls = api({ ...AGENT, status: 'ARCHIVED', publishedVersion: 1, draftPublished: true, versions: [{ number: 1, publishedAt: '2026-11-20T11:00:00Z' }] }, {
+    const calls = api({ ...AGENT, status: 'ARCHIVED' }, {
       [`POST /api/agents/${ID}/unarchive`]: () => ({ body: { ...AGENT, revision: 3 } }),
     });
     render(<AgentPage agentId={ID} />);
 
     expect(await screen.findByLabelText('Name')).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: 'History (1)' }));
-    expect(screen.getByRole('dialog', { name: 'History' })).toHaveTextContent('This agent is archived. Bring it back to restore a version.');
-    expect(screen.queryByRole('button', { name: /Restore|Discard/ })).not.toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Close' })[0]);
+    expect(screen.getByText('Archived')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Bring back' }));
 
     await waitFor(() => expect(screen.getByLabelText('Name')).toBeEnabled());
@@ -259,11 +211,11 @@ describe('AgentPage', () => {
     expect(await screen.findByRole('checkbox', { name: /Read a transcript/ })).toBeChecked();
   });
 
-  it('adds a skill at its newest version and turns no tool on', async () => {
+  it('adds a skill and turns no tool on', async () => {
     const calls = api(AGENT, {
-      [`PUT /api/agents/${ID}/draft`]: (init) => {
-        const { draft } = JSON.parse(String(init?.body)) as { draft: AgentDefinition };
-        return { body: { ...AGENT, revision: 2, draft } };
+      [`PUT /api/agents/${ID}`]: (init) => {
+        const { definition } = JSON.parse(String(init?.body)) as { definition: AgentDefinition };
+        return { body: { ...AGENT, revision: 2, definition } };
       },
     });
     const { container } = render(<AgentPage agentId={ID} />);
@@ -275,10 +227,10 @@ describe('AgentPage', () => {
 
     expect(within(skills).getByText('Added Meeting summary.')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: /List meetings/ })).not.toBeChecked();
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    const sent = bodyOf(calls, `PUT /api/agents/${ID}/draft`);
-    expect(sent.draft.skills).toEqual([{ skillId: SUMMARY_ID, version: 1 }]);
-    expect(sent.draft.tools).toEqual(DRAFT.tools);
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    const sent = bodyOf(calls, `PUT /api/agents/${ID}`);
+    expect(sent.definition.skills).toEqual([SUMMARY_ID]);
+    expect(sent.definition.tools).toEqual(DRAFT.tools);
   });
 
   it('offers only the ConXist tools switched on for agents, and keeps one the draft has so it can be taken off', async () => {
@@ -298,40 +250,40 @@ describe('AgentPage', () => {
     expect(screen.queryByRole('checkbox', { name: /Read a transcript/ })).not.toBeInTheDocument();
   });
 
-  it('says there is nothing to add yet when the workspace has no published skill', async () => {
+  it('says there is nothing to add yet when the workspace has no skill', async () => {
     api(AGENT, { 'GET /api/skills': () => ({ body: [] }) });
     render(<AgentPage agentId={ID} />);
     const skills = await screen.findByRole('region', { name: /Skills/ });
 
     await userEvent.click(await within(skills).findByRole('button', { name: 'Add' }));
 
-    expect(within(skills).getByText('No published skills yet. Write one and publish it to add it here.')).toBeInTheDocument();
-    expect(within(skills).queryByText('Every published skill is added.')).not.toBeInTheDocument();
+    expect(within(skills).getByText('No skills yet. Write one to add it here.')).toBeInTheDocument();
+    expect(within(skills).queryByText('Every skill is added.')).not.toBeInTheDocument();
     expect(within(skills).getByRole('link', { name: /New skill/ })).toHaveAttribute('href', '#/skills/new');
   });
 
-  it('shows a newer version of a skill as an update to take, and a removed one to remove', async () => {
+  it('marks a skill that needs attention, and a removed one to remove', async () => {
     const gone = '66666666-6666-6666-6666-666666666666';
     const calls = api({
-      ...AGENT, draft: { ...DRAFT, skills: [{ skillId: STYLE_ID, version: 2 }, { skillId: gone, version: 1 }] },
-      problems: ['skill-missing'],
-      skills: [{ skillId: STYLE_ID, version: 2, name: 'Acme style', description: 'When writing.', source: 'YOURS', newestVersion: 3 }],
+      ...AGENT, definition: { ...DRAFT, skills: [STYLE_ID, gone] },
+      problems: ['skill-missing', 'skill-not-ready'],
+      skills: [{ skillId: STYLE_ID, name: 'Acme style', description: 'When writing.', source: 'YOURS', ready: false }],
     }, {
-      [`PUT /api/agents/${ID}/draft`]: (init) => {
-        const { draft } = JSON.parse(String(init?.body)) as { draft: AgentDefinition };
-        return { body: { ...AGENT, revision: 2, draft } };
+      [`PUT /api/agents/${ID}`]: (init) => {
+        const { definition } = JSON.parse(String(init?.body)) as { definition: AgentDefinition };
+        return { body: { ...AGENT, revision: 2, definition } };
       },
     });
     render(<AgentPage agentId={ID} />);
 
-    expect(await screen.findByText('v3 available')).toBeInTheDocument();
+    const skills = await screen.findByRole('region', { name: /Skills/ });
+    expect(await within(skills).findByText('Needs attention')).toBeInTheDocument();
     expect(screen.getByText('A skill it follows is no longer available.')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Update Acme style to v3' }));
+    expect(screen.getByText('A skill it follows needs attention. Open it to see why.')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Remove the missing skill' }));
 
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.skills).toEqual([{ skillId: STYLE_ID, version: 3 }]);
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeEnabled();
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    expect(bodyOf(calls, `PUT /api/agents/${ID}`).definition.skills).toEqual([STYLE_ID]);
   });
 
   it('offers the tools each MCP server allows, saves a pick, and flags one the workspace no longer allows', async () => {
@@ -344,9 +296,9 @@ describe('AgentPage', () => {
         { name: 'create_doc', title: 'Create', description: 'Makes a doc.', readOnly: false, allowed: false, usedBy: [] },
       ],
     };
-    const calls = api({ ...AGENT, draft: { ...DRAFT, mcpTools: [{ serverId, tool: 'old_tool' }] }, problems: ['mcp-tool-unavailable'] }, {
+    const calls = api({ ...AGENT, definition: { ...DRAFT, mcpTools: [{ serverId, tool: 'old_tool' }] }, problems: ['mcp-tool-unavailable'] }, {
       'GET /api/mcps': () => ({ body: [server] }),
-      [`PUT /api/agents/${ID}/draft`]: (init) => ({ body: { ...AGENT, revision: 2, draft: JSON.parse(String(init?.body)).draft } }),
+      [`PUT /api/agents/${ID}`]: (init) => ({ body: { ...AGENT, revision: 2, definition: JSON.parse(String(init?.body)).definition } }),
     });
     const { container } = render(<AgentPage agentId={ID} />);
 
@@ -358,14 +310,14 @@ describe('AgentPage', () => {
     const group = screen.getByRole('group', { name: /Acme Docs/ });
     expect(within(group).queryByRole('checkbox', { name: /create_doc/ })).not.toBeInTheDocument();
     expect(screen.getByText('old_tool is no longer allowed in this workspace.')).toBeInTheDocument();
-    expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Remove the MCP tools that are no longer allowed.');
+    expect(screen.getByText('Before it can run').parentElement).toHaveTextContent('Remove the MCP tools that are no longer allowed.');
     expect(await accessibilityViolations(container)).toEqual([]);
 
     await userEvent.click(within(group).getByRole('checkbox', { name: /search_docs/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
     expect(fold).toHaveTextContent('1 of 1 picked');
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.mcpTools).toEqual([{ serverId, tool: 'search_docs' }]);
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    expect(bodyOf(calls, `PUT /api/agents/${ID}`).definition.mcpTools).toEqual([{ serverId, tool: 'search_docs' }]);
   });
 
   it('offers no tools of a connection that is only a source', async () => {
@@ -415,7 +367,7 @@ describe('AgentPage', () => {
         status: 'WORKS', icon: null, logo: null, description: null, tools: [tool('search_deals', true), tool('get_deal', false)],
         addedAt: '2026-11-28T10:00:00Z', checkedAt: '2026-11-28T10:00:00Z',
       }] }),
-      [`PUT /api/agents/${ID}/draft`]: (init) => ({ body: { ...AGENT, revision: 2, draft: JSON.parse(String(init?.body)).draft } }),
+      [`PUT /api/agents/${ID}`]: (init) => ({ body: { ...AGENT, revision: 2, definition: JSON.parse(String(init?.body)).definition } }),
     });
     render(<AgentPage agentId={ID} />);
 
@@ -426,8 +378,8 @@ describe('AgentPage', () => {
     expect(within(group).queryByRole('checkbox', { name: /get_deal/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Settings › Integrations' })).not.toBeInTheDocument();
     await userEvent.click(within(group).getByRole('checkbox', { name: /search_deals/ }));
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.mcpTools).toEqual([{ serverId: integrationId, tool: 'search_deals' }]);
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    expect(bodyOf(calls, `PUT /api/agents/${ID}`).definition.mcpTools).toEqual([{ serverId: integrationId, tool: 'search_deals' }]);
   });
 
   it('keeps the agent editable when the MCP servers can’t load', async () => {
@@ -440,7 +392,7 @@ describe('AgentPage', () => {
   });
 
   it('says which {{name}}s the workspace has no variable for, and links to add them', async () => {
-    api({ ...AGENT, draft: { ...DRAFT, instructions: 'Write for {{Company_Name}} about {{topics}}.' } });
+    api({ ...AGENT, definition: { ...DRAFT, instructions: 'Write for {{Company_Name}} about {{topics}}.' } });
     render(<AgentPage agentId={ID} />);
 
     const note = await screen.findByText(/no variable named \{\{topics\}\}/);
@@ -449,13 +401,12 @@ describe('AgentPage', () => {
   });
 
   it('says why a save was refused', async () => {
-    api(AGENT, { [`PUT /api/agents/${ID}/draft`]: () => ({ status: 422, body: { code: 'agent.name-taken' } }) });
+    api(AGENT, { [`PUT /api/agents/${ID}`]: () => ({ status: 422, body: { code: 'agent.name-taken' } }) });
     render(<AgentPage agentId={ID} />);
 
     await userEvent.type(await screen.findByLabelText('Name'), ' 2');
 
     expect(await screen.findByText(/Not saved\. Another agent in this workspace has this name\./, {}, { timeout: 3000 })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Publish' })).toBeDisabled();
   });
 
   it('says when the agent no longer exists', async () => {
@@ -475,7 +426,7 @@ describe('AgentPage', () => {
     const calls = api(AGENT, {
       [`GET /api/agents/${ID}/uses`]: () => {
         checks += 1;
-        return { body: checks === 1 ? [] : [{ kind: 'AGENT', id: ID, name: 'Weekly flow', where: 'DRAFT', archived: false }] };
+        return { body: checks === 1 ? [] : [{ kind: 'AGENT', id: ID, name: 'Weekly flow', archived: false }] };
       },
       [`DELETE /api/agents/${ID}?revision=1`]: () => ({ status: 409, body: { code: 'agent.in-use' } }),
     });
@@ -483,7 +434,7 @@ describe('AgentPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
 
     const confirm = await screen.findByRole('dialog', { name: `Delete ${DRAFT.name}?` });
-    expect(within(confirm).getByText('Its draft is deleted for good.')).toBeInTheDocument();
+    expect(within(confirm).getByText('It is deleted for good.')).toBeInTheDocument();
     await userEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
 
     const blocked = await screen.findByRole('dialog', { name: `Can’t delete ${DRAFT.name} yet` });
@@ -509,9 +460,9 @@ describe('AgentPage', () => {
           { path: 'agents/', writable: true, source: null, usedBy: [] },
         ],
       } }),
-      [`PUT /api/agents/${ID}/draft`]: (init) => {
-        const { draft } = JSON.parse(String(init?.body)) as { draft: AgentDefinition };
-        return { body: { ...AGENT, revision: 2, draft } };
+      [`PUT /api/agents/${ID}`]: (init) => {
+        const { definition } = JSON.parse(String(init?.body)) as { definition: AgentDefinition };
+        return { body: { ...AGENT, revision: 2, definition } };
       },
     });
     const { container } = render(<AgentPage agentId={ID} />);
@@ -543,8 +494,8 @@ describe('AgentPage', () => {
     expect(screen.getByText(/This run may use Write a file for real/)).toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
 
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    expect(bodyOf(calls, `PUT /api/agents/${ID}/draft`).draft.storage).toEqual({
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    expect(bodyOf(calls, `PUT /api/agents/${ID}`).definition.storage).toEqual({
       tools: ['read_file', 'write_file'], read: [`${SOURCE.id}/`], write: ['agents/digests/'],
     });
   });

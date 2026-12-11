@@ -22,15 +22,11 @@ import com.conxist.agents.application.DeleteSkill;
 import com.conxist.agents.application.ListAgents;
 import com.conxist.agents.application.ListSkills;
 import com.conxist.agents.application.ListToolUses;
-import com.conxist.agents.application.PublishAgent;
-import com.conxist.agents.application.PublishSkill;
 import com.conxist.agents.application.ReadAgent;
 import com.conxist.agents.application.ReadAgentBriefs;
 import com.conxist.agents.application.ReadSkill;
-import com.conxist.agents.application.RestoreAgentVersion;
-import com.conxist.agents.application.RestoreSkillVersion;
-import com.conxist.agents.application.SaveAgentDraft;
-import com.conxist.agents.application.SaveSkillDraft;
+import com.conxist.agents.application.SaveAgent;
+import com.conxist.agents.application.SaveSkill;
 import com.conxist.agents.application.SkillBook;
 import com.conxist.agents.application.SkillRepository;
 import com.conxist.agents.application.SwitchConxistTools;
@@ -82,18 +78,8 @@ class AgentsConfiguration {
     }
 
     @Bean
-    SaveAgentDraft saveAgentDraft(AgentBook book) {
-        return new SaveAgentDraft(book);
-    }
-
-    @Bean
-    PublishAgent publishAgent(AgentBook book) {
-        return new PublishAgent(book);
-    }
-
-    @Bean
-    RestoreAgentVersion restoreAgentVersion(AgentBook book) {
-        return new RestoreAgentVersion(book);
+    SaveAgent saveAgent(AgentBook book) {
+        return new SaveAgent(book);
     }
 
     @Bean
@@ -117,18 +103,8 @@ class AgentsConfiguration {
     }
 
     @Bean
-    SaveSkillDraft saveSkillDraft(SkillBook book) {
-        return new SaveSkillDraft(book);
-    }
-
-    @Bean
-    PublishSkill publishSkill(SkillBook book) {
-        return new PublishSkill(book);
-    }
-
-    @Bean
-    RestoreSkillVersion restoreSkillVersion(SkillBook book) {
-        return new RestoreSkillVersion(book);
+    SaveSkill saveSkill(SkillBook book) {
+        return new SaveSkill(book);
     }
 
     @Bean
@@ -146,7 +122,7 @@ class AgentsConfiguration {
     AgentUses agentUses(List<AgentUsers> users) {
         return (workspaceId, agentId) -> users.stream()
                 .flatMap(user -> user.using(workspaceId, agentId).stream())
-                .map(use -> new AgentUse(use.kind(), use.id(), use.name(), "DRAFT", false))
+                .map(use -> new AgentUse(use.kind(), use.id(), use.name(), false))
                 .toList();
     }
 

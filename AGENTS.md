@@ -70,27 +70,28 @@ does not show it for now, owner decision 2026-11-17).
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
   deletes its rows through the platform port `WorkspaceData`, in one transaction).
 - Agents (ADR 0010, step 1 of 4 the owner set: Agents, Skills, Test run, Schedules): an `agents` module and the
-  Agents pages. Create by name (an empty draft; no templates since ADR 0015), edit a draft that saves itself (revision check), publish numbered versions,
-  History and Restore, Archive, Delete. The page has five sections (ADR 0023): What it is, Instructions, Skills, Tools
+  Agents pages. Create by name (empty; no templates since ADR 0015), edit an agent that saves itself (revision check), Archive,
+  Delete. No versions (ADR 0066, owner 2026-12-11): what is saved is what runs, and an agent with something to fix shows
+  "Needs attention" and can't run. The page has five sections (ADR 0023): What it is, Instructions, Skills, Tools
   (each group folds) and How it thinks (effort as a slider). Style, Takes in / Gives back, Knowledge and the agent's
   own limits are gone; ConXist's own tools read every source of the workspace.
 - Skills (ADR 0011, step 2): in the `agents` module, a tab under Agents (ADR 0051). Write or import a SKILL.md (no
-  built-in skills since ADR 0015); publish numbered versions with a note. A skill is text only and holds no tools: tools are turned on only on an agent
-  (ADR 0051, owner 2026-12-08). An agent pins a skill version and gets "vN available" when a
-  newer one is published.
-- Delete (ADR 0013, owner 2026-11-21): an agent or a skill is deleted for good with all its versions, after a check of what
-  uses it. A skill any agent (archived too) follows in its draft or live version is not deleted; the dialog names
+  built-in skills since ADR 0015); it saves itself like an agent. A skill is text only and holds no tools: tools are turned on only on an agent
+  (ADR 0051, owner 2026-12-08). An agent follows each skill as it is saved now (ADR 0066), by its id; a skill with
+  something to fix gives the agent `skill-not-ready`.
+- Delete (ADR 0013, owner 2026-11-21): an agent or a skill is deleted for good, after a check of what
+  uses it. A skill any agent (archived too) follows is not deleted; the dialog names
   and links those agents. A flow that runs an agent now keeps it from being deleted (ADR 0043, through the root port `AgentUsers`); schedules will plug
   into the `AgentUses` port.
-- Test run (ADR 0012, step 3): a `runs` module and the Try it panel on an agent's page. It runs the saved draft once on
+- Test run (ADR 0012, step 3): a `runs` module and the Try it panel on an agent's page. It runs the saved agent once on
   pasted text, a text file (read in the browser, up to 150,000 characters) or a picked meeting (ADR 0022), with the agent's model (Claude or OpenAI, each called through Spring AI's chat
-  model, ADR 0024), with the draft's tools and the workspace's run limits (Settings › General, V25, ADR 0023), and shows the
+  model, ADR 0024), with the agent's tools and the workspace's run limits (Settings › General, V25, ADR 0023), and shows the
   answer as plain text and each step. Nothing of a run is kept. Spring AI's tool runner drives the turns (ADR 0047, owner
   2026-12-07; ConXist's own loop is gone), with ConXist's checks (`ToolRunner.Gate`) plugged in at every turn and call.
   When Spring AI stops its loop after a tool turn without a word, the runner carries the run on through the gate, logs
   and counts it (only that cause: a stop Spring AI makes on purpose fails closed); the API checks at startup that each
   provider takes tool options. It runs on the workspace's key for that provider (below);
-  without one the panel links to Settings, and agents can't be published either, since their provider is not
+  without one the panel links to Settings, and its agents can't run, since their provider is not
   connected (ADR 0014). `mvn spring-boot:test-run` also runs a fake Claude that takes any key starting with
   `sk-ant-fake-` and a fake OpenAI that takes any key starting with `sk-fake-` (no computer key for it);
   `CONXIST_FAKE_COMPUTER_KEY=false` starts it with no computer key, to try Settings from scratch.
@@ -178,7 +179,7 @@ does not show it for now, owner decision 2026-11-17).
   own bucket are not outside calls, so the copy guard does not check them; Try it shows refusals. What an agent uses
   can't be unticked, removed or disconnected.
 - ConXist tools (ADR 0038, owner 2026-11-30; ADR 0040): Settings › ConXist tools (`#/settings/tools`) lists ConXist's own tools
-  in two groups, Meetings and documents and Your storage, each with the agents that use it (draft, live, archived;
+  in two groups, Meetings and documents and Your storage, each with the agents that use it (archived ones marked;
   `ListToolUses`, `GET /api/agents/tools/uses`) and Tuga, and a meeting tool's details. Each tool has an Agents switch and
   a Tuga switch (V37 `conxist_tool_switches`, no row = on for both, `SwitchConxistTools`; `storage_tuga_tools`, none to
   start; `GET /api/agents/tools/switches`, `PUT .../switches/{tool}`, `PUT /api/storage/agents/tuga-tools`). A tool an
@@ -198,13 +199,13 @@ does not show it for now, owner decision 2026-11-17).
   file not changed since; largest file, at most 1 MB for Tuga). Proposals count against the run limits' files per
   run.
 - Flows (ADR 0043, owner 2026-12-01; step 1: the screen; simplified in ADR 0044 after mock v4): a `flows` module (V39
-  `flows`, the draft as jsonb with a revision, stored shape 2; shape 1 drafts still read) and the Flows pages
+  `flows`, the drawing as jsonb (`graph`, V45) with a revision, stored shape 2; shape 1 still reads) and the Flows pages
   (`#/flows`, `#/flows/{id}`). A flow is a canvas, drawn by hand in React (no canvas library): a new flow opens blank
   with one Add in the middle; then Add sits in the corner and a box that leads nowhere has a "+" that adds the next
   piece already connected. The Add menu (with a filter) lists Sources (every source the Sources page lists, ADR 0045:
   kept sources but uploads, connections that play Source read live, and folders with "Agents can read" on,
   `GET /api/storage/reading` with each folder's name, each once, with the marks the Sources page shows, ADR 0046),
-  published active agents and Save to a folder (any folder of the workspace's own storage, or a new one, never a
+  active agents and Save to a folder (any folder of the workspace's own storage, or a new one, never a
   source's or `.conxist/`; files named by ConXist after the meeting and date, ADR 0046); skills stay out. A source box
   reads one source, one connection or one folder, each once per flow (`flow.source-twice`); when the flow runs is on the flow, next to its name (`FlowRuns`: each
   new meeting or file, a schedule that repeats at a time, or by hand, and Runs until). Boxes are dragged by their head
@@ -212,17 +213,17 @@ does not show it for now, owner decision 2026-11-17).
   as plain text (ADR 0023), so only its ends are checked: `FlowGraph` refuses a line into a source, out of a save, from
   a source straight to a save, twice, a second into a save, or a loop (`flow.line.<why>`), and `domain/flows.ts`
   mirrors it so the canvas says why at once. A box clicked grows in place into its settings while the boxes to its right slide aside and the lines follow (ADR 0049, owner 2026-12-07: `makeRoom`, display only), and a line opens a small card on it with Remove; an open box
-  holds only its own settings (version, folder, file name, Remove, Done), and from a keyboard L starts a line from a box
+  holds only its own settings (folder, file name, Remove, Done), and from a keyboard L starts a line from a box
   to the next box picked with Enter and Tab reaches each line (owner, 2026-12-08). An agent box's Open grows into the agent's own page over the faded flow, one part per tab with Try it last, and Back or Escape shrinks it into the box; the flow then reads its agents again (ADR 0050, owner 2026-12-08). Show order (ADR 0053) puts under each box its step from the lines (`flowOrder`: a source starts, a box runs once all
   boxes into it finish, same step = at the same time, unreachable = Won't run), off to start, nothing saved. Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
-  `agent-unavailable`, `folder-not-picked`) are listed by name and outlined, not refused, and a flow with any shows "Needs attention" in the list (no counts): a draft saves on its own
+  `agent-unavailable`, `agent-not-ready`, `folder-not-picked`) are listed by name and outlined, not refused, and a flow with any shows "Needs attention" in the list (no counts): a flow saves on its own
   (`useDraftEditor`, 409 `flow.changed`). A box's corner remove button, its card's Remove and the Delete key ask before it leaves the
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
-  page has no Delete and no side panel, and its canvas is the page itself: no frame, no scroll of its own (owner, 2026-12-01). An agent box pins a published version ("vN is published", Use vN), read
-  through the root port `AgentCards`; flows answer the root port `AgentUsers`, so an agent a flow uses can't be
+  page has no Delete and no side panel, and its canvas is the page itself: no frame, no scroll of its own (owner, 2026-12-01). An agent box names an agent (`{agentId}`), run as it is saved (ADR 0066), read
+  through the root port `AgentCards` (ready or not); flows answer the root port `AgentUsers`, so an agent a flow uses can't be
   deleted (its Delete dialog links the flow). A Gate box (ADR 0048, owner 2026-12-07; group "A person" in Add, offered
   on the blank canvas and after an agent or a gate) holds what a person is asked, what to look for and how long it waits
-  (1 hour to 7 days, 2 days to start), saved in the draft (`Box.gate`); a line from a source into a gate and a second
+  (1 hour to 7 days, 2 days to start), saved with the flow (`Box.gate`); a line from a source into a gate and a second
   line into one are refused, and a gate that leads nowhere is `nothing-after`. Gates work (ADR 0059, V42
   `flow_gate_checks`; mock `App/mocks/flows-gates-v2/`): a ready gate becomes ASKING (no thread; other lines go on), and
   once nothing runs the run is WAITING and the runner lets it go; an answer (`POST .../runs/{run}/gates/{box}`, APPROVE
@@ -234,7 +235,7 @@ does not show it for now, owner decision 2026-11-17).
   `#/flows/{id}/runs/{run}`, whose dialog names what each choice does next from the drawing (`afterGate`). Run now (ADR 0054, V40 `flow_runs`, `flow_box_runs`, `flow_run_events`, sealed, kept 90 days) runs the saved
   drawing once on each source's newest item (`LiveMeetings` for a live Plaud connection: the newest transcribed
   recording), one run at a time and only when nothing needs attention: `RunPlan` runs boxes ready together at the same
-  time on virtual threads, as their workspace (`platform.WorkspaceScope`), an agent box runs its pinned version through
+  time on virtual threads, as their workspace (`platform.WorkspaceScope`), an agent box runs the saved agent through
   the root port `runs.AgentRuns` with only ConXist's own tools that read (no MCP or API tool, nothing that changes files;
   the log names those left out), Save writes through `connectors.FolderFiles` (`SaveForFlows`: never a source's or reading
   folder; time added to a taken name); a source's text is not kept with the run. The app shows a run on the same canvas (box states, moving
@@ -242,15 +243,9 @@ does not show it for now, owner decision 2026-11-17).
   Runs tabs; Stop starts no new box. A run cut short by a restart is STOPPED with a `RUN_CUT_SHORT` line, and a person
   may continue it (ADR 0056, `POST .../runs/{run}/continue`): same run and drawing, finished boxes keep their answers,
   the rest run from their beginning, a source is read again by the item it read (never the newest), and a Save box that
-  wrote its file is done. Flow versions (ADR 0058, V41 `flow_versions`, `flow_runs.version`; mock
-  `App/mocks/flows-versions-v1/`): Publish keeps the draft as the next numbered version (note up to 200, refused when
-  empty, with problems, or doing what the live version does; positions don't count, `FlowGraph.sameWork`), the newest is
-  live; a dot on Publish (no banner or label, owner 2026-12-09) says the draft has changes the live version lacks, Discard changes
-  is in the Versions dialog behind one question, and Publish names what changed (`versionChanges`). Run now runs the live version (`flow-run.not-published` before the first publish);
-  its menu runs the draft (`?draft=true`); Runs show the version or Draft. Versions (a dialog) opens one read-only on the
-  canvas and restores it into the draft; `FlowsUsingAgents` also counts the live version's agents. Allow a change,
-  automatic starts (live version only) and the "Changes in flows" agent setting come next (mock:
-  `App/mocks/flows-runs-v2/`).
+  wrote its file is done. No versions (ADR 0066, V45; replaces ADR 0058's flow
+  versions): Run now runs the flow as it is saved, and runs name no version. Allow a change, automatic starts and the
+  "Changes in flows" agent setting come next (mock: `App/mocks/flows-runs-v2/`).
 - Repositories (ADR 0055, ADR 0057 and ADR 0060, owner 2026-12-09; mock `App/mocks/repositories-v1/`): GitHub is a supported server in a
   new Add group, Repositories, always shown (ADR 0060). GitHub's MCP server has no client registration, so connecting
   asks for a pasted fine-grained read-only token, with GitHub's steps in the token step (`AddMcpDialog`); when ConXist's

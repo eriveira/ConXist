@@ -35,8 +35,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * Run now end to end (ADR 0054): a flow reads the newest transcribed recording of a live Plaud connection, runs a
- * published agent on it with the fake Claude, and saves the answer in the workspace's own storage, while the app
+ * Run now end to end (ADR 0054): a flow reads the newest transcribed recording of a live Plaud connection, runs an
+ * agent as it is saved on it with the fake Claude, and saves the answer in the workspace's own storage, while the app
  * follows its log. What came from customer data is sealed, and each workspace sees only its own runs. A run waits at a
  * gate for a person (ADR 0059).
  */
@@ -77,28 +77,14 @@ class FlowRunsIntegrationTest {
     void a_flow_runs_now_on_the_newest_recording_and_its_log_shows_each_step() throws Exception {
         String workspace = workspace("Runs now");
         String connection = addPlaud(workspace);
-        String agent = publishedAgent(workspace);
+        String agent = readyAgent(workspace);
         String flow = flow(workspace, connection, agent);
-        // Never published: Run now needs a version, and the draft can be tried.
-        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("flow-run.not-published"));
-        mvc.perform(post("/api/flows/{id}/publish", flow).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2,\"note\":\"First\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.liveVersion").value(1))
-                .andExpect(jsonPath("$.changed").value(false));
-        mvc.perform(get("/api/flows/{id}/versions", flow).header(HEADER, workspace))
-                .andExpect(jsonPath("$[0].number").value(1))
-                .andExpect(jsonPath("$[0].note").value("First"));
-        mvc.perform(get("/api/flows").header(HEADER, workspace))
-                .andExpect(jsonPath("$[0].liveVersion").value(1));
 
         String started = mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.run.status").value("RUNNING"))
-                .andExpect(jsonPath("$.run.version").value(1))
-                .andExpect(jsonPath("$.labels.agent").value("Summary v1"))
+                .andExpect(jsonPath("$.run.version").doesNotExist())
+                .andExpect(jsonPath("$.labels.agent").value("Summary"))
                 .andExpect(jsonPath("$.graph.boxes.length()").value(3))
                 .andReturn().getResponse().getContentAsString();
         String run = JsonPath.read(started, "$.run.id");
@@ -173,78 +159,48 @@ class FlowRunsIntegrationTest {
                 .andExpect(status().isNotFound());
         mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, other))
                 .andExpect(status().isNotFound());
-        // Another workspace can't publish, list, read or restore this flow's versions, nor run its draft.
-        mvc.perform(post("/api/flows/{id}/publish", flow).header(HEADER, other)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2,\"note\":\"\"}"))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/api/flows/{id}/versions", flow).header(HEADER, other))
-                .andExpect(status().isNotFound());
-        mvc.perform(get("/api/flows/{id}/versions/1", flow).header(HEADER, other))
-                .andExpect(status().isNotFound());
-        mvc.perform(post("/api/flows/{id}/versions/1/restore", flow).header(HEADER, other)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2}"))
-                .andExpect(status().isNotFound());
-        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, other).param("draft", "true"))
-                .andExpect(status().isNotFound());
         mvc.perform(get("/api/flows/{id}", flow).header(HEADER, workspace))
                 .andExpect(jsonPath("$.revision").value(2))
-                .andExpect(jsonPath("$.liveVersion").value(1));
+                .andExpect(jsonPath("$.liveVersion").doesNotExist());
         mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, run).header(HEADER, workspace))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("flow-run.not-running"));
     }
 
     @Test
-    void run_now_runs_the_live_version_and_its_menu_runs_the_draft() throws Exception {
-        String workspace = workspace("Versions");
+    void run_now_runs_the_flow_and_its_agents_as_they_are_saved_now() throws Exception {
+        String workspace = workspace("Saved is live");
         String connection = addPlaud(workspace);
-        String agent = publishedAgent(workspace);
+        String agent = readyAgent(workspace);
         String flow = flow(workspace, connection, agent);
-        mvc.perform(post("/api/flows/{id}/publish", flow).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2,\"note\":\"%s\"}"
-                                .formatted("x".repeat(201))))
-                .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("flow.version-note-too-long"));
-        mvc.perform(post("/api/flows/{id}/publish", flow).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2,\"note\":\"\"}"))
-                .andExpect(jsonPath("$.liveVersion").value(1));
-        // The draft now saves into another folder; v1 still saves into summaries/.
+        // The flow now saves into another folder: the next run saves there.
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":2,"name":"Product meetings","description":"","draft":{"runs":{"on":"BY_HAND"},
+                                {"revision":2,"name":"Product meetings","description":"","graph":{"runs":{"on":"BY_HAND"},
                                 "boxes":[
                                 {"id":"src","kind":"SOURCE","x":20,"y":100,"source":{"connectionId":"%s"}},
-                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
-                                {"id":"save","kind":"SAVE","x":500,"y":100,"save":{"folder":"drafts"}}],
+                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s"}},
+                                {"id":"save","kind":"SAVE","x":500,"y":100,"save":{"folder":"notes"}}],
                                 "lines":[{"from":"src","to":"agent"},{"from":"agent","to":"save"}]}}
                                 """.formatted(connection, agent)))
-                .andExpect(jsonPath("$.changed").value(true));
+                .andExpect(status().isOk());
 
-        String live = mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+        String saved = mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.run.version").value(1))
-                .andExpect(jsonPath("$.graph.boxes[2].save.folder").value("summaries/"))
+                .andExpect(jsonPath("$.graph.boxes[2].save.folder").value("notes/"))
                 .andReturn().getResponse().getContentAsString();
-        waitForEnd(workspace, flow, JsonPath.read(live, "$.run.id"));
-        String draft = mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.run.version").doesNotExist())
-                .andExpect(jsonPath("$.graph.boxes[2].save.folder").value("drafts/"))
-                .andReturn().getResponse().getContentAsString();
-        waitForEnd(workspace, flow, JsonPath.read(draft, "$.run.id"));
-        mvc.perform(get("/api/flows/{id}/versions", flow).header(HEADER, workspace))
-                .andExpect(jsonPath("$[0].runs").value(1));
+        waitForEnd(workspace, flow, JsonPath.read(saved, "$.run.id"));
 
-        // What v1 runs is gone: the refusal says it is the live version, which the page doesn't list.
+        // An agent the flow runs is archived: the flow needs attention and does not run.
         int agentRevision = JsonPath.read(mvc.perform(get("/api/agents/{id}", agent).header(HEADER, workspace))
                 .andReturn().getResponse().getContentAsString(), "$.revision");
         mvc.perform(post("/api/agents/{id}/archive", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":" + agentRevision + "}"))
                 .andExpect(status().isOk());
+        mvc.perform(get("/api/flows/{id}", flow).header(HEADER, workspace))
+                .andExpect(jsonPath("$.problems[0].code").value("agent-unavailable"));
         mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
                 .andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("flow-run.live-needs-attention"));
-        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
                 .andExpect(jsonPath("$.code").value("flow-run.needs-attention"));
     }
 
@@ -254,11 +210,9 @@ class FlowRunsIntegrationTest {
         String flow = JsonPath.read(mvc.perform(post("/api/flows").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Empty\",\"description\":\"\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
-        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("flow-run.empty"));
-        mvc.perform(get("/api/flows/{id}/versions/1", flow).header(HEADER, workspace))
-                .andExpect(status().isNotFound());
 
         UUID runId = UUID.randomUUID();
         jdbc.sql("""
@@ -275,14 +229,14 @@ class FlowRunsIntegrationTest {
     void a_run_waits_at_a_gate_until_a_person_approves_it_and_stops_when_rejected_or_not_answered() throws Exception {
         String workspace = workspace("Gates");
         String connection = addPlaud(workspace);
-        String agent = publishedAgent(workspace);
+        String agent = readyAgent(workspace);
         String flow = flow(workspace, connection, agent);
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":2,"name":"Product meetings","description":"","draft":{"runs":{"on":"BY_HAND"},
+                                {"revision":2,"name":"Product meetings","description":"","graph":{"runs":{"on":"BY_HAND"},
                                 "boxes":[
                                 {"id":"src","kind":"SOURCE","x":20,"y":100,"source":{"connectionId":"%s"}},
-                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
+                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s"}},
                                 {"id":"gate","kind":"GATE","x":500,"y":100,
                                  "gate":{"name":"Check the summary","lookFor":"Wrong names","waitHours":48}},
                                 {"id":"save","kind":"SAVE","x":740,"y":100,"save":{"folder":"summaries"}}],
@@ -292,7 +246,7 @@ class FlowRunsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.problems").isEmpty());
 
-        String run = draftRun(workspace, flow);
+        String run = runNow(workspace, flow);
         String waiting = waitForEnd(workspace, flow, run);
         assertThat((String) JsonPath.read(waiting, "$.run.status")).isEqualTo("WAITING");
         assertThat((String) JsonPath.read(waiting, "$.run.gates")).isEqualTo("ASKING");
@@ -307,7 +261,7 @@ class FlowRunsIntegrationTest {
         String other = workspace("Not theirs");
         mvc.perform(get("/api/flows/waiting").header(HEADER, other))
                 .andExpect(jsonPath("$").isEmpty());
-        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace).param("draft", "true"))
+        mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("flow-run.waiting"));
         mvc.perform(get("/api/flows/{id}/runs/{run}/gates/gate", flow, run).header(HEADER, workspace))
@@ -353,7 +307,7 @@ class FlowRunsIntegrationTest {
                 .param("id", UUID.fromString(run)).query(byte[].class).single();
         assertThat(new String(edit, StandardCharsets.ISO_8859_1)).doesNotContain("edited summary");
 
-        String rejected = draftRun(workspace, flow);
+        String rejected = runNow(workspace, flow);
         waitForEnd(workspace, flow, rejected);
         mvc.perform(post("/api/flows/{id}/runs/{run}/gates/gate", flow, rejected).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -366,7 +320,7 @@ class FlowRunsIntegrationTest {
         mvc.perform(get("/api/flows/{id}/runs/{run}/gates/gate", flow, rejected).header(HEADER, workspace))
                 .andExpect(jsonPath("$.reason").value("Wrong meeting"));
 
-        String unanswered = draftRun(workspace, flow);
+        String unanswered = runNow(workspace, flow);
         waitForEnd(workspace, flow, unanswered);
         jdbc.sql("update flow_gate_checks set asked_at = now() - interval '2 hours',"
                         + " waits_until = now() - interval '1 minute' where run_id = :id")
@@ -385,7 +339,7 @@ class FlowRunsIntegrationTest {
         assertThat((List<String>) JsonPath.read(expired, "$.events[*].kind")).contains("GATE_EXPIRED");
 
         // A person may stop a run that waits: the gate stops asking.
-        String waitingRun = draftRun(workspace, flow);
+        String waitingRun = runNow(workspace, flow);
         waitForEnd(workspace, flow, waitingRun);
         mvc.perform(post("/api/flows/{id}/runs/{run}/stop", flow, waitingRun).header(HEADER, workspace))
                 .andExpect(status().is2xxSuccessful());
@@ -396,9 +350,8 @@ class FlowRunsIntegrationTest {
         mvc.perform(get("/api/flows/waiting").header(HEADER, workspace)).andExpect(jsonPath("$").isEmpty());
     }
 
-    private String draftRun(String workspace, String flow) throws Exception {
-        return JsonPath.read(mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace)
-                        .param("draft", "true"))
+    private String runNow(String workspace, String flow) throws Exception {
+        return JsonPath.read(mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.run.id");
     }
 
@@ -421,10 +374,10 @@ class FlowRunsIntegrationTest {
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"revision":1,"name":"Product meetings","description":"","draft":{"runs":{"on":"BY_HAND"},
+                                {"revision":1,"name":"Product meetings","description":"","graph":{"runs":{"on":"BY_HAND"},
                                 "boxes":[
                                 {"id":"src","kind":"SOURCE","x":20,"y":100,"source":{"connectionId":"%s"}},
-                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
+                                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s"}},
                                 {"id":"save","kind":"SAVE","x":500,"y":100,"save":{"folder":"summaries"}}],
                                 "lines":[{"from":"src","to":"agent"},{"from":"agent","to":"save"}]}}
                                 """.formatted(connection, agent)))
@@ -433,20 +386,17 @@ class FlowRunsIntegrationTest {
         return flow;
     }
 
-    private String publishedAgent(String workspace) throws Exception {
+    private String readyAgent(String workspace) throws Exception {
         String agent = JsonPath.read(mvc.perform(post("/api/agents").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Summary\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("""
-                                {"revision":1,"draft":{"name":"Summary","purpose":"","instructions":"Sum it up.",
+                                {"revision":1,"definition":{"name":"Summary","purpose":"","instructions":"Sum it up.",
                                 "skills":[],"tools":["GET_TRANSCRIPT"],
                                 "model":{"provider":"anthropic","model":"claude-haiku-5-5","effort":"LOW"}}}
                                 """))
                 .andExpect(jsonPath("$.problems").isEmpty());
-        mvc.perform(post("/api/agents/{id}/publish", agent).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":2}"))
-                .andExpect(jsonPath("$.publishedVersion").value(1));
         return agent;
     }
 

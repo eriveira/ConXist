@@ -15,14 +15,13 @@ public final class McpViews {
     }
 
     /**
-     * @param usedBy the agents that use the tool in a draft or live version; while there are any it stays allowed
+     * @param usedBy the agents that use the tool; while there are any it stays allowed
      */
     public record ToolView(String name, String title, String description, boolean readOnly, boolean allowed,
             List<AgentUseView> usedBy) {
     }
 
-    /** @param where DRAFT, LIVE or BOTH */
-    public record AgentUseView(UUID agentId, String agentName, String where, boolean archived) {
+    public record AgentUseView(UUID agentId, String agentName, boolean archived) {
     }
 
     /**

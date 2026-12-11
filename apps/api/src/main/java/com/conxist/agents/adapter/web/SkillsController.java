@@ -7,15 +7,12 @@ import com.conxist.agents.application.AgentUse;
 import com.conxist.agents.application.ArchiveSkill;
 import com.conxist.agents.application.DeleteSkill;
 import com.conxist.agents.application.ListSkills;
-import com.conxist.agents.application.PublishSkill;
 import com.conxist.agents.application.ReadSkill;
-import com.conxist.agents.application.RestoreSkillVersion;
-import com.conxist.agents.application.SaveSkillDraft;
+import com.conxist.agents.application.SaveSkill;
 import com.conxist.agents.application.SkillSummary;
 import com.conxist.agents.application.SkillView;
 import com.conxist.agents.domain.SkillDefinition;
 import com.conxist.agents.domain.SkillMarkdown;
-import com.conxist.agents.domain.SkillVersion;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -31,7 +28,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Skills of the workspace the request names: list, add, edit, publish, restore, archive, delete. */
+/** Skills of the workspace the request names: list, add, edit, archive, delete. */
 @RestController
 @RequestMapping("/api/skills")
 class SkillsController {
@@ -43,21 +40,16 @@ class SkillsController {
     private final ListSkills listSkills;
     private final AddSkill addSkill;
     private final ReadSkill readSkill;
-    private final SaveSkillDraft saveDraft;
-    private final PublishSkill publishSkill;
-    private final RestoreSkillVersion restoreVersion;
+    private final SaveSkill saveSkill;
     private final ArchiveSkill archiveSkill;
     private final DeleteSkill deleteSkill;
 
-    SkillsController(ListSkills listSkills, AddSkill addSkill, ReadSkill readSkill, SaveSkillDraft saveDraft,
-            PublishSkill publishSkill, RestoreSkillVersion restoreVersion, ArchiveSkill archiveSkill,
-            DeleteSkill deleteSkill) {
+    SkillsController(ListSkills listSkills, AddSkill addSkill, ReadSkill readSkill, SaveSkill saveSkill,
+            ArchiveSkill archiveSkill, DeleteSkill deleteSkill) {
         this.listSkills = listSkills;
         this.addSkill = addSkill;
         this.readSkill = readSkill;
-        this.saveDraft = saveDraft;
-        this.publishSkill = publishSkill;
-        this.restoreVersion = restoreVersion;
+        this.saveSkill = saveSkill;
         this.archiveSkill = archiveSkill;
         this.deleteSkill = deleteSkill;
     }
@@ -73,7 +65,7 @@ class SkillsController {
         return addSkill.create(request.name());
     }
 
-    /** Reads a SKILL.md the person picked into a new draft. */
+    /** Reads a SKILL.md the person picked into a new skill. */
     @PostMapping("/import")
     @ResponseStatus(HttpStatus.CREATED)
     SkillView importMarkdown(@Valid @RequestBody ImportRequest request) {
@@ -85,25 +77,9 @@ class SkillsController {
         return readSkill.get(skillId);
     }
 
-    @PutMapping("/{skillId}/draft")
-    SkillView saveDraft(@PathVariable UUID skillId, @Valid @RequestBody DraftRequest request) {
-        return saveDraft.save(skillId, request.revision(), request.draft().toDefinition());
-    }
-
-    @PostMapping("/{skillId}/publish")
-    SkillView publish(@PathVariable UUID skillId, @Valid @RequestBody PublishRequest request) {
-        return publishSkill.publish(skillId, request.revision(), request.note());
-    }
-
-    @GetMapping("/{skillId}/versions/{number}")
-    SkillVersion version(@PathVariable UUID skillId, @PathVariable int number) {
-        return readSkill.version(skillId, number);
-    }
-
-    @PostMapping("/{skillId}/versions/{number}/restore")
-    SkillView restore(@PathVariable UUID skillId, @PathVariable int number,
-            @Valid @RequestBody RevisionRequest request) {
-        return restoreVersion.restore(skillId, number, request.revision());
+    @PutMapping("/{skillId}")
+    SkillView save(@PathVariable UUID skillId, @Valid @RequestBody SaveRequest request) {
+        return saveSkill.save(skillId, request.revision(), request.definition().toDefinition());
     }
 
     @PostMapping("/{skillId}/archive")
@@ -116,13 +92,13 @@ class SkillsController {
         return archiveSkill.unarchive(skillId, request.revision());
     }
 
-    /** The agents that follow the skill in their draft or live version; while any do, it can't be deleted. */
+    /** The agents that follow the skill; while any do, it can't be deleted. */
     @GetMapping("/{skillId}/uses")
     List<AgentUse> uses(@PathVariable UUID skillId) {
         return deleteSkill.uses(skillId);
     }
 
-    /** Deletes the skill and its versions for good, if it is still at {@code revision} and no agent follows it. */
+    /** Deletes the skill for good, if it is still at {@code revision} and no agent follows it. */
     @DeleteMapping("/{skillId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID skillId, @RequestParam long revision) {
@@ -138,13 +114,10 @@ class SkillsController {
     record RevisionRequest(@NotNull Long revision) {
     }
 
-    record PublishRequest(@NotNull Long revision, @Size(max = MAX_LINE_INPUT) String note) {
+    record SaveRequest(@NotNull Long revision, @NotNull @Valid DefinitionBody definition) {
     }
 
-    record DraftRequest(@NotNull Long revision, @NotNull @Valid DraftBody draft) {
-    }
-
-    record DraftBody(
+    record DefinitionBody(
             @Size(max = MAX_LINE_INPUT) String name,
             @Size(max = MAX_LINE_INPUT) String description,
             @Size(max = MAX_TEXT_INPUT) String instructions) {

@@ -18,7 +18,6 @@ import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowProblem;
-import com.conxist.flows.domain.FlowVersion;
 import com.conxist.flows.domain.SourceSettings;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
@@ -32,7 +31,6 @@ import com.conxist.sources.SourceSummary;
 public final class FlowBook {
 
     private final FlowRepository flows;
-    private final FlowVersionRepository versions;
     private final CurrentWorkspace workspace;
     private final AgentCards agents;
     private final SourceCatalog sources;
@@ -41,10 +39,9 @@ public final class FlowBook {
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
-    public FlowBook(FlowRepository flows, FlowVersionRepository versions, CurrentWorkspace workspace, AgentCards agents,
+    public FlowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents,
             SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
         this.flows = flows;
-        this.versions = versions;
         this.workspace = workspace;
         this.agents = agents;
         this.sources = sources;
@@ -56,10 +53,6 @@ public final class FlowBook {
 
     FlowRepository flows() {
         return flows;
-    }
-
-    FlowVersionRepository versions() {
-        return versions;
     }
 
     UUID workspaceId() {
@@ -102,10 +95,8 @@ public final class FlowBook {
     }
 
     FlowView view(Flow flow) {
-        FlowVersion live = versions.live(flow.workspaceId(), flow.id()).orElse(null);
-        return new FlowView(flow.id(), flow.name(), flow.description(), flow.draft(), flow.revision(),
-                problems(flow, uses(List.of(flow))), FlowVersion.numberOf(live), live == null ? null : live.graph(),
-                FlowVersion.changedBy(live, flow.draft()), flow.createdAt(), flow.updatedAt());
+        return new FlowView(flow.id(), flow.name(), flow.description(), flow.graph(), flow.revision(),
+                problems(flow, uses(List.of(flow))), flow.createdAt(), flow.updatedAt());
     }
 
     /**
@@ -115,7 +106,7 @@ public final class FlowBook {
      */
     Uses uses(Collection<Flow> read) {
         UUID workspaceId = workspace.id();
-        List<String> paths = read.stream().flatMap(flow -> flow.draft().boxes().stream())
+        List<String> paths = read.stream().flatMap(flow -> flow.graph().boxes().stream())
                 .filter(box -> box.kind() == BoxKind.SOURCE && box.source().folder() != null)
                 .map(box -> box.source().folder()).distinct().toList();
         return new Uses(agents.all().stream().collect(Collectors.toMap(AgentCard::id, Function.identity(), (a, b) -> a)),
@@ -143,19 +134,20 @@ public final class FlowBook {
 
     /**
      * The drawing's own problems, then each source box whose source, connection or folder is gone or can't be read by a
-     * flow, and each agent
-     * box whose agent is gone, archived, or not published at the version it stays on.
+     * flow, and each agent box whose agent is gone or archived, or can't run as it is saved (ADR 0066).
      */
     static List<FlowProblem> problems(Flow flow, Uses uses) {
-        List<FlowProblem> problems = new ArrayList<>(flow.draft().problems());
-        for (Box box : flow.draft().boxes()) {
+        List<FlowProblem> problems = new ArrayList<>(flow.graph().problems());
+        for (Box box : flow.graph().boxes()) {
             if (box.kind() == BoxKind.SOURCE && !uses.reads(box.source())) {
                 problems.add(new FlowProblem(FlowProblem.SOURCE_UNAVAILABLE, box.id()));
             }
             if (box.kind() == BoxKind.AGENT && box.agent().agentId() != null) {
                 AgentCard card = uses.agents().get(box.agent().agentId());
-                if (card == null || card.archived() || box.agent().version() > card.publishedVersion()) {
+                if (card == null || card.archived()) {
                     problems.add(new FlowProblem(FlowProblem.AGENT_UNAVAILABLE, box.id()));
+                } else if (!card.ready()) {
+                    problems.add(new FlowProblem(FlowProblem.AGENT_NOT_READY, box.id()));
                 }
             }
         }

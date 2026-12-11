@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
 import com.conxist.agents.domain.AgentStatus;
 import com.conxist.agents.domain.SkillDefinition;
@@ -26,9 +25,7 @@ class SkillsTest {
     private final AddSkill add = new AddSkill(book);
     private final ListSkills list = new ListSkills(book);
     private final ReadSkill read = new ReadSkill(book);
-    private final SaveSkillDraft save = new SaveSkillDraft(book);
-    private final PublishSkill publish = new PublishSkill(book);
-    private final RestoreSkillVersion restore = new RestoreSkillVersion(book);
+    private final SaveSkill save = new SaveSkill(book);
     private final ArchiveSkill archive = new ArchiveSkill(book);
 
     @Test
@@ -37,34 +34,28 @@ class SkillsTest {
     }
 
     @Test
-    void a_new_skill_is_a_draft_until_it_says_when_to_use_it_and_what_to_do() {
+    void a_new_skill_is_not_ready_until_it_says_when_to_use_it_and_what_to_do() {
         SkillView created = add.create(" Acme style ");
 
-        assertThat(created.draft().name()).isEqualTo("Acme style");
+        assertThat(created.definition().name()).isEqualTo("Acme style");
         assertThat(created.source()).isEqualTo(SkillSource.YOURS);
         assertThat(created.problems()).containsExactly("description-required", "instructions-required");
-        assertCode(() -> publish.publish(created.id(), created.revision(), ""), "skill.not-ready");
+        assertThat(list.list()).singleElement().extracting(SkillSummary::ready).isEqualTo(false);
     }
 
     @Test
-    void publishing_makes_numbered_versions_with_a_note_and_restore_brings_one_back() {
-        SkillView v1 = publish.publish(written("Acme style", "Say customer.").id(), 2, "First version");
+    void edits_are_saved_as_they_are_made() {
+        SkillView written = written("Acme style", "Say customer.");
         clock.advance(Duration.ofMinutes(1));
-        SkillView edited = save.save(v1.id(), v1.revision(), definition("Acme style", "Say customer. Be short."));
-        SkillView v2 = publish.publish(edited.id(), edited.revision(), "  Shorter  ");
+        SkillView edited = save.save(written.id(), written.revision(), definition("Acme style", "Be short."));
 
-        assertThat(v2.publishedVersion()).isEqualTo(2);
-        assertThat(v2.versions()).extracting(SkillView.VersionInfo::note).containsExactly("Shorter", "First version");
-        assertThat(read.version(v2.id(), 1).definition().instructions()).isEqualTo("Say customer.");
-
-        SkillView restored = restore.restore(v2.id(), 1, v2.revision());
-        assertThat(restored.draft().instructions()).isEqualTo("Say customer.");
-        assertThat(restored.draftPublished()).isFalse();
-        assertCode(() -> publish.publish(v2.id(), restored.revision(), "x".repeat(141)), "skill.note-too-long");
+        assertThat(read.get(edited.id()).definition().instructions()).isEqualTo("Be short.");
+        assertThat(edited.problems()).isEmpty();
+        assertThat(list.list()).singleElement().extracting(SkillSummary::ready).isEqualTo(true);
     }
 
     @Test
-    void a_stale_editor_cannot_overwrite_a_newer_draft() {
+    void a_stale_editor_cannot_overwrite_a_newer_save() {
         SkillView created = written("Acme style", "Say customer.");
 
         assertThatThrownBy(() -> save.save(created.id(), 1, definition("Acme style", "Other.")))
@@ -79,7 +70,7 @@ class SkillsTest {
     }
 
     @Test
-    void an_imported_skill_md_becomes_a_draft_to_check() {
+    void an_imported_skill_md_becomes_a_skill_to_check() {
         SkillView imported = add.importMarkdown("""
                 ---
                 name: release-notes
@@ -92,9 +83,8 @@ class SkillsTest {
                 """);
 
         assertThat(imported.source()).isEqualTo(SkillSource.IMPORTED);
-        assertThat(imported.draft().name()).isEqualTo("Release notes");
-        assertThat(imported.draft().description()).isEqualTo("When writing release notes from merged work.");
-        assertThat(imported.publishedVersion()).isZero();
+        assertThat(imported.definition().name()).isEqualTo("Release notes");
+        assertThat(imported.definition().description()).isEqualTo("When writing release notes from merged work.");
     }
 
     @Test
@@ -104,7 +94,8 @@ class SkillsTest {
 
         assertThat(list.list()).filteredOn(s -> s.id().equals(created.id())).singleElement()
                 .extracting(SkillSummary::status).isEqualTo(AgentStatus.ARCHIVED);
-        assertCode(() -> publish.publish(archived.id(), archived.revision(), ""), "skill.archived");
+        assertCode(() -> save.save(archived.id(), archived.revision(), definition("Acme style", "Other.")),
+                "skill.archived");
         assertThat(archive.unarchive(archived.id(), archived.revision()).status()).isEqualTo(AgentStatus.ACTIVE);
     }
 
@@ -114,7 +105,6 @@ class SkillsTest {
         workspace = new FixedWorkspace(UUID.randomUUID());
 
         assertThatThrownBy(() -> read.get(created.id())).isInstanceOf(NotFound.class);
-        assertThatThrownBy(() -> read.version(created.id(), 1)).isInstanceOf(NotFound.class);
         assertThat(list.list()).isEmpty();
     }
 

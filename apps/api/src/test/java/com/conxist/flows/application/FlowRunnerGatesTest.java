@@ -294,7 +294,7 @@ class FlowRunnerGatesTest {
     private FlowRun run(FlowGraph graph) {
         Map<String, String> labels = new LinkedHashMap<>();
         graph.boxes().stream().filter(box -> box.agent() != null).forEach(box -> labels.put(box.id(),
-                agents.names.get(box.agent().agentId()) + " v" + box.agent().version()));
+                agents.names.get(box.agent().agentId())));
         FlowRun run = new FlowRun(UUID.randomUUID(), WORKSPACE, UUID.randomUUID(), RunStatus.RUNNING,
                 FlowRun.BY_HAND, NOW, null, graph, labels, null);
         runs.insert(run, graph.boxes().stream().map(box -> BoxRun.waiting(box.id())).toList());
@@ -311,7 +311,7 @@ class FlowRunnerGatesTest {
     }
 
     private static Box agent(String id, UUID agentId) {
-        return Box.agent(id, 260, 100, new AgentStep(agentId, agentId.equals(WRITER) ? 2 : 1));
+        return Box.agent(id, 260, 100, new AgentStep(agentId));
     }
 
     private static Box gate(String id) {

@@ -13,9 +13,9 @@ public final class ListAgents {
 
     public List<AgentSummary> list() {
         return book.agents().findAll(book.workspaceId()).stream()
-                .map(agent -> new AgentSummary(agent.id(), agent.draft().name(), agent.draft().purpose(),
-                        agent.status(), agent.publishedVersion(), agent.draftPublished(),
-                        agent.draft().model(), agent.draft().skills(), agent.updatedAt()))
+                .map(agent -> new AgentSummary(agent.id(), agent.definition().name(), agent.definition().purpose(),
+                        agent.status(), book.problems(agent.definition()).isEmpty(), agent.definition().model(),
+                        agent.definition().skills(), agent.updatedAt()))
                 .toList();
     }
 }

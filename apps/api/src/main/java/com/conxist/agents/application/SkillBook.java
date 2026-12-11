@@ -6,10 +6,6 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import com.conxist.agents.domain.InvalidSkill;
 import com.conxist.agents.domain.Skill;
-import com.conxist.agents.domain.SkillDefinition;
-import com.conxist.agents.domain.SkillPin;
-import com.conxist.agents.domain.SkillSource;
-import com.conxist.agents.domain.SkillVersion;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -17,7 +13,7 @@ import com.conxist.platform.UnitOfWork;
 
 /**
  * What every skill use case shares: finding a skill of the current workspace, saving it safely, its view, and the
- * version an agent is pinned to.
+ * skill as an agent follows it.
  */
 public final class SkillBook {
 
@@ -67,7 +63,7 @@ public final class SkillBook {
     /** Adds a new skill, keeping names unique in the workspace. */
     SkillView insert(Skill skill) {
         return inTransaction(() -> {
-            String name = skill.draft().name();
+            String name = skill.definition().name();
             if (!skills.insertIfNameFree(skill)) {
                 throw nameTaken(name);
             }
@@ -80,7 +76,7 @@ public final class SkillBook {
         if (after == before) {
             return;
         }
-        String name = after.draft().name();
+        String name = after.definition().name();
         if (skills.nameTaken(after.workspaceId(), name, after.id())) {
             throw nameTaken(name);
         }
@@ -91,32 +87,20 @@ public final class SkillBook {
     }
 
     SkillView view(Skill skill) {
-        return new SkillView(skill.id(), skill.source(), skill.status(), skill.revision(), skill.draft(),
-                skill.publishedVersion(), skill.draftPublished(), skill.draft().problems(),
-                skills.versionInfos(skill.workspaceId(), skill.id()), skill.createdAt(), skill.updatedAt());
+        return new SkillView(skill.id(), skill.source(), skill.status(), skill.revision(), skill.definition(),
+                skill.definition().problems(), skill.createdAt(), skill.updatedAt());
     }
 
-    /** A version of a skill of this workspace. */
-    Optional<SkillVersion> version(UUID skillId, int number) {
-        return skills.version(workspace.id(), skillId, number);
+    /** A skill of this workspace, or empty. */
+    Optional<Skill> find(UUID skillId) {
+        return skills.find(workspace.id(), skillId);
     }
 
-    SkillVersion requireVersion(UUID skillId, int number) {
-        return version(skillId, number)
-                .orElseThrow(() -> new NotFound("skill.version-not-found", "This version does not exist."));
-    }
-
-    /** The skill an agent of this workspace is pinned to; empty when it is not a skill this workspace can use. */
-    Optional<PinnedSkill> pinned(SkillPin pin) {
-        return skills.find(workspace.id(), pin.skillId()).flatMap(skill ->
-                skills.version(workspace.id(), skill.id(), pin.version()).map(version ->
-                        pinned(pin, version, skill.source(), skill.publishedVersion())));
-    }
-
-    private static PinnedSkill pinned(SkillPin pin, SkillVersion version, SkillSource source, int newest) {
-        SkillDefinition definition = version.definition();
-        return new PinnedSkill(pin.skillId(), pin.version(), definition.name(), definition.description(), source,
-                newest);
+    /** A skill of this workspace as an agent follows it; empty when it is not a skill this workspace can use. */
+    Optional<FollowedSkill> followed(UUID skillId) {
+        return skills.find(workspace.id(), skillId).map(skill -> new FollowedSkill(skill.id(),
+                skill.definition().name(), skill.definition().description(), skill.source(),
+                skill.definition().problems().isEmpty()));
     }
 
     static NotFound notFound() {

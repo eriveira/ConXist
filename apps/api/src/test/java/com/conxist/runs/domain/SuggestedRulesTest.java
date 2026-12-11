@@ -15,7 +15,7 @@ class SuggestedRulesTest {
         assertThat(RunPrompt.shortHash(SuggestedRules.guardrails() + "\n\n" + SuggestedRules.writing()))
                 .as("SuggestedRules changed: bump RunPrompt, TugaPrompt and DraftPrompt VERSION, then pin this")
                 .isEqualTo("4c331f16");
-        assertThat(RunPrompt.VERSION).isEqualTo("2026-12-01.1");
+        assertThat(RunPrompt.VERSION).isEqualTo("2026-12-11.1");
         assertThat(TugaPrompt.VERSION).isEqualTo("2026-12-01.1");
         assertThat(DraftPrompt.VERSION).isEqualTo("2026-12-01.1");
     }

@@ -16,11 +16,11 @@ import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunPrompt;
 
 /**
- * Runs a published version of an agent for a flow (ADR 0054) in ConXist's run loop, like a test run (ADR 0012), with
+ * Runs an agent as it is saved for a flow (ADR 0054, ADR 0066) in ConXist's run loop, like a test run (ADR 0012), with
  * only ConXist's own tools that read: nobody watches a flow's run, so nothing changes and nothing leaves ConXist until
  * a person allows it.
  */
-public final class RunPublishedAgent implements AgentRuns {
+public final class RunAgentForFlows implements AgentRuns {
 
     private final AgentBriefs agents;
     private final RunTools tools;
@@ -32,7 +32,7 @@ public final class RunPublishedAgent implements AgentRuns {
     private final Clock clock;
     private final ToolRunner runner;
 
-    public RunPublishedAgent(AgentBriefs agents, RunTools tools, LlmProviders providers, WorkspaceRunLimits limits,
+    public RunAgentForFlows(AgentBriefs agents, RunTools tools, LlmProviders providers, WorkspaceRunLimits limits,
             WorkspaceGuardrails guardrails, CurrentWorkspace workspace, WorkspaceVariables variables, Clock clock,
             ToolRunner runner) {
         this.agents = agents;
@@ -47,9 +47,9 @@ public final class RunPublishedAgent implements AgentRuns {
     }
 
     @Override
-    public Result run(UUID agentId, int version, String title, String text, Consumer<Step> onStep) {
-        AgentBrief agent = agents.version(agentId, version)
-                .orElseThrow(() -> new NotFound("flow-run.agent-missing", "This agent or version no longer exists."));
+    public Result run(UUID agentId, String title, String text, Consumer<Step> onStep) {
+        AgentBrief agent = agents.find(agentId)
+                .orElseThrow(() -> new NotFound("flow-run.agent-missing", "This agent no longer exists."));
         if (agent.archived()) {
             throw new RuleViolation("flow-run.agent-archived", "This agent is archived.");
         }
@@ -59,7 +59,7 @@ public final class RunPublishedAgent implements AgentRuns {
         }
         if (!agent.problems().isEmpty()) {
             throw new RuleViolation("flow-run.agent-not-ready",
-                    "This version can't run now: " + String.join(", ", agent.problems()) + ".");
+                    "This agent can't run now: " + String.join(", ", agent.problems()) + ".");
         }
         LlmProviders.Call call = providers.callFor(agent).orElseThrow(() -> new RuleViolation("run.no-model-key",
                 "No LLM provider is connected. Connect one in Settings, LLM providers."));
@@ -73,13 +73,13 @@ public final class RunPublishedAgent implements AgentRuns {
         String system = RunPrompt.system(agent, ToolLoop.descriptions(tools, scope), variables.of(workspace.id()),
                 rules);
         String named = title == null || title.isBlank() ? "Text" : title.strip();
-        ToolLoop.Ended ended = new ToolLoop(new ToolLoop.Setup("agent " + agent.id() + " v" + version, "flow",
+        ToolLoop.Ended ended = new ToolLoop(new ToolLoop.Setup("agent " + agent.id(), "flow",
                 workspace.id(), call, runLimits, rules, scope, system, List.of(),
                 // Nothing is handed by a person here, so the copy guard covers the text too.
                 RunPrompt.firstMessage(named, text), "", List.of(text), RunPrompt.version(rules)), tools, clock,
                 runner, step -> onStep.accept(step(step))).run();
         return new Result(ended.outcome().name(), ended.answer(), call.choice().id(), ended.steps().stream()
-                .map(RunPublishedAgent::step).toList(), all.leftOutInFlow(), ended.requestsFound().size(), ended.toolCalls(), ended.millis());
+                .map(RunAgentForFlows::step).toList(), all.leftOutInFlow(), ended.requestsFound().size(), ended.toolCalls(), ended.millis());
     }
 
     private static Step step(TestRunResult.Step step) {

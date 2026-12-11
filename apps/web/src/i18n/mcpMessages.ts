@@ -133,7 +133,7 @@ export const mcpEn = {
   'agent.tools.mcpGone': '{tool} is no longer allowed in this workspace.',
   'agent.tools.mcpFull': 'An agent can use up to {max} MCP tools.',
   'agent.problem.mcp-tool-unavailable': 'Remove the MCP tools that are no longer allowed.',
-  'api.agent.mcp-tool-unavailable': 'An MCP tool this agent uses is no longer allowed. Remove it from Tools, then publish.',
+  'api.agent.mcp-tool-unavailable': 'An MCP tool this agent uses is no longer allowed. Remove it from Tools.',
   'api.agent.too-many-mcp-tools': 'An agent can use up to 30 MCP tools.',
 
   'api.mcp.address-not-https': 'Use an address that starts with https://.',
@@ -300,7 +300,7 @@ export const mcpEs: Record<keyof typeof mcpEn, string> = {
   'agent.tools.mcpGone': '{tool} ya no está permitida en este espacio de trabajo.',
   'agent.tools.mcpFull': 'Un agente puede usar hasta {max} herramientas MCP.',
   'agent.problem.mcp-tool-unavailable': 'Quita las herramientas MCP que ya no están permitidas.',
-  'api.agent.mcp-tool-unavailable': 'Una herramienta MCP que usa este agente ya no está permitida. Quítala en Herramientas y publica.',
+  'api.agent.mcp-tool-unavailable': 'Una herramienta MCP que usa este agente ya no está permitida. Quítala en Herramientas.',
   'api.agent.too-many-mcp-tools': 'Un agente puede usar hasta 30 herramientas MCP.',
 
   'api.mcp.address-not-https': 'Usa una dirección que empiece por https://.',

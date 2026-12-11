@@ -322,7 +322,7 @@ public final class ManageIntegrations {
         Map<UUID, AgentBriefs.McpToolUse> byAgent = new LinkedHashMap<>();
         views.usesOf(integrationId).forEach(use -> byAgent.putIfAbsent(use.agentId(), use));
         return byAgent.values().stream().map(use -> new McpViews.AgentUseView(use.agentId(), use.agentName(),
-                use.where(), use.archived())).toList();
+                use.archived())).toList();
     }
 
     public void remove(UUID integrationId) {

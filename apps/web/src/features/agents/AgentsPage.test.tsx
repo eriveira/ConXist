@@ -8,7 +8,7 @@ import { AgentsPage } from './AgentsPage';
 
 const LIVE: AgentSummary = {
   id: '11111111-1111-1111-1111-111111111111', name: 'Requirements analyst', purpose: 'Finds requirements.',
-  status: 'ACTIVE', publishedVersion: 2, draftPublished: false, model: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'HIGH' }, skills: [], updatedAt: '2026-11-20T10:00:00Z',
+  status: 'ACTIVE', ready: true, model: { provider: 'anthropic', model: 'claude-opus-5-5', effort: 'HIGH' }, skills: [], updatedAt: '2026-11-20T10:00:00Z',
 };
 const OLD: AgentSummary = { ...LIVE, id: '22222222-2222-2222-2222-222222222222', name: 'Old summarizer', status: 'ARCHIVED' };
 
@@ -16,13 +16,14 @@ describe('AgentsPage', () => {
   beforeEach(() => { window.location.hash = '#/agents'; });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lists active agents with where each stands, and archived ones on request', async () => {
-    stubApi({ 'GET /api/agents': () => ({ body: [LIVE, OLD] }) });
+  it('lists active agents, marks one that needs attention, and shows archived ones on request', async () => {
+    stubApi({ 'GET /api/agents': () => ({ body: [LIVE, { ...LIVE, id: '33333333-3333-3333-3333-333333333333', name: 'Draft writer', ready: false }, OLD] }) });
     const { container } = render(<AgentsPage />);
 
     const card = await screen.findByRole('link', { name: /Requirements analyst/ });
     expect(card).toHaveAttribute('href', `#/agents/${LIVE.id}`);
-    expect(card).toHaveTextContent('v2 live · edited');
+    expect(card).not.toHaveTextContent('Needs attention');
+    expect(screen.getByRole('link', { name: /Draft writer/ })).toHaveTextContent('Needs attention');
     expect(screen.queryByRole('link', { name: /Old summarizer/ })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('checkbox', { name: 'Show 1 archived' }));
@@ -70,7 +71,7 @@ describe('AgentsPage', () => {
   it('has Tuga draft the name, purpose and instructions, which the person edits before creating the agent', async () => {
     const created = {
       id: LIVE.id, revision: 1,
-      draft: { name: 'Bug reports', purpose: '', instructions: '', skills: [], tools: ['GET_TRANSCRIPT'], mcpTools: [], model: LIVE.model },
+      definition: { name: 'Bug reports', purpose: '', instructions: '', skills: [], tools: ['GET_TRANSCRIPT'], mcpTools: [], model: LIVE.model },
     };
     const calls = stubApi({
       'GET /api/agents': () => ({ body: [] }),
@@ -79,7 +80,7 @@ describe('AgentsPage', () => {
         body: { purpose: 'Turns bugs from meetings into bug reports.', instructions: '1. Find each bug.\n2. Write it up.' },
       }),
       'POST /api/agents': () => ({ status: 201, body: created }),
-      [`PUT /api/agents/${LIVE.id}/draft`]: () => ({ body: created }),
+      [`PUT /api/agents/${LIVE.id}`]: () => ({ body: created }),
     });
     render(<AgentsPage />);
 
@@ -113,9 +114,9 @@ describe('AgentsPage', () => {
     const body = (key: string) => JSON.parse(String(calls.find((call) => call.key === key)?.init?.body));
     expect(body('POST /api/tuga/drafting/agent')).toEqual({ name: 'Bug drafter', brief: 'Turn bugs from meetings into reports.' });
     expect(body('POST /api/agents')).toEqual({ name: 'Bug reports' });
-    expect(body(`PUT /api/agents/${LIVE.id}/draft`)).toEqual({
+    expect(body(`PUT /api/agents/${LIVE.id}`)).toEqual({
       revision: 1,
-      draft: { ...created.draft, purpose: 'Turns bugs from meetings into bug reports.',
+      definition: { ...created.definition, purpose: 'Turns bugs from meetings into bug reports.',
         instructions: '1. Find each bug.\n2. Write it up.\n3. Say who raised it.' },
     });
   });

@@ -173,7 +173,7 @@ class SupportedSourcesIntegrationTest {
         String agent = JsonPath.read(mvc.perform(post("/api/agents").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Note taker\"}"))
                 .andReturn().getResponse().getContentAsString(), "$.id");
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(1, server)))
                 .andExpect(jsonPath("$.problems[0]").value("mcp-tool-unavailable"));
 
@@ -191,7 +191,7 @@ class SupportedSourcesIntegrationTest {
                 .andExpect(jsonPath("$.roles").value(Matchers.contains("SOURCE", "TOOL")));
         mvc.perform(get("/api/mcps/{id}/plaud/meetings", server).header(HEADER, workspace))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(2, server)))
                 .andExpect(jsonPath("$.problems").isEmpty());
 
@@ -221,7 +221,7 @@ class SupportedSourcesIntegrationTest {
 
     private static String draft(int revision, String server) {
         return """
-                {"revision":%d,"draft":{"name":"Note taker","purpose":"","instructions":"List the meetings.",
+                {"revision":%d,"definition":{"name":"Note taker","purpose":"","instructions":"List the meetings.",
                 "skills":[],"tools":[],"mcpTools":[{"serverId":"%s","tool":"list_files"}],
                 "model":{"provider":"anthropic","model":"claude-sonnet-5-5","effort":"MEDIUM"}}}
                 """.formatted(revision, server);

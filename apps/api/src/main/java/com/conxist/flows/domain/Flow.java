@@ -5,11 +5,12 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * A flow of one workspace: its name, what it is for, and its drawing as the person last saved it.
+ * A flow of one workspace: its name, what it is for, and its drawing as the person last saved it. There are no
+ * versions (ADR 0066): what is saved is what runs.
  *
  * @param revision goes up by one on every change, so a stale tab cannot overwrite a newer drawing
  */
-public record Flow(UUID id, UUID workspaceId, String name, String description, FlowGraph draft, long revision,
+public record Flow(UUID id, UUID workspaceId, String name, String description, FlowGraph graph, long revision,
         Instant createdAt, Instant updatedAt) {
 
     public static final int MAX_NAME_LENGTH = 60;
@@ -20,7 +21,7 @@ public record Flow(UUID id, UUID workspaceId, String name, String description, F
         Objects.requireNonNull(workspaceId, "workspaceId");
         name = name(name);
         description = description(description);
-        draft = draft == null ? FlowGraph.EMPTY : draft;
+        graph = graph == null ? FlowGraph.EMPTY : graph;
     }
 
     public static Flow create(UUID id, UUID workspaceId, String name, String description, Instant now) {
@@ -28,9 +29,9 @@ public record Flow(UUID id, UUID workspaceId, String name, String description, F
     }
 
     /** The flow with these changes. Saving what is already there changes nothing, so an autosave cannot invent one. */
-    public Flow change(String newName, String newDescription, FlowGraph newDraft, Instant now) {
-        Flow changed = new Flow(id, workspaceId, newName, newDescription, newDraft, revision + 1, createdAt, now);
-        if (changed.name.equals(name) && changed.description.equals(description) && changed.draft.equals(draft)) {
+    public Flow change(String newName, String newDescription, FlowGraph newGraph, Instant now) {
+        Flow changed = new Flow(id, workspaceId, newName, newDescription, newGraph, revision + 1, createdAt, now);
+        if (changed.name.equals(name) && changed.description.equals(description) && changed.graph.equals(graph)) {
             return this;
         }
         return changed;

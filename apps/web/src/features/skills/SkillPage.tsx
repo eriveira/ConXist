@@ -5,16 +5,14 @@ import { Icon } from '../../components/Icon';
 import { useNotice } from '../../components/useNotice';
 import { Pill } from '../../components/Pill';
 import type { AgentSummary } from '../../domain/agents';
-import { localSkillProblems, type SkillVersion } from '../../domain/skills';
+import { localSkillProblems } from '../../domain/skills';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
 import { SKILLS_HREF, goWithNotice } from '../../navigation';
 import { AgentStatePill } from '../agents/AgentStatePill';
 import { DeleteDialog } from '../agents/DeleteDialog';
-import { HistoryDialog } from '../agents/HistoryDialog';
 import { SaveStatus } from '../agents/SaveStatus';
 import type { ActResult } from '../agents/useDraftEditor';
-import { PublishSkillDialog } from './PublishSkillDialog';
 import { SkillSections } from './SkillSections';
 import { SkillSide } from './SkillSide';
 import { skillBlockedBy, useSkillEditor } from './useSkillEditor';
@@ -28,16 +26,14 @@ export type SkillContext =
 type Busy = 'archive' | null;
 
 /**
- * One skill on one page: when to use it and its steps. Changes save as a draft on their own;
- * Publish makes the next numbered version, which agents take when someone updates them.
+ * One skill on one page: when to use it and its steps. Changes save on their own, and the agents
+ * that follow it use what is saved (ADR 0066).
  */
 export function SkillPage({ skillId }: { skillId: string }) {
   const t = useT();
   const editor = useSkillEditor(skillId);
   const { state } = editor;
   const [context, setContext] = useState<SkillContext>({ status: 'loading' });
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [publishing, setPublishing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useNotice();
   const [actionProblem, setActionProblem] = useState<string | null>(null);
@@ -87,8 +83,6 @@ export function SkillPage({ skillId }: { skillId: string }) {
   const problems = Array.from(new Set([...localSkillProblems(draft), ...skill.problems]));
   const blocked = skillBlockedBy(draft);
   const stuck = blocked !== null || save === 'conflict';
-  const canPublish = !archived && problems.length === 0 && !stuck && save !== 'failed'
-    && !(skill.draftPublished && save === 'saved');
 
   /** Runs an action and says what happened; a refused action leaves everything as it was. */
   async function run(kind: Busy, action: () => Promise<ActResult>, done: string): Promise<boolean> {
@@ -102,14 +96,6 @@ export function SkillPage({ skillId }: { skillId: string }) {
     return result === 'ok';
   }
 
-  /** Whatever happens, the dialog closes, so the result or the reason shows on the page. */
-  const publish = async (note: string) => {
-    await run(null, () => editor.publish(note), t('skill.published', { version: skill.publishedVersion + 1 }));
-    setPublishing(false);
-  };
-  const restore = async (number: number) => {
-    if (await run(null, () => editor.restore(number), t('agent.restored', { version: number }))) setHistoryOpen(false);
-  };
   // A change on its way to the server would change the revision under the delete, so it waits for it.
   const canDelete = busy === null && save !== 'conflict' && save !== 'saving' && (save !== 'waiting' || blocked !== null);
 
@@ -118,10 +104,10 @@ export function SkillPage({ skillId }: { skillId: string }) {
       <a className="back" href={SKILLS_HREF}><Icon name="back" size={16} /> {t('skill.back')}</a>
       <div className="agent-head">
         <div className="agent-head-text">
-          <h1 id="skill-title" ref={headingRef} tabIndex={-1}>{draft.name.trim() || skill.draft.name}</h1>
+          <h1 id="skill-title" ref={headingRef} tabIndex={-1}>{draft.name.trim() || skill.definition.name}</h1>
           <div className="agent-head-meta">
             <Pill tone="info">{t(`skill.source.${skill.source}`)}</Pill>
-            <AgentStatePill agent={skill} kind="skill" />
+            <AgentStatePill agent={{ status: skill.status, ready: problems.length === 0 }} kind="skill" />
             <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
               onReload={() => void editor.reload()} />
           </div>
@@ -141,13 +127,6 @@ export function SkillPage({ skillId }: { skillId: string }) {
               {busy === 'archive' ? <><span className="spin" aria-hidden="true" /> {t('agent.archiving')}</> : t('agent.archive')}
             </button>
           )}
-          <button type="button" className="btn" onClick={() => setHistoryOpen(true)} disabled={skill.versions.length === 0}>
-            {t('agent.history')}{skill.versions.length > 0 && ` (${skill.versions.length})`}
-          </button>
-          <button type="button" className="btn primary" onClick={() => setPublishing(true)}
-            disabled={!canPublish || busy !== null} aria-describedby={problems.length ? 'skill-problems' : undefined}>
-            {t('agent.publish')}
-          </button>
         </div>
       </div>
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
@@ -169,22 +148,12 @@ export function SkillPage({ skillId }: { skillId: string }) {
           disabled={archived || save === 'conflict'} />
         <SkillSide skill={skill} draft={draft} context={context} onRetryContext={loadContext} />
       </div>
-      {historyOpen && (
-        <HistoryDialog name={skill.draft.name} versions={skill.versions} publishedVersion={skill.publishedVersion}
-          loadVersion={(number) => api.skillVersion(skill.id, number)}
-          renderVersion={(version: SkillVersion) => <pre className="skill-md">{version.definition.instructions || '—'}</pre>}
-          archivedNote={t('skill.history.archived')} hasUnpublished={!skill.draftPublished || save !== 'saved'}
-          archived={archived} blocked={stuck} onRestore={restore} onClose={() => setHistoryOpen(false)} />
-      )}
       {deleting && (
-        <DeleteDialog what="skill" name={skill.draft.name} versions={skill.versions.length} archived={archived}
+        <DeleteDialog what="skill" name={skill.definition.name} archived={archived}
           loadUses={loadSkillUses} remove={() => api.deleteSkill(skill.id, skill.revision)}
           onArchive={() => { setDeleting(false); void run('archive', editor.archive, t('skill.archivedNotice')); }}
-          onDeleted={() => goWithNotice(SKILLS_HREF, t('delete.done', { name: skill.draft.name }))}
+          onDeleted={() => goWithNotice(SKILLS_HREF, t('delete.done', { name: skill.definition.name }))}
           onClose={() => setDeleting(false)} />
-      )}
-      {publishing && (
-        <PublishSkillDialog skill={skill} context={context} onPublish={publish} onClose={() => setPublishing(false)} />
       )}
     </section>
   );

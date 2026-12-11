@@ -5,7 +5,7 @@ import java.util.UUID;
 
 /**
  * A tool of an MCP server the workspace added (ADR 0017), picked for an agent: the server's id and the tool's name as
- * the server lists it. Whether the workspace still allows it is checked when the draft is read, not here.
+ * the server lists it. Whether the workspace still allows it is checked when the agent is read, not here.
  */
 public record McpToolPick(UUID serverId, String tool) {
 

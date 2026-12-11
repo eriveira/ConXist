@@ -22,7 +22,7 @@ interface CardProps {
 
 /**
  * Settings › Tuga › Assisted creation (ADR 0029): whether Tuga drafts agents and skills, and on which model. Tuga only
- * drafts; a person creates, edits and publishes.
+ * drafts; a person creates and edits.
  */
 export function DraftingCard({ saved, providers, onSaved, onReload }: CardProps & { providers: LlmProviders }) {
   const t = useT();

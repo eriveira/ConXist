@@ -146,34 +146,16 @@ function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
   return gone ? <p className="alert info"><Icon name="info" /> {t('flows.panel.sourceGone')}</p> : null;
 }
 
-function AgentFields({ graph, box, context, onChange, onOpenAgent }: BoxCardProps & { box: Box }) {
+function AgentFields({ box, context, onOpenAgent }: BoxCardProps & { box: Box }) {
   const t = useT();
-  const versionId = useId();
   const step = box.agent;
   if (!step?.agentId) return <p className="muted">{t('flows.panel.agentPick')}</p>;
   const agent = context.agents.find((each) => each.id === step.agentId);
   if (!agent || agent.status === 'ARCHIVED') {
     return <p className="alert info"><Icon name="info" /> {t(agent ? 'flows.panel.agentArchived' : 'flows.panel.agentGone')}</p>;
   }
-  const versions = Array.from({ length: Math.max(agent.publishedVersion, step.version) }, (_, index) => index + 1);
-  const setVersion = (version: number) => onChange(changeBox(graph, box.id, { agent: { ...step, version } }));
   return (
     <>
-      <div className="field">
-        <label htmlFor={versionId}>{t('flows.panel.version')}</label>
-        <Select id={versionId} value={step.version} onChange={setVersion}
-          options={versions.map((number) => ({
-            value: number, disabled: number > agent.publishedVersion,
-            label: number === agent.publishedVersion ? t('flows.panel.versionLatest', { version: number }) : `v${number}`,
-          }))} />
-      </div>
-      {agent.publishedVersion > step.version && (
-        <p className="alert info"><Icon name="info" /> {t('flows.box.newer', { version: agent.publishedVersion })}
-          <button type="button" className="link" onClick={() => setVersion(agent.publishedVersion)}>
-            {t('flows.panel.use', { version: agent.publishedVersion })}
-          </button>
-        </p>
-      )}
       <button type="button" className="link" data-open-agent onClick={() => onOpenAgent?.(box.id, agent.id)}>
         {t('flows.panel.openAgent', { name: agent.name })}
       </button>

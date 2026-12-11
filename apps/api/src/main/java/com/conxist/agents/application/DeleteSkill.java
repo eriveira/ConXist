@@ -4,15 +4,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import com.conxist.agents.domain.Agent;
-import com.conxist.agents.domain.AgentDefinition;
 import com.conxist.agents.domain.AgentStatus;
 import com.conxist.agents.domain.Skill;
 import com.conxist.platform.Conflict;
 
 /**
- * Deletes a skill the team made or imported, with all its versions, for good. A skill an agent follows, in its
- * draft or in its live version, archived or not, can't be deleted: the agent would lose instructions it runs with.
- * Older versions of an agent may still name it; restoring one then shows the skill as missing (ADR 0011).
+ * Deletes a skill the team made or imported, for good. A skill an agent follows, archived or not, can't be deleted:
+ * the agent would lose instructions it runs with (ADR 0011).
  */
 public final class DeleteSkill {
 
@@ -51,19 +49,12 @@ public final class DeleteSkill {
         UUID workspaceId = agents.workspaceId();
         List<AgentUse> uses = new ArrayList<>();
         for (Agent agent : agents.agents().findAll(workspaceId)) {
-            boolean inDraft = follows(agent.draft(), skillId);
-            boolean live = agent.publishedVersion() > 0 && agents.agents()
-                    .version(workspaceId, agent.id(), agent.publishedVersion())
-                    .map(version -> follows(version.definition(), skillId)).orElse(false);
-            if (inDraft || live) {
-                uses.add(new AgentUse("AGENT", agent.id(), agent.draft().name(),
-                        inDraft && live ? "BOTH" : inDraft ? "DRAFT" : "LIVE", agent.status() == AgentStatus.ARCHIVED));
+            if (agent.definition().skills().contains(skillId)) {
+                uses.add(new AgentUse("AGENT", agent.id(), agent.definition().name(),
+                        agent.status() == AgentStatus.ARCHIVED));
             }
         }
         return List.copyOf(uses);
     }
 
-    private static boolean follows(AgentDefinition definition, UUID skillId) {
-        return definition.skills().stream().anyMatch(pin -> pin.skillId().equals(skillId));
-    }
 }

@@ -12,27 +12,27 @@ const FLOW_ID = '33333333-3333-3333-3333-333333333333';
 const RUN_ID = '44444444-4444-4444-4444-444444444444';
 const ANALYST: AgentSummary = {
   id: '11111111-1111-1111-1111-111111111111', name: 'Requirements analyst', purpose: 'Finds requirements.',
-  status: 'ACTIVE', publishedVersion: 2, draftPublished: true, model: null, skills: [], updatedAt: '2026-11-20T10:00:00Z',
+  status: 'ACTIVE', ready: true, model: null, skills: [], updatedAt: '2026-11-20T10:00:00Z',
 };
 const PLAUD = { id: '66666666-6666-6666-6666-666666666666', category: 'CAPTURE', provider: 'PLAUD', name: 'Plaud (Alex)', accountLabel: 'alex@acme.test', addedAt: '2026-11-17T10:00:00Z' };
 const GRAPH = { runs: NEW_FLOW_RUNS, boxes: [
   { id: 'src', kind: 'SOURCE' as const, x: 40, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
-  { id: 'ag', kind: 'AGENT' as const, x: 300, y: 120, source: null, agent: { agentId: ANALYST.id, version: 2 }, save: null },
+  { id: 'ag', kind: 'AGENT' as const, x: 300, y: 120, source: null, agent: { agentId: ANALYST.id }, save: null },
   { id: 'gate', kind: 'GATE' as const, x: 560, y: 120, source: null, agent: null, save: null,
     gate: { name: 'Check the requirements', lookFor: 'Every requirement names who asked for it', waitHours: 48 } },
   { id: 'save', kind: 'SAVE' as const, x: 820, y: 120, source: null, agent: null,
     save: { folder: 'requirements/', fileName: DEFAULT_FILE_NAME, ifTaken: 'KEEP_BOTH' as const } },
 ], lines: [{ from: 'src', to: 'ag' }, { from: 'ag', to: 'gate' }, { from: 'gate', to: 'save' }] };
 const FLOW: FlowView = {
-  id: FLOW_ID, name: 'Client requirements', description: '', draft: GRAPH, revision: 3, problems: [], liveVersion: 5,
-  live: GRAPH, changed: false, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
+  id: FLOW_ID, name: 'Client requirements', description: '', graph: GRAPH, revision: 3, problems: [],
+  createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
 };
 const box = (boxId: string, state: string) => ({ boxId, state, startedAt: '2026-12-08T10:42:00Z',
   endedAt: state === 'DONE' ? '2026-12-08T10:42:38Z' : null, failure: null, message: null, toolCalls: 0, answered: state === 'DONE' });
 const LATER = new Date(Date.now() + 47 * 3_600_000).toISOString();
 const WAITING_RUN = {
   run: { id: RUN_ID, status: 'WAITING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
-    ranOn: 'Sprint 14 planning', version: 5, done: 2, failed: 0, boxes: 4, waitedMillis: 0, gates: 'ASKING' },
+    ranOn: 'Sprint 14 planning', done: 2, failed: 0, boxes: 4, waitedMillis: 0, gates: 'ASKING' },
   graph: GRAPH, labels: { ag: 'Requirements analyst v3' },
   boxes: [box('src', 'DONE'), box('ag', 'DONE'), box('gate', 'ASKING'), box('save', 'WAITING')],
   gates: [{ boxId: 'gate', askedAt: '2026-12-08T10:42:38Z', waitsUntil: LATER, decision: null, edited: false, decidedAt: null }],
@@ -132,19 +132,19 @@ describe('Gates that work', () => {
 
   it('lists what waits for approval at the top of Flows, oldest first, each opening its run', async () => {
     window.location.hash = '#/flows';
-    const waiting: WaitingGate[] = [{ flowId: FLOW_ID, flowName: 'Client requirements', runId: RUN_ID, version: 5,
+    const waiting: WaitingGate[] = [{ flowId: FLOW_ID, flowName: 'Client requirements', runId: RUN_ID,
       ranOn: 'Sprint 14 planning', boxId: 'gate', gateName: 'Check the requirements',
       askedAt: new Date(Date.now() - 12 * 60_000).toISOString(), waitsUntil: LATER }];
     stubApi({
       'GET /api/flows': () => ({ body: [{ id: FLOW_ID, name: 'Client requirements', description: '', runs: 'BY_HAND', sources: 1,
-        agents: 1, problems: 0, liveVersion: 5, changed: false, revision: 3, updatedAt: '2026-12-01T10:00:00Z' }] }),
+        agents: 1, problems: 0, revision: 3, updatedAt: '2026-12-01T10:00:00Z' }] }),
       'GET /api/flows/waiting': () => ({ body: waiting }),
     });
     const { container } = render(<FlowsPage />);
 
     const list = await screen.findByRole('region', { name: /Waiting for approval/ });
     expect(within(list).getByText('Check the requirements')).toBeInTheDocument();
-    expect(within(list).getByText(/Client requirements · on “Sprint 14 planning” · v5 · waiting 12 min 0 s · 47 h left/))
+    expect(within(list).getByText(/Client requirements · on “Sprint 14 planning” · waiting 12 min 0 s · 47 h left/))
       .toBeInTheDocument();
     expect(within(list).getByRole('link', { name: 'Check Check the requirements in Client requirements' }))
       .toHaveAttribute('href', `#/flows/${FLOW_ID}/runs/${RUN_ID}`);

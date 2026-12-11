@@ -8,7 +8,7 @@ import { MESSAGES } from '../../i18n/messages';
 import { type FlowContext, boxName } from './flowText';
 import { gateStateText } from './gateText';
 
-/** What a box of a run is called: its agent's name and version as it ran, else what the canvas calls it now. */
+/** What a box of a run is called: its agent's name as it ran, else what the canvas calls it now. */
 export function runBoxName(view: RunView, boxId: string, context: FlowContext, t: Translate): string {
   return view.labels[boxId] ?? boxName(boxOf(view.graph, boxId), context, t);
 }

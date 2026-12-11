@@ -85,12 +85,7 @@ class StartTestRunTest {
 
     private final AgentBriefs briefs = new AgentBriefs() {
         @Override
-        public Optional<AgentBrief> draft(UUID agentId) {
-            return Optional.ofNullable(agents.get(agentId));
-        }
-
-        @Override
-        public Optional<AgentBrief> version(UUID agentId, int version) {
+        public Optional<AgentBrief> find(UUID agentId) {
             return Optional.ofNullable(agents.get(agentId));
         }
 
@@ -525,10 +520,10 @@ class StartTestRunTest {
         model.then(request -> tools(call("storage_write_file", Map.of("path", "agents/digest.md", "text", "x"))));
         model.then(request -> answer("Digest."));
         List<com.conxist.runs.AgentRuns.Step> told = new java.util.ArrayList<>();
-        RunPublishedAgent flows = new RunPublishedAgent(briefs, new RunTools(catalog, library, mcp, files), providers,
+        RunAgentForFlows flows = new RunAgentForFlows(briefs, new RunTools(catalog, library, mcp, files), providers,
                 limits, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), clock, runner());
 
-        com.conxist.runs.AgentRuns.Result result = flows.run(AGENT_ID, 3, "Weekly sync", "Ana: we need guest checkout.",
+        com.conxist.runs.AgentRuns.Result result = flows.run(AGENT_ID, "Weekly sync", "Ana: we need guest checkout.",
                 told::add);
 
         assertThat(model.requests.get(0).tools()).extracting(ModelPort.ToolSpec::name)
@@ -547,15 +542,15 @@ class StartTestRunTest {
     }
 
     @Test
-    void a_flow_refuses_a_version_that_cannot_run_now() {
+    void a_flow_refuses_an_agent_that_cannot_run_now() {
         agents.put(AGENT_ID, new AgentBrief(AGENT_ID, "Digest", "Writes digests", "Write the digest.", List.of(),
                 "anthropic", "claude-sonnet-5-5", "MEDIUM", List.of(), List.of("model-unavailable"), false));
-        RunPublishedAgent flows = new RunPublishedAgent(briefs, new RunTools(catalog, library, mcp, files), providers,
+        RunAgentForFlows flows = new RunAgentForFlows(briefs, new RunTools(catalog, library, mcp, files), providers,
                 limits, guardrails, FixedWorkspace.standard(), workspaceId -> Map.of(), clock, runner());
 
-        assertThatThrownBy(() -> flows.run(AGENT_ID, 1, "Weekly sync", "Text", step -> {
+        assertThatThrownBy(() -> flows.run(AGENT_ID, "Weekly sync", "Text", step -> {
         })).isInstanceOf(RuleViolation.class).hasMessageContaining("model-unavailable");
-        assertThatThrownBy(() -> flows.run(UUID.randomUUID(), 1, "Weekly sync", "Text", step -> {
+        assertThatThrownBy(() -> flows.run(UUID.randomUUID(), "Weekly sync", "Text", step -> {
         })).isInstanceOf(com.conxist.platform.NotFound.class);
     }
 

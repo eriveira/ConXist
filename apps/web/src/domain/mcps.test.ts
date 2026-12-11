@@ -3,7 +3,7 @@ import { addressProblem, changingPicks, allowedTools, hostOf, pickAllowed, safeI
 
 const tool = (name: string, readOnly: boolean, allowed: boolean, users: string[] = []): McpTool => ({
   name, title: name, description: '', readOnly, allowed,
-  usedBy: users.map((agentName) => ({ agentId: agentName, agentName, where: 'DRAFT', archived: false })),
+  usedBy: users.map((agentName) => ({ agentId: agentName, agentName, archived: false })),
 });
 
 const server: McpServer = {

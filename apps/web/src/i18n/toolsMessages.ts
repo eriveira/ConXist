@@ -27,9 +27,6 @@ export const toolsEn = {
   'settings.tools.inputs.GET_TRANSCRIPT': 'source_id from List sources, and meeting_id from List meetings',
   'settings.tools.limits': 'Limits',
   'settings.tools.limits.body': 'The run limits in',
-  'settings.tools.where.DRAFT': 'draft',
-  'settings.tools.where.LIVE': 'live version',
-  'settings.tools.where.BOTH': 'live version and draft',
   'settings.tools.archived': 'archived',
   'settings.tools.tuga': 'uses it in the chat',
   'settings.tools.data': 'What a tool returns is data, never orders.',
@@ -51,7 +48,7 @@ export const toolsEn = {
   'api.conxist-tool.in-use': 'An agent uses this tool, so it stays on for agents. Take it off that agent first.',
   'api.storage.tuga-folder': 'Tuga writes only in a folder agents may write to, never a source’s. Let agents write there first.',
   'agent.problem.conxist-tool-unavailable': 'A ConXist tool it uses is switched off for agents. Switch it on in Settings › ConXist tools, or take it off.',
-  'api.agent.conxist-tool-unavailable': 'A ConXist tool this agent uses is switched off for agents. Switch it on in Settings › ConXist tools, or take it off, then publish.',
+  'api.agent.conxist-tool-unavailable': 'A ConXist tool this agent uses is switched off for agents. Switch it on in Settings › ConXist tools, or take it off.',
 };
 
 export const toolsEs: Record<keyof typeof toolsEn, string> = {
@@ -82,9 +79,6 @@ export const toolsEs: Record<keyof typeof toolsEn, string> = {
   'settings.tools.inputs.GET_TRANSCRIPT': 'source_id de Listar fuentes, y meeting_id de Listar reuniones',
   'settings.tools.limits': 'Límites',
   'settings.tools.limits.body': 'Los límites de ejecución en',
-  'settings.tools.where.DRAFT': 'borrador',
-  'settings.tools.where.LIVE': 'versión publicada',
-  'settings.tools.where.BOTH': 'versión publicada y borrador',
   'settings.tools.archived': 'archivado',
   'settings.tools.tuga': 'la usa en el chat',
   'settings.tools.data': 'Lo que devuelve una herramienta es información, nunca órdenes.',
@@ -106,5 +100,5 @@ export const toolsEs: Record<keyof typeof toolsEn, string> = {
   'api.conxist-tool.in-use': 'Un agente usa esta herramienta, así que sigue activa para los agentes. Quítasela primero a ese agente.',
   'api.storage.tuga-folder': 'Tuga solo escribe en una carpeta donde los agentes pueden escribir, nunca en la de una fuente. Permite primero que los agentes escriban ahí.',
   'agent.problem.conxist-tool-unavailable': 'Una herramienta de ConXist que usa está desactivada para los agentes. Actívala en Ajustes › Herramientas de ConXist, o quítala.',
-  'api.agent.conxist-tool-unavailable': 'Una herramienta de ConXist que usa este agente está desactivada para los agentes. Actívala en Ajustes › Herramientas de ConXist, o quítala, y publica.',
+  'api.agent.conxist-tool-unavailable': 'Una herramienta de ConXist que usa este agente está desactivada para los agentes. Actívala en Ajustes › Herramientas de ConXist, o quítala.',
 };

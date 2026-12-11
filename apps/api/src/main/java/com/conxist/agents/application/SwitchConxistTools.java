@@ -11,7 +11,7 @@ import com.conxist.platform.Conflict;
 
 /**
  * Settings › ConXist tools (ADR 0040): whether agents may pick each of ConXist's own tools and whether Tuga reads with
- * it. A tool an agent uses, in a draft or a live version, archived ones too, stays on for agents until it is taken off
+ * it. A tool an agent uses, archived ones too, stays on for agents until it is taken off
  * them.
  */
 public final class SwitchConxistTools implements ConxistTools {

@@ -13,17 +13,13 @@ import com.conxist.agents.application.ListAgents;
 import com.conxist.agents.application.ListToolUses;
 import com.conxist.agents.application.SwitchConxistTools;
 import com.conxist.agents.domain.ToolSwitch;
-import com.conxist.agents.application.PublishAgent;
 import com.conxist.agents.application.ReadAgent;
-import com.conxist.agents.application.RestoreAgentVersion;
-import com.conxist.agents.application.SaveAgentDraft;
+import com.conxist.agents.application.SaveAgent;
 import com.conxist.agents.domain.AgentDefinition;
 import com.conxist.agents.domain.AgentModel;
 import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.McpToolPick;
 import com.conxist.agents.domain.StorageAccess;
-import com.conxist.agents.domain.AgentVersion;
-import com.conxist.agents.domain.SkillPin;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -39,7 +35,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Agents of the workspace the request names: list, create, edit the draft, publish, restore, archive, delete. */
+/** Agents of the workspace the request names: list, create, edit, archive, delete. */
 @RestController
 @RequestMapping("/api/agents")
 class AgentsController {
@@ -52,23 +48,18 @@ class AgentsController {
     private final CreateAgent createAgent;
     private final ListAgents listAgents;
     private final ReadAgent readAgent;
-    private final SaveAgentDraft saveDraft;
-    private final PublishAgent publishAgent;
-    private final RestoreAgentVersion restoreVersion;
+    private final SaveAgent saveAgent;
     private final ArchiveAgent archiveAgent;
     private final DeleteAgent deleteAgent;
     private final ListToolUses listToolUses;
     private final SwitchConxistTools switches;
 
-    AgentsController(CreateAgent createAgent, ListAgents listAgents, ReadAgent readAgent, SaveAgentDraft saveDraft,
-            PublishAgent publishAgent, RestoreAgentVersion restoreVersion, ArchiveAgent archiveAgent,
-            DeleteAgent deleteAgent, ListToolUses listToolUses, SwitchConxistTools switches) {
+    AgentsController(CreateAgent createAgent, ListAgents listAgents, ReadAgent readAgent, SaveAgent saveAgent,
+            ArchiveAgent archiveAgent, DeleteAgent deleteAgent, ListToolUses listToolUses, SwitchConxistTools switches) {
         this.createAgent = createAgent;
         this.listAgents = listAgents;
         this.readAgent = readAgent;
-        this.saveDraft = saveDraft;
-        this.publishAgent = publishAgent;
-        this.restoreVersion = restoreVersion;
+        this.saveAgent = saveAgent;
         this.archiveAgent = archiveAgent;
         this.deleteAgent = deleteAgent;
         this.listToolUses = listToolUses;
@@ -88,7 +79,7 @@ class AgentsController {
                 .toList();
     }
 
-    /** Which agents use each of these tools, in a draft or a live version, archived ones too (ADR 0038). */
+    /** Which agents use each of these tools, archived ones too (ADR 0038). */
     @GetMapping("/tools/uses")
     List<ListToolUses.ToolUse> toolUses() {
         return listToolUses.list();
@@ -120,25 +111,9 @@ class AgentsController {
         return readAgent.get(agentId);
     }
 
-    @PutMapping("/{agentId}/draft")
-    AgentView saveDraft(@PathVariable UUID agentId, @Valid @RequestBody DraftRequest request) {
-        return saveDraft.save(agentId, request.revision(), request.draft().toDefinition());
-    }
-
-    @PostMapping("/{agentId}/publish")
-    AgentView publish(@PathVariable UUID agentId, @Valid @RequestBody RevisionRequest request) {
-        return publishAgent.publish(agentId, request.revision());
-    }
-
-    @GetMapping("/{agentId}/versions/{number}")
-    AgentVersion version(@PathVariable UUID agentId, @PathVariable int number) {
-        return readAgent.version(agentId, number);
-    }
-
-    @PostMapping("/{agentId}/versions/{number}/restore")
-    AgentView restore(@PathVariable UUID agentId, @PathVariable int number,
-            @Valid @RequestBody RevisionRequest request) {
-        return restoreVersion.restore(agentId, number, request.revision());
+    @PutMapping("/{agentId}")
+    AgentView save(@PathVariable UUID agentId, @Valid @RequestBody SaveRequest request) {
+        return saveAgent.save(agentId, request.revision(), request.definition().toDefinition());
     }
 
     @PostMapping("/{agentId}/archive")
@@ -157,7 +132,7 @@ class AgentsController {
         return deleteAgent.uses(agentId);
     }
 
-    /** Deletes the agent and its versions for good, if it is still at {@code revision} and nothing uses it. */
+    /** Deletes the agent for good, if it is still at {@code revision} and nothing uses it. */
     @DeleteMapping("/{agentId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID agentId, @RequestParam long revision) {
@@ -173,25 +148,22 @@ class AgentsController {
     record RevisionRequest(@NotNull Long revision) {
     }
 
-    record DraftRequest(@NotNull Long revision, @NotNull @Valid DraftBody draft) {
+    record SaveRequest(@NotNull Long revision, @NotNull @Valid DefinitionBody definition) {
     }
 
-    record DraftBody(
+    record DefinitionBody(
             @Size(max = MAX_LINE_INPUT) String name,
             @Size(max = MAX_LINE_INPUT) String purpose,
             @Size(max = MAX_TEXT_INPUT) String instructions,
-            @Size(max = MAX_LIST_INPUT) List<@Valid SkillPinBody> skills,
+            @Size(max = MAX_LIST_INPUT) List<@NotNull UUID> skills,
             @Size(max = MAX_LIST_INPUT) List<AgentTool> tools,
             @Valid ModelBody model,
             @Size(max = MAX_LIST_INPUT) List<@Valid McpToolBody> mcpTools,
             @Valid StorageBody storage) {
 
         AgentDefinition toDefinition() {
-            List<SkillPin> pins = skills == null ? null
-                    : skills.stream().map(pin -> pin == null ? null : new SkillPin(pin.skillId(), pin.version()))
-                            .toList();
             AgentModel picked = model == null ? null : new AgentModel(model.provider(), model.model(), model.effort());
-            return new AgentDefinition(name, purpose, instructions, pins, tools, picked, mcpTools == null ? null
+            return new AgentDefinition(name, purpose, instructions, skills, tools, picked, mcpTools == null ? null
                     : mcpTools.stream().map(tool -> tool == null ? null : new McpToolPick(tool.serverId(), tool.tool()))
                             .toList(),
                     storage == null ? null : new StorageAccess(storage.tools(), storage.read(), storage.write()));
@@ -210,8 +182,5 @@ class AgentsController {
     }
 
     record McpToolBody(@NotNull UUID serverId, @NotNull @Size(max = McpToolPick.MAX_TOOL_LENGTH) String tool) {
-    }
-
-    record SkillPinBody(@NotNull UUID skillId, int version) {
     }
 }

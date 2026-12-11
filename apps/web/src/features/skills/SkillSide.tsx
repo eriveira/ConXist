@@ -77,15 +77,11 @@ function UsedBy({ skill, context, onRetry }: { skill: Skill; context: SkillConte
       {users.length === 0 && <p className="muted">{t('skill.side.used.none')}</p>}
       {users.length > 0 && (
         <ul className="used-by">
-          {users.map(({ agent, version }) => (
+          {users.map((agent) => (
             <li key={agent.id}>
               <Icon name="agents" size={16} />
               <a className="grow" href={agentHref(agent.id)}>{agent.name}</a>
-              <Pill tone={version < skill.publishedVersion ? 'info' : 'soon'}>
-                {version < skill.publishedVersion
-                  ? t('skill.side.used.behind', { version, newest: skill.publishedVersion })
-                  : `v${version}`}
-              </Pill>
+              {agent.status === 'ARCHIVED' && <Pill tone="soon">{t('agent.state.archived')}</Pill>}
             </li>
           ))}
         </ul>

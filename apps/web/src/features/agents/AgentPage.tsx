@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { useNotice } from '../../components/useNotice';
 import { type AgentDefinition, type AgentToolInfo, localProblems } from '../../domain/agents';
-import { type PinnedSkill, SKILL_PROBLEMS, type SkillSummary, skillRowProblems, skillRows } from '../../domain/skills';
+import { type FollowedSkill, SKILL_PROBLEMS, type SkillSummary, skillRowProblems, skillRows } from '../../domain/skills';
 import type { Source } from '../../domain/model';
 import { type LlmProviders, modelAvailable } from '../../domain/settings';
 import { asToolServer } from '../../domain/integrations';
@@ -19,7 +19,6 @@ import { AgentSections } from './AgentSections';
 import { AgentStatePill } from './AgentStatePill';
 import { AgentTestPanel, type RunBlock } from './AgentTestPanel';
 import { DeleteDialog } from './DeleteDialog';
-import { AgentVersionSummary, HistoryDialog } from './HistoryDialog';
 import { ShownSection } from '../../components/FormParts';
 import { SaveStatus } from './SaveStatus';
 import { type ActResult, blockedBy, useAgentEditor } from './useAgentEditor';
@@ -36,7 +35,7 @@ export type Choices =
 /** The workspace's storage and what agents may do there (ADR 0037): none connected, or it could not load. */
 export type StorageChoice = { connection: StorageConnection; settings: AgentStorageSettings } | 'none' | 'error';
 
-type Busy = 'publish' | 'archive' | null;
+type Busy = 'archive' | null;
 
 /** The tabs of an agent opened inside a flow (ADR 0050): its five sections, then Try it. */
 const FLOW_TABS = ['agent.section.about', 'agent.section.instructions', 'agent.section.skills', 'agent.section.tools',
@@ -44,16 +43,15 @@ const FLOW_TABS = ['agent.section.about', 'agent.section.instructions', 'agent.s
 const TRY_IT = FLOW_TABS.length;
 
 /**
- * One agent on one page: what it is, what it uses and how it works. Changes save as a draft on their own; Publish
- * makes the next numbered version, and History puts an earlier version back into the draft. Opened from a flow's
+ * One agent on one page: what it is, what it uses and how it works. Changes save on their own, and runs and flows
+ * use what is saved (ADR 0066). Opened from a flow's
  * agent box (`inFlow`, ADR 0050), the same agent shows inside the flow, one part at a time in tabs, with a way back.
  */
-export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onClose: () => void; version: number } }) {
+export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onClose: () => void } }) {
   const t = useT();
   const editor = useAgentEditor(agentId);
   const { state } = editor;
   const [choices, setChoices] = useState<Choices>({ status: 'loading' });
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [notice, setNotice] = useNotice();
   const [actionProblem, setActionProblem] = useState<string | null>(null);
@@ -118,8 +116,6 @@ export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onC
   const stuck = blocked !== null || save === 'conflict';
   const runBlock: RunBlock = archived ? 'archived' : problems.length > 0 ? 'problems'
     : save === 'waiting' || save === 'saving' ? 'saving' : save !== 'saved' || blocked !== null ? 'unsaved' : null;
-  const canPublish = !archived && problems.length === 0 && !stuck && save !== 'failed'
-    && !(agent.draftPublished && save === 'saved');
 
   /** Runs an action and says what happened; a refused action leaves everything as it was. */
   async function run(kind: Busy, action: () => Promise<ActResult>, done: string): Promise<boolean> {
@@ -133,10 +129,6 @@ export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onC
     return result === 'ok';
   }
 
-  const publish = () => run('publish', editor.publish, t('agent.published', { version: agent.publishedVersion + 1 }));
-  const restore = async (number: number) => {
-    if (await run(null, () => editor.restore(number), t('agent.restored', { version: number }))) setHistoryOpen(false);
-  };
   const Heading = inFlow ? 'h2' : 'h1';
 
   /** Arrow keys, Home and End move between the tabs of an agent opened in a flow, as tabs do. */
@@ -158,9 +150,9 @@ export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onC
         : <a className="back" href={AGENTS_HREF}><Icon name="back" size={16} /> {t('agent.back')}</a>}
       <div className="agent-head">
         <div className="agent-head-text">
-          <Heading id={`${tabsId}-title`} ref={headingRef} tabIndex={-1}>{draft.name.trim() || agent.draft.name}</Heading>
+          <Heading id={`${tabsId}-title`} ref={headingRef} tabIndex={-1}>{draft.name.trim() || agent.definition.name}</Heading>
           <div className="agent-head-meta">
-            <AgentStatePill agent={agent} />
+            <AgentStatePill agent={{ status: agent.status, ready: problems.length === 0 }} />
             <SaveStatus save={save} problem={problem} blocked={blocked !== null} onRetry={editor.retry}
               onReload={() => void editor.reload()} />
           </div>
@@ -180,16 +172,8 @@ export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onC
               {busy === 'archive' ? <><span className="spin" aria-hidden="true" /> {t('agent.archiving')}</> : t('agent.archive')}
             </button>
           )}
-          <button type="button" className="btn" onClick={() => setHistoryOpen(true)} disabled={agent.versions.length === 0}>
-            {t('agent.history')}{agent.versions.length > 0 && ` (${agent.versions.length})`}
-          </button>
-          <button type="button" className="btn primary" onClick={() => void publish()} disabled={!canPublish || busy !== null}
-            aria-describedby={problems.length ? 'agent-problems' : undefined}>
-            {busy === 'publish' ? <><span className="spin" aria-hidden="true" /> {t('agent.publishing')}</> : t('agent.publish')}
-          </button>
         </div>
       </div>
-      {inFlow && <p className="alert info"><Icon name="info" /> {t('flows.agent.pinned', { version: inFlow.version })}</p>}
       <p className="notice" role="status">{notice && <><Icon name="check" size={16} /> {notice}</>}</p>
       {archived && <p className="alert info"><Icon name="info" /> {t('agent.archived.note')}</p>}
       {(actionProblem ?? (problem !== null && save !== 'conflict' && save !== 'failed')) && (
@@ -218,7 +202,7 @@ export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onC
       <div className="agent-layout" {...(inFlow ? { role: 'tabpanel', id: `${tabsId}-panel`, 'aria-labelledby': `${tabsId}-tab-${tab}` } : {})}>
         {(!inFlow || tab !== TRY_IT) && (
           <ShownSection.Provider value={inFlow ? tab : null}>
-            <AgentSections draft={draft} pinned={agent.skills} onChange={editor.edit} disabled={archived || save === 'conflict'}
+            <AgentSections draft={draft} followed={agent.skills} onChange={editor.edit} disabled={archived || save === 'conflict'}
               choices={choices} onRetryChoices={loadChoices} />
           </ShownSection.Provider>
         )}
@@ -231,19 +215,11 @@ export function AgentPage({ agentId, inFlow }: { agentId: string; inFlow?: { onC
           </aside>
         )}
       </div>
-      {historyOpen && (
-        <HistoryDialog name={agent.draft.name} versions={agent.versions} publishedVersion={agent.publishedVersion}
-          loadVersion={(number) => api.agentVersion(agent.id, number)}
-          renderVersion={(version) => <AgentVersionSummary version={version}
-            providers={choices.status === 'ready' ? choices.providers : null} />}
-          archivedNote={t('agent.history.archived')} hasUnpublished={!agent.draftPublished || save !== 'saved'}
-          archived={archived} blocked={stuck} onRestore={restore} onClose={() => setHistoryOpen(false)} />
-      )}
       {deleting && (
-        <DeleteDialog what="agent" name={agent.draft.name} versions={agent.versions.length} archived={archived}
+        <DeleteDialog what="agent" name={agent.definition.name} archived={archived}
           loadUses={loadAgentUses} remove={() => api.deleteAgent(agent.id, agent.revision)}
           onArchive={() => { setDeleting(false); void run('archive', editor.archive, t('agent.archivedNotice')); }}
-          onDeleted={() => goWithNotice(AGENTS_HREF, t('delete.done', { name: agent.draft.name }))}
+          onDeleted={() => goWithNotice(AGENTS_HREF, t('delete.done', { name: agent.definition.name }))}
           onClose={() => setDeleting(false)} />
       )}
     </section>
@@ -271,10 +247,10 @@ function storageProblem(saved: string[], draft: AgentDefinition, storage: Storag
 }
 
 /**
- * The server's problems describe the saved draft. Once the choices are in, the skill, model and MCP tool problems are
+ * The server's problems describe the saved agent. Once the choices are in, the skill, model and MCP tool problems are
  * worked out from what is on screen instead, so adding a tool, removing a skill or picking a model clears them at once.
  */
-function currentProblems(saved: string[], draft: AgentDefinition, pinned: PinnedSkill[], choices: Choices): string[] {
+function currentProblems(saved: string[], draft: AgentDefinition, followed: FollowedSkill[], choices: Choices): string[] {
   if (choices.status !== 'ready') return saved;
   const modelProblem = draft.model && !modelAvailable(choices.providers, draft.model) ? ['model-unavailable'] : [];
   const mcps = choices.mcps;
@@ -284,5 +260,5 @@ function currentProblems(saved: string[], draft: AgentDefinition, pinned: Pinned
     || code === CONXIST_PROBLEM || (mcps !== null && code === MCP_PROBLEM);
   const mcpProblem = mcps !== null && draft.mcpTools.some((pick) => !pickAllowed(mcps, pick)) ? [MCP_PROBLEM] : [];
   return [...saved.filter((code) => !worked(code)), ...modelProblem, ...mcpProblem, ...storage, ...conxist,
-    ...skillRowProblems(skillRows(draft.skills, pinned, choices.skills))];
+    ...skillRowProblems(skillRows(draft.skills, followed, choices.skills))];
 }

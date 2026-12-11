@@ -21,8 +21,6 @@ function fromBox(card: HTMLElement, box: HTMLElement): string {
 interface FlowAgentProps {
   agentId: string;
   name: string;
-  /** The version the box pins, which the flow keeps whatever is changed here. */
-  version: number;
   /** The agent's box on the canvas, which the agent grows out of and goes back into. */
   box: () => HTMLElement | null;
   onClose: () => void;
@@ -31,10 +29,10 @@ interface FlowAgentProps {
 /**
  * An agent opened from its box in a flow (ADR 0050, owner 2026-12-07: "The box grows into the agent"): the box grows
  * into a large card over the faded flow that holds the whole agent, one part at a time in tabs, and Back to the flow
- * (or Escape) shrinks it back into its box. Edits go to the agent's draft, as on its own page; the flow keeps the
- * version its box pins.
+ * (or Escape) shrinks it back into its box. Edits save to the agent, as on its own page, and the flow runs the agent
+ * as it is saved (ADR 0066).
  */
-export function FlowAgent({ agentId, name, version, box, onClose }: FlowAgentProps) {
+export function FlowAgent({ agentId, name, box, onClose }: FlowAgentProps) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
@@ -64,7 +62,7 @@ export function FlowAgent({ agentId, name, version, box, onClose }: FlowAgentPro
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // A dialog of the agent's own (History, Delete) closes first and keeps the Escape to itself.
+    // A dialog of the agent's own (Delete) closes first and keeps the Escape to itself.
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     event.stopPropagation();
     close();
@@ -72,7 +70,7 @@ export function FlowAgent({ agentId, name, version, box, onClose }: FlowAgentPro
 
   return (
     <div ref={root} className="flow-agent" role="dialog" aria-label={t('flows.agent.label', { name })} onKeyDown={onKeyDown}>
-      <AgentPage agentId={agentId} inFlow={{ onClose: close, version }} />
+      <AgentPage agentId={agentId} inFlow={{ onClose: close }} />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import type { AgentStatus, AgentSummary, VersionInfo } from './agents';
+import type { AgentStatus, AgentSummary } from './agents';
 
 /** Where a skill comes from: written in ConXist, or imported from a SKILL.md. Both belong to the team. */
 export const SKILL_SOURCES = ['YOURS', 'IMPORTED'] as const;
@@ -11,22 +11,15 @@ export interface SkillDefinition {
   instructions: string;
 }
 
-export interface SkillVersionInfo extends VersionInfo {
-  /** What changed, in the publisher's words; may be empty. */
-  note: string;
-}
-
-/** A skill as its page shows it. */
+/** A skill as its page shows it. What is saved is what agents follow (ADR 0066). */
 export interface Skill {
   id: string;
   source: SkillSource;
   status: AgentStatus;
   revision: number;
-  draft: SkillDefinition;
-  publishedVersion: number;
-  draftPublished: boolean;
+  definition: SkillDefinition;
+  /** Stable codes of what stops agents from following it; empty when it is ready. */
   problems: string[];
-  versions: SkillVersionInfo[];
   createdAt: string;
   updatedAt: string;
 }
@@ -37,38 +30,23 @@ export interface SkillSummary {
   description: string;
   source: SkillSource;
   status: AgentStatus;
-  publishedVersion: number;
-  draftPublished: boolean;
+  /** Whether agents can follow it: it says when to use it and what to do. */
+  ready: boolean;
   updatedAt: string;
 }
 
-export interface SkillVersion {
+/** A skill an agent follows, as it is saved now. */
+export interface FollowedSkill {
   skillId: string;
-  number: number;
-  definition: SkillDefinition;
-  note: string;
-  publishedAt: string;
-}
-
-/** A skill an agent follows, fixed at one published version. */
-export interface SkillPin {
-  skillId: string;
-  version: number;
-}
-
-/** A pinned skill as the version it is pinned to says. */
-export interface PinnedSkill extends SkillPin {
   name: string;
   description: string;
   source: SkillSource;
-  /** Above `version` when an update is available. */
-  newestVersion: number;
+  ready: boolean;
 }
 
 export const MAX_SKILL_NAME_LENGTH = 64;
 export const MAX_DESCRIPTION_LENGTH = 1_024;
 export const MAX_SKILL_INSTRUCTIONS_LENGTH = 20_000;
-export const MAX_NOTE_LENGTH = 140;
 export const MAX_SKILLS = 10;
 /** A SKILL.md larger than this is refused before it is sent. */
 export const MAX_SKILL_FILE_BYTES = 64 * 1024;
@@ -76,7 +54,7 @@ export const MAX_SKILL_FILE_BYTES = 64 * 1024;
 export const SKILL_FILTERS = ['ALL', ...SKILL_SOURCES] as const;
 export type SkillFilter = (typeof SKILL_FILTERS)[number];
 
-/** Problems found while editing, before the server has seen the change, so Publish reacts at once. */
+/** Problems found while editing, before the server has seen the change, so the page reacts at once. */
 export function localSkillProblems(draft: SkillDefinition): string[] {
   const problems: string[] = [];
   if (!draft.name.trim()) problems.push('name-required');
@@ -107,43 +85,45 @@ export function sortSkills(skills: readonly SkillSummary[]): SkillSummary[] {
     || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
 }
 
-/** The agents whose draft follows the skill, and the version each is pinned to. */
-export function usersOf(skillId: string, agents: readonly AgentSummary[]): { agent: AgentSummary; version: number }[] {
-  return agents.flatMap((agent) => agent.skills
-    .filter((pin) => pin.skillId === skillId)
-    .map((pin) => ({ agent, version: pin.version })));
+/** The agents that follow the skill. */
+export function usersOf(skillId: string, agents: readonly AgentSummary[]): AgentSummary[] {
+  return agents.filter((agent) => agent.skills.includes(skillId));
 }
 
-/** One row of an agent's Skills section: the pin, and what is known about it, or null when it is gone. */
+/** One row of an agent's Skills section: the skill's id, and what is known about it, or null when it is gone. */
 export interface SkillRow {
-  pin: SkillPin;
-  skill: PinnedSkill | null;
+  skillId: string;
+  skill: FollowedSkill | null;
 }
 
 /**
- * What the agent's draft follows. The server describes the pins it saved; a pin just added is described from the
- * list of skills, since a new pin is always the newest version.
+ * What the agent follows. The server describes the skills it saved; a skill just added is described from the list of
+ * skills.
  */
-export function skillRows(pins: readonly SkillPin[], saved: readonly PinnedSkill[], list: readonly SkillSummary[]): SkillRow[] {
-  return pins.map((pin) => {
-    const known = saved.find((skill) => skill.skillId === pin.skillId && skill.version === pin.version);
-    if (known) return { pin, skill: known };
-    const summary = list.find((skill) => skill.id === pin.skillId && skill.publishedVersion === pin.version);
+export function skillRows(ids: readonly string[], saved: readonly FollowedSkill[], list: readonly SkillSummary[]): SkillRow[] {
+  return ids.map((skillId) => {
+    const known = saved.find((skill) => skill.skillId === skillId);
+    if (known) return { skillId, skill: known };
+    const summary = list.find((skill) => skill.id === skillId);
     return {
-      pin,
+      skillId,
       skill: summary ? {
-        skillId: summary.id, version: pin.version, name: summary.name, description: summary.description,
-        source: summary.source, newestVersion: summary.publishedVersion,
+        skillId: summary.id, name: summary.name, description: summary.description, source: summary.source,
+        ready: summary.ready,
       } : null,
     };
   });
 }
 
 export const SKILL_MISSING = 'skill-missing';
+export const SKILL_NOT_READY = 'skill-not-ready';
 /** The agent problems that come from its skills, which the agent page works out again from what is on screen. */
-export const SKILL_PROBLEMS: readonly string[] = [SKILL_MISSING];
+export const SKILL_PROBLEMS: readonly string[] = [SKILL_MISSING, SKILL_NOT_READY];
 
-/** What the skills an agent follows still need before it can be published: only skills that are gone. */
+/** What the skills an agent follows still need before it can run: skills that are gone, then ones not ready. */
 export function skillRowProblems(rows: readonly SkillRow[]): string[] {
-  return rows.some((row) => row.skill === null) ? [SKILL_MISSING] : [];
+  const problems: string[] = [];
+  if (rows.some((row) => row.skill === null)) problems.push(SKILL_MISSING);
+  if (rows.some((row) => row.skill !== null && !row.skill.ready)) problems.push(SKILL_NOT_READY);
+  return problems;
 }

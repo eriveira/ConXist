@@ -1,6 +1,7 @@
 # 0010. Agents: configured in plain language, drafted, published as versions
 
 - Status: **Proposed** (needs the owner's go before migration V11 is applied anywhere shared)
+- Changed by: ADR 0066 (no versions; what is saved is what runs)
 - Date: 2026-11-20
 - Changed by: ADR 0015 (2026-11-25): templates removed; New agent starts an empty draft.
 - Decided by: Eugenio Riviera (agents plan and mock approved; "build a real flow step by step", defaults accepted on

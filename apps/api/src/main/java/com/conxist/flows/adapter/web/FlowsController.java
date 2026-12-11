@@ -7,7 +7,6 @@ import java.util.UUID;
 import com.conxist.flows.application.CreateFlow;
 import com.conxist.flows.application.DeleteFlow;
 import com.conxist.flows.application.FlowSummary;
-import com.conxist.flows.application.FlowVersions;
 import com.conxist.flows.application.FlowView;
 import com.conxist.flows.application.ListFlows;
 import com.conxist.flows.application.ReadFlow;
@@ -52,16 +51,14 @@ class FlowsController {
     private final ReadFlow readFlow;
     private final SaveFlow saveFlow;
     private final DeleteFlow deleteFlow;
-    private final FlowVersions versions;
 
     FlowsController(CreateFlow createFlow, ListFlows listFlows, ReadFlow readFlow, SaveFlow saveFlow,
-            DeleteFlow deleteFlow, FlowVersions versions) {
+            DeleteFlow deleteFlow) {
         this.createFlow = createFlow;
         this.listFlows = listFlows;
         this.readFlow = readFlow;
         this.saveFlow = saveFlow;
         this.deleteFlow = deleteFlow;
-        this.versions = versions;
     }
 
     @GetMapping
@@ -84,7 +81,7 @@ class FlowsController {
     @PutMapping("/{flowId}")
     FlowView save(@PathVariable UUID flowId, @Valid @RequestBody SaveRequest request) {
         return saveFlow.save(flowId, request.revision(), request.name(), request.description(),
-                request.draft().toGraph());
+                request.graph().toGraph());
     }
 
     @DeleteMapping("/{flowId}")
@@ -93,42 +90,14 @@ class FlowsController {
         deleteFlow.delete(flowId, revision);
     }
 
-    /** Keeps the draft as the next version, if the flow is still at {@code revision} (ADR 0058). */
-    @PostMapping("/{flowId}/publish")
-    FlowView publish(@PathVariable UUID flowId, @Valid @RequestBody PublishRequest request) {
-        return versions.publish(flowId, request.revision(), request.note());
-    }
-
-    @GetMapping("/{flowId}/versions")
-    List<FlowVersions.VersionSummary> versions(@PathVariable UUID flowId) {
-        return versions.list(flowId);
-    }
-
-    @GetMapping("/{flowId}/versions/{number}")
-    FlowVersions.VersionView version(@PathVariable UUID flowId, @PathVariable int number) {
-        return versions.read(flowId, number);
-    }
-
-    /** Puts a version into the draft; the live one throws the draft's changes away. */
-    @PostMapping("/{flowId}/versions/{number}/restore")
-    FlowView restore(@PathVariable UUID flowId, @PathVariable int number, @Valid @RequestBody RestoreRequest request) {
-        return versions.restore(flowId, number, request.revision());
-    }
-
-    record PublishRequest(@NotNull Long revision, @Size(max = MAX_LINE_INPUT) String note) {
-    }
-
-    record RestoreRequest(@NotNull Long revision) {
-    }
-
     record CreateRequest(@Size(max = MAX_LINE_INPUT) String name, @Size(max = MAX_TEXT_INPUT) String description) {
     }
 
     record SaveRequest(@NotNull Long revision, @Size(max = MAX_LINE_INPUT) String name,
-            @Size(max = MAX_TEXT_INPUT) String description, @NotNull @Valid DraftBody draft) {
+            @Size(max = MAX_TEXT_INPUT) String description, @NotNull @Valid GraphBody graph) {
     }
 
-    record DraftBody(@Valid RunsBody runs, @Size(max = FlowGraph.MAX_BOXES) List<@NotNull @Valid BoxBody> boxes,
+    record GraphBody(@Valid RunsBody runs, @Size(max = FlowGraph.MAX_BOXES) List<@NotNull @Valid BoxBody> boxes,
             @Size(max = FlowGraph.MAX_LINES) List<@NotNull @Valid LineBody> lines) {
 
         FlowGraph toGraph() {
@@ -151,7 +120,7 @@ class FlowsController {
         Box toBox() {
             return new Box(id, kind, x, y, source == null ? null : new SourceSettings(source.sourceId(),
                     source.folder(), source.connectionId()),
-                    agent == null ? null : new AgentStep(agent.agentId(), agent.version()),
+                    agent == null ? null : new AgentStep(agent.agentId()),
                     save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken()),
                     gate == null ? null : new GateSettings(gate.name(), gate.lookFor(), gate.waitHours()));
         }
@@ -163,7 +132,7 @@ class FlowsController {
     record ScheduleBody(Schedule.Repeats repeats, LocalTime at) {
     }
 
-    record AgentBody(UUID agentId, int version) {
+    record AgentBody(UUID agentId) {
     }
 
     record SaveBody(@Size(max = MAX_LINE_INPUT) String folder, @Size(max = MAX_LINE_INPUT) String fileName,

@@ -34,7 +34,7 @@ class JsonFlowGraphsTest {
                 List.of(Box.source("meetings", 20, 100, SourceSettings.source(SOURCE)),
                         Box.source("files", 20, 260, SourceSettings.folder("inbox/")),
                         Box.source("live", 20, 420, SourceSettings.connection(AGENT)),
-                        Box.agent("agent", 260, 100, new AgentStep(AGENT, 2)),
+                        Box.agent("agent", 260, 100, new AgentStep(AGENT)),
                         Box.gate("check", 380, 100, new GateSettings("Check the requirements",
                                 "Every requirement names who asked for it", 24)),
                         Box.save("save", 500, 100, new SaveSettings("requirements/", "{date}.md", null))),

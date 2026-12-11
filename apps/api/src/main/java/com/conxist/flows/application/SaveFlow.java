@@ -13,10 +13,10 @@ public final class SaveFlow {
         this.book = book;
     }
 
-    public FlowView save(UUID flowId, long expectedRevision, String name, String description, FlowGraph draft) {
+    public FlowView save(UUID flowId, long expectedRevision, String name, String description, FlowGraph graph) {
         return book.inTransaction(() -> {
             Flow flow = book.load(flowId, expectedRevision);
-            Flow changed = flow.change(name, description, draft, book.clock().instant());
+            Flow changed = flow.change(name, description, graph, book.clock().instant());
             book.save(flow, changed);
             return book.view(changed);
         });

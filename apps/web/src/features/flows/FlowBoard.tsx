@@ -31,7 +31,7 @@ interface FlowBoardProps {
   onChange: (graph: FlowGraph, notice?: string) => void;
   /** A line or a box the canvas refused, said in the person's language. */
   onRefused: (message: string) => void;
-  /** After an agent opened in the flow closes: its versions may have changed, so the agents load again. */
+  /** After an agent opened in the flow closes: what needs fixing may have changed, so the agents load again. */
   onAgentClosed?: () => void;
   /** With Show order on (ADR 0053): where each box comes in the order the lines give; a box missing from it won't run. */
   order?: ReadonlyMap<string, OrderStep> | null;
@@ -89,7 +89,7 @@ export function FlowBoard(props: FlowBoardProps) {
   /** From a keyboard (L on a box), the box a line is being drawn from, until the next box is picked. */
   const [linking, setLinking] = useState<string | null>(null);
   /** The agent opened from its box, growing out of it over the flow (ADR 0050). */
-  const [agentOpen, setAgentOpen] = useState<{ box: string; agentId: string; version: number } | null>(null);
+  const [agentOpen, setAgentOpen] = useState<{ box: string; agentId: string } | null>(null);
   // While the draft can't save, nothing is removed: an open confirmation closes.
   useEffect(() => { if (disabled) setRemoving(null); }, [disabled]);
   const opener = useRef<HTMLElement | null>(null);
@@ -140,7 +140,7 @@ export function FlowBoard(props: FlowBoardProps) {
     const spot = freeSpot(graph, after);
     const id = nextBoxId(graph);
     const box = choice.kind === 'SOURCE' ? newBox(id, 'SOURCE', spot.x, spot.y, { source: choice.source })
-      : choice.kind === 'AGENT' ? newBox(id, 'AGENT', spot.x, spot.y, { agent: { agentId: choice.agentId, version: choice.version } })
+      : choice.kind === 'AGENT' ? newBox(id, 'AGENT', spot.x, spot.y, { agent: { agentId: choice.agentId } })
         : choice.kind === 'GATE' ? newBox(id, 'GATE', spot.x, spot.y, { gate: { ...DEFAULT_GATE, name: t('flows.gate.defaultName') } })
           : newBox(id, 'SAVE', spot.x, spot.y);
     const added = addAfter(graph, box, after?.id);
@@ -412,7 +412,7 @@ export function FlowBoard(props: FlowBoardProps) {
                   {picked && (
                     <BoxCard graph={graph} selection={{ box: box.id }} context={context} storage={storage} disabled={disabled}
                       inline onChange={onChange} onClose={closeCard} onRemove={askRemove}
-                      onOpenAgent={(boxId, agentId) => { setAdding(null); setAgentOpen({ box: boxId, agentId, version: box.agent?.version ?? 0 }); }} />
+                      onOpenAgent={(boxId, agentId) => { setAdding(null); setAgentOpen({ box: boxId, agentId }); }} />
                   )}
                 </div>
               );
@@ -456,7 +456,7 @@ export function FlowBoard(props: FlowBoardProps) {
       </div>
       {!empty && !run && <p id={keysId} className="sr-only">{t('flows.board.hint')}</p>}
       {agentOpen && (
-        <FlowAgent agentId={agentOpen.agentId} version={agentOpen.version} name={context.agents.find((each) => each.id === agentOpen.agentId)?.name ?? ''}
+        <FlowAgent agentId={agentOpen.agentId} name={context.agents.find((each) => each.id === agentOpen.agentId)?.name ?? ''}
           box={() => board.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(agentOpen.box)}"]`) ?? null}
           onClose={() => {
             const opener = board.current?.querySelector<HTMLElement>(`[data-box="${CSS.escape(agentOpen.box)}"] [data-open-agent]`);

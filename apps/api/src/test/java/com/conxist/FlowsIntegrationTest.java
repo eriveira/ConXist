@@ -58,14 +58,14 @@ class FlowsIntegrationTest {
                         .content(save(1, agent, "{\"from\":\"start\",\"to\":\"agent\"},{\"from\":\"agent\",\"to\":\"save\"}")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.revision").value(2))
-                .andExpect(jsonPath("$.draft.runs.on").value("SCHEDULE"))
-                .andExpect(jsonPath("$.draft.runs.until").value("2027-03-31"))
-                .andExpect(jsonPath("$.draft.boxes[0].source.folder").value("inbox/"))
-                .andExpect(jsonPath("$.draft.boxes[2].save.folder").value("requirements/"))
-                // Agents can't read "inbox/" (it was never turned on), and the agent was never published.
+                .andExpect(jsonPath("$.graph.runs.on").value("SCHEDULE"))
+                .andExpect(jsonPath("$.graph.runs.until").value("2027-03-31"))
+                .andExpect(jsonPath("$.graph.boxes[0].source.folder").value("inbox/"))
+                .andExpect(jsonPath("$.graph.boxes[2].save.folder").value("requirements/"))
+                // Agents can't read "inbox/" (it was never turned on), and the empty agent has things to fix.
                 .andExpect(jsonPath("$.problems[0].code").value("source-unavailable"))
                 .andExpect(jsonPath("$.problems[0].boxId").value("start"))
-                .andExpect(jsonPath("$.problems[1].code").value("agent-unavailable"))
+                .andExpect(jsonPath("$.problems[1].code").value("agent-not-ready"))
                 .andExpect(jsonPath("$.problems[1].boxId").value("agent"));
 
         mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
@@ -109,10 +109,10 @@ class FlowsIntegrationTest {
 
     private static String save(int revision, String agent, String lines) {
         return """
-                {"revision":%d,"name":"Product meetings","description":"","draft":{"runs":{"on":"SCHEDULE",
+                {"revision":%d,"name":"Product meetings","description":"","graph":{"runs":{"on":"SCHEDULE",
                  "schedule":{"repeats":"WEEKDAYS","at":"09:00"},"until":"2027-03-31"},"boxes":[
                 {"id":"start","kind":"SOURCE","x":20,"y":100,"source":{"folder":"inbox"}},
-                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s","version":1}},
+                {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s"}},
                 {"id":"save","kind":"SAVE","x":500,"y":100,"save":{"folder":"requirements","fileName":"{date}.md"}}],
                 "lines":[%s]}}
                 """.formatted(revision, agent, lines);

@@ -44,12 +44,7 @@ export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
     const step = box.agent;
     if (!step.agentId) return { kind: t('flows.box.agent'), title: t('flows.box.pickAgent'), sub: '' };
     const agent = context.agents.find((each) => each.id === step.agentId);
-    const newer = agent && agent.status === 'ACTIVE' && agent.publishedVersion > step.version;
-    return {
-      kind: `${t('flows.box.agent')} · v${step.version}`,
-      title: agent?.name ?? t('flows.box.agentGone'),
-      sub: newer ? t('flows.box.newer', { version: agent.publishedVersion }) : '',
-    };
+    return { kind: t('flows.box.agent'), title: agent?.name ?? t('flows.box.agentGone'), sub: '' };
   }
   if (box.kind === 'GATE') {
     const gate = box.gate ?? DEFAULT_GATE;

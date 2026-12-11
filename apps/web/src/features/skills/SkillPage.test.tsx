@@ -11,19 +11,18 @@ const DRAFT: SkillDefinition = {
   name: 'Acme style', description: 'When writing for customers.', instructions: 'Say customer, never user.',
 };
 const SKILL: Skill = {
-  id: ID, source: 'YOURS', status: 'ACTIVE', revision: 4, draft: DRAFT, publishedVersion: 1, draftPublished: false,
-  problems: [], versions: [{ number: 1, note: 'First version', publishedAt: '2026-11-20T10:00:00Z' }],
+  id: ID, source: 'YOURS', status: 'ACTIVE', revision: 4, definition: DRAFT, problems: [],
   createdAt: '2026-11-20T10:00:00Z', updatedAt: '2026-11-20T10:00:00Z',
 };
-const AGENT = { id: '22222222-2222-2222-2222-222222222222', name: 'Analyst', skills: [{ skillId: ID, version: 1 }] } as AgentSummary;
+const AGENT = { id: '22222222-2222-2222-2222-222222222222', name: 'Analyst', skills: [ID] } as unknown as AgentSummary;
 
 function api(skill: Skill, routes: Parameters<typeof stubApi>[0] = {}) {
   return stubApi({
     [`GET /api/skills/${ID}`]: () => ({ body: skill }),
     'GET /api/agents': () => ({ body: [AGENT] }),
-    [`PUT /api/skills/${ID}/draft`]: (init) => {
-      const { draft } = JSON.parse(String(init?.body)) as { draft: SkillDefinition };
-      return { body: { ...skill, revision: skill.revision + 1, draft } };
+    [`PUT /api/skills/${ID}`]: (init) => {
+      const { definition } = JSON.parse(String(init?.body)) as { definition: SkillDefinition };
+      return { body: { ...skill, revision: skill.revision + 1, definition } };
     },
     ...routes,
   });
@@ -42,7 +41,7 @@ describe('SkillPage', () => {
     const heading = await screen.findByRole('heading', { name: 'Acme style', level: 1 });
     // The page moves focus once it has loaded; under a busy test run that can land a moment after the heading shows.
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(screen.getByText('v1 live · edited')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Publish|History/ })).not.toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Analyst' })).toBeInTheDocument();
     expect(screen.queryByText(/coming soon/i)).not.toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
@@ -52,7 +51,7 @@ describe('SkillPage', () => {
     expect(screen.getByRole('button', { name: 'Export' })).toBeInTheDocument();
   });
 
-  it('saves the draft, and a skill offers no tools to pick', async () => {
+  it('saves as it is typed, and a skill offers no tools to pick', async () => {
     const calls = api(SKILL);
     render(<SkillPage skillId={ID} />);
     const instructions = await screen.findByRole('textbox', { name: 'Instructions' });
@@ -61,43 +60,26 @@ describe('SkillPage', () => {
 
     expect(screen.queryByText(/Your instructions name/)).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Add a tool' })).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByText('Draft saved')).toBeInTheDocument(), { timeout: 3000 });
-    const sent = bodyOf(calls, `PUT /api/skills/${ID}/draft`);
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument(), { timeout: 3000 });
+    const sent = bodyOf(calls, `PUT /api/skills/${ID}`);
     expect(sent.revision).toBeGreaterThanOrEqual(4);
-    expect(sent.draft).not.toHaveProperty('needs');
-    expect(sent.draft.instructions).toContain('get_transcript');
+    expect(sent.definition).not.toHaveProperty('needs');
+    expect(sent.definition.instructions).toContain('get_transcript');
   });
 
-  it('publishes with a note and says the agents stay on their version', async () => {
-    const calls = api(SKILL, {
-      [`POST /api/skills/${ID}/publish`]: () => ({ body: { ...SKILL, revision: 5, publishedVersion: 2, draftPublished: true } }),
-    });
+  it('says it needs attention until it says when to use it', async () => {
+    api({ ...SKILL, definition: { ...DRAFT, description: '' }, problems: ['description-required'] });
     render(<SkillPage skillId={ID} />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Publish' }));
-    const dialog = screen.getByRole('dialog', { name: 'Publish v2?' });
-    await waitFor(() => expect(dialog).toHaveTextContent('Analyst · stays on v1 and shows the update'));
-    await userEvent.type(within(dialog).getByLabelText(/Note/), 'Shorter sentences');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
-
-    expect(await screen.findByText('Published as v2.')).toBeInTheDocument();
-    expect(bodyOf(calls, `POST /api/skills/${ID}/publish`)).toEqual({ revision: 4, note: 'Shorter sentences' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('keeps Publish off until it says when to use it', async () => {
-    api({ ...SKILL, draft: { ...DRAFT, description: '' }, problems: ['description-required'] });
-    render(<SkillPage skillId={ID} />);
-
-    expect(await screen.findByRole('button', { name: 'Publish' })).toBeDisabled();
-    expect(screen.getByText('Before you publish').parentElement).toHaveTextContent('Say when to use it');
+    expect(await screen.findByText('Needs attention')).toBeInTheDocument();
+    expect(screen.getByText('Before it can run').parentElement).toHaveTextContent('Say when to use it');
   });
 
   it('does not delete a skill an agent follows: it names the agent and links there, accessibly', async () => {
     const calls = api(SKILL, {
       [`GET /api/skills/${ID}/uses`]: () => ({ body: [
-        { kind: 'AGENT', id: AGENT.id, name: 'Analyst', where: 'BOTH', archived: false },
-        { kind: 'AGENT', id: '66666666-6666-6666-6666-666666666666', name: 'Old digest', where: 'LIVE', archived: true },
+        { kind: 'AGENT', id: AGENT.id, name: 'Analyst', archived: false },
+        { kind: 'AGENT', id: '66666666-6666-6666-6666-666666666666', name: 'Old digest', archived: true },
       ] }),
     });
     render(<SkillPage skillId={ID} />);
@@ -106,7 +88,7 @@ describe('SkillPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Can’t delete Acme style yet' });
     expect(within(dialog).getByRole('heading', { name: '2 agents follow this skill.' })).toBeInTheDocument();
     expect(within(dialog).getByRole('link', { name: 'Analyst' })).toHaveAttribute('href', `#/agents/${AGENT.id}`);
-    expect(within(dialog).getByText('Live · archived')).toBeInTheDocument();
+    expect(within(dialog).getByText('archived')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
     expect(await accessibilityViolations(dialog)).toEqual([]);
     expect(calls.some((call) => call.key.startsWith('DELETE'))).toBe(false);
@@ -125,7 +107,7 @@ describe('SkillPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Delete' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Delete Acme style?' });
-    expect(within(dialog).getByText('Its draft and its 1 version are deleted for good.')).toBeInTheDocument();
+    expect(within(dialog).getByText('It is deleted for good.')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(window.location.hash).toBe('#/skills'));
