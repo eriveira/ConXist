@@ -207,7 +207,8 @@ does not show it for now, owner decision 2026-11-17).
   piece already connected. The Add menu (with a filter) lists Sources (every source the Sources page lists, ADR 0045:
   kept sources but uploads, connections that play Source read live, and folders with "Agents can read" on,
   `GET /api/storage/reading` with each folder's name, each once, with the marks the Sources page shows, ADR 0046),
-  active agents and Save to a folder (any folder of the workspace's own storage, or a new one, never a
+  active agents and Save to a folder (any folder of the workspace's own storage, picked from a drop-down under a line
+  naming the storage, Cloudflare R2 and its place or ConXist storage, or a New folder… typed (owner, 2026-12-11), never a
   source's or `.conxist/`; files named by ConXist after the meeting and date, ADR 0046); skills stay out. A source box
   reads one source, one connection or one folder, each once per flow (`flow.source-twice`); when the flow runs is on the flow, next to its name (`FlowRuns`: each
   new meeting or file, a schedule that repeats at a time, or by hand, and Runs until). Boxes are dragged by their head

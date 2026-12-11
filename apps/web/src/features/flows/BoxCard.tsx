@@ -163,32 +163,56 @@ function AgentFields({ box, context, onOpenAgent }: BoxCardProps & { box: Box })
   );
 }
 
+/** The option of the folder list that opens a field for a new folder's name. */
+const NEW_FOLDER = '\u0000new';
+
 function SaveFields({ graph, box, storage, onChange }: BoxCardProps & { box: Box }) {
   const t = useT();
-  const ids = { folder: useId(), list: useId(), error: useId() };
+  const ids = { folder: useId(), error: useId() };
   const save = box.save;
   const [typed, setTyped] = useState(save?.folder ?? '');
-  useEffect(() => setTyped(save?.folder ?? ''), [save?.folder]);
+  const [naming, setNaming] = useState(false);
+  useEffect(() => { setTyped(save?.folder ?? ''); setNaming(false); }, [save?.folder]);
   if (!save) return null;
   // Any folder of the workspace's own, or a new one; never a source's folder or ConXist's own (ADR 0046).
   const own = storage.folders?.filter((folder) => folder.kind === 'OWN').map((folder) => folder.path) ?? [];
   const closed = storage.folders?.filter((folder) => folder.kind !== 'OWN').map((folder) => folder.path) ?? [];
-  const problem = saveFolderProblem(typed, closed);
+  // While the folders could not load, the folder is typed (owner, 2026-12-11: otherwise a list to pick from).
+  const typing = naming || storage.folders === null;
+  const problem = typing ? saveFolderProblem(typed, closed) : null;
+  const where = storage.place ? t('flows.save.whereR2', { place: storage.place }) : t('storage.conxist.name');
   const commit = () => {
     const path = folderPath(typed);
-    if (problem || path === (save.folder ?? '')) return;
-    onChange(changeBox(graph, box.id, { save: { ...save, folder: path || null } }));
+    if (problem) return;
+    if (path && path !== (save.folder ?? '')) onChange(changeBox(graph, box.id, { save: { ...save, folder: path } }));
+    else if (storage.folders !== null) { setTyped(save.folder ?? ''); setNaming(false); }
   };
+  const picked = save.folder ?? '';
+  const options = [
+    ...[...own, ...(picked && !own.includes(picked) ? [picked] : [])].map((path) => ({ value: path, label: path })),
+    { value: NEW_FOLDER, label: t('flows.save.newFolder') },
+  ];
   return (
     <>
+      <p className="save-where"><Icon name="storage" /> {t('flows.save.savesIn', { where })}</p>
       <div className="field">
-        <label htmlFor={ids.folder}>{t('flows.panel.saveFolder')}</label>
-        <input id={ids.folder} type="text" list={ids.list} value={typed} placeholder={t('flows.save.folderExample')}
-          spellCheck={false} autoComplete="off" maxLength={300} aria-invalid={problem !== null}
-          aria-describedby={problem ? ids.error : undefined}
-          onChange={(event) => setTyped(event.target.value)} onBlur={commit}
-          onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); commit(); } }} />
-        <datalist id={ids.list}>{own.map((path) => <option key={path} value={path} />)}</datalist>
+        <label htmlFor={ids.folder}>{t(typing && storage.folders !== null ? 'flows.save.newFolderName' : 'flows.panel.saveFolder')}</label>
+        {typing ? (
+          <input id={ids.folder} type="text" value={typed} placeholder={t('flows.save.folderExample')}
+            spellCheck={false} autoComplete="off" maxLength={300} aria-invalid={problem !== null}
+            aria-describedby={problem ? ids.error : undefined} autoFocus={naming}
+            onChange={(event) => setTyped(event.target.value)} onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') { event.preventDefault(); commit(); }
+              if (event.key === 'Escape' && naming) { event.preventDefault(); event.stopPropagation(); setTyped(picked); setNaming(false); }
+            }} />
+        ) : (
+          <Select id={ids.folder} value={picked} options={options} placeholder={t('flows.panel.folderPick')}
+            onChange={(value) => {
+              if (value === NEW_FOLDER) { setTyped(''); setNaming(true); return; }
+              onChange(changeBox(graph, box.id, { save: { ...save, folder: value } }));
+            }} />
+        )}
         {problem && <FieldError id={ids.error}>{t(`flows.save.folder.${problem}` as MessageKey)}</FieldError>}
       </div>
     </>
