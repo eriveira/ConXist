@@ -339,3 +339,7 @@ textarea.gate-text { max-height: none; min-height: 220px; resize: vertical; }
 .flow-cut-short p + p { margin-top: 4px; }
 .flow-cut-short .btn { flex: none; }
 
+
+/* Where Save to a folder saves: the workspace's R2 bucket or ConXist's storage (owner, 2026-12-11). */
+.save-where { display: flex; gap: 6px; align-items: center; margin: 0 0 10px; font-size: 13px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }
+.save-where svg { flex: none; }

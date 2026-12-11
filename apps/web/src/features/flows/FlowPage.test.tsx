@@ -96,11 +96,16 @@ describe('FlowPage', () => {
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add after Requirements analyst' })).getByRole('button', { name: /Save to a folder/ }));
     const card = screen.getByRole('dialog', { name: 'Pick a folder' });
     expect(within(card).queryByLabelText('File name')).not.toBeInTheDocument();
-    const folder = within(card).getByLabelText('Folder');
+    expect(within(card).getByText('Saves in Cloudflare R2 · acme-conxist/uploads/')).toBeInTheDocument();
+    // The workspace's own folders drop down (owner, 2026-12-11); a source's folder is not among them.
+    await userEvent.click(within(card).getByRole('combobox', { name: 'Folder' }));
+    expect(screen.queryByRole('option', { name: 'meetings/' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('option', { name: 'New folder…' }));
+    const folder = within(card).getByLabelText('New folder');
     await userEvent.type(folder, 'meetings/notes{Enter}');
     expect(within(card).getByText('That folder belongs to a source or to ConXist. Pick another one.')).toBeInTheDocument();
-    await userEvent.clear(folder);
-    await userEvent.type(folder, 'requirements{Enter}');
+    await userEvent.keyboard('{Escape}');
+    await choose(within(card).getByRole('combobox', { name: 'Folder' }), 'requirements/');
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'requirements/' })).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
