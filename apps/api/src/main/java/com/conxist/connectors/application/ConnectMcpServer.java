@@ -3,16 +3,15 @@ package com.conxist.connectors.application;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.LinkedHashSet;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import com.conxist.connectors.application.McpConnections.Connection;
 import com.conxist.connectors.application.McpConnections.Status;
 import com.conxist.connectors.domain.InvalidMcp;
 import com.conxist.connectors.domain.McpAuth;
+import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
+import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.WorkspaceAccess;
 import com.conxist.platform.NotFound;
@@ -105,7 +104,8 @@ public final class ConnectMcpServer {
             log.info("Workspace {} connected to an MCP server on {} without sign-in", workspaceId, uri.getHost());
             return views.connection(connections.save(started.ready(McpCredential.none(), facts)));
         } catch (McpGateway.SignInRefused asks) {
-            return signIn(started, through ? added : null);
+            boolean reads = added != null && (through || catalogue.plays(added, ConnectionRole.REPOSITORY));
+            return signIn(started, reads ? added : null);
         } catch (McpGateway.NotMcp | McpGateway.Unreachable | McpGateway.AddressRefused failure) {
             throw problem(failure);
         }
@@ -157,15 +157,18 @@ public final class ConnectMcpServer {
     }
 
     /**
-     * @param reader the added server that will read the code host at the connection's address (ADR 0065): the sign-in
-     *               is its own address's, asking for what its sign-in had and the host's reads, so what it reads now
-     *               keeps working; null for any other connection
+     * @param reader the added server that reads, or will read, a code host through it (ADR 0065): the sign-in is its own
+     *               address's, asking for what its sign-in had and the host's reads, never its writes, so what it reads
+     *               now keeps working; null for any other connection
      */
     private McpViews.ConnectionView signIn(Connection started, McpServer reader) {
         Optional<McpGateway.SignIn> signIn;
         try {
-            signIn = reader != null ? gateway.signInFor(reader.address()).map(found -> widened(reader, found,
-                            started.address()))
+            // A connection that reads a code host through it signs in for both, whether it is adding the host or
+            // signing in again (ADR 0065).
+            Optional<SupportedServer> host = reader == null ? Optional.empty() : catalogue.through(reader.address());
+            signIn = host.isPresent() ? gateway.signInFor(reader.address()).map(found -> widened(reader, found,
+                            host.get()))
                     : gateway.signInFor(started.address()).map(found -> catalogue.narrowed(started.address(), found));
         } catch (McpGateway.Unreachable | McpGateway.AddressRefused | McpGateway.SignInRefused | McpGateway.NotMcp none) {
             signIn = Optional.empty();
@@ -217,21 +220,14 @@ public final class ConnectMcpServer {
     }
 
     /**
-     * The scopes the reader's sign-in had (else what its sign-in lists) and the code host's reads, at the reader's own
-     * address: one sign-in for both (ADR 0065).
+     * The scopes the reader's sign-in had (else what its sign-in lists), at the reader's own address, with the code
+     * host's reads and never its writes: one sign-in for both (ADR 0065).
      */
-    private McpGateway.SignIn widened(McpServer reader, McpGateway.SignIn found, URI host) {
+    private McpGateway.SignIn widened(McpServer reader, McpGateway.SignIn found, SupportedServer host) {
         String had = servers.credential(reader.workspaceId(), reader.id()).map(McpCredential::signIn)
                 .map(McpGateway.SignIn::scope).orElse(found.scope());
-        String reads = catalogue.narrowed(host, found).scope();
-        Set<String> scopes = new LinkedHashSet<>();
-        for (String each : (Objects.toString(had, "") + " " + Objects.toString(reads, "")).split(" ")) {
-            if (!each.isBlank()) {
-                scopes.add(each);
-            }
-        }
         return new McpGateway.SignIn(found.issuer(), found.authorizationEndpoint(), found.tokenEndpoint(),
-                found.clientId(), found.resource(), scopes.isEmpty() ? null : String.join(" ", scopes));
+                found.clientId(), found.resource(), host.scopeWith(had, found.scope()));
     }
 
     /** Whether the reader's own address still answers with this token. */

@@ -138,24 +138,25 @@ public record McpServer(UUID id, UUID workspaceId, String name, URI address, Mcp
 
     /**
      * Reads these tools of another address of its service too (ADR 0065: Bitbucket's, on the Atlassian connection the
-     * workspace already has), signing in as {@code newAuth}. What it had stays as it was, ticks included; of the new
-     * tools, exactly {@code allowedMore} are allowed. A name it lists already is not listed twice.
+     * workspace already has), signing in as {@code newAuth}. What it had stays as it was, ticks included; a name both
+     * list is the new address's, as calls go there. Of the new tools exactly {@code allowedMore} are allowed. Refused
+     * when both lists together pass {@link #MAX_TOOLS}, rather than cut any.
      */
     public McpServer readingAlso(List<McpTool> more, Set<String> allowedMore, McpAuth newAuth, Instant now) {
-        Set<String> known = byName().keySet();
         Set<String> moreNames = new HashSet<>();
-        List<McpTool> merged = new ArrayList<>(tools);
-        for (McpTool tool : more) {
-            moreNames.add(tool.name());
-            if (!known.contains(tool.name())) {
-                merged.add(tool.withAllowed(false));
-            }
-        }
+        more.forEach(tool -> moreNames.add(tool.name()));
         if (!moreNames.containsAll(allowedMore)) {
             throw new InvalidMcp("tool-unknown", "This server no longer lists one of these tools. Check for new tools.");
         }
+        List<McpTool> merged = new ArrayList<>(tools.stream().filter(tool -> !moreNames.contains(tool.name())).toList());
+        more.forEach(tool -> merged.add(tool.withAllowed(false)));
+        if (merged.size() > MAX_TOOLS) {
+            throw new InvalidMcp("too-many-tools", "This connection would list more than " + MAX_TOOLS
+                    + " tools. Untick or remove some first.");
+        }
         Set<String> allowed = new HashSet<>(allowedMore);
-        tools.stream().filter(McpTool::allowed).map(McpTool::name).forEach(allowed::add);
+        tools.stream().filter(McpTool::allowed).map(McpTool::name).filter(name -> !moreNames.contains(name))
+                .forEach(allowed::add);
         return new McpServer(id, workspaceId, name, address, Objects.requireNonNull(newAuth, "newAuth"), icon, logo,
                 merged, Status.WORKS, addedAt, now, roles).allow(allowed);
     }

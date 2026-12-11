@@ -2,7 +2,9 @@ package com.conxist.connectors.domain;
 
 import java.net.URI;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -66,6 +68,27 @@ public record SupportedServer(String id, String name, Group group, URI address, 
         List<String> kept = listed == null ? List.of()
                 : Arrays.stream(listed.split(" ")).filter(readScopes::contains).toList();
         return String.join(" ", kept.isEmpty() ? new TreeSet<>(readScopes) : kept);
+    }
+
+    /**
+     * One sign-in for a connection that reads this code host through it (ADR 0065): the scopes it had (else those its
+     * sign-in lists), less any of this host's that ConXist doesn't read with, plus this host's reads. A scope names
+     * this host when it holds its id, such as {@code write:bitbucket:...}, so a write to the host is never asked for.
+     */
+    public String scopeWith(String had, String listed) {
+        Set<String> scopes = new LinkedHashSet<>();
+        for (String each : (had == null ? "" : had).split(" ")) {
+            boolean hostsOwn = each.toLowerCase(Locale.ROOT).contains(id.toLowerCase(Locale.ROOT));
+            if (!each.isBlank() && (!hostsOwn || readScopes.contains(each))) {
+                scopes.add(each);
+            }
+        }
+        String reads = scope(listed);
+        if (reads != null) {
+            scopes.addAll(List.of(reads.split(" ")));
+        }
+        scopes.removeIf(String::isBlank);
+        return scopes.isEmpty() ? null : String.join(" ", scopes);
     }
 
     /**

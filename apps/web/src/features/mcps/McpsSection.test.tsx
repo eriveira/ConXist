@@ -551,6 +551,7 @@ describe('Settings › Connections', () => {
     await userEvent.click(bitbucket);
 
     expect(await within(dialog).findByText(/atlassian-mcp-server becomes a Repository too/)).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Bitbucket through atlassian-mcp-server' })).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Name in ConXist')).not.toBeInTheDocument();
     expect(bodyOf(calls, 'POST /api/mcps/connections')).toEqual({ serverId: SERVER_ID, address: BITBUCKET_ADDRESS });
     expect(await accessibilityViolations(container)).toEqual([]);

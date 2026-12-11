@@ -64,7 +64,7 @@ export function SourceExplorer({ serverId }: { serverId: string }) {
         <McpLogo name={server.name} icon={server.icon} />
         <div className="grow">
           <h2 id="explorer-title" ref={title} tabIndex={-1}>{server.name}</h2>
-          <p className="muted small">{!isSource || !server.view ? t('explore.notSource') : host ? t('repo.lead', { host }) : t('plaud.lead')}</p>
+          <p className="muted small">{!isSource || !server.view ? t(host ? 'explore.notRepository' : 'explore.notSource') : host ? t('repo.lead', { host }) : t('plaud.lead')}</p>
         </div>
         <a className="btn sm ghost" href={mcpHref(server.id)} aria-label={t('explore.settingsLabel', { name: server.name })}>
           <Icon name="settings" size={16} /> {t('plaud.settings')}

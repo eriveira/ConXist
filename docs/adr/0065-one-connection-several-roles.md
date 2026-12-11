@@ -46,5 +46,12 @@ integrations." One connection must play several roles at once: Atlassian is both
 ## Consequences
 
 - No second connection and no second sign-in for one service; nothing an agent uses is taken away by adding Bitbucket.
-- The tool cap (200) counts both lists; Atlassian's default address lists a handful of tools, Bitbucket's reads 14.
+- The tool cap (200) counts both lists; adding the role is refused (`mcp.too-many-tools`) rather than cut any.
+- Bitbucket's tools are routed to Bitbucket's address only while the connection plays Repository; a name both
+  addresses list is Bitbucket's, in the list and in the call.
+- The sign-in never asks for a Bitbucket write: the scopes it had lose any Bitbucket scope ConXist doesn't read with
+  (`SupportedServer.scopeWith`), and a connection that reads Bitbucket signs in again the same way.
+- The one token now carries Bitbucket's read scopes at the connection's own address too, so a generic Atlassian tool a
+  person ticked there (such as `executeRead`) can read Bitbucket. That is a read, ticked by a person, and named in the
+  pull request; a separate token per address is the way out if it ever needs closing.
 - V44 needs the owner's go to apply. The owner's existing Atlassian row is untouched until they press Add Repository.

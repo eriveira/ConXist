@@ -311,7 +311,7 @@
 .conn-col.no { opacity: .5; }
 .conn-col.over, .conn-col.over .conn-col-h { background: var(--cx-accent-soft); }
 .role-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--cx-accent); }
-.role-dot.REPOSITORY { background: transparent; box-shadow: inset 0 0 0 2px var(--cx-accent); }
+.role-dot.REPOSITORY { background: transparent; border: 2px solid var(--cx-accent); }
 .role-dot.STORAGE { background: var(--cx-success); }
 .role-dot.INTEGRATIONS { background: var(--cx-fg-muted); }
 .role-dot.TOOL { background: var(--cx-warning); }
@@ -332,7 +332,7 @@
 .conn-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .role-chip { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: var(--cx-radius-pill); background: var(--cx-soon-bg); color: var(--cx-fg-muted); }
 .role-chip.SOURCE { background: var(--cx-accent-soft); color: var(--cx-accent-text); }
-.role-chip.REPOSITORY { background: transparent; color: var(--cx-accent-text); box-shadow: inset 0 0 0 1px var(--cx-accent); }
+.role-chip.REPOSITORY { background: transparent; color: var(--cx-accent-text); border: 1px solid var(--cx-accent); padding: 1px 6px; }
 .role-chip.STORAGE { background: var(--cx-ok-bg); color: var(--cx-ok-fg); }
 .role-chip.TOOL { background: var(--cx-warn-bg); color: var(--cx-warn-fg); }
 .conn-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; }

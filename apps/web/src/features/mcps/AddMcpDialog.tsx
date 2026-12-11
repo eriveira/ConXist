@@ -208,7 +208,10 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     </button>
   );
   const alert = error && <p id={ids.error} className="alert error" role="alert"><Icon name="alert" /> {error}</p>;
-  const title = server ? t('mcp.dialog.again', { name: server.name }) : t('mcp.dialog.title');
+  // Read through a connection the workspace has (ADR 0065): named for the host and that connection, as nothing is added.
+  const throughName = !server && step.kind === 'tools' && step.connection.serverId ? listed?.sameService?.name : undefined;
+  const title = server ? t('mcp.dialog.again', { name: server.name })
+    : throughName && listed ? t('mcp.dialog.through', { host: listed.name, name: throughName }) : t('mcp.dialog.title');
   const formId = `${ids.address}-form`;
   let body;
   let footer;

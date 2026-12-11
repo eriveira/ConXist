@@ -160,7 +160,13 @@ class BitbucketReusesAtlassianIntegrationTest {
                         .content("{\"serverId\":\"" + server + "\",\"address\":\"" + atlassian.mcpUrl() + "\"}"))
                 .andExpect(jsonPath("$.status").value("SIGNING_IN"))
                 .andReturn().getResponse().getContentAsString();
-        signIn(JsonPath.read(started, "$.signInUrl"));
+        // One sign-in for both, at the connection's own address: what it had and Bitbucket's reads, never a write.
+        String url = JsonPath.read(started, "$.signInUrl");
+        String scope = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst("scope");
+        assertThat(java.net.URLDecoder.decode(scope, StandardCharsets.UTF_8).split(" "))
+                .contains("read:jira-work", "read:bitbucket:agent-interface")
+                .doesNotContain("write:bitbucket:agent-interface");
+        signIn(url);
         String ready = mvc.perform(get("/api/mcps/connections/{id}", (String) JsonPath.read(started, "$.id"))
                         .header(HEADER, workspace))
                 .andExpect(jsonPath("$.status").value("READY"))
@@ -206,6 +212,63 @@ class BitbucketReusesAtlassianIntegrationTest {
                         .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\"}"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("mcp.connection-for-server"));
+    }
+
+    @Test
+    void a_connection_that_reads_bitbucket_signs_in_again_for_both_and_keeps_reading_it() throws Exception {
+        String workspace = workspace("Atlassian again");
+        String server = addAtlassian(workspace);
+        String ready = mvc.perform(post("/api/mcps/connections").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serverId\":\"" + server + "\",\"address\":\"" + atlassian.mcpUrl() + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/mcps/{id}/repository", server).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"allowedTools\":"
+                                + BITBUCKET_READS + "}"))
+                .andExpect(status().isOk());
+
+        String again = mvc.perform(post("/api/mcps/connections").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"serverId\":\"" + server + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        String url = JsonPath.read(again, "$.signInUrl");
+        if (url != null) {
+            String scope = UriComponentsBuilder.fromUriString(url).build().getQueryParams().getFirst("scope");
+            assertThat(java.net.URLDecoder.decode(scope, StandardCharsets.UTF_8).split(" "))
+                    .contains("read:bitbucket:agent-interface").doesNotContain("write:bitbucket:agent-interface");
+            signIn(url);
+        }
+        String signedIn = mvc.perform(get("/api/mcps/connections/{id}", (String) JsonPath.read(again, "$.id"))
+                        .header(HEADER, workspace))
+                .andExpect(jsonPath("$.status").value("READY"))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/mcps/{id}/credential", server).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectionId\":\"" + JsonPath.read(signedIn, "$.id") + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tools[?(@.name == 'listBitbucketRepositories')].allowed")
+                        .value(Matchers.contains(true)))
+                .andExpect(jsonPath("$.tools[?(@.name == 'discover')].allowed").value(Matchers.contains(true)));
+    }
+
+    @Test
+    void another_workspace_can_neither_use_the_connection_nor_the_server() throws Exception {
+        String workspace = workspace("Atlassian owner");
+        String server = addAtlassian(workspace);
+        String ready = mvc.perform(post("/api/mcps/connections").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serverId\":\"" + server + "\",\"address\":\"" + atlassian.mcpUrl() + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        String other = workspace("Someone else");
+        String otherServer = addAtlassian(other);
+        String body = "{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"allowedTools\":" + BITBUCKET_READS + "}";
+
+        mvc.perform(post("/api/mcps/{id}/repository", server).header(HEADER, other)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+        mvc.perform(post("/api/mcps/{id}/repository", otherServer).header(HEADER, other)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
     }
 
     /** Added by its address while a person could still add any server: Atlassian's v2 address, without a query. */

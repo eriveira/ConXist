@@ -69,29 +69,34 @@ public final class McpCatalogue {
     }
 
     /**
-     * Where a tool of the server is called: a code host's tool it reads through goes to that host's address, with the
-     * server's own sign-in (ADR 0065); every other tool to the server's own address.
+     * Where a tool of the server is called: while it plays Repository, a tool of the code host it reads through goes to
+     * that host's address, with the server's own sign-in (ADR 0065); every other tool to the server's own address.
      */
     public URI addressFor(McpServer server, String tool) {
-        return through(server.address())
-                .filter(supported -> !supported.offered().isEmpty() && supported.offered().contains(tool))
+        return reading(server).filter(supported -> supported.offered().contains(tool))
                 .map(SupportedServer::address).orElse(server.address());
     }
 
-    /** The server's tools that come from the code host it reads through; none when it reads through none. */
+    /** The server's tools that come from the code host it reads through while it plays Repository; else none. */
     public Set<String> toolsThrough(McpServer server) {
-        return through(server.address()).map(supported -> server.tools().stream().map(McpTool::name)
+        return reading(server).map(supported -> server.tools().stream().map(McpTool::name)
                 .filter(supported.offered()::contains).collect(Collectors.toSet())).orElse(Set.of());
     }
 
+    /** The code host the server reads through, while it plays Repository and ConXist names that host's tools. */
+    private Optional<SupportedServer> reading(McpServer server) {
+        return through(server.address()).filter(supported -> !supported.offered().isEmpty())
+                .filter(supported -> plays(server, ConnectionRole.REPOSITORY));
+    }
+
     /**
-     * What a connection that also plays Repository lists (ADR 0065): its own tools, then the code host's that it does
-     * not list itself.
+     * What a connection that also plays Repository lists (ADR 0065): its own tools, then the code host's. A name both
+     * list is the host's, as {@link #addressFor} calls it there.
      */
     public static McpGateway.ServerFacts withRepository(McpGateway.ServerFacts own, McpGateway.ServerFacts host) {
-        Set<String> listed = own.tools().stream().map(McpTool::name).collect(Collectors.toSet());
-        List<McpTool> tools = new ArrayList<>(own.tools());
-        host.tools().stream().filter(tool -> !listed.contains(tool.name())).forEach(tools::add);
+        Set<String> hosts = host.tools().stream().map(McpTool::name).collect(Collectors.toSet());
+        List<McpTool> tools = new ArrayList<>(own.tools().stream().filter(tool -> !hosts.contains(tool.name())).toList());
+        tools.addAll(host.tools());
         return new McpGateway.ServerFacts(own.name(), own.title(), own.icon(), tools);
     }
 
