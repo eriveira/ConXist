@@ -28,7 +28,8 @@ import tools.jackson.databind.json.JsonMapper;
  * where a token is for the server's address without {@code ?tools=all} and the scopes listed include writes, and {@code /v2/mcp} listing every tool by name
  * over two pages: 250 tools of other products first, then Bitbucket's reads and writes, none marked read-only. Its
  * answers sit in {@code data}, as Atlassian's do. One workspace, {@code acme}, holds {@code acme/web-app} and
- * {@code acme/api}.
+ * {@code acme/api}. A token signed in while {@link #grantBitbucket(boolean)} is off reaches Jira and Confluence but no
+ * Bitbucket tool, as a sign-in Atlassian made without Bitbucket's scopes does.
  */
 public final class FakeAtlassianServer implements AutoCloseable {
 
@@ -46,6 +47,9 @@ public final class FakeAtlassianServer implements AutoCloseable {
     private final Map<String, String[]> codes = new ConcurrentHashMap<>();
     private final Set<String> accessTokens = ConcurrentHashMap.newKeySet();
     private final Set<String> refreshTokens = ConcurrentHashMap.newKeySet();
+    /** Tokens, and the refresh tokens that renew them, signed in without Bitbucket's scopes. */
+    private final Set<String> withoutBitbucket = ConcurrentHashMap.newKeySet();
+    private volatile boolean grantBitbucket = true;
     /** The tools called, in order. */
     public final List<String> calls = new CopyOnWriteArrayList<>();
 
@@ -138,8 +142,13 @@ public final class FakeAtlassianServer implements AutoCloseable {
         }
         String access = "atl-access-" + UUID.randomUUID();
         String refresh = "atl-refresh-" + UUID.randomUUID();
+        boolean bitbucket = grantBitbucket && !withoutBitbucket.contains(form.getOrDefault("refresh_token", ""));
         accessTokens.add(access);
         refreshTokens.add(refresh);
+        if (!bitbucket) {
+            withoutBitbucket.add(access);
+            withoutBitbucket.add(refresh);
+        }
         send(exchange, 200, "application/json", json.writeValueAsString(Map.of("access_token", access,
                 "token_type", "Bearer", "expires_in", 3600, "refresh_token", refresh)));
     }
@@ -167,7 +176,8 @@ public final class FakeAtlassianServer implements AutoCloseable {
                         "capabilities", Map.of("tools", Map.of()),
                         "serverInfo", Map.of("name", "atlassian-mcp-server", "title", "Atlassian", "version", "2"));
             }
-            case "tools/list" -> all ? page(request.path("params").path("cursor").asString(""))
+            case "tools/list" -> all ? page(request.path("params").path("cursor").asString(""),
+                    !withoutBitbucket.contains(auth.substring(7)))
                     : Map.of("tools", List.of(tool("discover"), tool("executeRead"), tool("executeWrite")));
             case "tools/call" -> call(request.path("params").path("name").asString(""),
                     request.path("params").path("arguments"));
@@ -182,13 +192,21 @@ public final class FakeAtlassianServer implements AutoCloseable {
         send(exchange, 200, "text/event-stream", "event: message\ndata: " + message + "\n\n");
     }
 
-    private Map<String, Object> page(String cursor) {
+    /** Whether sign-ins from now on get Bitbucket's scopes; off, as a sign-in made only for Jira and Confluence. */
+    public void grantBitbucket(boolean granted) {
+        grantBitbucket = granted;
+    }
+
+    private Map<String, Object> page(String cursor, boolean bitbucket) {
         List<Map<String, Object>> tools = new ArrayList<>();
         if (cursor.isEmpty()) {
             for (int i = 1; i <= OTHER_TOOLS; i++) {
                 tools.add(tool("getJiraThing" + i));
             }
             return Map.of("tools", tools, "nextCursor", "bitbucket");
+        }
+        if (!bitbucket) {
+            return Map.of("tools", tools);
         }
         BITBUCKET_READS.forEach(name -> tools.add(tool(name)));
         BITBUCKET_WRITES.forEach(name -> tools.add(tool(name)));

@@ -72,7 +72,10 @@ public final class ConnectMcpServer {
         Connection started = new Connection(UUID.randomUUID(), workspaceId, serverId, uri, Status.FAILED, null, null,
                 null, null, null, null, null, connections.now());
         if (moving && pasted.isEmpty()) {
-            Optional<McpGateway.ServerFacts> reused = withItsSignIn(added, uri);
+            // A sign-in made for other parts of the service (Jira and Confluence on Atlassian) may reach none of the
+            // tools ConXist offers here: then the person signs in again, for this address's scopes.
+            Optional<McpGateway.ServerFacts> reused = withItsSignIn(added, uri)
+                    .filter(facts -> !facts.tools().isEmpty());
             if (reused.isPresent()) {
                 // Ready with no credential of its own: the server keeps the one it has.
                 log.info("Workspace {} reached {} with MCP server {}'s sign-in", workspaceId, uri.getHost(), serverId);
