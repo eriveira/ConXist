@@ -37,7 +37,7 @@ export const runEn = {
   'run.started': 'Running it. This can take a minute.',
   'run.blocked.problems': 'Fix what the page lists, then try it.',
   'run.blocked.saving': 'Saving your changes first…',
-  'run.blocked.unsaved': 'Your latest changes are not saved, so it would run an older draft.',
+  'run.blocked.unsaved': 'Your latest changes are not saved yet.',
   'run.blocked.archived': 'Bring this agent back to try it.',
 
   'run.outcome.ANSWERED': 'Done. This is what it gives back.',
@@ -125,7 +125,7 @@ export const runEs: Record<keyof typeof runEn, string> = {
   'run.started': 'Ejecutando la prueba. Puede tardar un minuto.',
   'run.blocked.problems': 'Corrige lo que indica la página y luego ejecuta una prueba.',
   'run.blocked.saving': 'Guardando tus cambios primero…',
-  'run.blocked.unsaved': 'Tus últimos cambios no están guardados, así que la prueba usaría un borrador anterior.',
+  'run.blocked.unsaved': 'Tus últimos cambios aún no están guardados.',
   'run.blocked.archived': 'Recupera este agente para probarlo.',
 
   'run.outcome.ANSWERED': 'Listo. Esto es lo que entrega.',

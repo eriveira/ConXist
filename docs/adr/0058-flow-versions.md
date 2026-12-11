@@ -2,6 +2,7 @@
 
 - Status: Proposed (owner, 2026-12-09: "ok" on the "Flow versions v1" mock, slice 4 of running flows; accepted with
   the pull request)
+- Replaced by: ADR 0066 (no versions; what is saved is what runs)
 - Date: 2026-12-09
 - Deciders: owner, Claude
 - Builds on: ADR 0043 (Flows), ADR 0054 (Run now), ADR 0056 (continue after a restart)

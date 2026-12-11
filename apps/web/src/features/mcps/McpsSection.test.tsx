@@ -10,7 +10,7 @@ const SERVER_ID = '66666666-6666-6666-6666-666666666666';
 const ICON = 'data:image/png;base64,iVBORw0KGgo=';
 const tool = (name: string, readOnly: boolean, allowed = false, users: string[] = []): McpTool => ({
   name, title: name, description: `About ${name}.`, readOnly, allowed,
-  usedBy: users.map((agentName) => ({ agentId: agentName, agentName, where: 'DRAFT', archived: false })),
+  usedBy: users.map((agentName) => ({ agentId: agentName, agentName, archived: false })),
 });
 const TOOLS = [tool('search_docs', true), tool('get_doc', true), tool('create_doc', false)];
 const ready = (overrides: Partial<McpConnection> = {}): McpConnection => ({

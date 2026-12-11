@@ -15,7 +15,7 @@ type Picked = { name: string; text: string } | null;
 
 /**
  * Bring in a SKILL.md the team already uses with Claude Code, Codex or another tool. It arrives as a draft to check;
- * nothing follows it until it is published.
+ * nothing follows it until an agent adds it.
  */
 export function ImportSkillDialog({ onClose, onImported }: ImportSkillDialogProps) {
   const t = useT();

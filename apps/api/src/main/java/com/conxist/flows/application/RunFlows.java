@@ -17,7 +17,6 @@ import com.conxist.flows.domain.BoxState;
 import com.conxist.flows.domain.CutShort;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowRun;
-import com.conxist.flows.domain.FlowVersion;
 import com.conxist.flows.domain.GateCheck;
 import com.conxist.flows.domain.RunPlan;
 import com.conxist.flows.domain.RunEvent;
@@ -54,31 +53,15 @@ public final class RunFlows {
         this.runner = runner;
     }
 
-    /**
-     * Starts a run on each source's newest item: of the live version (ADR 0058), or of the draft as it is saved now, to
-     * try changes before they are published. A flow never published runs only its draft.
-     */
-    public RunView start(UUID flowId, boolean draft) {
+    /** Starts a run of the flow as it is saved (ADR 0066), on each source's newest item. */
+    public RunView start(UUID flowId) {
         UUID workspaceId = book.workspaceId();
-        Flow saved = book.load(flowId);
-        Integer version = null;
-        Flow flow = saved;
-        if (!draft) {
-            FlowVersion live = book.versions().live(workspaceId, flowId).orElseThrow(() -> new RuleViolation(
-                    "flow-run.not-published", "Publish this flow, or run its draft."));
-            version = live.number();
-            flow = new Flow(saved.id(), saved.workspaceId(), saved.name(), saved.description(), live.graph(),
-                    saved.revision(), saved.createdAt(), saved.updatedAt());
-        }
-        if (flow.draft().boxes().isEmpty()) {
+        Flow flow = book.load(flowId);
+        if (flow.graph().boxes().isEmpty()) {
             throw new RuleViolation("flow-run.empty", "Add a source and an agent before you run this flow.");
         }
         if (!FlowBook.problems(flow, book.uses(List.of(flow))).isEmpty()) {
-            // The page lists the draft's problems; a live version's own come up only here, so they are named apart.
-            throw version == null
-                    ? new RuleViolation("flow-run.needs-attention", "Fix what this flow lists before you run it.")
-                    : new RuleViolation("flow-run.live-needs-attention", "Something v" + version
-                            + " uses is no longer there. Publish a fixed draft, or run the draft.");
+            throw new RuleViolation("flow-run.needs-attention", "Fix what this flow lists before you run it.");
         }
         Optional<RunStatus> busy = runs.busy(workspaceId, flowId);
         if (busy.isPresent()) {
@@ -88,14 +71,14 @@ public final class RunFlows {
         runs.deleteStartedBefore(workspaceId, now.minus(KEPT));
         Map<UUID, AgentCard> agents = book.uses(List.of(flow)).agents();
         Map<String, String> labels = new LinkedHashMap<>();
-        for (Box box : flow.draft().boxes()) {
+        for (Box box : flow.graph().boxes()) {
             if (box.kind() == BoxKind.AGENT && agents.containsKey(box.agent().agentId())) {
-                labels.put(box.id(), agents.get(box.agent().agentId()).name() + " v" + box.agent().version());
+                labels.put(box.id(), agents.get(box.agent().agentId()).name());
             }
         }
         FlowRun run = new FlowRun(UUID.randomUUID(), workspaceId, flowId, RunStatus.RUNNING, FlowRun.BY_HAND, now,
-                null, flow.draft(), labels, null, version);
-        List<BoxRun> boxes = flow.draft().boxes().stream().map(box -> BoxRun.waiting(box.id())).toList();
+                null, flow.graph(), labels, null);
+        List<BoxRun> boxes = flow.graph().boxes().stream().map(box -> BoxRun.waiting(box.id())).toList();
         book.inTransaction(() -> {
             runs.insert(run, boxes);
             return null;
@@ -211,7 +194,7 @@ public final class RunFlows {
             }
             String flowName = names.computeIfAbsent(one.flowId(), id -> book.flows().find(workspaceId, id)
                     .map(Flow::name).orElse(""));
-            return Stream.of(new Waiting(one.flowId(), flowName, one.runId(), run.get().version(),
+            return Stream.of(new Waiting(one.flowId(), flowName, one.runId(),
                     run.get().ranOn(), gate.id(), gate.gate().name(), one.askedAt(), one.waitsUntil()));
         }).toList();
     }
@@ -300,18 +283,16 @@ public final class RunFlows {
 
     private static RunSummary summary(FlowRun run, List<BoxRun> boxes, List<GateCheck> gates) {
         return new RunSummary(run.id(), run.status(), run.startedBy(), run.startedAt(), run.endedAt(), run.ranOn(),
-                run.version(),
                 (int) boxes.stream().filter(box -> box.state() == BoxState.DONE).count(),
                 (int) boxes.stream().filter(box -> box.state() == BoxState.FAILED).count(), boxes.size(),
                 run.waitedMillis(), GateOutcome.of(gates));
     }
 
     /**
-     * @param ranOn   what the run ran on, such as the newest meeting's title; null until a source read it
-     * @param version the flow version it ran; null for the draft (ADR 0058)
+     * @param ranOn what the run ran on, such as the newest meeting's title; null until a source read it
      */
     public record RunSummary(UUID id, RunStatus status, String startedBy, Instant startedAt, Instant endedAt,
-            String ranOn, Integer version, int done, int failed, int boxes, long waitedMillis, GateOutcome gates) {
+            String ranOn, int done, int failed, int boxes, long waitedMillis, GateOutcome gates) {
     }
 
     /** How a run's gates went, for the Runs list: the one that says most; null when no gate asked. */
@@ -357,7 +338,7 @@ public final class RunFlows {
     }
 
     /** A gate asking a person, in the Waiting for approval list. */
-    public record Waiting(UUID flowId, String flowName, UUID runId, Integer version, String ranOn, String boxId,
+    public record Waiting(UUID flowId, String flowName, UUID runId, String ranOn, String boxId,
             String gateName, Instant askedAt, Instant waitsUntil) {
     }
 

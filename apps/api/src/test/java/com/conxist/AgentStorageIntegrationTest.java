@@ -194,7 +194,7 @@ class AgentStorageIntegrationTest {
         String agentId = createAgent(workspace, "Weekly digest");
         saveDraft(workspace, agentId, 1, "[\"list_files\",\"write_file\"]", "[]", "[\"agents/digests/\"]")
                 .andExpect(jsonPath("$.problems").value(org.hamcrest.Matchers.hasItem("storage-unavailable")))
-                .andExpect(jsonPath("$.draft.storage.write[0]").value("agents/digests/"));
+                .andExpect(jsonPath("$.definition.storage.write[0]").value("agents/digests/"));
 
         tools(workspace, "[\"list_files\",\"read_file\",\"write_file\"]").andExpect(status().isOk());
         mvc.perform(get("/api/agents/{id}", agentId).header(HEADER, workspace))
@@ -392,9 +392,9 @@ class AgentStorageIntegrationTest {
 
     private org.springframework.test.web.servlet.ResultActions saveDraft(String workspace, String agentId, long revision,
             String tools, String read, String write) throws Exception {
-        return mvc.perform(put("/api/agents/{id}/draft", agentId).header(HEADER, workspace)
+        return mvc.perform(put("/api/agents/{id}", agentId).header(HEADER, workspace)
                 .contentType(MediaType.APPLICATION_JSON).content("""
-                        {"revision":%d,"draft":{"name":"Weekly digest","instructions":"Write a digest.",
+                        {"revision":%d,"definition":{"name":"Weekly digest","instructions":"Write a digest.",
                         "storage":{"tools":%s,"read":%s,"write":%s}}}
                         """.formatted(revision, tools, read, write)))
                 .andExpect(status().isOk());

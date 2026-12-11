@@ -1,12 +1,9 @@
 package com.conxist.flows.application;
 
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
 import com.conxist.flows.domain.Flow;
-import com.conxist.flows.domain.FlowVersion;
 
 /** The workspace's flows, the most recently changed first. */
 public final class ListFlows {
@@ -20,16 +17,11 @@ public final class ListFlows {
     public List<FlowSummary> list() {
         List<Flow> flows = book.flows().findAll(book.workspaceId());
         FlowBook.Uses uses = book.uses(flows);
-        Map<UUID, FlowVersion> live = book.versions().live(book.workspaceId());
         return flows.stream()
-                .map(flow -> {
-                    FlowVersion version = live.get(flow.id());
-                    return new FlowSummary(flow.id(), flow.name(), flow.description(),
-                            flow.draft().runs().on(), count(flow.draft().boxes(), BoxKind.SOURCE),
-                            count(flow.draft().boxes(), BoxKind.AGENT), FlowBook.problems(flow, uses).size(),
-                            FlowVersion.numberOf(version), FlowVersion.changedBy(version, flow.draft()), flow.revision(),
-                            flow.updatedAt());
-                })
+                .map(flow -> new FlowSummary(flow.id(), flow.name(), flow.description(),
+                        flow.graph().runs().on(), count(flow.graph().boxes(), BoxKind.SOURCE),
+                        count(flow.graph().boxes(), BoxKind.AGENT), FlowBook.problems(flow, uses).size(),
+                        flow.revision(), flow.updatedAt()))
                 .toList();
     }
 

@@ -3,36 +3,35 @@ import { Icon } from '../../components/Icon';
 import { Pill } from '../../components/Pill';
 import { usePopover } from '../../components/usePopover';
 import type { AgentDefinition } from '../../domain/agents';
-import { MAX_SKILLS, type PinnedSkill, type SkillRow, skillRows, type SkillSummary } from '../../domain/skills';
+import { MAX_SKILLS, type FollowedSkill, type SkillRow, skillRows, type SkillSummary } from '../../domain/skills';
 import { useT } from '../../i18n/i18n';
 import { NEW_SKILL_HREF, SKILLS_HREF, skillHref } from '../../navigation';
 
 interface AgentSkillsProps {
   draft: AgentDefinition;
-  /** What the server said about the pins it saved. */
-  pinned: PinnedSkill[];
+  /** What the server said about the skills it saved. */
+  followed: FollowedSkill[];
   skills: SkillSummary[];
   onChange: (change: Partial<AgentDefinition>) => void;
 }
 
 /**
- * The skills an agent follows, each at a fixed version. A skill only adds instructions and turns no tool on (ADR 0053);
- * a newer version shows as an update the person takes when ready.
+ * The skills an agent follows, as each is saved (ADR 0066). A skill only adds instructions and turns no tool on
+ * (ADR 0051).
  */
-export function AgentSkills({ draft, pinned, skills, onChange }: AgentSkillsProps) {
+export function AgentSkills({ draft, followed, skills, onChange }: AgentSkillsProps) {
   const t = useT();
   const popover = usePopover();
   const [notice, setNotice] = useState<string | null>(null);
-  const rows = skillRows(draft.skills, pinned, skills);
-  const published = skills.filter((skill) => skill.status === 'ACTIVE' && skill.publishedVersion > 0);
-  const anyPublished = published.length > 0;
-  const addable = published.filter((skill) => !draft.skills.some((pin) => pin.skillId === skill.id));
+  const rows = skillRows(draft.skills, followed, skills);
+  const active = skills.filter((skill) => skill.status === 'ACTIVE');
+  const addable = active.filter((skill) => !draft.skills.includes(skill.id));
   const full = draft.skills.length >= MAX_SKILLS;
 
   function add(skill: SkillSummary) {
     popover.setOpen(false);
     popover.button.current?.focus();
-    onChange({ skills: [...draft.skills, { skillId: skill.id, version: skill.publishedVersion }] });
+    onChange({ skills: [...draft.skills, skill.id] });
     setNotice(t('agent.skills.added', { name: skill.name }));
   }
 
@@ -41,16 +40,8 @@ export function AgentSkills({ draft, pinned, skills, onChange }: AgentSkillsProp
 
   function remove(row: SkillRow) {
     keepFocus();
-    onChange({ skills: draft.skills.filter((pin) => pin.skillId !== row.pin.skillId) });
+    onChange({ skills: draft.skills.filter((id) => id !== row.skillId) });
     setNotice(row.skill ? t('agent.skills.removed', { name: row.skill.name }) : null);
-  }
-
-  function update(row: SkillRow) {
-    if (!row.skill) return;
-    const newest = row.skill.newestVersion;
-    keepFocus();
-    onChange({ skills: draft.skills.map((pin) => pin.skillId === row.pin.skillId ? { ...pin, version: newest } : pin) });
-    setNotice(t('agent.skills.updated', { name: row.skill.name, version: newest }));
   }
 
   return (
@@ -59,29 +50,18 @@ export function AgentSkills({ draft, pinned, skills, onChange }: AgentSkillsProp
       {rows.length > 0 && (
         <ul className="skill-rows">
           {rows.map((row) => (
-            <li key={row.pin.skillId} className="skill-row">
+            <li key={row.skillId} className="skill-row">
               <span className="nico sm"><Icon name="skill" size={18} /></span>
               {row.skill ? (
                 <span className="grow">
                   <span className="skill-row-top">
                     <b>{row.skill.name}</b>
-                    <Pill tone="info">
-                      {t(`skill.source.${row.skill.source}`)} · v{row.pin.version}
-                    </Pill>
+                    <Pill tone="info">{t(`skill.source.${row.skill.source}`)}</Pill>
+                    {!row.skill.ready && <Pill tone="info">{t('skill.state.attention')}</Pill>}
                   </span>
                   <small>{row.skill.description}</small>
                   <span className="skill-row-links">
-                    {row.skill.newestVersion > row.pin.version && (
-                      <>
-                        <span>{t('agent.skills.available', { version: row.skill.newestVersion })}</span>
-                        <button type="button" className="link" onClick={() => update(row)}
-                          aria-label={t('agent.skills.updateLabel', { name: row.skill.name, version: row.skill.newestVersion })}>
-                          {t('agent.skills.update')}
-                        </button>
-                        <span aria-hidden="true">·</span>
-                      </>
-                    )}
-                    <a href={skillHref(row.pin.skillId)} aria-label={t('agent.skills.openLabel', { name: row.skill.name })}>
+                    <a href={skillHref(row.skillId)} aria-label={t('agent.skills.openLabel', { name: row.skill.name })}>
                       {t('agent.skills.open')}
                     </a>
                   </span>
@@ -107,7 +87,7 @@ export function AgentSkills({ draft, pinned, skills, onChange }: AgentSkillsProp
           <div className="menu skill-menu" role="group" aria-label={t('agent.skills.menu')} data-popover>
             <div className="menu-h">{t('agent.skills.menu')}</div>
             {addable.length === 0 && (
-              <p className="muted menu-empty">{t(anyPublished ? 'agent.skills.allAdded' : 'agent.skills.nonePublished')}</p>
+              <p className="muted menu-empty">{t(active.length > 0 ? 'agent.skills.allAdded' : 'agent.skills.noneYet')}</p>
             )}
             {addable.map((skill) => (
               <button key={skill.id} type="button" className="mitem" onClick={() => add(skill)}>

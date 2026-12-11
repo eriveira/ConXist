@@ -17,6 +17,7 @@ import com.conxist.flows.domain.GateSettings;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
 import com.conxist.flows.domain.SourceSettings;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -73,7 +74,7 @@ final class JsonFlowGraphs {
         return new StoredBox(box.id(), box.kind().name(), box.x(), box.y(),
                 box.source() == null ? null : new StoredSource(box.source().sourceId(), box.source().folder(),
                         box.source().connectionId()),
-                box.agent() == null ? null : new StoredAgent(box.agent().agentId(), box.agent().version()),
+                box.agent() == null ? null : new StoredAgent(box.agent().agentId()),
                 box.save() == null ? null
                         : new StoredSave(box.save().folder(), box.save().fileName(), box.save().ifTaken().name()),
                 box.gate() == null ? null
@@ -89,7 +90,7 @@ final class JsonFlowGraphs {
     }
 
     private static AgentStep agent(StoredAgent agent) {
-        return agent == null ? null : new AgentStep(agent.agentId(), agent.version());
+        return agent == null ? null : new AgentStep(agent.agentId());
     }
 
     private static SaveSettings save(StoredSave save) {
@@ -159,7 +160,9 @@ final class JsonFlowGraphs {
     record StoredSource(UUID sourceId, String folder, UUID connectionId) {
     }
 
-    record StoredAgent(UUID agentId, int version) {
+    /** An agent box stayed on an agent version before ADR 0066; that number is ignored when read. */
+    @JsonIgnoreProperties({"version"})
+    record StoredAgent(UUID agentId) {
     }
 
     record StoredSave(String folder, String fileName, String ifTaken) {

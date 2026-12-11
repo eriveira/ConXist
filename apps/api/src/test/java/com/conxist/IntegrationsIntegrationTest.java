@@ -195,7 +195,7 @@ class IntegrationsIntegrationTest {
         String agent = JsonPath.read(mvc.perform(post("/api/agents").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Deal reader\"}"))
                 .andReturn().getResponse().getContentAsString(), "$.id");
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(1, integration, "search_deals")))
                 .andExpect(jsonPath("$.problems").isEmpty());
         String source = JsonPath.read(mvc.perform(post("/api/sources").header(HEADER, workspace)
@@ -230,10 +230,10 @@ class IntegrationsIntegrationTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("integration.in-use"));
 
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(2, integration, "delete_contact")))
                 .andExpect(jsonPath("$.problems[0]").value("mcp-tool-unavailable"));
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(3, null, null)))
                 .andExpect(jsonPath("$.problems").isEmpty());
         mvc.perform(delete("/api/integrations/{id}", integration).header(HEADER, workspace))
@@ -255,7 +255,7 @@ class IntegrationsIntegrationTest {
         String tools = integration == null ? "[]"
                 : "[{\"serverId\":\"" + integration + "\",\"tool\":\"" + tool + "\"}]";
         return """
-                {"revision":%d,"draft":{"name":"Deal reader","purpose":"","instructions":"Find the deal.",
+                {"revision":%d,"definition":{"name":"Deal reader","purpose":"","instructions":"Find the deal.",
                 "skills":[],"tools":[],"mcpTools":%s,
                 "model":{"provider":"anthropic","model":"claude-sonnet-5-5","effort":"MEDIUM"}}}
                 """.formatted(revision, tools);

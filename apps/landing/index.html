@@ -141,7 +141,6 @@ a { color: inherit; }
 .flowhead small { color: var(--n-muted); }
 .flowhead .run { margin-left: auto; padding: 5px 14px; border-radius: 8px; background: var(--blue); color: var(--abyss); font-weight: 700; }
 .chip { padding: 2px 9px; border-radius: var(--r-pill); border: 1px solid var(--n-line); color: var(--n-muted); font-size: 11.5px; }
-.chip.live { color: var(--n-ok); border-color: color-mix(in srgb, var(--n-ok) 40%, transparent); }
 .body { display: grid; grid-template-columns: 1fr 270px; height: calc(100% - 132px); }
 .canvas { position: relative; background-image: radial-gradient(color-mix(in srgb, var(--n-muted) 20%, transparent) 1px, transparent 1.2px); background-size: 18px 18px; }
 .canvas svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
@@ -368,7 +367,7 @@ footer img { height: 32px; }
 <main id="top">
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap">
-    <span class="badge"><b>New</b>Flows with approvals, versions and a live run log</span>
+    <span class="badge"><b>New</b>Flows with approvals and a live run log</span>
     <h1 id="hero-title">One hub for every agent <span>your team runs.</span></h1>
     <p class="kicker">Model agnostic. Every step shown. People in charge.</p>
     <p class="sub">Connect your models, tools and data once. Build agents for any job, run them in flows you can watch step by step, and keep people in charge of every change.</p>
@@ -386,7 +385,7 @@ footer img { height: 32px; }
         <div class="win">
           <div class="bar"><i></i><i></i><i></i><span>app.conxist.ai/#/flows/release-notes</span></div>
           <div class="appnav"><img src="assets/conxist-logo-horizontal-reversed.png" alt=""><span>Home</span><b>Flows</b><span>Sources</span><span>Agents</span><em>Waiting for approval</em></div>
-          <div class="flowhead"><h4>Release notes</h4><span class="chip live">v3 live</span><small>Each merged pull request</small><span class="chip">Build</span><span class="chip">Runs</span><span class="run">Run now</span></div>
+          <div class="flowhead"><h4>Release notes</h4><small>Each merged pull request</small><span class="chip">Build</span><span class="chip">Runs</span><span class="run">Run now</span></div>
           <div class="body">
             <div class="canvas">
               <svg viewBox="0 0 710 402">
@@ -408,7 +407,7 @@ footer img { height: 32px; }
               <div class="nd wait" style="left:612px; top:262px; width:140px"><em>Save to a folder</em>releases/<small>waits</small></div>
             </div>
             <aside class="log">
-              <h5>Run 14 · v3 <small>Waiting</small></h5>
+              <h5>Run 14 <small>Waiting</small></h5>
               <ol>
                 <li style="animation-delay:.6s"><time>13:02</time><span>Started on <span class="ref">PR #482</span> merged</span></li>
                 <li style="animation-delay:.9s"><time>13:02</time><span>Read 12 merged pull requests from <span class="ref">acme/api</span></span></li>
@@ -479,17 +478,17 @@ footer img { height: 32px; }
         <ul>
           <li><b>Pick the model per agent.</b> Claude or OpenAI, among the models your workspace allows.</li>
           <li><b>Skills your teams share.</b> Write them once or import a SKILL.md from Claude Code or Codex.</li>
-          <li><b>Versions you can trust.</b> Publish numbered versions, see the history and restore any one.</li>
-          <li><b>Try it before it ships.</b> Run a draft on a meeting or a file and see every step it took.</li>
+          <li><b>What you save is what runs.</b> Every change saves as you type. No drafts to publish, no versions to keep in step.</li>
+          <li><b>Try it before a flow uses it.</b> Run it on a meeting or a file and see every step it took.</li>
         </ul>
       </div>
       <div class="shot">
         <div class="panel">
-          <div class="ph">Release writer <span class="chip live">v3 live</span><small>Draft saved</small></div>
+          <div class="ph">Release writer <small>Saved</small></div>
           <div class="group">Instructions</div>
           <p>Turn merged pull requests and the release meeting into notes for <span class="var">{{product_name}}</span> customers. Plain words, no internal names.</p>
           <div class="two" style="margin-top:12px">
-            <div><div class="group">Skills</div><div class="row">Release notes style <span class="r">v2</span></div><div class="row">Customer tone <span class="r">v4 · v5 available</span></div></div>
+            <div><div class="group">Skills</div><div class="row">Release notes style <span class="r">Yours</span></div><div class="row">Customer tone <span class="r">Imported</span></div></div>
             <div><div class="group">How it thinks</div><div class="row"><svg class="ic" aria-hidden="true"><use href="#i-claude"/></svg>Claude Sonnet <span class="r">Anthropic</span></div><div class="slider"></div><small>Effort: medium</small></div>
           </div>
         </div>
@@ -510,7 +509,6 @@ footer img { height: 32px; }
         <ul>
           <li><b>Runs side by side.</b> Boxes that can work together do, and Show order tells you which step runs when.</li>
           <li><b>A person where it matters.</b> A Gate stops the run until someone approves, edits or rejects the answer.</li>
-          <li><b>Versions for flows too.</b> Draw on a draft, publish when ready, and every run says which version it ran.</li>
           <li><b>Picks up where it stopped.</b> A run cut short by a restart continues, and finished steps keep their answers.</li>
           <li><b>Runs on its own.</b> On each new meeting or file, or on a schedule. <span class="tag soon">Coming soon</span></li>
         </ul>
@@ -518,8 +516,8 @@ footer img { height: 32px; }
       <div class="shot">
         <div class="panel">
           <div class="ph">Waiting for approval <small>Flows</small></div>
-          <div class="row"><span class="lg">R</span><span>Release notes<br><small>Run 14 · v3 · since 13:03</small></span><span class="r gl">Check</span></div>
-          <div class="row"><span class="lg">S</span><span>Support triage<br><small>Run 31 · v6 · since 11:40</small></span><span class="r gl">Check</span></div>
+          <div class="row"><span class="lg">R</span><span>Release notes<br><small>Run 14 · since 13:03</small></span><span class="r gl">Check</span></div>
+          <div class="row"><span class="lg">S</span><span>Support triage<br><small>Run 31 · since 11:40</small></span><span class="r gl">Check</span></div>
         </div>
         <div class="panel">
           <div class="ph">Approve the release notes? <small>Dana</small></div>
@@ -530,8 +528,8 @@ footer img { height: 32px; }
         </div>
         <div class="panel">
           <div class="ph">Runs</div>
-          <div class="row"><span class="ok">●</span>Run 13 · v3<span class="r">Done in 2 m 10 s</span></div>
-          <div class="row"><span class="ok">●</span>Run 12 · Draft<span class="r">Continued after a restart</span></div>
+          <div class="row"><span class="ok">●</span>Run 13<span class="r">Done in 2 m 10 s</span></div>
+          <div class="row"><span class="ok">●</span>Run 12<span class="r">Continued after a restart</span></div>
         </div>
       </div>
     </div>
@@ -668,7 +666,7 @@ footer img { height: 32px; }
       <div class="card"><h3>Why it compounds</h3><p>Every connection, agent and flow a company adds deepens the knowledge only its workspace holds.</p></div>
     </div>
     <div class="road">
-      <div class="card"><h3>Now <span class="tag on">Preview</span></h3><ul><li>Agents and skills on Claude and OpenAI</li><li>Flows with approvals, versions and run logs</li><li>Connections, storage and guardrails</li><li>Tuga, the workspace assistant</li></ul></div>
+      <div class="card"><h3>Now <span class="tag on">Preview</span></h3><ul><li>Agents and skills on Claude and OpenAI</li><li>Flows with approvals and run logs</li><li>Connections, storage and guardrails</li><li>Tuga, the workspace assistant</li></ul></div>
       <div class="card"><h3>Next <span class="tag soon">Coming soon</span></h3><ul><li>Flows that start on their own</li><li>Knowledge and memory</li><li>ConXist's MCP server for coding agents</li><li>Team roles and invitations</li></ul></div>
       <div class="card"><h3>Later <span class="tag soon">Coming soon</span></h3><ul><li>More model providers</li><li>Jira, email and more storage</li><li>Your own MCP servers and APIs</li></ul></div>
     </div>

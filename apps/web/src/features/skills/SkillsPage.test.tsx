@@ -8,20 +8,20 @@ import { SkillsPage } from './SkillsPage';
 
 const SUMMARY: SkillSummary = {
   id: '11111111-1111-1111-1111-111111111111', name: 'Meeting summary', description: 'When summarizing a meeting.',
-  source: 'YOURS', status: 'ACTIVE', publishedVersion: 1, draftPublished: true,
+  source: 'YOURS', status: 'ACTIVE', ready: true,
   updatedAt: '2026-11-22T00:00:00Z',
 };
 const OURS: SkillSummary = {
   ...SUMMARY, id: '22222222-2222-2222-2222-222222222222', name: 'Acme style', description: 'When writing for customers.',
-  publishedVersion: 3, draftPublished: false, updatedAt: '2026-11-21T00:00:00Z',
+  ready: false, updatedAt: '2026-11-21T00:00:00Z',
 };
 const IMPORTED: SkillSummary = {
-  ...OURS, id: '33333333-3333-3333-3333-333333333333', name: 'Release notes', source: 'IMPORTED', publishedVersion: 0,
+  ...OURS, id: '33333333-3333-3333-3333-333333333333', name: 'Release notes', source: 'IMPORTED',
   status: 'ARCHIVED',
 };
 const AGENT = {
-  id: '44444444-4444-4444-4444-444444444444', name: 'Analyst', skills: [{ skillId: OURS.id, version: 2 }],
-} as AgentSummary;
+  id: '44444444-4444-4444-4444-444444444444', name: 'Analyst', skills: [OURS.id],
+} as unknown as AgentSummary;
 
 function api(routes: Parameters<typeof stubApi>[0] = {}) {
   return stubApi({
@@ -42,9 +42,8 @@ describe('SkillsPage', () => {
     const cards = await screen.findAllByRole('link', { name: /Meeting summary|Acme style/ });
     expect(cards.map((card) => within(card).getByText(/Meeting summary|Acme style/).textContent)).toEqual(['Meeting summary', 'Acme style']);
     expect(cards[0]).toHaveTextContent('Yours');
-    expect(cards[0]).toHaveTextContent('Live v1');
     expect(cards[0]).not.toHaveTextContent('Needs');
-    expect(cards[1]).toHaveTextContent('v3 live · edited');
+    expect(cards[1]).toHaveTextContent('Needs attention');
     expect(cards[1]).toHaveTextContent('Used by 1 agent');
     expect(screen.queryByText('Release notes')).not.toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
@@ -106,12 +105,12 @@ describe('SkillsPage', () => {
       .toEqual({ markdown: '---\nname: release-notes\n---\nGroup changes.' });
   });
 
-  it('has Tuga draft a skill, shows it, and creates it as a draft', async () => {
+  it('has Tuga draft a skill, shows it, and creates it', async () => {
     const calls = api({
       'GET /api/tuga/drafting': () => ({ body: DRAFTING_ON }),
       'POST /api/tuga/drafting/skill': () => ({ body: { description: 'Use before filing a bug.', instructions: '1. Search open issues.' } }),
-      'POST /api/skills': () => ({ status: 201, body: { id: OURS.id, revision: 1, draft: { name: 'Find duplicates', description: '', instructions: '' } } }),
-      [`PUT /api/skills/${OURS.id}/draft`]: () => ({ body: {} }),
+      'POST /api/skills': () => ({ status: 201, body: { id: OURS.id, revision: 1, definition: { name: 'Find duplicates', description: '', instructions: '' } } }),
+      [`PUT /api/skills/${OURS.id}`]: () => ({ body: {} }),
     });
     render(<SkillsPage creating />);
 
@@ -126,8 +125,8 @@ describe('SkillsPage', () => {
     await userEvent.click(within(preview).getByRole('button', { name: 'Create draft' }));
 
     await waitFor(() => expect(window.location.hash).toBe(`#/skills/${OURS.id}`));
-    expect(JSON.parse(String(calls.find((call) => call.key === `PUT /api/skills/${OURS.id}/draft`)?.init?.body))).toEqual({
-      revision: 1, draft: { name: 'Find duplicates', description: 'Use before filing a bug.', instructions: '1. Search open issues.' },
+    expect(JSON.parse(String(calls.find((call) => call.key === `PUT /api/skills/${OURS.id}`)?.init?.body))).toEqual({
+      revision: 1, definition: { name: 'Find duplicates', description: 'Use before filing a bug.', instructions: '1. Search open issues.' },
     });
   });
 });

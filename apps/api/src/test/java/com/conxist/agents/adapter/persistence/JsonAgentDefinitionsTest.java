@@ -70,4 +70,19 @@ class JsonAgentDefinitionsTest {
         assertThat(definitions.read(saved).storage()).isEqualTo(com.conxist.agents.domain.StorageAccess.NONE);
         assertThat(definitions.write(definitions.read(saved))).doesNotContain("storage\":{");
     }
+
+    @Test
+    void a_skill_pinned_to_a_version_reads_as_followed_and_drops_the_number_when_saved() {
+        String saved = """
+                {"v":2,"name":"Summary","purpose":"","instructions":"Sum it up.",
+                "skills":[{"skillId":"00000000-0000-0000-0000-0000000000a1","version":3}],"tools":[],
+                "provider":null,"model":null,"effort":null,"mcpTools":[]}
+                """;
+
+        var definition = definitions.read(saved);
+
+        assertThat(definition.skills()).containsExactly(java.util.UUID.fromString(
+                "00000000-0000-0000-0000-0000000000a1"));
+        assertThat(definitions.write(definition)).doesNotContain("version");
+    }
 }

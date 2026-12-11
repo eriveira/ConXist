@@ -11,7 +11,6 @@ import com.conxist.agents.AgentModels;
 import com.conxist.agents.AgentStorage;
 import com.conxist.agents.domain.Agent;
 import com.conxist.agents.domain.AgentDefinition;
-import com.conxist.agents.domain.AgentVersion;
 import com.conxist.agents.domain.InvalidAgent;
 import com.conxist.agents.domain.StorageAccess;
 import com.conxist.agents.domain.ToolSwitch;
@@ -23,8 +22,10 @@ import com.conxist.platform.UnitOfWork;
 /** What every agent use case shares: finding an agent of the current workspace, saving it safely, and its view. */
 public final class AgentBook {
 
-    /** Reported when a skill version the agent follows is not one this workspace can use. */
+    /** Reported when a skill the agent follows is not one this workspace can use. */
     static final String SKILL_MISSING = "skill-missing";
+    /** Reported when a skill the agent follows lacks what an agent needs to follow it (ADR 0066). */
+    static final String SKILL_NOT_READY = "skill-not-ready";
     /** Reported when the agent's provider is not connected or no longer offers its model. */
     static final String MODEL_UNAVAILABLE = "model-unavailable";
     /** Reported when an MCP tool the agent uses is gone from its server or no longer allowed (ADR 0017). */
@@ -96,7 +97,7 @@ public final class AgentBook {
         if (after == before) {
             return;
         }
-        String name = after.draft().name();
+        String name = after.definition().name();
         if (agents.nameTaken(after.workspaceId(), name, after.id())) {
             throw nameTaken(name);
         }
@@ -106,33 +107,36 @@ public final class AgentBook {
     }
 
     /**
-     * What stops the draft from being published: the draft's own rules, then a model that can't run, then MCP tools
-     * the workspace no longer allows, then skills it follows that are gone.
+     * What stops the agent from running: its own rules, then a model that can't run, then MCP tools the workspace no
+     * longer allows, then skills it follows that are gone or not ready.
      */
-    List<String> problems(AgentDefinition draft) {
-        return problems(draft, pinnedSkills(draft));
+    List<String> problems(AgentDefinition definition) {
+        return problems(definition, followedSkills(definition));
     }
 
-    private List<String> problems(AgentDefinition draft, List<PinnedSkill> pinned) {
-        List<String> problems = new ArrayList<>(draft.problems());
-        if (draft.model() != null && !models.available(draft.model().provider(), draft.model().model())) {
+    private List<String> problems(AgentDefinition definition, List<FollowedSkill> followed) {
+        List<String> problems = new ArrayList<>(definition.problems());
+        if (definition.model() != null && !models.available(definition.model().provider(), definition.model().model())) {
             problems.add(MODEL_UNAVAILABLE);
         }
-        if (draft.mcpTools().stream().anyMatch(pick -> !mcpTools.allowed(pick.serverId(), pick.tool()))) {
+        if (definition.mcpTools().stream().anyMatch(pick -> !mcpTools.allowed(pick.serverId(), pick.tool()))) {
             problems.add(MCP_TOOL_UNAVAILABLE);
         }
-        if (!storageAllowed(draft.storage())) {
+        if (!storageAllowed(definition.storage())) {
             problems.add(STORAGE_UNAVAILABLE);
         }
         // A tool switched off for agents (ADR 0040).
-        if (!draft.tools().isEmpty()) {
+        if (!definition.tools().isEmpty()) {
             var saved = switches.find(workspaceId());
-            if (draft.tools().stream().anyMatch(tool -> !saved.getOrDefault(tool, ToolSwitch.ON).agents())) {
+            if (definition.tools().stream().anyMatch(tool -> !saved.getOrDefault(tool, ToolSwitch.ON).agents())) {
                 problems.add(CONXIST_TOOL_UNAVAILABLE);
             }
         }
-        if (pinned.size() < draft.skills().size()) {
+        if (followed.size() < definition.skills().size()) {
             problems.add(SKILL_MISSING);
+        }
+        if (followed.stream().anyMatch(skill -> !skill.ready())) {
+            problems.add(SKILL_NOT_READY);
         }
         return List.copyOf(problems);
     }
@@ -150,22 +154,15 @@ public final class AgentBook {
                 && access.write().stream().allMatch(folder -> storage.reaches(folder, true));
     }
 
-    /** The skills the draft follows that this workspace can use, at the version each is pinned to. */
-    private List<PinnedSkill> pinnedSkills(AgentDefinition draft) {
-        return draft.skills().stream().map(skills::pinned).flatMap(Optional::stream).toList();
+    /** The skills the agent follows that this workspace can use, as each is saved now. */
+    private List<FollowedSkill> followedSkills(AgentDefinition definition) {
+        return definition.skills().stream().map(skills::followed).flatMap(Optional::stream).toList();
     }
 
     AgentView view(Agent agent) {
-        List<AgentView.VersionInfo> versions = agents.versionInfos(agent.workspaceId(), agent.id());
-        List<PinnedSkill> pinned = pinnedSkills(agent.draft());
-        return new AgentView(agent.id(), agent.status(), agent.revision(), agent.draft(), agent.publishedVersion(),
-                agent.draftPublished(), problems(agent.draft(), pinned), pinned, versions, agent.createdAt(),
-                agent.updatedAt());
-    }
-
-    AgentVersion version(Agent agent, int number) {
-        return agents.version(agent.workspaceId(), agent.id(), number)
-                .orElseThrow(() -> new NotFound("agent.version-not-found", "This version does not exist."));
+        List<FollowedSkill> followed = followedSkills(agent.definition());
+        return new AgentView(agent.id(), agent.status(), agent.revision(), agent.definition(),
+                problems(agent.definition(), followed), followed, agent.createdAt(), agent.updatedAt());
     }
 
     static InvalidAgent nameTaken(String name) {

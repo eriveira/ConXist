@@ -57,6 +57,4 @@
 .used-by { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .used-by li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 14px; }
 .used-by .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.version-note { display: block; margin-top: 2px; font-size: 13px; color: var(--cx-fg-muted); overflow-wrap: anywhere; }
-.plain-list { margin: 0; padding-left: 18px; font-size: 14px; display: flex; flex-direction: column; gap: 4px; }
 

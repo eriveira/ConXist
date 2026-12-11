@@ -29,12 +29,7 @@ class AllowModelTest {
     private final Map<String, List<String>> users = new HashMap<>();
     private final AllowModel allow = new AllowModel(providers, lists, allowed, new AgentBriefs() {
         @Override
-        public Optional<AgentBrief> draft(UUID agentId) {
-            return Optional.empty();
-        }
-
-        @Override
-        public Optional<AgentBrief> version(UUID agentId, int version) {
+        public Optional<AgentBrief> find(UUID agentId) {
             return Optional.empty();
         }
 

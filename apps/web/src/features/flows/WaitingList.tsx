@@ -21,7 +21,6 @@ export function WaitingList({ waiting, now }: { waiting: WaitingGate[]; now: num
           const waited = Math.max(0, Math.round((now - Date.parse(gate.askedAt)) / 1000));
           const meta = [gate.flowName,
             gate.ranOn ? t('flows.gate.check.on', { title: gate.ranOn }) : null,
-            gate.version === null ? t('flows.run.ofDraft') : t('flows.run.versionOf', { version: gate.version }),
             t('flows.waiting.for', { time: tookText(waited, t) }),
             leftText(hoursLeft(gate.waitsUntil, now), t)].filter(Boolean).join(' · ');
           return (

@@ -18,8 +18,6 @@ type Step =
 interface DeleteDialogProps {
   what: 'agent' | 'skill';
   name: string;
-  /** How many published versions go with it. */
-  versions: number;
   /** Whether it is archived already, so archiving is not offered. */
   archived: boolean;
   loadUses: () => Promise<AgentUse[]>;
@@ -32,10 +30,10 @@ interface DeleteDialogProps {
 
 /**
  * Deleting an agent or a skill. It first asks what uses it: while anything does, it says what and links there, and
- * nothing is deleted. Otherwise it asks once more, since every version goes and it can't be undone. The server checks
+ * nothing is deleted. Otherwise it asks once more, since it can't be undone. The server checks
  * again when deleting, so a use that appears meanwhile still stops it, and the dialog then shows that use.
  */
-export function DeleteDialog({ what, name, versions, archived, loadUses, remove, onArchive, onDeleted, onClose }: DeleteDialogProps) {
+export function DeleteDialog({ what, name, archived, loadUses, remove, onArchive, onDeleted, onClose }: DeleteDialogProps) {
   const t = useT();
   const [step, setStep] = useState<Step>({ kind: 'checking' });
 
@@ -99,10 +97,8 @@ export function DeleteDialog({ what, name, versions, archived, loadUses, remove,
               {step.uses.map((use) => (
                 <li key={use.id}>
                   <a href={use.kind === 'FLOW' ? flowHref(use.id) : agentHref(use.id)} onClick={onClose}>{use.name}</a>
-                  <Pill tone="soon">
-                    {use.kind === 'FLOW' ? t('delete.where.FLOW')
-                      : <>{t(`delete.where.${use.where}`)}{use.archived && ` · ${t('delete.archived')}`}</>}
-                  </Pill>
+                  {use.kind === 'FLOW' && <Pill tone="soon">{t('delete.where.FLOW')}</Pill>}
+                  {use.kind !== 'FLOW' && use.archived && <Pill tone="soon">{t('delete.archived')}</Pill>}
                 </li>
               ))}
             </ul>
@@ -115,7 +111,7 @@ export function DeleteDialog({ what, name, versions, archived, loadUses, remove,
               <p className="alert error" role="alert"><Icon name="alert" /> {step.problem}</p>
             )}
             <h3>{t('delete.free')}</h3>
-            <p>{versions > 0 ? t('delete.body', { count: versions }) : t('delete.body.none')}</p>
+            <p>{t('delete.body')}</p>
             {!archived && <p className="muted">{t('delete.archiveHint')}</p>}
           </>
         )}

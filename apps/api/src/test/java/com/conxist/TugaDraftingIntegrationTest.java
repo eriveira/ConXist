@@ -47,7 +47,7 @@ class TugaDraftingIntegrationTest {
     @Test
     void tuga_drafts_an_agents_purpose_and_instructions_and_creates_nothing() throws Exception {
         String workspace = workspace("Drafting");
-        publishedSkill(workspace, "Bug triage");
+        readySkill(workspace, "Bug triage");
 
         mvc.perform(post("/api/tuga/drafting/agent").header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Bug drafter\",\"brief\":\"Turn bugs from meetings into bug reports.\"}"))
@@ -119,21 +119,17 @@ class TugaDraftingIntegrationTest {
                 .andExpect(jsonPath("$.writingRulesEdited").value(false));
     }
 
-    private String publishedSkill(String workspace, String name) throws Exception {
+    private String readySkill(String workspace, String name) throws Exception {
         String created = mvc.perform(post("/api/skills").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(created, "$.id");
         int revision = JsonPath.read(created, "$.revision");
-        String saved = mvc.perform(put("/api/skills/{id}/draft", id).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":" + revision + ",\"draft\":{"
+        mvc.perform(put("/api/skills/{id}", id).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"revision\":" + revision + ",\"definition\":{"
                                 + "\"name\":\"" + name + "\",\"description\":\"Spots bug reports.\","
                                 + "\"instructions\":\"Ask for steps.\"}}"))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        mvc.perform(post("/api/skills/{id}/publish", id).header(HEADER, workspace)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"revision\":" + JsonPath.read(saved, "$.revision") + "}"))
-                .andExpect(jsonPath("$.publishedVersion").value(1));
+                .andExpect(status().isOk());
         return id;
     }
 

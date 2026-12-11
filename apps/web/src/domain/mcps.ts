@@ -6,11 +6,10 @@ export type ConnectionRole = 'SOURCE' | 'REPOSITORY' | 'STORAGE' | 'TOOL';
 export const CONNECTION_ROLES: readonly ConnectionRole[] = ['SOURCE', 'REPOSITORY', 'STORAGE', 'TOOL'];
 export type McpStatus = 'WORKS' | 'SIGN_IN_NEEDED' | 'UNREACHABLE';
 
-/** An agent that uses a tool, in its draft, its live version or both. */
+/** An agent that uses a tool. */
 export interface McpAgentUse {
   agentId: string;
   agentName: string;
-  where: 'DRAFT' | 'LIVE' | 'BOTH';
   archived: boolean;
 }
 

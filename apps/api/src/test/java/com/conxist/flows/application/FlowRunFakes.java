@@ -56,7 +56,7 @@ final class FlowRunFakes {
         };
 
         @Override
-        public Result run(UUID agentId, int version, String title, String text, Consumer<Step> onStep) {
+        public Result run(UUID agentId, String title, String text, Consumer<Step> onStep) {
             workspacesSeen.add(WorkspaceScope.current().orElse(null));
             handed.add(title + "|" + text);
             beforeAnswer.accept(agentId);
@@ -174,7 +174,7 @@ final class FlowRunFakes {
         public void ranOn(UUID runId, String text) {
             ranOn.put(runId, text);
             kept.computeIfPresent(runId, (id, run) -> new FlowRun(id, run.workspaceId(), run.flowId(), run.status(),
-                    run.startedBy(), run.startedAt(), run.endedAt(), run.graph(), run.labels(), text, run.version()));
+                    run.startedBy(), run.startedAt(), run.endedAt(), run.graph(), run.labels(), text));
         }
 
         @Override

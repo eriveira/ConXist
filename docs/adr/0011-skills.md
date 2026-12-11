@@ -1,6 +1,7 @@
 # 0011. Skills: written once, versioned, pinned by agents
 
 - Status: **Proposed** (needs the owner's go before migration V12 is applied anywhere shared)
+- Changed by: ADR 0066 (no versions; what is saved is what runs)
 - Date: 2026-11-21
 - Decided by: Eugenio Riviera (agents plan and mock approved; "build a real flow step by step", Skills under Agents
   accepted on the decision card, project thread, 2026-11-20)

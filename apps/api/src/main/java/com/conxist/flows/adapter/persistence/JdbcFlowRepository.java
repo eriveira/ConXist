@@ -15,7 +15,7 @@ import org.springframework.stereotype.Repository;
 class JdbcFlowRepository implements FlowRepository {
 
     private static final String COLUMNS = """
-            id, workspace_id, name, description, draft::text as draft, revision, created_at, updated_at""";
+            id, workspace_id, name, description, graph::text as graph, revision, created_at, updated_at""";
 
     private final JdbcClient jdbc;
     private final JsonFlowGraphs graphs = new JsonFlowGraphs();
@@ -27,8 +27,8 @@ class JdbcFlowRepository implements FlowRepository {
     @Override
     public boolean insertIfNameFree(Flow flow) {
         return jdbc.sql("""
-                insert into flows (id, workspace_id, name, description, draft, revision, created_at, updated_at)
-                values (:id, :workspaceId, :name, :description, cast(:draft as jsonb), :revision, :createdAt,
+                insert into flows (id, workspace_id, name, description, graph, revision, created_at, updated_at)
+                values (:id, :workspaceId, :name, :description, cast(:graph as jsonb), :revision, :createdAt,
                         :updatedAt)
                 on conflict do nothing
                 """)
@@ -36,7 +36,7 @@ class JdbcFlowRepository implements FlowRepository {
                 .param("workspaceId", flow.workspaceId())
                 .param("name", flow.name())
                 .param("description", flow.description())
-                .param("draft", graphs.write(flow.draft()))
+                .param("graph", graphs.write(flow.graph()))
                 .param("revision", flow.revision())
                 .param("createdAt", Timestamp.from(flow.createdAt()))
                 .param("updatedAt", Timestamp.from(flow.updatedAt()))
@@ -46,7 +46,7 @@ class JdbcFlowRepository implements FlowRepository {
     @Override
     public boolean update(Flow flow, long expectedRevision) {
         return jdbc.sql("""
-                update flows set name = :name, description = :description, draft = cast(:draft as jsonb),
+                update flows set name = :name, description = :description, graph = cast(:graph as jsonb),
                        revision = :revision, updated_at = :updatedAt
                 where id = :id and workspace_id = :workspaceId and revision = :expectedRevision
                 """)
@@ -54,7 +54,7 @@ class JdbcFlowRepository implements FlowRepository {
                 .param("workspaceId", flow.workspaceId())
                 .param("name", flow.name())
                 .param("description", flow.description())
-                .param("draft", graphs.write(flow.draft()))
+                .param("graph", graphs.write(flow.graph()))
                 .param("revision", flow.revision())
                 .param("updatedAt", Timestamp.from(flow.updatedAt()))
                 .param("expectedRevision", expectedRevision)
@@ -103,7 +103,7 @@ class JdbcFlowRepository implements FlowRepository {
 
     private Flow flow(ResultSet row) throws SQLException {
         return new Flow(row.getObject("id", UUID.class), row.getObject("workspace_id", UUID.class),
-                row.getString("name"), row.getString("description"), graphs.read(row.getString("draft")),
+                row.getString("name"), row.getString("description"), graphs.read(row.getString("graph")),
                 row.getLong("revision"), row.getTimestamp("created_at").toInstant(),
                 row.getTimestamp("updated_at").toInstant());
     }

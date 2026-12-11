@@ -19,15 +19,13 @@ export function blockedBy(draft: AgentDefinition): BlockingField | null {
   return characterCount(draft.instructions.trimEnd()) > MAX_INSTRUCTIONS_LENGTH ? 'instructions' : null;
 }
 
-const OPTIONS = { load: api.agent, save: api.saveAgentDraft, blockedBy, same };
+const OPTIONS = { load: api.agent, save: api.saveAgent, blockedBy, same };
 
-/** One agent's page: its draft saves on its own, and the actions save it first. */
+/** One agent's page: it saves on its own, and the actions save it first. */
 export function useAgentEditor(agentId: string) {
   const editor = useDraftEditor<Agent, AgentDefinition>(agentId, OPTIONS);
   return {
     ...editor,
-    publish: () => editor.act((agent) => api.publishAgent(agent.id, agent.revision)),
-    restore: (number: number) => editor.act((agent) => api.restoreAgentVersion(agent.id, number, agent.revision)),
     archive: () => editor.act((agent) => api.archiveAgent(agent.id, agent.revision)),
     unarchive: () => editor.act((agent) => api.unarchiveAgent(agent.id, agent.revision)),
   };

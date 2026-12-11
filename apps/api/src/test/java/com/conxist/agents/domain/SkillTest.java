@@ -27,19 +27,16 @@ class SkillTest {
     }
 
     @Test
-    void publishing_makes_the_next_version_and_restoring_copies_one_into_the_draft() {
+    void a_change_moves_the_revision_and_an_archived_skill_cannot_change() {
         Skill skill = Skill.create(UUID.randomUUID(), UUID.randomUUID(), SkillSource.YOURS,
                 new SkillDefinition("Style", "When writing.", "Be short."), NOW);
-        Skill.Published v1 = skill.publish(" first ", NOW);
-        Skill edited = v1.skill().withDraft(new SkillDefinition("Style", "When writing.", "Be shorter."), NOW);
+        Skill edited = skill.withDefinition(new SkillDefinition("Style", "When writing.", "Be shorter."), NOW);
 
-        assertThat(v1.version().number()).isEqualTo(1);
-        assertThat(v1.version().note()).isEqualTo("first");
-        assertThat(v1.skill().draftPublished()).isTrue();
-        assertThat(v1.skill().withDraft(v1.skill().draft(), NOW)).isSameAs(v1.skill());
-        assertCode(() -> v1.skill().publish("", NOW), "skill.nothing-to-publish");
-        assertThat(edited.restore(v1.version(), NOW).draftPublished()).isTrue();
-        assertThat(edited.archive(NOW).status()).isEqualTo(AgentStatus.ARCHIVED);
+        assertThat(edited.revision()).isEqualTo(2);
+        assertThat(edited.withDefinition(edited.definition(), NOW)).isSameAs(edited);
+        Skill archived = edited.archive(NOW);
+        assertThat(archived.status()).isEqualTo(AgentStatus.ARCHIVED);
+        assertCode(() -> archived.withDefinition(skill.definition(), NOW), "skill.archived");
     }
 
     @Test

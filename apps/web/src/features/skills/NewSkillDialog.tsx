@@ -46,7 +46,7 @@ export function NewSkillDialog({ onClose, onCreated }: NewSkillDialogProps) {
     try {
       const skill = await api.createSkill(trimmed);
       skillId = skill.id;
-      if (draft) await api.saveSkillDraft(skill.id, skill.revision, draftedSkill(skill.draft, draft));
+      if (draft) await api.saveSkill(skill.id, skill.revision, draftedSkill(skill.definition, draft));
       onCreated(skill.id);
     } catch (error) {
       // The skill exists even if its drafted text didn't save; it opens, empty, to be written there.

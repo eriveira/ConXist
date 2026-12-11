@@ -3,7 +3,7 @@ package com.conxist.agents.application;
 import java.util.UUID;
 import com.conxist.agents.domain.Agent;
 
-/** Archives an agent the team no longer uses, or brings it back. Its versions are kept either way. */
+/** Archives an agent the team no longer uses, or brings it back. It is kept either way. */
 public final class ArchiveAgent {
 
     private final AgentBook book;

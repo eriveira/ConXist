@@ -25,7 +25,7 @@ public record SkillDefinition(String name, String description, String instructio
             Pattern.compile("[\\u00AD\\u061C\\u180E\\u200B\\u200C\\u200E\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFE00-\\uFE0F\\uFEFF"
                     + "\\x{E0000}-\\x{E007F}\\x{E0100}-\\x{E01EF}]");
 
-    /** Checks the lengths every draft must keep, and trims and de-duplicates what the person typed. */
+    /** Checks the lengths every skill must keep, and trims and de-duplicates what the person typed. */
     public SkillDefinition {
         name = visible(name);
         description = visible(description);
@@ -43,7 +43,7 @@ public record SkillDefinition(String name, String description, String instructio
                 "Keep the instructions to " + MAX_INSTRUCTIONS_LENGTH + " characters.");
     }
 
-    /** What still stops this draft from being published. */
+    /** What still stops agents from following it. */
     public List<String> problems() {
         List<String> problems = new ArrayList<>();
         if (description.isBlank()) {

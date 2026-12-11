@@ -2,7 +2,7 @@ import { folderPath } from './storage';
 
 /**
  * A flow (ADR 0043, simplified in ADR 0044): boxes on a canvas joined by lines. Source boxes say what it reads, agent
- * boxes run a published version of an agent, a gate holds an answer until a person checks it (owner, 2026-12-07), and
+ * boxes run an agent as it is saved (ADR 0066), a gate holds an answer until a person checks it (owner, 2026-12-07), and
  * Save to a folder keeps an answer as a file. When it runs is set once,
  * on the flow. Agents give back plain text (ADR 0023), so a line always carries text and only its two ends are
  * checked; {@link refusal} mirrors the API's check, so the canvas explains a line at once, and the API checks again.
@@ -48,7 +48,6 @@ export function sourceKey(source: SourceSettings): string {
 
 export interface AgentStep {
   agentId: string | null;
-  version: number;
 }
 
 export interface SaveSettings {
@@ -101,15 +100,9 @@ export interface FlowView {
   id: string;
   name: string;
   description: string;
-  draft: FlowGraph;
+  graph: FlowGraph;
   revision: number;
   problems: FlowProblem[];
-  /** The newest published version (ADR 0058), the one runs use; 0 while the flow was never published. */
-  liveVersion: number;
-  /** That version's drawing, or null while the flow was never published. */
-  live: FlowGraph | null;
-  /** Whether the draft does other work than the live version (where boxes sit does not count). */
-  changed: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -123,8 +116,6 @@ export interface FlowSummary {
   sources: number;
   agents: number;
   problems: number;
-  liveVersion: number;
-  changed: boolean;
   revision: number;
   updatedAt: string;
 }
@@ -208,7 +199,7 @@ export function newBox(id: string, kind: BoxKind, x: number, y: number, settings
   return {
     id, kind, x: placed(x), y: placed(y),
     source: null,
-    agent: kind === 'AGENT' ? { agentId: null, version: 0 } : null,
+    agent: kind === 'AGENT' ? { agentId: null } : null,
     save: kind === 'SAVE' ? { folder: null, fileName: DEFAULT_FILE_NAME, ifTaken: 'KEEP_BOTH' } : null,
     ...(kind === 'GATE' ? { gate: { ...DEFAULT_GATE } } : {}),
     ...settings,
@@ -325,9 +316,9 @@ export function draftOf(view: FlowView): FlowDraft {
     name: view.name,
     description: view.description,
     graph: {
-      runs: runsWithTime(view.draft.runs ?? NEW_FLOW_RUNS),
-      boxes: view.draft.boxes,
-      lines: view.draft.lines,
+      runs: runsWithTime(view.graph.runs ?? NEW_FLOW_RUNS),
+      boxes: view.graph.boxes,
+      lines: view.graph.lines,
     },
   };
 }
@@ -336,11 +327,11 @@ function runsWithTime(runs: FlowRuns): FlowRuns {
   return { ...runs, schedule: runs.schedule && { ...runs.schedule, at: runs.schedule.at.slice(0, 5) } };
 }
 
-/** What a box's agent must be for the flow to use it: still there, not archived, the version published. */
+/** What a box's agent must be for the flow to use it: still there, not archived, and with nothing to fix. */
 export interface AgentCard {
   id: string;
   status: 'ACTIVE' | 'ARCHIVED';
-  publishedVersion: number;
+  ready: boolean;
 }
 
 /**
@@ -365,8 +356,10 @@ export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null, reada
         problems.push({ code: 'agent-not-picked', boxId: box.id });
       } else if (agents) {
         const agent = agents.find((each) => each.id === step.agentId);
-        if (!agent || agent.status === 'ARCHIVED' || step.version > agent.publishedVersion) {
+        if (!agent || agent.status === 'ARCHIVED') {
           problems.push({ code: 'agent-unavailable', boxId: box.id });
+        } else if (!agent.ready) {
+          problems.push({ code: 'agent-not-ready', boxId: box.id });
         }
       }
     }

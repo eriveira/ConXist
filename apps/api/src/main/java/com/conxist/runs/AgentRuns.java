@@ -5,7 +5,7 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * Runs a published version of an agent of the current workspace once, for another module, such as a flow (ADR 0054).
+ * Runs an agent of the current workspace once, as it is saved, for another module, such as a flow (ADR 0054).
  * It is the same run as Try it (the workspace's limits, Guardrails, copy guard and {@code report_request}), with one
  * difference: nobody watches it, so the tools that change things are left out and only reading tools are offered.
  */
@@ -16,9 +16,9 @@ public interface AgentRuns {
      * @param text  the text handed to the agent, as data
      * @param onStep told of each step as it ends, for a live log
      * @throws com.conxist.platform.RuleViolation when the agent can't run now, with a stable code
-     * @throws com.conxist.platform.NotFound      when the agent or the version is not in the workspace
+     * @throws com.conxist.platform.NotFound      when the agent is not in the workspace
      */
-    Result run(UUID agentId, int version, String title, String text, Consumer<Step> onStep);
+    Result run(UUID agentId, String title, String text, Consumer<Step> onStep);
 
     /**
      * @param outcome      ANSWERED, DECLINED, CUT_OFF, STEP_LIMIT, TOOL_LIMIT or TIME_LIMIT

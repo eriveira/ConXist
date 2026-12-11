@@ -4,19 +4,19 @@ import java.util.UUID;
 import com.conxist.agents.domain.Skill;
 import com.conxist.agents.domain.SkillDefinition;
 
-/** Saves what the person typed as the skill's draft. Agents keep the version they are pinned to. */
-public final class SaveSkillDraft {
+/** Saves the skill as the person edits it. Every agent that follows it follows what is saved (ADR 0066). */
+public final class SaveSkill {
 
     private final SkillBook book;
 
-    public SaveSkillDraft(SkillBook book) {
+    public SaveSkill(SkillBook book) {
         this.book = book;
     }
 
-    public SkillView save(UUID skillId, long expectedRevision, SkillDefinition draft) {
+    public SkillView save(UUID skillId, long expectedRevision, SkillDefinition definition) {
         return book.inTransaction(() -> {
             Skill skill = book.load(skillId, expectedRevision);
-            Skill changed = skill.withDraft(draft, book.clock().instant());
+            Skill changed = skill.withDefinition(definition, book.clock().instant());
             book.save(skill, changed);
             return book.view(changed);
         });

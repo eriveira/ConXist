@@ -15,8 +15,8 @@ class FlowGraphTest {
     private static final UUID SOURCE = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
 
     private final Box start = Box.source("start", 0, 0, SourceSettings.source(SOURCE));
-    private final Box summarizer = Box.agent("summarizer", 200, 0, new AgentStep(AGENT, 3));
-    private final Box writer = Box.agent("writer", 400, 0, new AgentStep(AGENT, 2));
+    private final Box summarizer = Box.agent("summarizer", 200, 0, new AgentStep(AGENT));
+    private final Box writer = Box.agent("writer", 400, 0, new AgentStep(AGENT));
     private final Box save = Box.save("save", 600, 0, new SaveSettings("requirements/", null, null));
 
     @Test
@@ -29,8 +29,8 @@ class FlowGraphTest {
 
     @Test
     void one_agent_can_feed_two_and_two_can_feed_one() {
-        Box other = Box.agent("other", 400, 200, new AgentStep(AGENT, 1));
-        Box join = Box.agent("join", 600, 100, new AgentStep(AGENT, 1));
+        Box other = Box.agent("other", 400, 200, new AgentStep(AGENT));
+        Box join = Box.agent("join", 600, 100, new AgentStep(AGENT));
 
         FlowGraph graph = new FlowGraph(List.of(start, summarizer, writer, other, join), List.of(
                 new Line("start", "summarizer"), new Line("summarizer", "writer"), new Line("summarizer", "other"),
@@ -139,7 +139,7 @@ class FlowGraphTest {
 
     @Test
     void a_box_keeps_only_the_settings_of_its_kind_and_stays_on_the_canvas() {
-        Box box = new Box("b1", BoxKind.AGENT, -50, 9_000, SourceSettings.source(SOURCE), new AgentStep(AGENT, 1),
+        Box box = new Box("b1", BoxKind.AGENT, -50, 9_000, SourceSettings.source(SOURCE), new AgentStep(AGENT),
                 SaveSettings.EMPTY);
 
         assertThat(box.source()).isNull();
@@ -180,21 +180,6 @@ class FlowGraphTest {
         assertThat(flow.change("Renamed", "", FlowGraph.EMPTY, java.time.Instant.now()).revision()).isEqualTo(2);
         assertThatThrownBy(() -> Flow.create(UUID.randomUUID(), UUID.randomUUID(), " ", null, java.time.Instant.EPOCH))
                 .hasFieldOrPropertyWithValue("code", "flow.name-required");
-    }
-
-    @Test
-    void the_same_work_ignores_where_boxes_sit_and_the_order_of_lines_but_not_settings_or_when_it_runs() {
-        FlowGraph graph = new FlowGraph(List.of(start, summarizer, save), List.of(
-                new Line("start", "summarizer"), new Line("summarizer", "save")));
-        Box moved = Box.agent("summarizer", 260, 120, new AgentStep(AGENT, 3));
-
-        assertThat(graph.sameWork(new FlowGraph(List.of(save, moved, start), List.of(
-                new Line("summarizer", "save"), new Line("start", "summarizer"))))).isTrue();
-        assertThat(graph.sameWork(new FlowGraph(List.of(start, Box.agent("summarizer", 200, 0, new AgentStep(AGENT, 4)),
-                save), graph.lines()))).isFalse();
-        assertThat(graph.sameWork(new FlowGraph(graph.boxes(), List.of(new Line("start", "summarizer"))))).isFalse();
-        assertThat(graph.sameWork(new FlowGraph(new FlowRuns(FlowRuns.On.BY_HAND, null, null), graph.boxes(),
-                graph.lines()))).isFalse();
     }
 
     private static void assertRefused(List<Box> boxes, List<Line> lines, String code) {

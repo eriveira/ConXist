@@ -10,22 +10,15 @@ import com.conxist.agents.domain.SkillSource;
 /**
  * A skill as its page shows it.
  *
- * @param problems what stops the draft from being published, as stable codes; empty when it is ready
- * @param versions every published version, the newest first
+ * @param problems what stops agents from following it, as stable codes; empty when it is ready
  */
 public record SkillView(
         UUID id,
         SkillSource source,
         AgentStatus status,
         long revision,
-        SkillDefinition draft,
-        int publishedVersion,
-        boolean draftPublished,
+        SkillDefinition definition,
         List<String> problems,
-        List<VersionInfo> versions,
         Instant createdAt,
         Instant updatedAt) {
-
-    public record VersionInfo(int number, String note, Instant publishedAt) {
-    }
 }

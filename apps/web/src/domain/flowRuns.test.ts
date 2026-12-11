@@ -6,7 +6,7 @@ import {
 
 const view = (over: Partial<RunView> = {}): RunView => ({
   run: { id: 'r1', status: 'RUNNING', startedBy: 'BY_HAND', startedAt: '2026-12-08T10:42:00Z', endedAt: null,
-    ranOn: 'Kickoff', version: 1, done: 1, failed: 0, boxes: 4, waitedMillis: 0, gates: null },
+    ranOn: 'Kickoff', done: 1, failed: 0, boxes: 4, waitedMillis: 0, gates: null },
   graph: { runs: { on: 'BY_HAND', schedule: null, until: null }, boxes: [], lines: [] },
   labels: {},
   gates: [],

@@ -8,13 +8,12 @@ import { FlowsPage } from './FlowsPage';
 
 const FLOW: FlowSummary = {
   id: '33333333-3333-3333-3333-333333333333', name: 'Client requirements', description: 'From each client meeting.',
-  runs: 'NEW_ITEMS', sources: 1, agents: 2, problems: 1, liveVersion: 2, changed: true, revision: 4, updatedAt: '2026-12-01T10:00:00Z',
+  runs: 'NEW_ITEMS', sources: 1, agents: 2, problems: 1, revision: 4, updatedAt: '2026-12-01T10:00:00Z',
 };
 const COPY_ID = '55555555-5555-5555-5555-555555555555';
 const VIEW: FlowView = {
-  id: FLOW.id, name: FLOW.name, description: FLOW.description, revision: 4, problems: [], liveVersion: 0, live: null,
-  changed: false, createdAt: '', updatedAt: '',
-  draft: {
+  id: FLOW.id, name: FLOW.name, description: FLOW.description, revision: 4, problems: [], createdAt: '', updatedAt: '',
+  graph: {
     runs: { on: 'SCHEDULE', schedule: { repeats: 'DAILY', at: '08:00:00' }, until: null },
     boxes: [{ id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: 'inbox/' }, agent: null, save: null }],
     lines: [],
@@ -79,8 +78,8 @@ describe('FlowsPage', () => {
 
     expect(await screen.findByText('Saved as Requirements.')).toBeInTheDocument();
     const sent = JSON.parse(String(calls.find((call) => call.key.startsWith('PUT'))?.init?.body));
-    expect(sent).toMatchObject({ revision: 4, name: 'Requirements', description: FLOW.description, draft: { runs: { on: 'SCHEDULE', schedule: { at: '08:00' } } } });
-    expect(sent.draft.boxes).toEqual(VIEW.draft.boxes);
+    expect(sent).toMatchObject({ revision: 4, name: 'Requirements', description: FLOW.description, graph: { runs: { on: 'SCHEDULE', schedule: { at: '08:00' } } } });
+    expect(sent.graph.boxes).toEqual(VIEW.graph.boxes);
   });
 
   it('duplicates a flow under a free name, and deletes one after asking', async () => {
@@ -101,7 +100,7 @@ describe('FlowsPage', () => {
     const named = calls.filter((call) => call.key === 'POST /api/flows').map((call) => JSON.parse(String(call.init?.body)).name);
     expect(named).toEqual(['Copy of Client requirements', 'Copy of Client requirements (2)']);
     const copied = JSON.parse(String(calls.find((call) => call.key === `PUT /api/flows/${COPY_ID}`)?.init?.body));
-    expect(copied).toMatchObject({ revision: 1, name: 'Copy of Client requirements (2)', draft: { boxes: VIEW.draft.boxes } });
+    expect(copied).toMatchObject({ revision: 1, name: 'Copy of Client requirements (2)', graph: { boxes: VIEW.graph.boxes } });
 
     await userEvent.click(screen.getByRole('button', { name: 'More for Client requirements' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Delete flow…' }));

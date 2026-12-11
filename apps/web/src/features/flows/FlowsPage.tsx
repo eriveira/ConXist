@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '../../api/client';
 import { Icon } from '../../components/Icon';
-import { Pill } from '../../components/Pill';
 import { useMenu } from '../../components/useMenu';
 import { type FlowSummary, MAX_FLOW_NAME, draftOf } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
@@ -110,11 +109,6 @@ export function FlowsPage() {
                     {flow.problems > 0 && (
                       <span className="flow-attention"><Icon name="alert" size={16} /> {t('flows.attention')}</span>
                     )}
-                    {/* Which version runs, and whether the draft holds changes not published yet (ADR 0058). */}
-                    {flow.liveVersion > 0
-                      ? <Pill tone="live">{t('flows.version.live', { version: flow.liveVersion })}</Pill>
-                      : <Pill tone="info">{t('flows.version.never')}</Pill>}
-                    {flow.liveVersion > 0 && flow.changed && <Pill tone="busy">{t('flows.version.changedShort')}</Pill>}
                   </span>
                   {flow.description && <span className="agent-card-purpose">{flow.description}</span>}
                   <span className="agent-card-meta">

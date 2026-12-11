@@ -90,7 +90,7 @@ export function NewAgentDialog({ onClose, onCreated }: NewAgentDialogProps) {
     try {
       const agent = await api.createAgent({ name: trimmed });
       agentId = agent.id;
-      await api.saveAgentDraft(agent.id, agent.revision, draftedAgent(agent.draft, draft));
+      await api.saveAgent(agent.id, agent.revision, draftedAgent(agent.definition, draft));
       onCreated(agent.id);
     } catch (error) {
       if (agentId === null) {

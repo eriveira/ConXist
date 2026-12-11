@@ -6,7 +6,9 @@ import com.conxist.agents.domain.AgentStatus;
 import com.conxist.agents.domain.SkillSource;
 
 /**
- * A skill as the list and an agent's Add menu show it: what its draft says, and its newest version.
+ * A skill as the list and an agent's Add menu show it.
+ *
+ * @param ready whether nothing stops agents from following it
  */
 public record SkillSummary(
         UUID id,
@@ -14,7 +16,6 @@ public record SkillSummary(
         String description,
         SkillSource source,
         AgentStatus status,
-        int publishedVersion,
-        boolean draftPublished,
+        boolean ready,
         Instant updatedAt) {
 }

@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /**
  * Reads a SKILL.md, the format Claude Code, Codex and other tools use: a front matter block with {@code name} and
- * {@code description}, then the instructions in Markdown. The text is the team's own and becomes a draft the person
+ * {@code description}, then the instructions in Markdown. The text is the team's own and becomes a skill the person
  * checks before anything uses it. Other front matter keys (for example allowed tools) are ignored: a skill holds
  * no tools (ADR 0051).
  */

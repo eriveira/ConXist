@@ -35,7 +35,7 @@ public final class IntegrationViews {
     public record DescriptionView(String title, String version, URI address, Instant importedAt) {
     }
 
-    /** @param usedBy the agents that use it in a draft or live version; while there are any it stays allowed */
+    /** @param usedBy the agents that use it; while there are any it stays allowed */
     public record ToolView(String name, String section, ApiTool.Method method, String path, String description,
             List<ParamView> params, boolean reads, boolean imported, boolean allowed,
             List<McpViews.AgentUseView> usedBy) {
@@ -85,7 +85,7 @@ public final class IntegrationViews {
         return new ToolView(tool.name(), tool.section(), tool.method(), tool.path(), tool.description(),
                 tool.params().stream().map(IntegrationViews::param).toList(), tool.reads(), tool.imported(),
                 tool.allowed(), uses.stream().map(use -> new McpViews.AgentUseView(use.agentId(), use.agentName(),
-                        use.where(), use.archived())).toList());
+                        use.archived())).toList());
     }
 
     private static ParamView param(ApiParam param) {

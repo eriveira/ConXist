@@ -10,11 +10,11 @@ export type SaveState = 'saved' | 'waiting' | 'saving' | 'failed' | 'conflict';
 /** How an action ended. Anything but ok leaves the item as it was. */
 export type ActResult = 'ok' | 'blocked' | 'conflict' | 'failed';
 
-/** Something with a draft that saves on its own: an agent or a skill. */
+/** Something that saves on its own as it is edited: an agent, a skill or a flow. */
 export interface Drafted<D> {
   id: string;
   revision: number;
-  draft: D;
+  definition: D;
 }
 
 export type DraftEditorState<T extends Drafted<D>, D> =
@@ -48,9 +48,9 @@ export function useDraftEditor<T extends Drafted<D>, D>(id: string, options: Dra
 
   const show = useCallback((item: T) => {
     itemRef.current = item;
-    draftRef.current = item.draft;
+    draftRef.current = item.definition;
     conflictRef.current = false;
-    setState({ status: 'ready', item, draft: item.draft, save: 'saved', problem: null });
+    setState({ status: 'ready', item, draft: item.definition, save: 'saved', problem: null });
   }, []);
 
   const load = useCallback(async () => {
@@ -80,7 +80,7 @@ export function useDraftEditor<T extends Drafted<D>, D>(id: string, options: Dra
     const item = itemRef.current;
     const draft = draftRef.current;
     if (!item || !draft || conflictRef.current) return null;
-    if (same(draft, item.draft)) {
+    if (same(draft, item.definition)) {
       // Changed back to what is saved: nothing to send.
       setState((now) => now.status === 'ready' && now.save === 'waiting' ? { ...now, save: 'saved' } : now);
       return item;
@@ -91,7 +91,7 @@ export function useDraftEditor<T extends Drafted<D>, D>(id: string, options: Dra
       .then((saved) => {
         itemRef.current = saved;
         const latest = draftRef.current ?? draft;
-        const pending = !same(latest, draft) && !same(latest, saved.draft);
+        const pending = !same(latest, draft) && !same(latest, saved.definition);
         setState((now) => now.status === 'ready' ? { ...now, item: saved, save: pending ? 'waiting' : 'saved' } : now);
         if (pending) schedule();
         return saved;
@@ -139,7 +139,7 @@ export function useDraftEditor<T extends Drafted<D>, D>(id: string, options: Dra
     edit,
     act,
     reload: load,
-    /** Shows an item an action returned outside `act`, such as a flow just published, as saved. */
+    /** Shows an item an action returned outside `act`, as saved. */
     replace: show,
     /** Tries the save again after it failed. */
     retry: () => void flush(),

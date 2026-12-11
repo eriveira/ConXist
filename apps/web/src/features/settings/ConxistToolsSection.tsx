@@ -129,8 +129,6 @@ function MeetingTool({ tool, uses, busy, held, onAgents, onTuga }: {
   const [open, setOpen] = useState(false);
   const details = useId();
   const name = toolLabel(t, tool.tool);
-  const where = (use: AgentToolUse) => [t(`settings.tools.where.${use.where}` as MessageKey),
-    ...(use.archived ? [t('settings.tools.archived')] : [])].join(', ');
   const tuga = <a className="cx-tool-user cx-tool-tuga" href={settingsHref('tuga')}>Tuga</a>;
   const agentLinks = uses.map((use) => (
     <a key={use.agentId} className="cx-tool-user" href={agentHref(use.agentId)}>{use.agentName}</a>
@@ -166,7 +164,7 @@ function MeetingTool({ tool, uses, busy, held, onAgents, onTuga }: {
             {uses.length === 0 && !tool.tuga ? t('settings.tools.nobody') : (
               <ul className="cx-tool-where">
                 {uses.map((use) => (
-                  <li key={use.agentId}><a href={agentHref(use.agentId)}>{use.agentName}</a> <small>{where(use)}</small></li>
+                  <li key={use.agentId}><a href={agentHref(use.agentId)}>{use.agentName}</a>{use.archived && <> <small>{t('settings.tools.archived')}</small></>}</li>
                 ))}
                 {tool.tuga && <li>{tuga} <small>{t('settings.tools.tuga')}</small></li>}
               </ul>

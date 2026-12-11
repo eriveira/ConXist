@@ -6,7 +6,7 @@ import com.conxist.agents.domain.SkillDefinition;
 import com.conxist.agents.domain.SkillMarkdown;
 import com.conxist.agents.domain.SkillSource;
 
-/** Adds a skill to the workspace as a draft: a new one, or one imported from a SKILL.md. */
+/** Adds a skill to the workspace: a new one, or one imported from a SKILL.md. */
 public final class AddSkill {
 
     private final SkillBook book;
@@ -19,12 +19,12 @@ public final class AddSkill {
         return book.insert(newSkill(SkillSource.YOURS, new SkillDefinition(name, "", "")));
     }
 
-    /** Reads a SKILL.md into a draft for the person to check. Nothing in it is followed until they publish it. */
+    /** Reads a SKILL.md into a new skill for the person to check. No agent follows it until a person adds it to one. */
     public SkillView importMarkdown(String markdown) {
         return book.insert(newSkill(SkillSource.IMPORTED, SkillMarkdown.read(markdown)));
     }
 
-    private Skill newSkill(SkillSource source, SkillDefinition draft) {
-        return Skill.create(UUID.randomUUID(), book.workspaceId(), source, draft, book.clock().instant());
+    private Skill newSkill(SkillSource source, SkillDefinition definition) {
+        return Skill.create(UUID.randomUUID(), book.workspaceId(), source, definition, book.clock().instant());
     }
 }

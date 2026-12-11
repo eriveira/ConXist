@@ -16,15 +16,13 @@ export function skillBlockedBy(draft: SkillDefinition): SkillField | null {
   return null;
 }
 
-const OPTIONS = { load: api.skill, save: api.saveSkillDraft, blockedBy: skillBlockedBy, same };
+const OPTIONS = { load: api.skill, save: api.saveSkill, blockedBy: skillBlockedBy, same };
 
-/** One skill's page: its draft saves on its own, and the actions save it first. */
+/** One skill's page: it saves on its own, and the actions save it first. */
 export function useSkillEditor(skillId: string) {
   const editor = useDraftEditor<Skill, SkillDefinition>(skillId, OPTIONS);
   return {
     ...editor,
-    publish: (note: string) => editor.act((skill) => api.publishSkill(skill.id, skill.revision, note)),
-    restore: (number: number) => editor.act((skill) => api.restoreSkillVersion(skill.id, number, skill.revision)),
     archive: () => editor.act((skill) => api.archiveSkill(skill.id, skill.revision)),
     unarchive: () => editor.act((skill) => api.unarchiveSkill(skill.id, skill.revision)),
   };

@@ -5,7 +5,7 @@ import { stubApi } from '../../testing';
 import { MainNav } from './MainNav';
 
 const gate = (runId: string): WaitingGate => ({ flowId: '33333333-3333-3333-3333-333333333333',
-  flowName: 'Client requirements', runId, version: 5, ranOn: 'Sprint 14 planning', boxId: 'gate',
+  flowName: 'Client requirements', runId, ranOn: 'Sprint 14 planning', boxId: 'gate',
   gateName: 'Check the requirements', askedAt: '2026-12-08T10:42:38Z', waitsUntil: '2026-12-10T10:42:38Z' });
 
 describe('MainNav', () => {

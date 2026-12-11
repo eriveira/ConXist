@@ -11,13 +11,13 @@ export type ChoiceMark = { icon: IconName } | { logo: string | null };
 
 export type AddChoice =
   | { kind: 'SOURCE'; key: string; source: SourceSettings; name: string; sub: string; mark: ChoiceMark }
-  | { kind: 'AGENT'; key: string; agentId: string; version: number; name: string; sub: string }
+  | { kind: 'AGENT'; key: string; agentId: string; name: string; sub: string }
   | { kind: 'GATE'; key: string; name: string; sub: string }
   | { kind: 'SAVE'; key: string; name: string; sub: string };
 
 export interface AddChoices {
   choices: AddChoice[];
-  /** Why something the person may look for is not listed, such as agents not published yet. */
+  /** Why something the person may look for is not listed, such as no agents yet. */
   notes: string[];
 }
 
@@ -31,7 +31,7 @@ const GROUPS = [
 /**
  * What can be added, grouped as the menu shows it (owner, 2026-12-01; skills stay out): every source the Sources page
  * lists (ADR 0045), each once: the sources ConXist keeps, the connections read live and the folders of the storage
- * agents can read; published active agents; a gate, where a person checks the answer (owner, 2026-12-07); and Save to
+ * agents can read; active agents; a gate, where a person checks the answer (owner, 2026-12-07); and Save to
  * a folder. After a box, only what can follow it: no source, and a gate or Save to a folder only after an agent or a
  * gate.
  */
@@ -54,17 +54,14 @@ export function addChoices(graph: FlowGraph, context: FlowContext, after: Box | 
     });
   }
   const agents = context.agents.filter((agent) => agent.status === 'ACTIVE');
-  agents.filter((agent) => agent.publishedVersion > 0).forEach((agent) => {
-    choices.push({ kind: 'AGENT', key: `a:${agent.id}`, agentId: agent.id, version: agent.publishedVersion, name: agent.name,
-      sub: t('flows.add.live', { version: agent.publishedVersion }) });
+  agents.forEach((agent) => {
+    choices.push({ kind: 'AGENT', key: `a:${agent.id}`, agentId: agent.id, name: agent.name, sub: agent.purpose });
   });
   if (!after || after.kind === 'AGENT' || after.kind === 'GATE') {
     choices.push({ kind: 'GATE', key: 'gate', name: t('flows.add.gate'), sub: t('flows.add.gateSub') });
     choices.push({ kind: 'SAVE', key: 'save', name: t('flows.box.saveTitle'), sub: t('flows.add.saveSub') });
   }
-  const unpublished = agents.filter((agent) => agent.publishedVersion === 0).length;
   if (!choices.some((choice) => choice.kind === 'AGENT')) notes.push(t('flows.add.noAgents'));
-  if (unpublished > 0) notes.push(t('flows.add.unpublished', { count: unpublished }));
   if (!after && !choices.some((choice) => choice.kind === 'SOURCE')) notes.push(t('flows.add.noSources'));
   return { choices, notes };
 }

@@ -19,12 +19,11 @@ import type { Guardrails, GuardrailsChange } from '../domain/guardrails';
 import type { ChatLine, TugaAnswer, TugaChange, TugaFileChange, TugaSettings } from '../domain/tuga';
 import type { AgentDraft, DraftingChange, DraftingSettings, SkillDraft } from '../domain/drafting';
 import type { Variable } from '../domain/variables';
-import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentToolUse, AgentVersion, ConxistToolSwitch } from '../domain/agents';
-import type { Skill, SkillDefinition, SkillSummary, SkillVersion } from '../domain/skills';
+import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentToolInfo, AgentToolUse, ConxistToolSwitch } from '../domain/agents';
+import type { Skill, SkillDefinition, SkillSummary } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 import type { FlowDraft, FlowSummary, FlowView } from '../domain/flows';
 import type { GateView, RunSummary, RunView, WaitingGate } from '../domain/flowRuns';
-import type { VersionSummary, VersionView } from '../domain/flowVersions';
 
 /** A request the API refused. `detail` is plain language written for the person using the app. */
 export class ApiError extends Error {
@@ -359,23 +358,11 @@ export const api = {
   flow: (flowId: string) => request<FlowView>(flowPath(flowId)),
   /** Saves the name, what it does and the drawing, if the flow is still at `revision` (409 flow.changed). */
   saveFlow: (flowId: string, revision: number, draft: FlowDraft) =>
-    putJson<FlowView>(flowPath(flowId), { revision, name: draft.name, description: draft.description, draft: draft.graph }),
+    putJson<FlowView>(flowPath(flowId), { revision, name: draft.name, description: draft.description, graph: draft.graph }),
   deleteFlow: (flowId: string, revision: number) =>
     request<void>(`${flowPath(flowId)}?revision=${revision}`, { method: 'DELETE' }),
-  /**
-   * Runs the flow now on each source's newest item (ADR 0054): its live version, or the saved draft when `draft` is
-   * true (ADR 0058). The run goes on after the page closes.
-   */
-  runFlow: (flowId: string, draft = false) =>
-    postJson<RunView>(`${flowPath(flowId)}/runs${draft ? '?draft=true' : ''}`, {}),
-  /** Keeps the draft, at `revision`, as the next version, which goes live (ADR 0058). */
-  publishFlow: (flowId: string, revision: number, note: string) =>
-    postJson<FlowView>(`${flowPath(flowId)}/publish`, { revision, note }),
-  flowVersions: (flowId: string) => request<VersionSummary[]>(`${flowPath(flowId)}/versions`),
-  flowVersion: (flowId: string, version: number) => request<VersionView>(`${flowPath(flowId)}/versions/${version}`),
-  /** Puts a version's drawing into the draft, if the draft is still at `revision`. Nothing is published. */
-  restoreFlowVersion: (flowId: string, version: number, revision: number) =>
-    postJson<FlowView>(`${flowPath(flowId)}/versions/${version}/restore`, { revision }),
+  /** Runs the flow as it is saved now on each source's newest item (ADR 0054); the run goes on after the page closes. */
+  runFlow: (flowId: string) => postJson<RunView>(`${flowPath(flowId)}/runs`, {}),
   flowRuns: (flowId: string) => request<RunSummary[]>(`${flowPath(flowId)}/runs`),
   /** One run, with only the log lines after `after`, so the app can follow it live. */
   flowRun: (flowId: string, runId: string, after = 0) =>
@@ -405,41 +392,32 @@ export const api = {
     putJson<ConxistToolSwitch[]>(`/api/agents/tools/switches/${encodeURIComponent(tool)}`, { agents, tuga }),
   createAgent: (agent: NewAgent) => postJson<Agent>('/api/agents', agent),
   agent: (agentId: string) => request<Agent>(agentPath(agentId)),
-  /** Saves the draft only if the agent is still at `revision`; a 409 means it changed elsewhere. */
-  saveAgentDraft: (agentId: string, revision: number, draft: AgentDefinition) =>
-    putJson<Agent>(`${agentPath(agentId)}/draft`, { revision, draft }),
-  publishAgent: (agentId: string, revision: number) => postJson<Agent>(`${agentPath(agentId)}/publish`, { revision }),
-  agentVersion: (agentId: string, number: number) => request<AgentVersion>(`${agentPath(agentId)}/versions/${number}`),
-  restoreAgentVersion: (agentId: string, number: number, revision: number) =>
-    postJson<Agent>(`${agentPath(agentId)}/versions/${number}/restore`, { revision }),
+  /** Saves the agent only if it is still at `revision`; a 409 means it changed elsewhere. */
+  saveAgent: (agentId: string, revision: number, definition: AgentDefinition) =>
+    putJson<Agent>(agentPath(agentId), { revision, definition }),
   archiveAgent: (agentId: string, revision: number) => postJson<Agent>(`${agentPath(agentId)}/archive`, { revision }),
   unarchiveAgent: (agentId: string, revision: number) => postJson<Agent>(`${agentPath(agentId)}/unarchive`, { revision }),
   /** What uses the agent; while anything does, the API refuses to delete it. */
   agentUses: (agentId: string) => request<AgentUse[]>(`${agentPath(agentId)}/uses`),
-  /** Deletes the agent and all its versions for good, if it is still at `revision` and nothing uses it. */
+  /** Deletes the agent for good, if it is still at `revision` and nothing uses it. */
   deleteAgent: (agentId: string, revision: number) =>
     request<void>(`${agentPath(agentId)}?revision=${revision}`, { method: 'DELETE' }),
   skills: () => request<SkillSummary[]>('/api/skills'),
   createSkill: (name: string) => postJson<Skill>('/api/skills', { name }),
-  /** Reads a SKILL.md into a new draft to check before publishing. */
+  /** Reads a SKILL.md into a new skill. */
   importSkill: (markdown: string) => postJson<Skill>('/api/skills/import', { markdown }),
   skill: (skillId: string) => request<Skill>(skillPath(skillId)),
-  saveSkillDraft: (skillId: string, revision: number, draft: SkillDefinition) =>
-    putJson<Skill>(`${skillPath(skillId)}/draft`, { revision, draft }),
-  publishSkill: (skillId: string, revision: number, note: string) =>
-    postJson<Skill>(`${skillPath(skillId)}/publish`, { revision, note }),
-  skillVersion: (skillId: string, number: number) => request<SkillVersion>(`${skillPath(skillId)}/versions/${number}`),
-  restoreSkillVersion: (skillId: string, number: number, revision: number) =>
-    postJson<Skill>(`${skillPath(skillId)}/versions/${number}/restore`, { revision }),
+  saveSkill: (skillId: string, revision: number, definition: SkillDefinition) =>
+    putJson<Skill>(skillPath(skillId), { revision, definition }),
   archiveSkill: (skillId: string, revision: number) => postJson<Skill>(`${skillPath(skillId)}/archive`, { revision }),
   unarchiveSkill: (skillId: string, revision: number) => postJson<Skill>(`${skillPath(skillId)}/unarchive`, { revision }),
-  /** The agents that follow the skill in their draft or live version. */
+  /** The agents that follow the skill. */
   skillUses: (skillId: string) => request<AgentUse[]>(`${skillPath(skillId)}/uses`),
-  /** Deletes the skill and all its versions for good, if it is still at `revision` and no agent follows it. */
+  /** Deletes the skill for good, if it is still at `revision` and no agent follows it. */
   deleteSkill: (skillId: string, revision: number) =>
     request<void>(`${skillPath(skillId)}?revision=${revision}`, { method: 'DELETE' }),
   testRunStatus: () => request<TestRunStatus>('/api/test-runs/status'),
-  /** Runs the agent's saved draft once on one meeting; answers when the run is done. Nothing is kept. */
+  /** Runs the agent as saved once on one meeting; answers when the run is done. Nothing is kept. */
   startTestRun: (agentId: string, sourceId: string, meetingId: string) =>
     postJson<TestRunResult>(`${agentPath(agentId)}/test-runs`, { sourceId, meetingId }),
   /** Runs on text given for this run only: pasted, or read from a file in the browser. Nothing of it is kept. */

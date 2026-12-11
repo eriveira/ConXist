@@ -15,9 +15,9 @@ import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunPrompt;
 
 /**
- * Runs an agent's draft once on a meeting the person picked, or on text they pasted or read from a file (ADR 0012),
- * in ConXist's run loop ({@link ToolLoop}), which keeps the workspace's run limits (ADR 0023). The run
- * only reads, unless the draft picked a tool that changes things the workspace allowed (ADR 0022); its answer is
+ * Runs an agent once, as it is saved, on a meeting the person picked, or on text they pasted or read from a file
+ * (ADR 0012), in ConXist's run loop ({@link ToolLoop}), which keeps the workspace's run limits (ADR 0023). The run
+ * only reads, unless the agent picked a tool that changes things the workspace allowed (ADR 0022); its answer is
  * returned, never kept. Orders come only from the agent (ADR 0025): the model reports requests it found in the data,
  * and the copy guard refuses outside calls that repeat what the run read.
  */
@@ -96,9 +96,9 @@ public final class StartTestRun {
         return start(agent, new MeetingLibrary.Text(null, null, named, null, text), call);
     }
 
-    /** The agent's draft, when it can run now. */
+    /** The agent as it is saved, when it can run now. */
     private AgentBrief runnable(UUID agentId) {
-        AgentBrief agent = agents.draft(agentId)
+        AgentBrief agent = agents.find(agentId)
                 .orElseThrow(() -> new NotFound("agent.not-found", "This agent no longer exists."));
         if (agent.archived()) {
             throw new RuleViolation("run.agent-archived", "This agent is archived. Bring it back to test it.");

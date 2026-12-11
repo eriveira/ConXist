@@ -5,20 +5,20 @@ import java.util.List;
 import java.util.UUID;
 import com.conxist.agents.domain.AgentModel;
 import com.conxist.agents.domain.AgentStatus;
-import com.conxist.agents.domain.SkillPin;
 
 /**
- * An agent as the list shows it, with the skills its draft follows so a skill can show who uses it, and its model so
- * Settings can show which agents use each one (null when none is picked).
+ * An agent as the list shows it, with the skills it follows so a skill can show who uses it, and its model so Settings
+ * can show which agents use each one (null when none is picked).
+ *
+ * @param ready whether nothing stops it from running
  */
 public record AgentSummary(
         UUID id,
         String name,
         String purpose,
         AgentStatus status,
-        int publishedVersion,
-        boolean draftPublished,
+        boolean ready,
         AgentModel model,
-        List<SkillPin> skills,
+        List<UUID> skills,
         Instant updatedAt) {
 }

@@ -7,8 +7,7 @@ import com.conxist.agents.domain.AgentDefinition;
 import com.conxist.agents.domain.AgentModel;
 
 /**
- * Starts an empty agent with the name the person chose, as a draft that is not published yet, on the workspace's
- * default model. The person writes its purpose, instructions and tools.
+ * Starts an empty agent with the name the person chose, on the workspace's default model. The person writes its purpose, instructions and tools.
  */
 public final class CreateAgent {
 
@@ -24,7 +23,7 @@ public final class CreateAgent {
         Agent agent = Agent.create(UUID.randomUUID(), book.workspaceId(), AgentDefinition.empty(name, model),
                 book.clock().instant());
         return book.inTransaction(() -> {
-            String chosen = agent.draft().name();
+            String chosen = agent.definition().name();
             if (!book.agents().insertIfNameFree(agent)) {
                 throw AgentBook.nameTaken(chosen);
             }

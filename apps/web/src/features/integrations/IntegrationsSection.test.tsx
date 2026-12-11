@@ -149,7 +149,7 @@ describe('Settings › Integrations', () => {
     const used: Integration = {
       ...IMPORTED,
       tools: IMPORTED.tools.map((each) => (each.name === 'list_contacts'
-        ? { ...each, usedBy: [{ agentId: 'a1', agentName: 'Deal reader', where: 'DRAFT', archived: false }] } : each)),
+        ? { ...each, usedBy: [{ agentId: 'a1', agentName: 'Deal reader', archived: false }] } : each)),
     };
     const calls = stubApi({
       'GET /api/integrations': () => ({ body: [used] }),

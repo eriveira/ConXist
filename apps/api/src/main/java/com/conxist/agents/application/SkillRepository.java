@@ -3,9 +3,7 @@ package com.conxist.agents.application;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import com.conxist.agents.application.SkillView.VersionInfo;
 import com.conxist.agents.domain.Skill;
-import com.conxist.agents.domain.SkillVersion;
 
 /** The skills a team keeps. */
 public interface SkillRepository {
@@ -30,16 +28,9 @@ public interface SkillRepository {
     }
 
     /**
-     * Deletes the workspace's skill and all its versions, only if it is still at {@code expectedRevision};
+     * Deletes the workspace's skill, only if it is still at {@code expectedRevision};
      * false when it changed first or is not there.
      */
     boolean delete(UUID workspaceId, UUID skillId, long expectedRevision);
 
-    void addVersion(SkillVersion version);
-
-    /** Number, note and date of every version of the workspace's skill, the newest first. */
-    List<VersionInfo> versionInfos(UUID workspaceId, UUID skillId);
-
-    /** A version of the workspace's skill; empty when the skill belongs to another workspace. */
-    Optional<SkillVersion> version(UUID workspaceId, UUID skillId, int number);
 }

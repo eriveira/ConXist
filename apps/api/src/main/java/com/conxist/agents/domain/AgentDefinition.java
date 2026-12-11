@@ -5,18 +5,21 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * What an agent is: its purpose, its brief, the skills it follows, the tools it may use (its own, those of MCP
  * servers the workspace added, and the workspace's own storage with the folders it reaches there, ADR 0037) and how it
- * thinks. Where a run stops is the workspace's run limits (ADR 0023). A draft
- * may be unfinished (even without a model); {@link #problems()} says what must be done before it is published.
+ * thinks. Where a run stops is the workspace's run limits (ADR 0023). An agent
+ * may be unfinished (even without a model); {@link #problems()} says what must be done before it can run.
+ *
+ * @param skills the ids of the skills it follows, in order; it follows what each skill says now (ADR 0066)
  */
 public record AgentDefinition(
         String name,
         String purpose,
         String instructions,
-        List<SkillPin> skills,
+        List<UUID> skills,
         List<AgentTool> tools,
         AgentModel model,
         List<McpToolPick> mcpTools,
@@ -28,7 +31,7 @@ public record AgentDefinition(
     public static final int MAX_SKILLS = 10;
     public static final int MAX_MCP_TOOLS = 30;
 
-    /** Checks the lengths and sizes every draft must keep, and trims and de-duplicates what the person typed. */
+    /** Checks the lengths and sizes every agent must keep, and trims and de-duplicates what the person typed. */
     public AgentDefinition {
         name = requireName(name);
         purpose = limited(stripped(purpose), MAX_PURPOSE_LENGTH, "purpose-too-long",
@@ -40,9 +43,6 @@ public record AgentDefinition(
         if (skills.size() > MAX_SKILLS) {
             throw new InvalidAgent("too-many-skills", "An agent can follow up to " + MAX_SKILLS + " skills.");
         }
-        if (skills.stream().map(SkillPin::skillId).distinct().count() < skills.size()) {
-            throw new InvalidAgent("skill-twice", "An agent follows one version of each skill.");
-        }
         tools = distinct(tools);
         mcpTools = distinct(mcpTools);
         if (mcpTools.size() > MAX_MCP_TOOLS) {
@@ -52,17 +52,17 @@ public record AgentDefinition(
     }
 
     /** A definition that uses no storage. */
-    public AgentDefinition(String name, String purpose, String instructions, List<SkillPin> skills,
+    public AgentDefinition(String name, String purpose, String instructions, List<UUID> skills,
             List<AgentTool> tools, AgentModel model, List<McpToolPick> mcpTools) {
         this(name, purpose, instructions, skills, tools, model, mcpTools, StorageAccess.NONE);
     }
 
-    /** A new agent's first draft: only its name and model. It needs instructions before it can be published. */
+    /** A new agent: only its name and model. It needs instructions before it can run. */
     public static AgentDefinition empty(String name, AgentModel model) {
         return new AgentDefinition(name, "", "", List.of(), List.of(), model, List.of());
     }
 
-    /** What still stops this draft from being published, in the order the page shows its sections. */
+    /** What still stops it from running, in the order the page shows its sections. */
     public List<String> problems() {
         List<String> problems = new ArrayList<>();
         if (instructions.isBlank()) {

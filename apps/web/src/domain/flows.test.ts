@@ -4,8 +4,8 @@ import {
 } from './flows';
 
 const start = newBox('b1', 'SOURCE', 40, 120, { source: { sourceId: 's1', folder: null } });
-const agent = newBox('b2', 'AGENT', 300, 120, { agent: { agentId: 'a1', version: 2 } });
-const other = newBox('b3', 'AGENT', 560, 120, { agent: { agentId: 'a1', version: 1 } });
+const agent = newBox('b2', 'AGENT', 300, 120, { agent: { agentId: 'a2' } });
+const other = newBox('b3', 'AGENT', 560, 120, { agent: { agentId: 'a1' } });
 const save = newBox('b4', 'SAVE', 820, 120);
 const graph: FlowGraph = { runs: NEW_FLOW_RUNS, boxes: [start, agent, other, save], lines: [] };
 const EMPTY: FlowGraph = { runs: NEW_FLOW_RUNS, boxes: [], lines: [] };
@@ -37,7 +37,7 @@ describe('flows', () => {
   });
 
   it('lists what to fix, as the API does', () => {
-    const agents = [{ id: 'a1', status: 'ACTIVE' as const, publishedVersion: 1 }];
+    const agents = [{ id: 'a1', status: 'ACTIVE' as const, ready: true }];
     expect(flowProblems(EMPTY, agents)).toEqual([{ code: 'source-missing', boxId: null }]);
     const drawnOnce = drawn(['b1', 'b2'], ['b2', 'b4']);
     expect(flowProblems(drawnOnce, agents)).toEqual([
@@ -45,6 +45,9 @@ describe('flows', () => {
       { code: 'nothing-in', boxId: 'b3' },
       { code: 'folder-not-picked', boxId: 'b4' },
     ]);
+    // An agent that is there but needs attention is named so.
+    expect(flowProblems(drawnOnce, [...agents, { id: 'a2', status: 'ACTIVE' as const, ready: false }]))
+      .toContainEqual({ code: 'agent-not-ready', boxId: 'b2' });
     // Without the agents, their check is the API's.
     expect(flowProblems(drawnOnce, null).map((problem) => problem.code)).not.toContain('agent-unavailable');
     // A source flows can't read (gone, or only uploads) is to fix; without the list it is the API's to check.
@@ -69,7 +72,7 @@ describe('flows', () => {
     const checked = connect(withGate, 'b2', 'b5');
     if (typeof checked === 'string') throw new Error(checked);
     expect(connect(checked, 'b3', 'b5')).toBe('gate-takes-one');
-    const agents = [{ id: 'a1', status: 'ACTIVE' as const, publishedVersion: 2 }];
+    const agents = [{ id: 'a1', status: 'ACTIVE' as const, ready: true }];
     expect(flowProblems(checked, agents).filter((problem) => problem.boxId === 'b5'))
       .toEqual([{ code: 'nothing-after', boxId: 'b5' }]);
     const onToSave = connect(checked, 'b5', 'b4');
@@ -101,7 +104,7 @@ describe('flows', () => {
   });
 
   it('adds a box after another, connected when the line can work', () => {
-    const next = newBox('b5', 'AGENT', 0, 0, { agent: { agentId: 'a1', version: 1 } });
+    const next = newBox('b5', 'AGENT', 0, 0, { agent: { agentId: 'a1' } });
     expect(addAfter(graph, next, 'b1')).toEqual({
       graph: { ...graph, boxes: [...graph.boxes, next], lines: [{ from: 'b1', to: 'b5' }] }, connected: true,
     });
@@ -114,8 +117,8 @@ describe('flows', () => {
     expect(runsOf('SCHEDULE', '2027-03-31')).toEqual({ on: 'SCHEDULE', schedule: { repeats: 'WEEKDAYS', at: '09:00' }, until: '2027-03-31' });
     expect(runsOf('BY_HAND')).toEqual({ on: 'BY_HAND', schedule: null, until: null });
     const view = {
-      id: 'f1', name: 'F', description: '', revision: 1, problems: [], liveVersion: 0, live: null, changed: false, createdAt: '', updatedAt: '',
-      draft: { ...EMPTY, runs: { on: 'SCHEDULE' as const, schedule: { repeats: 'DAILY' as const, at: '08:30:00' }, until: null } },
+      id: 'f1', name: 'F', description: '', revision: 1, problems: [], createdAt: '', updatedAt: '',
+      graph: { ...EMPTY, runs: { on: 'SCHEDULE' as const, schedule: { repeats: 'DAILY' as const, at: '08:30:00' }, until: null } },
     };
     expect(draftOf(view).graph.runs.schedule).toEqual({ repeats: 'DAILY', at: '08:30' });
   });
@@ -159,7 +162,7 @@ describe('flowOrder', () => {
     const order = flowOrder(drawn(['b1', 'b2'], ['b1', 'b3'], ['b2', 'b4']));
     expect(order.get('b2')).toEqual({ step: 2, after: ['b1'], alongside: ['b3'] });
     expect(order.get('b3')?.alongside).toEqual(['b2']);
-    const joined = addBox(drawn(['b1', 'b2'], ['b2', 'b3']), newBox('b5', 'AGENT', 820, 300, { agent: { agentId: 'a1', version: 1 } }));
+    const joined = addBox(drawn(['b1', 'b2'], ['b2', 'b3']), newBox('b5', 'AGENT', 820, 300, { agent: { agentId: 'a1' } }));
     const join = connect(connect(joined, 'b1', 'b5') as FlowGraph, 'b5', 'b3') as FlowGraph;
     // b3 waits for b2 (step 2) and b5 (step 2), so it comes third.
     expect(flowOrder(join).get('b3')).toEqual({ step: 3, after: ['b2', 'b5'], alongside: [] });

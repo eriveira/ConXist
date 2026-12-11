@@ -5,7 +5,7 @@ import java.util.UUID;
 import com.conxist.agents.domain.Agent;
 import com.conxist.platform.Conflict;
 
-/** Deletes an agent and all its versions for good, unless something still uses it. */
+/** Deletes an agent for good, unless something still uses it. */
 public final class DeleteAgent {
 
     private final AgentBook book;

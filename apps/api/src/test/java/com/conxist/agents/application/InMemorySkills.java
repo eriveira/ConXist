@@ -1,6 +1,5 @@
 package com.conxist.agents.application;
 
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -8,17 +7,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import com.conxist.agents.domain.Skill;
-import com.conxist.agents.domain.SkillVersion;
 
 /** Skills kept in memory, workspace by workspace, as JdbcSkillRepository keeps them. */
 final class InMemorySkills implements SkillRepository {
 
     private final Map<UUID, Skill> skills = new HashMap<>();
-    private final List<SkillVersion> versions = new ArrayList<>();
 
     @Override
     public boolean insertIfNameFree(Skill skill) {
-        if (nameTaken(skill.workspaceId(), skill.draft().name(), skill.id())) {
+        if (nameTaken(skill.workspaceId(), skill.definition().name(), skill.id())) {
             return false;
         }
         skills.put(skill.id(), skill);
@@ -42,7 +39,6 @@ final class InMemorySkills implements SkillRepository {
             return false;
         }
         skills.remove(skillId);
-        versions.removeIf(version -> version.skillId().equals(skillId));
         return true;
     }
 
@@ -60,24 +56,7 @@ final class InMemorySkills implements SkillRepository {
     @Override
     public boolean nameTaken(UUID workspaceId, String name, UUID except) {
         return skills.values().stream().anyMatch(s -> s.workspaceId().equals(workspaceId)
-                && !s.id().equals(except) && s.draft().name().equalsIgnoreCase(name));
+                && !s.id().equals(except) && s.definition().name().equalsIgnoreCase(name));
     }
 
-    @Override
-    public void addVersion(SkillVersion version) {
-        versions.add(version);
-    }
-
-    @Override
-    public List<SkillView.VersionInfo> versionInfos(UUID workspaceId, UUID skillId) {
-        return versions.stream().filter(v -> v.skillId().equals(skillId) && find(workspaceId, skillId).isPresent())
-                .sorted(Comparator.comparingInt(SkillVersion::number).reversed())
-                .map(v -> new SkillView.VersionInfo(v.number(), v.note(), v.publishedAt())).toList();
-    }
-
-    @Override
-    public Optional<SkillVersion> version(UUID workspaceId, UUID skillId, int number) {
-        return versions.stream().filter(v -> v.skillId().equals(skillId) && v.number() == number
-                && find(workspaceId, skillId).isPresent()).findFirst();
-    }
 }

@@ -2,7 +2,7 @@ package com.conxist.agents;
 
 /**
  * Whether the current workspace still lets agents use a storage tool and reach a folder of its own storage (ADR 0037),
- * answered by the module that keeps the storage. What it no longer allows shows as a problem on the agent's draft.
+ * answered by the module that keeps the storage. What it no longer allows shows as a problem on the agent.
  */
 public interface AgentStorage {
 

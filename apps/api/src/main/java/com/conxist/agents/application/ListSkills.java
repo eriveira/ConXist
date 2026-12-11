@@ -13,9 +13,9 @@ public final class ListSkills {
 
     public List<SkillSummary> list() {
         return book.skills().findAll(book.workspaceId()).stream()
-                .map(skill -> new SkillSummary(skill.id(), skill.draft().name(), skill.draft().description(),
-                        skill.source(), skill.status(), skill.publishedVersion(), skill.draftPublished(),
-                        skill.updatedAt()))
+                .map(skill -> new SkillSummary(skill.id(), skill.definition().name(),
+                        skill.definition().description(), skill.source(), skill.status(),
+                        skill.definition().problems().isEmpty(), skill.updatedAt()))
                 .toList();
     }
 }

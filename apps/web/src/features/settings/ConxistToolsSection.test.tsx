@@ -13,8 +13,8 @@ const TOOLS: ConxistToolSwitch[] = [
   { tool: 'GET_TRANSCRIPT', toolName: 'conxist.get_transcript', readOnly: true, agents: true, tuga: true },
 ];
 const USES: AgentToolUse[] = [
-  { tool: 'GET_TRANSCRIPT', agentId: 'a1', agentName: 'Meeting notes', where: 'BOTH', archived: false },
-  { tool: 'GET_TRANSCRIPT', agentId: 'a2', agentName: 'Weekly digest', where: 'DRAFT', archived: true },
+  { tool: 'GET_TRANSCRIPT', agentId: 'a1', agentName: 'Meeting notes', archived: false },
+  { tool: 'GET_TRANSCRIPT', agentId: 'a2', agentName: 'Weekly digest', archived: true },
 ];
 const STORAGE = {
   id: 'c1', kind: 'R2', name: 'Cloudflare R2', accountId: 'a'.repeat(32), bucket: 'acme-files', folder: 'conxist/',
@@ -63,8 +63,7 @@ describe('ConxistToolsSection', () => {
     await userEvent.click(details);
     expect(details).toHaveAttribute('aria-expanded', 'true');
     expect(transcript).toHaveTextContent('conxist.get_transcript');
-    expect(transcript).toHaveTextContent('Weekly digest draft, archived');
-    expect(transcript).toHaveTextContent('Meeting notes live version and draft');
+    expect(transcript).toHaveTextContent('Weekly digest archived');
 
     const storage = screen.getByRole('region', { name: 'Your storage · Cloudflare R2, acme-files/conxist/' });
     const rows = within(storage).getAllByRole('listitem');

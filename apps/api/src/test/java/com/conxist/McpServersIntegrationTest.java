@@ -252,10 +252,10 @@ class McpServersIntegrationTest {
         String agent = JsonPath.read(mvc.perform(post("/api/agents").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Researcher\"}"))
                 .andReturn().getResponse().getContentAsString(), "$.id");
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(1, server, "search_docs")))
                 .andExpect(jsonPath("$.problems").isEmpty())
-                .andExpect(jsonPath("$.draft.mcpTools[0].tool").value("search_docs"));
+                .andExpect(jsonPath("$.definition.mcpTools[0].tool").value("search_docs"));
         String source = JsonPath.read(mvc.perform(post("/api/sources").header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"provider\":\"UPLOAD\",\"name\":\"Notes\"}"))
                 .andReturn().getResponse().getContentAsString(), "$.id");
@@ -281,7 +281,7 @@ class McpServersIntegrationTest {
                 .andExpect(jsonPath("$.code").value("mcp.tool-in-use"));
         mvc.perform(get("/api/mcps", server).header(HEADER, workspace))
                 .andExpect(jsonPath("$[0].tools[0].usedBy[0].agentName").value("Researcher"))
-                .andExpect(jsonPath("$[0].tools[0].usedBy[0].where").value("DRAFT"));
+                .andExpect(jsonPath("$[0].tools[0].usedBy[0].agentName").exists());
         mvc.perform(delete("/api/mcps/{id}", server).header(HEADER, workspace))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("mcp.in-use"));
@@ -297,10 +297,10 @@ class McpServersIntegrationTest {
         mvc.perform(put("/api/mcps/{id}", server).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"Acme Docs\",\"allowedTools\":[\"search_docs\"]}"))
                 .andExpect(status().isOk());
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(2, server, "get_doc")))
                 .andExpect(jsonPath("$.problems[0]").value("mcp-tool-unavailable"));
-        mvc.perform(put("/api/agents/{id}/draft", agent).header(HEADER, workspace)
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON).content(draft(3, null, null)))
                 .andExpect(jsonPath("$.problems").isEmpty());
         mvc.perform(delete("/api/mcps/{id}", server).header(HEADER, workspace)).andExpect(status().isNoContent());
@@ -309,7 +309,7 @@ class McpServersIntegrationTest {
     private static String draft(int revision, String server, String tool) {
         String tools = server == null ? "[]" : "[{\"serverId\":\"" + server + "\",\"tool\":\"" + tool + "\"}]";
         return """
-                {"revision":%d,"draft":{"name":"Researcher","purpose":"","instructions":"Find the spec.",
+                {"revision":%d,"definition":{"name":"Researcher","purpose":"","instructions":"Find the spec.",
                 "skills":[],"tools":[],"mcpTools":%s,
                 "model":{"provider":"anthropic","model":"claude-sonnet-5-5","effort":"MEDIUM"}}}
                 """.formatted(revision, tools);

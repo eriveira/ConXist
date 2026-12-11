@@ -240,7 +240,7 @@ public final class ManageMcpServers {
         Map<UUID, AgentBriefs.McpToolUse> byAgent = new LinkedHashMap<>();
         views.usesOf(serverId).forEach(use -> byAgent.putIfAbsent(use.agentId(), use));
         return byAgent.values().stream().map(use -> new McpViews.AgentUseView(use.agentId(), use.agentName(),
-                use.where(), use.archived())).toList();
+                use.archived())).toList();
     }
 
     public void remove(UUID serverId) {

@@ -8,7 +8,7 @@ import java.util.Set;
 /**
  * What an agent may do in its workspace's own storage (ADR 0037): the storage tools it picked and the folders it picked
  * to read and to write, relative to the workspace's folder and each ending in {@code /}. A write folder can be read
- * too. Whether the workspace still allows each tool and folder is checked when the draft is read and on every call,
+ * too. Whether the workspace still allows each tool and folder is checked when the agent is read and on every call,
  * not here; this checks only the shape.
  */
 public record StorageAccess(List<String> tools, List<String> read, List<String> write) {

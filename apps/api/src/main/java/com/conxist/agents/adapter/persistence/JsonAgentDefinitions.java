@@ -6,8 +6,8 @@ import com.conxist.agents.domain.AgentDefinition;
 import com.conxist.agents.domain.AgentModel;
 import com.conxist.agents.domain.AgentTool;
 import com.conxist.agents.domain.McpToolPick;
-import com.conxist.agents.domain.SkillPin;
 import com.conxist.agents.domain.StorageAccess;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -15,7 +15,8 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Stores an agent definition as JSON. The stored shape is its own record, versioned by {@code v}, so the domain can
  * change without breaking definitions already saved. Shape 2 (ADR 0023) dropped the knowledge sources, style, takes-in,
- * gives-back and limits of shape 1; a shape 1 row reads the same, and those fields are ignored.
+ * gives-back and limits of shape 1; a shape 1 row reads the same, and those fields are ignored. A skill was
+ * pinned to a version before ADR 0066; that number is ignored when read and dropped when the agent is next saved.
  */
 final class JsonAgentDefinitions {
 
@@ -31,7 +32,7 @@ final class JsonAgentDefinitions {
         AgentModel model = definition.model();
         return json.writeValueAsString(new Stored(SHAPE, definition.name(), definition.purpose(),
                 definition.instructions(),
-                definition.skills().stream().map(pin -> new StoredPin(pin.skillId(), pin.version())).toList(),
+                definition.skills().stream().map(StoredSkill::new).toList(),
                 definition.tools().stream().map(Enum::name).toList(),
                 model == null ? null : model.provider(), model == null ? null : model.model(),
                 model == null ? null : model.effort().name(),
@@ -48,7 +49,7 @@ final class JsonAgentDefinitions {
             throw new IllegalStateException("Unknown agent definition shape " + shape);
         }
         Stored stored = (shape == FIRST_SHAPE ? firstShape : json).treeToValue(tree, Stored.class);
-        return new AgentDefinition(stored.name(), stored.purpose(), stored.instructions(), pins(stored.skills()),
+        return new AgentDefinition(stored.name(), stored.purpose(), stored.instructions(), skills(stored.skills()),
                 stored.tools().stream().map(AgentTool::valueOf).toList(), model(stored), mcpTools(stored.mcpTools()),
                 stored.storage() == null ? StorageAccess.NONE
                         : new StorageAccess(stored.storage().tools(), stored.storage().read(), stored.storage().write()));
@@ -67,9 +68,8 @@ final class JsonAgentDefinitions {
     }
 
     /** Definitions saved before skills existed have none. */
-    private static List<SkillPin> pins(List<StoredPin> stored) {
-        return stored == null ? List.of()
-                : stored.stream().map(pin -> new SkillPin(pin.skillId(), pin.version())).toList();
+    private static List<UUID> skills(List<StoredSkill> stored) {
+        return stored == null ? List.of() : stored.stream().map(StoredSkill::skillId).toList();
     }
 
     /**
@@ -78,7 +78,7 @@ final class JsonAgentDefinitions {
      * @param mcpTools added with ADR 0017; absent in older rows, which read as none
      * @param storage  added with ADR 0037; absent in older rows and when the agent uses no storage, read as none
      */
-    record Stored(int v, String name, String purpose, String instructions, List<StoredPin> skills, List<String> tools,
+    record Stored(int v, String name, String purpose, String instructions, List<StoredSkill> skills, List<String> tools,
             String provider, String model, String effort, List<StoredMcpTool> mcpTools, StoredStorage storage) {
     }
 
@@ -88,6 +88,7 @@ final class JsonAgentDefinitions {
     record StoredMcpTool(UUID serverId, String tool) {
     }
 
-    record StoredPin(UUID skillId, int version) {
+    @JsonIgnoreProperties({"version"})
+    record StoredSkill(UUID skillId) {
     }
 }

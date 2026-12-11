@@ -15,9 +15,9 @@ class RunPlanTest {
 
     private final FlowGraph graph = new FlowGraph(List.of(
             Box.source("src", 20, 100, SourceSettings.source(UUID.randomUUID())),
-            Box.agent("a", 260, 100, new AgentStep(AGENT, 1)),
-            Box.agent("b", 260, 300, new AgentStep(AGENT, 1)),
-            Box.agent("join", 500, 200, new AgentStep(AGENT, 1))),
+            Box.agent("a", 260, 100, new AgentStep(AGENT)),
+            Box.agent("b", 260, 300, new AgentStep(AGENT)),
+            Box.agent("join", 500, 200, new AgentStep(AGENT))),
             List.of(new Line("src", "a"), new Line("src", "b"), new Line("a", "join"), new Line("b", "join")));
     private final RunPlan plan = new RunPlan(graph);
 
