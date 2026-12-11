@@ -62,7 +62,7 @@ class McpCredentialsTest {
         public boolean update(McpServer server) { return true; }
         public boolean markStatus(UUID workspaceId, UUID serverId, McpServer.Status status, Instant at) { return true; }
         public boolean saveLogo(UUID workspaceId, UUID serverId, McpServer.Logo logo) { return false; }
-        public boolean moveTo(McpServer server, java.net.URI from, McpCredential credential) { return false; }
+        public boolean saveWithRoles(McpServer server, McpCredential credential) { return false; }
         public boolean saveRoles(UUID workspaceId, UUID serverId, Set<ConnectionRole> roles) { return false; }
         public Optional<McpCredential> credential(UUID workspaceId, UUID serverId) { return Optional.of(stored.get()); }
         public void saveCredential(UUID workspaceId, UUID serverId, McpCredential credential) { stored.set(credential); }

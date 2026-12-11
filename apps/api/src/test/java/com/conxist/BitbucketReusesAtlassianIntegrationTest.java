@@ -3,6 +3,7 @@ package com.conxist;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -30,9 +31,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.util.UriComponentsBuilder;
 
 /**
- * A workspace that added Atlassian's MCP server before Bitbucket was offered (ADR 0062): Add › Bitbucket moves that
- * connection to Bitbucket's address with the sign-in it has, so there is no second row, no second sign-in and no name
- * clash.
+ * A workspace that added Atlassian's MCP server before Bitbucket was offered (ADR 0065, which replaces ADR 0062's move):
+ * Add › Bitbucket gives that connection the Repository role. It keeps its address, its tools and their ticks, so the
+ * agents using them go on; it reads Bitbucket with the sign-in it has, so there is no second row and no second sign-in.
  */
 @SpringBootTest(properties = "conxist.connectors.own-servers=true")
 @AutoConfigureMockMvc
@@ -59,9 +60,10 @@ class BitbucketReusesAtlassianIntegrationTest {
     FakeAtlassianServer atlassian;
 
     @Test
-    void bitbucket_moves_the_atlassian_connection_the_workspace_has_and_keeps_its_sign_in() throws Exception {
+    void bitbucket_makes_the_atlassian_connection_a_repository_too_and_keeps_everything_it_had() throws Exception {
         String workspace = workspace("Atlassian first");
         String server = addAtlassian(workspace);
+        String own = atlassian.mcpUrl().toString().replace("?tools=all", "");
 
         mvc.perform(get("/api/mcps/supported").header(HEADER, workspace))
                 .andExpect(jsonPath("$.servers[?(@.id == 'bitbucket')].serverId").value(Matchers.contains(Matchers.nullValue())))
@@ -79,16 +81,20 @@ class BitbucketReusesAtlassianIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(ready).contains("listBitbucketRepositories").doesNotContain("executeRead", "getJiraThing");
 
-        mvc.perform(post("/api/mcps/{id}/move", server).header(HEADER, workspace)
+        mvc.perform(post("/api/mcps/{id}/repository", server).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"name\":\"atlassian-mcp-server\","
-                                + "\"allowedTools\":" + BITBUCKET_READS + "}"))
+                        .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"allowedTools\":"
+                                + BITBUCKET_READS + "}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(server))
                 .andExpect(jsonPath("$.name").value("atlassian-mcp-server"))
-                .andExpect(jsonPath("$.address").value(atlassian.mcpUrl().toString()))
+                .andExpect(jsonPath("$.address").value(own))
                 .andExpect(jsonPath("$.view").value("bitbucket"))
-                .andExpect(jsonPath("$.roles").value(Matchers.contains("SOURCE", "TOOL")));
+                .andExpect(jsonPath("$.roles").value(Matchers.contains("REPOSITORY", "TOOL")))
+                .andExpect(jsonPath("$.tools[?(@.name == 'discover')].allowed").value(Matchers.contains(true)))
+                .andExpect(jsonPath("$.tools[?(@.name == 'executeRead')]").isNotEmpty())
+                .andExpect(jsonPath("$.tools[?(@.name == 'listBitbucketRepositories')].allowed")
+                        .value(Matchers.contains(true)));
 
         mvc.perform(get("/api/mcps").header(HEADER, workspace)).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(get("/api/mcps/supported").header(HEADER, workspace))
@@ -96,10 +102,49 @@ class BitbucketReusesAtlassianIntegrationTest {
         mvc.perform(get("/api/mcps/{id}/repo", server).header(HEADER, workspace))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.repositories[*].fullName").value(Matchers.contains("acme/web-app", "acme/api")));
+
+        // Checked again, it lists both: its own address's tools and Bitbucket's.
+        mvc.perform(post("/api/mcps/{id}/check", server).header(HEADER, workspace))
+                .andExpect(jsonPath("$.works").value(true))
+                .andExpect(jsonPath("$.server.tools[?(@.name == 'discover')].allowed").value(Matchers.contains(true)))
+                .andExpect(jsonPath("$.server.tools[?(@.name == 'listBitbucketRepositories')].allowed")
+                        .value(Matchers.contains(true)));
     }
 
     @Test
-    void a_sign_in_without_bitbuckets_scopes_asks_to_sign_in_again_before_the_move() throws Exception {
+    void taking_repository_off_drops_bitbucket_and_keeps_the_connection() throws Exception {
+        String workspace = workspace("Atlassian off again");
+        String server = addAtlassian(workspace);
+        String ready = mvc.perform(post("/api/mcps/connections").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"serverId\":\"" + server + "\",\"address\":\"" + atlassian.mcpUrl() + "\"}"))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(post("/api/mcps/{id}/repository", server).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"allowedTools\":"
+                                + BITBUCKET_READS + "}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(put("/api/mcps/{id}/roles", server).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"TOOL\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles").value(Matchers.contains("TOOL")))
+                .andExpect(jsonPath("$.view").value(Matchers.nullValue()))
+                .andExpect(jsonPath("$.playable").value(Matchers.contains("TOOL")))
+                .andExpect(jsonPath("$.tools[?(@.name == 'listBitbucketRepositories')]").isEmpty())
+                .andExpect(jsonPath("$.tools[?(@.name == 'discover')].allowed").value(Matchers.contains(true)));
+        mvc.perform(get("/api/mcps/{id}/repo", server).header(HEADER, workspace))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("repo.not-a-repository"));
+        // Repository comes back only through Add, which checks the sign-in reaches Bitbucket.
+        mvc.perform(put("/api/mcps/{id}/roles", server).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[\"REPOSITORY\",\"TOOL\"]}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("mcp.role-not-playable"));
+    }
+
+    @Test
+    void a_sign_in_without_bitbuckets_scopes_asks_to_sign_in_again_and_the_new_one_keeps_jira_working() throws Exception {
         String workspace = workspace("Atlassian without Bitbucket");
         atlassian.grantBitbucket(false);
         String server;
@@ -122,12 +167,17 @@ class BitbucketReusesAtlassianIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertThat(ready).contains("listBitbucketRepositories");
 
-        mvc.perform(post("/api/mcps/{id}/move", server).header(HEADER, workspace)
+        mvc.perform(post("/api/mcps/{id}/repository", server).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"name\":\"Bitbucket\","
-                                + "\"allowedTools\":" + BITBUCKET_READS + "}"))
+                        .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\",\"allowedTools\":"
+                                + BITBUCKET_READS + "}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.view").value("bitbucket"));
+                .andExpect(jsonPath("$.view").value("bitbucket"))
+                .andExpect(jsonPath("$.name").value("atlassian-mcp-server"));
+        // The new sign-in is the connection's own address's, so it still lists what it had.
+        mvc.perform(post("/api/mcps/{id}/check", server).header(HEADER, workspace))
+                .andExpect(jsonPath("$.works").value(true))
+                .andExpect(jsonPath("$.server.tools[?(@.name == 'discover')].allowed").value(Matchers.contains(true)));
         // The new sign-in replaced the old one, so the view reads Bitbucket.
         mvc.perform(get("/api/mcps/{id}/repo", server).header(HEADER, workspace))
                 .andExpect(status().isOk())
@@ -135,7 +185,7 @@ class BitbucketReusesAtlassianIntegrationTest {
     }
 
     @Test
-    void a_connection_is_not_moved_to_another_service_nor_signed_in_again_by_a_move() throws Exception {
+    void a_connection_reads_no_other_service_and_a_repository_connection_never_signs_it_in_again() throws Exception {
         String workspace = workspace("Atlassian guarded");
         String server = addAtlassian(workspace);
         String plaud = JsonPath.<java.util.List<String>>read(mvc.perform(get("/api/mcps/supported").header(HEADER, workspace))
@@ -150,7 +200,7 @@ class BitbucketReusesAtlassianIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"serverId\":\"" + server + "\",\"address\":\"" + atlassian.mcpUrl() + "\"}"))
                 .andReturn().getResponse().getContentAsString();
-        // A move's connection carries no sign-in of its own: it never replaces the server's.
+        // A connection for the code host carries no sign-in of its own: it never replaces the server's.
         mvc.perform(post("/api/mcps/{id}/credential", server).header(HEADER, workspace)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"connectionId\":\"" + JsonPath.read(ready, "$.id") + "\"}"))

@@ -36,7 +36,8 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
   const [mcps, setMcps] = useState<McpServer[] | 'loading' | 'error'>('loading');
   const loadMcps = () => {
     setMcps('loading');
-    api.mcps().then((servers) => setMcps(servers.filter((server) => server.roles.includes('SOURCE'))
+    api.mcps().then((servers) => setMcps(servers
+      .filter((server) => server.roles.includes('SOURCE') || server.roles.includes('REPOSITORY'))
       .sort((a, b) => a.name.localeCompare(b.name))), () => setMcps('error'));
   };
   useEffect(loadMcps, []);
@@ -114,7 +115,9 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
   const sources = [...state.sources].filter((source) => source.provider !== 'UPLOAD')
     .sort((a, b) => a.addedAt.localeCompare(b.addedAt));
   const providers = state.providers.filter((provider) => provider.provider !== 'UPLOAD');
-  const live = Array.isArray(mcps) ? mcps : [];
+  const live = Array.isArray(mcps) ? mcps.filter((server) => server.roles.includes('SOURCE')) : [];
+  // Code hosts read live, each in its own view (ADR 0065).
+  const repositories = Array.isArray(mcps) ? mcps.filter((server) => server.roles.includes('REPOSITORY')) : [];
 
   return (
     <section className="page sources-page" aria-labelledby="sources-title">
@@ -161,10 +164,18 @@ export function SourcesPage({ explore, storage: exploringStorage = false }: { ex
                     <button type="button" className="btn sm" onClick={loadMcps}>{t('sources.retry')}</button>
                   </p>
                 )}
-                {Array.isArray(mcps) && mcps.length === 0 && (
+                {Array.isArray(mcps) && live.length === 0 && (
                   <p className="lane-note">{t('sources.live.empty')} <a href={settingsHref('mcps')}>{t('sources.live.add')}</a></p>
                 )}
               </section>
+              {repositories.length > 0 && (
+                <section className="lane" aria-labelledby="sources-repositories">
+                  <div className="lane-h"><h2 id="sources-repositories">{t('sources.repositories.title')}</h2></div>
+                  <div className="lane-nodes source-nodes">
+                    {repositories.map((server) => <McpSourceCard key={server.id} server={server} open={server.id === explore} />)}
+                  </div>
+                </section>
+              )}
               {known && (
                 <section className="lane" aria-labelledby="sources-storage">
                   <div className="lane-h"><h2 id="sources-storage">{t('sources.storage.title')}</h2><p>{t('sources.storage.lead')}</p></div>

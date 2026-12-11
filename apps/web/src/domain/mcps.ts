@@ -1,9 +1,9 @@
 /** MCP servers a workspace adds so its agents can use their tools (ADR 0017). */
 
 export type McpAuth = 'OAUTH' | 'TOKEN' | 'NONE';
-/** What a connection does for its workspace (ADR 0032). One service may play several; it plays at least one. */
-export type ConnectionRole = 'SOURCE' | 'STORAGE' | 'TOOL';
-export const CONNECTION_ROLES: readonly ConnectionRole[] = ['SOURCE', 'STORAGE', 'TOOL'];
+/** What a connection does for its workspace (ADR 0032, ADR 0065). One service may play several; it plays at least one. */
+export type ConnectionRole = 'SOURCE' | 'REPOSITORY' | 'STORAGE' | 'TOOL';
+export const CONNECTION_ROLES: readonly ConnectionRole[] = ['SOURCE', 'REPOSITORY', 'STORAGE', 'TOOL'];
 export type McpStatus = 'WORKS' | 'SIGN_IN_NEEDED' | 'UNREACHABLE';
 
 /** An agent that uses a tool, in its draft, its live version or both. */
@@ -38,12 +38,17 @@ export interface McpServer {
   tools: McpTool[];
   addedAt: string;
   checkedAt: string;
-  /** The view Home opens for it, such as 'plaud' (ADR 0030); null when ConXist has none, so it only serves agents. */
+  /**
+   * The view Sources opens for it, such as 'plaud' (ADR 0030), or the code host it reads through while it plays
+   * Repository (ADR 0065); null when ConXist has none, so it only serves agents.
+   */
   view: string | null;
-  /** The roles it plays (ADR 0032), in the order SOURCE, STORAGE, TOOL. */
+  /** The roles it plays (ADR 0032), in the order SOURCE, REPOSITORY, STORAGE, TOOL. */
   roles: ConnectionRole[];
   /** The roles it can play; a person gives it only these. */
   playable: ConnectionRole[];
+  /** The code host it reads through another address of its service, and its tools from there (ADR 0065). */
+  through?: { name: string; tools: string[] } | null;
 }
 
 /** A server in the Add list: one ConXist supports, with its own view in Sources (ADR 0030). */
@@ -56,7 +61,7 @@ export interface SupportedServer {
   serverId: string | null;
   /**
    * The workspace's server at another address of the same service (an Atlassian server added before Bitbucket):
-   * adding this one moves that connection here and keeps its sign-in.
+   * adding this one gives that connection the Repository role; it keeps its address, tools and sign-in (ADR 0065).
    */
   sameService: { id: string; name: string } | null;
 }

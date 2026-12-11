@@ -22,13 +22,15 @@ public final class McpServerViews {
     }
 
     /**
-     * The supported servers, each with the workspace's server at its address when it was added, else one on another
-     * address of the same service that isn't another supported server's.
+     * The supported servers, each with the workspace's server at its address when it was added (or one that reads it
+     * through another address of its service, ADR 0065), else one on another address of the same service that isn't
+     * another supported server's.
      */
     McpViews.CatalogueView catalogue(List<McpServer> added) {
         return new McpViews.CatalogueView(catalogue.all().stream().map(supported -> {
-            UUID at = added.stream().filter(server -> supported.isAt(server.address())).map(McpServer::id).findFirst()
-                    .orElse(null);
+            UUID at = added.stream().filter(server -> supported.isAt(server.address())
+                            || catalogue.repository(server).filter(supported::equals).isPresent())
+                    .map(McpServer::id).findFirst().orElse(null);
             McpViews.SameServiceView same = at != null ? null : added.stream()
                     .filter(server -> supported.sameServiceAs(server.address()))
                     .filter(server -> catalogue.at(server.address()).isEmpty())
@@ -57,8 +59,15 @@ public final class McpServerViews {
                 server.logo() == null ? null : new McpViews.LogoView(server.logo().address(), server.logo().fetchedAt()),
                 server.status(), server.tools().stream().map(tool -> tool(tool, uses.getOrDefault(tool.name(),
                         List.of()))).toList(), server.addedAt(), server.checkedAt(),
-                catalogue.at(server.address()).map(supported -> supported.id()).orElse(null),
-                ordered(catalogue.roles(server)), ordered(catalogue.playable(server.address())));
+                catalogue.view(server).orElse(null), ordered(catalogue.roles(server)),
+                ordered(catalogue.playable(server)), through(server));
+    }
+
+    private McpViews.ThroughView through(McpServer server) {
+        Set<String> tools = catalogue.toolsThrough(server);
+        return tools.isEmpty() ? null : catalogue.through(server.address())
+                .map(host -> new McpViews.ThroughView(host.name(), server.tools().stream().map(McpTool::name)
+                        .filter(tools::contains).toList())).orElse(null);
     }
 
     private static List<ConnectionRole> ordered(Set<ConnectionRole> roles) {

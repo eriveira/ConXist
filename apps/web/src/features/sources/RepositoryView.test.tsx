@@ -11,7 +11,7 @@ const GITHUB: McpServer = {
   id: ID, name: 'GitHub', address: 'https://api.githubcopilot.com/mcp/', auth: 'OAUTH', icon: null, logo: null,
   status: 'WORKS', tools: [{ name: 'get_file_contents', title: '', description: '', readOnly: true, allowed: true, usedBy: [] }],
   addedAt: '2026-12-08T10:00:00Z', checkedAt: '2026-12-08T10:00:00Z', view: 'github',
-  roles: ['SOURCE', 'TOOL'], playable: ['SOURCE', 'TOOL'],
+  roles: ['REPOSITORY', 'TOOL'], playable: ['REPOSITORY', 'TOOL'],
 };
 const base = `/api/mcps/${ID}/repo`;
 const repo = (path: string, query: Record<string, string>) => `GET ${base}${path}?${new URLSearchParams(query)}`;

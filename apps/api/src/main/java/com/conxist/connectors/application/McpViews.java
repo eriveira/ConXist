@@ -28,13 +28,20 @@ public final class McpViews {
     /**
      * @param icon the logo to show: the one a person chose, else the one ConXist found
      * @param logo where the chosen logo came from, or null when it is the found one
-     * @param view     the view Home opens for it (a supported server's id, ADR 0030), or null when it has none
-     * @param roles    the roles it plays (ADR 0032), in the order SOURCE, STORAGE, TOOL
+     * @param view     the view Sources opens for it: a supported server's id (ADR 0030), or the code host it reads
+     *                 through while it plays Repository (ADR 0065); null when it has none
+     * @param roles    the roles it plays (ADR 0032), in the order SOURCE, REPOSITORY, STORAGE, TOOL
      * @param playable the roles it can play; a person gives it only these
+     * @param through  the code host it reads through another address of its service, and which of its tools come
+     *                 from there (ADR 0065); null when it reads none
      */
     public record ServerView(UUID id, String name, URI address, McpAuth auth, String icon, LogoView logo,
             McpServer.Status status, List<ToolView> tools, Instant addedAt, Instant checkedAt, String view,
-            List<ConnectionRole> roles, List<ConnectionRole> playable) {
+            List<ConnectionRole> roles, List<ConnectionRole> playable, ThroughView through) {
+    }
+
+    /** A code host a connection reads through (ADR 0065): its name, and the connection's tools that come from it. */
+    public record ThroughView(String name, List<String> tools) {
     }
 
     /**
@@ -42,7 +49,8 @@ public final class McpViews {
      *
      * @param serverId the workspace's server at this address, when it was added already
      * @param sameService the workspace's server at another address of the same service, when it has one and none is at
-     *                    this address: adding this one moves it here and keeps its sign-in
+     *                    this address: adding this one gives it the Repository role, and it keeps its address and
+     *                    sign-in (ADR 0065)
      */
     public record SupportedView(String id, String name, String group, URI address, UUID serverId,
             SameServiceView sameService) {

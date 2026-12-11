@@ -70,7 +70,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
       }
       return;
     }
-    // A server from the list goes by the service's name, or the name of the connection it moves (ADR 0062).
+    // A server from the list goes by the service's name; one read through a connection keeps that one's (ADR 0065).
     const from = picked.current;
     setName((from?.sameService?.name ?? from?.name ?? connection.suggestedName ?? host).slice(0, MAX_MCP_NAME));
     setAllowed(new Set(readTools(connection.tools).map((tool) => tool.name)));
@@ -92,9 +92,10 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     setError(null);
     setStep({ kind: 'checking' });
     try {
-      const moving = !server && picked.current?.sameService ? picked.current.sameService.id : null;
+      // A code host read through a connection the workspace has (ADR 0065): that connection, at the host's address.
+      const through = !server && picked.current?.sameService ? picked.current.sameService.id : null;
       const start = server ? { serverId: server.id }
-        : moving ? { serverId: moving, address: to.trim() } : { address: to.trim() };
+        : through ? { serverId: through, address: to.trim() } : { address: to.trim() };
       answered(await api.startMcpConnection(withToken ? { ...start, token: withToken } : start), back);
     } catch (problem) {
       setError(problemMessage(problem, t));
@@ -183,7 +184,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     setError(null);
     try {
       onAdded(await (connection.serverId
-        ? api.moveMcp(connection.serverId, connection.id, name.trim(), [...allowed])
+        ? api.addMcpRepository(connection.serverId, connection.id, [...allowed])
         : api.addMcp(connection.id, name.trim(), [...allowed])));
     } catch (problem) {
       setError(problemMessage(problem, t));
@@ -331,7 +332,9 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
   } else {
     const { connection } = step;
     const reads = readTools(connection.tools);
-    const nameOk = name.trim() !== '' && name.trim().length <= MAX_MCP_NAME;
+    // Read through a connection the workspace has: it keeps its name, and only gains the Repository role (ADR 0065).
+    const through = !server && !!connection.serverId;
+    const nameOk = through || (name.trim() !== '' && name.trim().length <= MAX_MCP_NAME);
     body = (
       <div className="m-body">
         <div className="mcp-found">
@@ -340,11 +343,17 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
             { name: connection.suggestedName ?? host, count: connection.tools.length })}</h3>
         </div>
         {alert}
-        <div className="field">
-          <label htmlFor={ids.name}>{t('mcp.name.label')}</label>
-          <input id={ids.name} className="input" value={name} maxLength={MAX_MCP_NAME} disabled={busy}
-            onChange={(event) => { setName(event.target.value); setError(null); }} />
-        </div>
+        {through ? (
+          connection.tools.length > 0 && (
+            <p className="alert info"><Icon name="check" /> {t('mcp.repository.keeps', { name })}</p>
+          )
+        ) : (
+          <div className="field">
+            <label htmlFor={ids.name}>{t('mcp.name.label')}</label>
+            <input id={ids.name} className="input" value={name} maxLength={MAX_MCP_NAME} disabled={busy}
+              onChange={(event) => { setName(event.target.value); setError(null); }} />
+          </div>
+        )}
         {connection.tools.length === 0 ? (
           <p className="alert info"><Icon name="info" /> {knownText(`mcp.tools.empty.${listed?.id ?? server?.view}`, 'mcp.tools.empty', t)}</p>
         ) : (
@@ -380,7 +389,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
         ) : (
           <button type="button" className="btn primary" disabled={busy || allowed.size === 0 || !nameOk}
             onClick={() => void finish(connection)}>
-            {busy ? t('mcp.adding') : t('mcp.finish')}
+            {busy ? t('mcp.adding') : t(through ? 'mcp.repository.finish' : 'mcp.finish')}
           </button>
         )}
       </>

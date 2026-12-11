@@ -55,8 +55,9 @@ export function SourceExplorer({ serverId }: { serverId: string }) {
   }
 
   const { server } = load;
-  const isSource = server.roles.includes('SOURCE');
   const host = repositoryHost(server.view);
+  // A code host's view opens while it plays Repository; any other view, while it plays Source (ADR 0065).
+  const isSource = server.roles.includes(host ? 'REPOSITORY' : 'SOURCE');
   return (
     <aside className="explorer source-page" aria-labelledby="explorer-title">
       <div className="explorer-h">

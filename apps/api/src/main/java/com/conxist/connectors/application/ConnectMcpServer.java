@@ -3,7 +3,10 @@ package com.conxist.connectors.application;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.LinkedHashSet;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import com.conxist.connectors.application.McpConnections.Connection;
 import com.conxist.connectors.application.McpConnections.Status;
@@ -29,6 +32,7 @@ public final class ConnectMcpServer {
     private static final Base64.Encoder URL_SAFE = Base64.getUrlEncoder().withoutPadding();
 
     private final McpGateway gateway;
+    private final McpListing listing;
     private final McpConnections connections;
     private final McpServerRepository servers;
     private final McpServerViews views;
@@ -38,10 +42,11 @@ public final class ConnectMcpServer {
     private final WorkspaceAccess access;
     private final SecureRandom random = new SecureRandom();
 
-    public ConnectMcpServer(McpGateway gateway, McpConnections connections, McpServerRepository servers,
-            McpServerViews views, McpCatalogue catalogue, McpCredentials credentials, CurrentWorkspace workspace,
-            WorkspaceAccess access) {
+    public ConnectMcpServer(McpGateway gateway, McpListing listing, McpConnections connections,
+            McpServerRepository servers, McpServerViews views, McpCatalogue catalogue, McpCredentials credentials,
+            CurrentWorkspace workspace, WorkspaceAccess access) {
         this.gateway = gateway;
+        this.listing = listing;
         this.credentials = credentials;
         this.connections = connections;
         this.servers = servers;
@@ -53,25 +58,26 @@ public final class ConnectMcpServer {
 
     /**
      * Starts a connection to the address, to an added server that signs in again ({@code serverId}), or for an added
-     * server that moves to the address, another of its service's ({@code serverId} and {@code address}).
+     * server that will read the code host at the address, another of its service's ({@code serverId} and
+     * {@code address}, ADR 0065).
      *
      * @param token a token the person pasted, or null to let ConXist find how to sign in
      */
     public McpViews.ConnectionView start(String address, String token, UUID serverId) {
         UUID workspaceId = workspace.id();
-        boolean moving = serverId != null && address != null && !address.isBlank();
+        boolean through = serverId != null && address != null && !address.isBlank();
         McpServer added = serverId == null ? null : server(workspaceId, serverId);
-        URI uri = serverId == null || moving ? checked(address) : added.address();
+        URI uri = serverId == null || through ? checked(address) : added.address();
         if (serverId == null && !catalogue.allows(uri)) {
             throw new InvalidMcp("not-supported", "ConXist connects only to the MCP servers in its list for now.");
         }
-        if (moving && catalogue.movesTo(added.address(), uri).isEmpty()) {
+        if (through && catalogue.repositoryThrough(added.address(), uri).isEmpty()) {
             throw new InvalidMcp("not-same-service", "This connection is for another service.");
         }
         Optional<String> pasted = pastedToken(token);
         Connection started = new Connection(UUID.randomUUID(), workspaceId, serverId, uri, Status.FAILED, null, null,
                 null, null, null, null, null, connections.now());
-        if (moving && pasted.isEmpty()) {
+        if (through && pasted.isEmpty()) {
             // A sign-in made for other parts of the service (Jira and Confluence on Atlassian) may reach none of the
             // tools ConXist offers here: then the person signs in again, for this address's scopes.
             Optional<McpGateway.ServerFacts> reused = withItsSignIn(added, uri)
@@ -90,16 +96,16 @@ public final class ConnectMcpServer {
                 // GitHub (ADR 0060): a classic or app token reaches more than the repositories a person picks.
                 throw new InvalidMcp("token-kind", "This service takes only the kind of token its steps make.");
             }
-            McpGateway.ServerFacts facts = listWithToken(uri, pasted.get());
+            McpGateway.ServerFacts facts = listWithToken(uri, added, pasted.get());
             log.info("Workspace {} connected to an MCP server on {} with a token", workspaceId, uri.getHost());
             return views.connection(connections.save(started.ready(McpCredential.pasted(pasted.get()), facts)));
         }
         try {
-            McpGateway.ServerFacts facts = catalogue.offered(uri, gateway.list(uri, null, catalogue.keeps(uri)));
+            McpGateway.ServerFacts facts = facts(uri, added, null);
             log.info("Workspace {} connected to an MCP server on {} without sign-in", workspaceId, uri.getHost());
             return views.connection(connections.save(started.ready(McpCredential.none(), facts)));
         } catch (McpGateway.SignInRefused asks) {
-            return signIn(started);
+            return signIn(started, through ? added : null);
         } catch (McpGateway.NotMcp | McpGateway.Unreachable | McpGateway.AddressRefused failure) {
             throw problem(failure);
         }
@@ -128,8 +134,15 @@ public final class ConnectMcpServer {
             }
             try {
                 McpGateway.Tokens tokens = gateway.exchange(connection.signIn(), code, connection.verifier());
-                McpGateway.ServerFacts facts = catalogue.offered(connection.address(),
-                        gateway.list(connection.address(), tokens.accessToken(), catalogue.keeps(connection.address())));
+                McpServer added = connection.serverId() == null ? null
+                        : servers.find(connection.workspaceId(), connection.serverId()).orElse(null);
+                McpGateway.ServerFacts facts = facts(connection.address(), added, tokens.accessToken());
+                if (added != null && !added.address().equals(connection.address())
+                        && !keepsWorking(added, tokens.accessToken())) {
+                    // A new sign-in for the code host must keep what the connection reads now (ADR 0065).
+                    connections.save(connection.failed("sign-in-loses-tools"));
+                    return;
+                }
                 connections.save(connection.ready(McpCredential.signedIn(connection.signIn(), tokens), facts));
                 log.info("Workspace {} signed in to an MCP server on {}", connection.workspaceId(),
                         connection.address().getHost());
@@ -143,10 +156,17 @@ public final class ConnectMcpServer {
         });
     }
 
-    private McpViews.ConnectionView signIn(Connection started) {
+    /**
+     * @param reader the added server that will read the code host at the connection's address (ADR 0065): the sign-in
+     *               is its own address's, asking for what its sign-in had and the host's reads, so what it reads now
+     *               keeps working; null for any other connection
+     */
+    private McpViews.ConnectionView signIn(Connection started, McpServer reader) {
         Optional<McpGateway.SignIn> signIn;
         try {
-            signIn = gateway.signInFor(started.address()).map(found -> catalogue.narrowed(started.address(), found));
+            signIn = reader != null ? gateway.signInFor(reader.address()).map(found -> widened(reader, found,
+                            started.address()))
+                    : gateway.signInFor(started.address()).map(found -> catalogue.narrowed(started.address(), found));
         } catch (McpGateway.Unreachable | McpGateway.AddressRefused | McpGateway.SignInRefused | McpGateway.NotMcp none) {
             signIn = Optional.empty();
         }
@@ -183,13 +203,12 @@ public final class ConnectMcpServer {
                 return Optional.empty();
             }
             try {
-                return Optional.of(catalogue.offered(uri, gateway.list(uri, used, catalogue.keeps(uri))));
+                return Optional.of(listing.at(uri, used));
             } catch (McpGateway.SignInRefused refused) {
                 if (server.auth() != McpAuth.OAUTH) {
                     return Optional.empty();
                 }
-                return Optional.of(catalogue.offered(uri,
-                        gateway.list(uri, credentials.refreshed(server, used), catalogue.keeps(uri))));
+                return Optional.of(listing.at(uri, credentials.refreshed(server, used)));
             }
         } catch (McpGateway.SignInRefused | McpGateway.NotMcp | McpGateway.Unreachable
                 | McpGateway.AddressRefused failed) {
@@ -197,9 +216,47 @@ public final class ConnectMcpServer {
         }
     }
 
-    private McpGateway.ServerFacts listWithToken(URI uri, String token) {
+    /**
+     * The scopes the reader's sign-in had (else what its sign-in lists) and the code host's reads, at the reader's own
+     * address: one sign-in for both (ADR 0065).
+     */
+    private McpGateway.SignIn widened(McpServer reader, McpGateway.SignIn found, URI host) {
+        String had = servers.credential(reader.workspaceId(), reader.id()).map(McpCredential::signIn)
+                .map(McpGateway.SignIn::scope).orElse(found.scope());
+        String reads = catalogue.narrowed(host, found).scope();
+        Set<String> scopes = new LinkedHashSet<>();
+        for (String each : (Objects.toString(had, "") + " " + Objects.toString(reads, "")).split(" ")) {
+            if (!each.isBlank()) {
+                scopes.add(each);
+            }
+        }
+        return new McpGateway.SignIn(found.issuer(), found.authorizationEndpoint(), found.tokenEndpoint(),
+                found.clientId(), found.resource(), scopes.isEmpty() ? null : String.join(" ", scopes));
+    }
+
+    /** Whether the reader's own address still answers with this token. */
+    private boolean keepsWorking(McpServer reader, String token) {
         try {
-            return catalogue.offered(uri, gateway.list(uri, token, catalogue.keeps(uri)));
+            listing.at(reader.address(), token);
+            return true;
+        } catch (McpGateway.SignInRefused | McpGateway.NotMcp | McpGateway.Unreachable
+                | McpGateway.AddressRefused failed) {
+            log.info("Workspace {}: a new sign-in no longer reaches MCP server {}", reader.workspaceId(), reader.id());
+            return false;
+        }
+    }
+
+    /**
+     * What the address lists with this token: an added server signing in again lists what it reads, the code host it
+     * reads through included (ADR 0065); any other connection, what the address offers.
+     */
+    private McpGateway.ServerFacts facts(URI uri, McpServer added, String token) {
+        return added != null && added.address().equals(uri) ? listing.of(added, token) : listing.at(uri, token);
+    }
+
+    private McpGateway.ServerFacts listWithToken(URI uri, McpServer added, String token) {
+        try {
+            return facts(uri, added, token);
         } catch (McpGateway.SignInRefused refused) {
             throw new InvalidMcp("token-refused",
                     "The server refused this token. Check that it is active and copied in full.");

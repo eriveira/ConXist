@@ -46,7 +46,7 @@ does not show it for now, owner decision 2026-11-17).
   browser `<select>`. Parts two features share (form sections, settings cards, connection parts, the logo box) live in
   `components`, and no two features import each other (`architecture.test.ts`).
 
-## Current state (2026-12-10)
+## Current state (2026-12-11)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -110,10 +110,10 @@ does not show it for now, owner decision 2026-11-17).
   Each agent picks its own provider, model and effort among the models its workspace allows; `conxist.runs.models`
   lists the ones a new workspace allows. A model an agent runs on, or new agents start on, stays allowed.
 - Connections (ADR 0017, owner 2026-11-27; ADR 0030, ADR 0032 and ADR 0035, owner 2026-11-29): a `connectors` module and
-  Settings › Connections (`#/settings/mcps`), one table with a group of rows per role. Each connection plays one or more roles
-  (`ConnectionRole`, V32 `mcp_servers.plays_*`, null = what it did before: a server with a view is Source and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (in Sources, its view opens), STORAGE
-  (Cloudflare R2, below) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
-  can play comes from `SupportedServer.playable` (Plaud: Source and Tool, starts as Source; a server with no view and
+  Settings › Connections (`#/settings/mcps`), one table with a group of rows per role, then the APIs under Integrations (ADR 0065). Each connection plays one or more roles
+  (`ConnectionRole`, V32 and V44 `mcp_servers.plays_*`, null = what it did before: a server with a view plays its view's role and Tool, any other Tool; `McpCatalogue.roles`): SOURCE (in Sources, its view opens), REPOSITORY
+  (a code host's view in Sources › Repositories, ADR 0065), STORAGE (Cloudflare R2, below) and TOOL (agents may use its ticked tools; only these are offered to agents). What a service
+  can play comes from `McpCatalogue.playable` (Plaud: Source and Tool, starts as Source; GitHub and Bitbucket: Repository and Tool; a server with no view and
   any API: Tool only). Dragging a row up or down into another group (pointer events, not the browser's drag and drop) moves it to that role; the Roles button gives or takes off one
   (`PUT /api/mcps/{id}/roles`): at least one, only playable ones, and Tool stays while agents use its tools. Add
   opens the servers ConXist supports (`McpCatalogue`; Plaud first), each with its own view in Sources; adding any
@@ -255,8 +255,8 @@ does not show it for now, owner decision 2026-11-17).
   new Add group, Repositories, always shown (ADR 0060). GitHub's MCP server has no client registration, so connecting
   asks for a pasted fine-grained read-only token, with GitHub's steps in the token step (`AddMcpDialog`); when ConXist's
   own GitHub App is set (`conxist.connectors.github.*`, `CONXIST_GITHUB_APP_CLIENT_ID`/`_CLIENT_SECRET`/`_SLUG`) it
-  signs in through the app instead (`HttpMcpGateway.PresetSignIn`; the secret only goes to the token endpoint). It plays Source
-  and Tool from the start; only the tools in `GitHubRepositoryTools.TOOLS` are offered (no merge, push or delete).
+  signs in through the app instead (`HttpMcpGateway.PresetSignIn`; the secret only goes to the token endpoint). It plays Repository
+  and Tool from the start (ADR 0065); only the tools in `GitHubRepositoryTools.TOOLS` are offered (no merge, push or delete).
   Its view (`RepositoryView`, `/api/mcps/{id}/repo...`) lists the repositories the app or the token was given (REST
   `/user/installations`, or `/user/repos` for a token), with Code, Pull requests and Commits read live as plain text. `mvn spring-boot:test-run` runs
   a fake GitHub with `acme/web-app` and `acme/api` (`CONXIST_FAKE_GITHUB_APP=false`: no app, token `github_pat_fake...`). Bitbucket Cloud (ADR 0057) is a supported server in the same group
@@ -270,11 +270,16 @@ does not show it for now, owner decision 2026-11-17).
   (Plaud, Bitbucket) only signs in on its own page: the connection view has `takesTokens: false`, the dialog offers no
   token, a pasted one is refused (`mcp.token-not-taken`) and a missing sign-in is `mcp.sign-in-unavailable`, never the
   token step. A failed refresh is logged with its status and OAuth error code.
-- One connection per service (ADR 0062, owner 2026-12-10): Add lists, for a supported server not yet added, the
-  workspace's connection at another address on its host (`SupportedServer.sameServiceAs`, `sameService` in
-  `/api/mcps/supported`), such as an Atlassian server added before Bitbucket. Picking it starts the connection with
-  `serverId` and the supported address, reuses the row's sign-in (a sign-in only when it doesn't work there), and Add
-  moves the row (`POST /api/mcps/{id}/move`, `McpCatalogue.movesTo`); tools agents use must stay ticked. A new
+- One connection, several roles (ADR 0065, owner 2026-12-11; replaces ADR 0062's move): Add lists, for a supported
+  server not yet added, the workspace's connection at another address on its host (`SupportedServer.sameServiceAs`,
+  `sameService` in `/api/mcps/supported`, "Through {name}, already connected"), such as an Atlassian server added
+  before Bitbucket. Picking it starts the connection with `serverId` and the code host's address, reuses the row's
+  sign-in (a new one only when it reaches no Bitbucket tool: for the row's own address, its scopes plus Bitbucket's
+  reads, kept only if the row still answers, else `mcp.sign-in-loses-tools`), and Add Repository
+  (`POST /api/mcps/{id}/repository`) gives the row the Repository role and Bitbucket's ticked reads; its address, name,
+  other tools and the agents using them stay. Bitbucket's tools are listed and called at Bitbucket's address with the
+  row's sign-in (`McpCatalogue.through`, `addressFor`, `McpListing`); its page shows them under Bitbucket. Repository
+  can be taken off in Roles (its Bitbucket tools go, not while agents use one) and comes back only from Add. A new
   connection to a supported server is named after the service.
 - Plaud's view (ADR 0030, ADR 0035): `#/sources/mcp/{id}` (the old `#/home/sources/{id}` moves there) opens beside the
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's

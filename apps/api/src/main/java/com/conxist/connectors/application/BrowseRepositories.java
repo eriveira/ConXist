@@ -11,6 +11,7 @@ import java.util.stream.Collectors;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
+import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -216,14 +217,17 @@ public final class BrowseRepositories {
 
     private Source source(UUID serverId) {
         McpServer server = servers.find(workspace.id(), serverId).orElse(null);
-        RepositoryTools tools = server == null ? null
-                : catalogue.at(server.address()).map(supported -> hosts.get(supported.id())).orElse(null);
+        // Its own code host's view, or the one it reads through (ADR 0065).
+        RepositoryTools tools = server == null ? null : catalogue.at(server.address())
+                .filter(supported -> supported.group() == SupportedServer.Group.REPOSITORIES)
+                .or(() -> catalogue.through(server.address()))
+                .map(supported -> hosts.get(supported.id())).orElse(null);
         if (tools == null) {
             throw new NotFound("repo.connection-not-found", "This repository connection is no longer in this workspace.");
         }
-        if (!catalogue.plays(server, ConnectionRole.SOURCE)) {
-            throw new Conflict("repo.not-a-source", server.name()
-                    + " isn't a source. Give it the Source role in Settings › Connections to see it here.");
+        if (!catalogue.plays(server, ConnectionRole.REPOSITORY)) {
+            throw new Conflict("repo.not-a-repository", server.name()
+                    + " isn't a repository. Give it the Repository role in Settings › Connections to see it here.");
         }
         if (server.status() == McpServer.Status.SIGN_IN_NEEDED) {
             throw signInNeeded(server);
@@ -240,7 +244,8 @@ public final class BrowseRepositories {
             throw new Conflict("repo.tool-not-allowed", "Allow " + tool + " for " + server.name()
                     + " in Settings › Connections to see this.");
         }
-        McpToolbox.Result result = toolbox.callForView(new McpToolbox.ToolRef(server.id(), tool), arguments);
+        McpToolbox.Result result = toolbox.callForView(ConnectionRole.REPOSITORY, new McpToolbox.ToolRef(server.id(), tool),
+                arguments);
         if (result.error()) {
             // Only ids: an error may quote what the repository holds.
             log.info("Workspace {}: repository view call {} on MCP server {} failed", server.workspaceId(), tool,

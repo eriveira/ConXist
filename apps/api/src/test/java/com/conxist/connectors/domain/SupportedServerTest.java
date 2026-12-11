@@ -65,10 +65,11 @@ class SupportedServerTest {
     }
 
     @Test
-    void a_repository_starts_as_a_source_and_a_tool_and_offers_only_its_listed_tools() {
+    void a_repository_starts_as_a_repository_and_a_tool_and_offers_only_its_listed_tools() {
         SupportedServer github = new SupportedServer("github", "GitHub", SupportedServer.Group.REPOSITORIES,
                 URI.create("https://api.githubcopilot.com/mcp/"), java.util.Set.of("get_file_contents"));
-        assertThat(github.startRoles()).containsExactlyInAnyOrder(ConnectionRole.SOURCE, ConnectionRole.TOOL);
+        assertThat(github.startRoles()).containsExactlyInAnyOrder(ConnectionRole.REPOSITORY, ConnectionRole.TOOL);
+        assertThat(github.playable()).containsExactlyInAnyOrder(ConnectionRole.REPOSITORY, ConnectionRole.TOOL);
         assertThat(github.offers("get_file_contents")).isTrue();
         assertThat(github.offers("merge_pull_request")).isFalse();
         assertThat(plaud.offers("anything")).isTrue();

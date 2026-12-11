@@ -16,7 +16,6 @@ import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.InvalidMcp;
 import com.conxist.connectors.domain.Logo;
 import com.conxist.connectors.domain.McpServer;
-import com.conxist.connectors.domain.SupportedServer;
 import com.conxist.platform.Conflict;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.NotFound;
@@ -38,14 +37,16 @@ public final class ManageMcpServers {
     private final McpConnections connections;
     private final McpCredentials credentials;
     private final McpGateway gateway;
+    private final McpListing listing;
     private final McpServerViews views;
     private final McpCatalogue catalogue;
     private final CurrentWorkspace workspace;
     private final Clock clock;
 
     public ManageMcpServers(McpServerRepository servers, McpConnections connections, McpCredentials credentials,
-            McpGateway gateway, McpServerViews views, McpCatalogue catalogue, CurrentWorkspace workspace,
-            Clock clock) {
+            McpGateway gateway, McpListing listing, McpServerViews views, McpCatalogue catalogue,
+            CurrentWorkspace workspace, Clock clock) {
+        this.listing = listing;
         this.servers = servers;
         this.catalogue = catalogue;
         this.connections = connections;
@@ -119,7 +120,7 @@ public final class ManageMcpServers {
     public McpViews.CheckView check(UUID serverId) {
         McpServer server = load(serverId);
         try {
-            McpGateway.ServerFacts facts = catalogue.offered(server.address(), listWithRefresh(server));
+            McpGateway.ServerFacts facts = listWithRefresh(server);
             List<String> added = server.newIn(facts.tools());
             McpServer listed = server.listed(facts.tools(), facts.icon(), clock.instant());
             servers.update(listed);
@@ -152,41 +153,30 @@ public final class ManageMcpServers {
     }
 
     /**
-     * Moves the server to the supported address a connection for it reached, another of the same service (Bitbucket on
-     * the Atlassian server the workspace already has): one connection per service, no second sign-in. It keeps its
-     * sign-in unless the connection signed in again, takes the name and the ticked tools of those the address lists,
-     * and plays what the supported server starts as, with what it played that it still can. A tool agents use must
-     * stay ticked.
+     * Gives the server the Repository role (ADR 0065): it reads the code host its connection reached at another address
+     * of its service (Bitbucket on the Atlassian connection the workspace already has). Nothing it had changes: its
+     * address, name, tools and ticks, roles and the agents using them stay. It saves the sign-in when the connection
+     * signed in again, and allows exactly the host's tools the person ticked.
      */
-    public McpViews.ServerView moveTo(UUID serverId, UUID connectionId, String name, Set<String> allowed) {
+    public McpViews.ServerView addRepository(UUID serverId, UUID connectionId, Set<String> allowed) {
         McpServer server = load(serverId);
         Connection connection = ready(server.workspaceId(), connectionId);
         if (!serverId.equals(connection.serverId())
-                || catalogue.movesTo(server.address(), connection.address()).isEmpty()) {
+                || catalogue.repositoryThrough(server.address(), connection.address()).isEmpty()) {
             throw new InvalidMcp("connection-for-server", "This connection is for another server.");
         }
-        List<AgentBriefs.McpToolUse> blocking = views.usesOf(serverId).stream()
-                .filter(use -> !allowed.contains(use.tool())).toList();
-        if (!blocking.isEmpty()) {
-            throw new Conflict("mcp.tool-in-use", "An agent uses " + blocking.getFirst().tool()
-                    + ". Remove it from " + agentNames(blocking) + " first.");
-        }
         McpCredential credential = connection.credential();
-        Set<ConnectionRole> roles = EnumSet.copyOf(catalogue.startRoles(connection.address()));
-        Set<ConnectionRole> playable = catalogue.playable(connection.address());
-        catalogue.roles(server).stream().filter(playable::contains).forEach(roles::add);
-        McpServer moved = server.renamed(name == null ? server.name() : name)
-                .movedTo(connection.address(), credential == null ? server.auth() : credential.auth(),
-                        connection.facts().icon(), connection.facts().tools(), allowed, clock.instant())
-                .withRoles(roles);
-        if (!servers.moveTo(moved, server.address(), credential)) {
-            load(serverId);
-            throw nameTaken(moved.name());
+        Set<ConnectionRole> roles = EnumSet.copyOf(catalogue.roles(server));
+        roles.add(ConnectionRole.REPOSITORY);
+        McpServer reading = server.readingAlso(connection.facts().tools(), allowed,
+                credential == null ? server.auth() : credential.auth(), clock.instant()).withRoles(roles);
+        if (!servers.saveWithRoles(reading, credential)) {
+            throw new NotFound("mcp.not-found", "This MCP server is no longer in this workspace.");
         }
         connections.forget(connectionId);
-        log.info("Workspace {} moved MCP server {} to {} ({} tools allowed)", server.workspaceId(), serverId,
-                catalogue.at(moved.address()).map(SupportedServer::id).orElse("?"), allowed.size());
-        return views.server(moved);
+        log.info("Workspace {} gave MCP server {} the Repository role ({} of its tools allowed)", server.workspaceId(),
+                serverId, allowed.size());
+        return views.server(reading);
     }
 
     /**
@@ -267,10 +257,9 @@ public final class ManageMcpServers {
     private McpGateway.ServerFacts listWithRefresh(McpServer server) {
         String used = credentials.bearer(server);
         try {
-            return gateway.list(server.address(), used, catalogue.keeps(server.address()));
+            return listing.of(server, used);
         } catch (McpGateway.SignInRefused refused) {
-            return gateway.list(server.address(), credentials.refreshed(server, used),
-                    catalogue.keeps(server.address()));
+            return listing.of(server, credentials.refreshed(server, used));
         }
     }
 

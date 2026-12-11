@@ -154,6 +154,20 @@ describe('SourcesPage', () => {
     expect(within(live).queryByText('Team meetings')).not.toBeInTheDocument();
   });
 
+  it('lists the connections that play Repository in their own group, apart from what is read live', async () => {
+    const server = { id: 'm1', name: 'atlassian-mcp-server', address: 'https://mcp.atlassian.com/v2/mcp', auth: 'OAUTH',
+      icon: null, logo: null, status: 'WORKS', tools: [], addedAt: '', checkedAt: '', view: 'bitbucket',
+      roles: ['REPOSITORY', 'TOOL'], playable: ['REPOSITORY', 'TOOL'] };
+    workspace({ 'GET /api/mcps': () => ({ body: [server] }) });
+    const { container } = render(<SourcesPage explore={null} />);
+
+    const repositories = (await screen.findByRole('heading', { level: 2, name: 'Repositories' })).closest('section')!;
+    expect(await within(repositories).findByRole('article', { name: 'atlassian-mcp-server' })).toBeInTheDocument();
+    const live = screen.getByRole('heading', { level: 2, name: 'Read live' }).closest('section')!;
+    expect(within(live).queryByRole('article', { name: 'atlassian-mcp-server' })).not.toBeInTheDocument();
+    expect(await accessibilityViolations(container)).toEqual([]);
+  });
+
   it('explains when the API cannot be reached and offers a retry', async () => {
     stubApi({});
     render(<SourcesPage explore={null} />);

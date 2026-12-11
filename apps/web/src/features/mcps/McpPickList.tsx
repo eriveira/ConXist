@@ -54,7 +54,8 @@ export function McpPickList({ alert, onPick, onOwn, onClose, onStorage }: {
                 ) : (
                   <button type="button" className="mcp-pick-row" onClick={() => onPick(one)}>
                     <McpLogo name={one.name} icon={null} />
-                    <span className="grow"><span className="vendor-name">{one.name}</span></span>
+                    <span className="grow"><span className="vendor-name">{one.name}</span>
+                      {one.sameService && <span className="vendor-desc">{t('mcp.pick.through', { name: one.sameService.name })}</span>}</span>
                     <Icon name="chevron" size={16} />
                   </button>
                 )}
