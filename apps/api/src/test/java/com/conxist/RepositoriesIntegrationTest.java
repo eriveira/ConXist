@@ -3,6 +3,7 @@ package com.conxist;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -13,6 +14,10 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.Optional;
+import java.util.UUID;
+import com.conxist.connectors.LiveRepositories;
+import com.conxist.platform.WorkspaceScope;
 import com.conxist.testing.FakeGitHubServer;
 import com.conxist.testing.FakePlaudConfiguration;
 import com.jayway.jsonpath.JsonPath;
@@ -55,6 +60,9 @@ class RepositoriesIntegrationTest {
 
     @Autowired
     FakeGitHubServer github;
+
+    @Autowired
+    LiveRepositories repositories;
 
     @Test
     void github_is_listed_as_a_repository_and_signs_in_through_conxists_app() throws Exception {
@@ -115,6 +123,72 @@ class RepositoriesIntegrationTest {
         mvc.perform(repo(server, workspace, "/commits", "acme/web-app"))
                 .andExpect(jsonPath("$[0].message").value("Add CSV export button"))
                 .andExpect(jsonPath("$[0].author").value("sam"));
+    }
+
+    @Test
+    void a_flow_runs_now_on_a_repositorys_newest_pull_request_or_its_newest_commits() throws Exception {
+        String workspace = workspace("GitHub in flows");
+        String server = addGitHub(workspace);
+        String agent = readyAgent(workspace);
+        String flow = JsonPath.read(mvc.perform(post("/api/flows").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Reviews\",\"description\":\"\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        // Added from the Add menu, the box has no repository yet.
+        drawing(workspace, flow, 1, server, "null", "PULL_REQUESTS", agent)
+                .andExpect(jsonPath("$.problems[0].code").value("repository-not-picked"));
+        drawing(workspace, flow, 2, server, "\"acme/web-app\"", "PULL_REQUESTS", agent)
+                .andExpect(jsonPath("$.graph.boxes[0].source.repository.name").value("acme/web-app"))
+                .andExpect(jsonPath("$.problems").isEmpty());
+
+        String run = JsonPath.read(mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.run.id");
+        String ended = waitForEnd(workspace, flow, run);
+        assertThat((String) JsonPath.read(ended, "$.run.status")).isEqualTo("DONE");
+        assertThat((String) JsonPath.read(ended, "$.run.ranOn")).isEqualTo("Pull request #412");
+        assertThat(ended).doesNotContain("Add CSV export to reports");
+
+        drawing(workspace, flow, 3, server, "\"acme/web-app\"", "COMMITS", agent)
+                .andExpect(jsonPath("$.problems").isEmpty());
+        run = JsonPath.read(mvc.perform(post("/api/flows/{id}/runs", flow).header(HEADER, workspace))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.run.id");
+        ended = waitForEnd(workspace, flow, run);
+        assertThat((String) JsonPath.read(ended, "$.run.status")).isEqualTo("DONE");
+        assertThat((String) JsonPath.read(ended, "$.run.ranOn")).startsWith("Commits on main up to ");
+
+        // Another workspace's flow cannot read this workspace's connection, even by its id.
+        String other = workspace("Someone else's flows");
+        String theirAgent = readyAgent(other);
+        String theirFlow = JsonPath.read(mvc.perform(post("/api/flows").header(HEADER, other)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Reviews\",\"description\":\"\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        drawing(other, theirFlow, 1, server, "\"acme/web-app\"", "PULL_REQUESTS", theirAgent)
+                .andExpect(jsonPath("$.problems[0].code").value("source-unavailable"));
+        mvc.perform(post("/api/flows/{id}/runs", theirFlow).header(HEADER, other))
+                .andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void a_continued_run_reads_again_the_pull_request_or_commits_it_read_and_nothing_for_an_id_it_cannot_read()
+            throws Exception {
+        String workspace = workspace("GitHub read again");
+        UUID server = UUID.fromString(addGitHub(workspace));
+        UUID id = UUID.fromString(workspace);
+        java.util.function.Function<String, Optional<String>> again =
+                item -> WorkspaceScope.run(id, () -> repositories.text(server, "acme/web-app", item));
+
+        assertThat(again.apply("pull:412")).hasValueSatisfying(text -> assertThat(text)
+                .contains("Pull request #412: Add CSV export to reports"));
+        assertThat(again.apply("commits:1f3a9c2d")).hasValueSatisfying(text -> assertThat(text)
+                .contains("Commit 1f3a9c2"));
+        // An id that is no pull request number, a sha that is no ref, or another kind of id reads nothing; a pull
+        // request the host no longer shows fails the box with the view's own reason.
+        assertThat(again.apply("pull:0")).isEmpty();
+        assertThat(again.apply("pull:x")).isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> again.apply("pull:9999"))
+                .isInstanceOfSatisfying(com.conxist.platform.Conflict.class,
+                        refused -> assertThat(refused.code()).isEqualTo("repo.unreachable"));
+        assertThat(again.apply("commits:../main")).isEmpty();
+        assertThat(again.apply("tag:v1")).isEmpty();
     }
 
     @Test
@@ -185,6 +259,46 @@ class RepositoriesIntegrationTest {
     private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder repo(String server,
             String workspace, String path, String repository) {
         return get("/api/mcps/{id}/repo" + path, server).header(HEADER, workspace).param("repo", repository);
+    }
+
+    private ResultActions drawing(String workspace, String flow, int revision, String server, String repository,
+            String reads, String agent) throws Exception {
+        return mvc.perform(put("/api/flows/{id}", flow).header(HEADER, workspace).contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"revision":%d,"name":"Reviews","description":"","graph":{"runs":{"on":"BY_HAND"},
+                        "boxes":[
+                        {"id":"src","kind":"SOURCE","x":20,"y":100,"source":{"connectionId":"%s",
+                         "repository":{"name":%s,"reads":"%s","branch":"main"}}},
+                        {"id":"agent","kind":"AGENT","x":260,"y":100,"agent":{"agentId":"%s"}}],
+                        "lines":[{"from":"src","to":"agent"}]}}
+                        """.formatted(revision, server, repository, reads, agent)))
+                .andExpect(status().isOk());
+    }
+
+    private String readyAgent(String workspace) throws Exception {
+        String agent = JsonPath.read(mvc.perform(post("/api/agents").header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Reviewer\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(put("/api/agents/{id}", agent).header(HEADER, workspace)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"revision":1,"definition":{"name":"Reviewer","purpose":"","instructions":"Review it.",
+                                "skills":[],"tools":[],
+                                "model":{"provider":"anthropic","model":"claude-haiku-5-5","effort":"LOW"}}}
+                                """))
+                .andExpect(jsonPath("$.problems").isEmpty());
+        return agent;
+    }
+
+    private String waitForEnd(String workspace, String flow, String run) throws Exception {
+        for (int tries = 0; tries < 150; tries++) {
+            String body = mvc.perform(get("/api/flows/{id}/runs/{run}", flow, run).header(HEADER, workspace))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            if (!"RUNNING".equals(JsonPath.read(body, "$.run.status"))) {
+                return body;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("The run did not end");
     }
 
     private String addGitHub(String workspace) throws Exception {

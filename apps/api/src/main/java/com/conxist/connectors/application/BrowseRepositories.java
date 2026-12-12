@@ -1,13 +1,16 @@
 package com.conxist.connectors.application;
 
 import java.time.Clock;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import com.conxist.connectors.LiveRepositories;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.connectors.domain.ConnectionRole;
 import com.conxist.connectors.domain.McpServer;
@@ -23,7 +26,7 @@ import org.slf4j.LoggerFactory;
  * the repositories the connection was given. Each look calls the server's read tools the workspace allowed, through
  * the same toolbox runs use; nothing is kept, and nothing a repository holds is ever followed as an instruction.
  */
-public final class BrowseRepositories {
+public final class BrowseRepositories implements LiveRepositories {
 
     /** The longest {@code owner/name}, branch and path a view takes. */
     public static final int MAX_REPOSITORY = 201;
@@ -31,6 +34,8 @@ public final class BrowseRepositories {
     public static final int MAX_PATH = 1_000;
     private static final Pattern REPOSITORY = Pattern.compile("[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}");
     private static final Pattern REF = Pattern.compile("[A-Za-z0-9._/-]{1,255}");
+    private static final String PULL = "pull:";
+    private static final String COMMITS = "commits:";
     private static final Logger log = LoggerFactory.getLogger(BrowseRepositories.class);
 
     private final McpServerRepository servers;
@@ -167,6 +172,58 @@ public final class BrowseRepositories {
         return read(() -> source.tools().commits(caller(source), repo, branch));
     }
 
+    @Override
+    public Set<UUID> connections(UUID workspaceId) {
+        return servers.findAll(workspaceId).stream()
+                .filter(server -> tools(server) != null && catalogue.plays(server, ConnectionRole.REPOSITORY))
+                .map(McpServer::id).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /** The newest open pull request, by number (ADR 0068), with its diff. */
+    @Override
+    public Optional<Item> newestPullRequest(UUID serverId, String repository) {
+        return pulls(serverId, repository, true).stream()
+                .max(Comparator.comparingInt(RepositoryAnswers.PullSummary::number))
+                .map(newest -> pullItem(serverId, repository, newest.number()));
+    }
+
+    @Override
+    public Optional<Item> newestCommits(UUID serverId, String repository, String branch) {
+        List<RepositoryAnswers.Commit> commits = commits(serverId, repository, branch);
+        if (commits.isEmpty()) {
+            return Optional.empty();
+        }
+        List<RepositoryAnswers.Commit> read = commits.subList(0, Math.min(commits.size(), MAX_COMMITS));
+        String newest = read.getFirst().sha();
+        String label = branch == null || branch.isBlank()
+                ? "Commits up to " + RepositoryText.shortSha(newest)
+                : "Commits on " + branch + " up to " + RepositoryText.shortSha(newest);
+        return Optional.of(new Item(COMMITS + newest, label, RepositoryText.commits(repository, read)));
+    }
+
+    @Override
+    public Optional<String> text(UUID serverId, String repository, String itemId) {
+        try {
+            if (itemId != null && itemId.startsWith(PULL)) {
+                int number = Integer.parseInt(itemId.substring(PULL.length()));
+                return Optional.of(pullItem(serverId, repository, number).text());
+            }
+            if (itemId != null && itemId.startsWith(COMMITS)) {
+                List<RepositoryAnswers.Commit> commits = commits(serverId, repository, itemId.substring(COMMITS.length()));
+                return commits.isEmpty() ? Optional.empty() : Optional.of(RepositoryText.commits(repository,
+                        commits.subList(0, Math.min(commits.size(), MAX_COMMITS))));
+            }
+        } catch (NumberFormatException | NotFound gone) {
+            return Optional.empty();
+        }
+        return Optional.empty();
+    }
+
+    private Item pullItem(UUID serverId, String repository, int number) {
+        PullView view = pull(serverId, repository, number);
+        return new Item(PULL + number, "Pull request #" + number, RepositoryText.pull(repository, view.pull(), view.diff()));
+    }
+
     private static RepositoryTools.Repo repo(String repository) {
         if (repository == null || !REPOSITORY.matcher(repository).matches() || repository.contains("..")) {
             throw new NotFound("repo.not-found", "This repository is not one this connection reads.");
@@ -217,11 +274,7 @@ public final class BrowseRepositories {
 
     private Source source(UUID serverId) {
         McpServer server = servers.find(workspace.id(), serverId).orElse(null);
-        // Its own code host's view, or the one it reads through (ADR 0065).
-        RepositoryTools tools = server == null ? null : catalogue.at(server.address())
-                .filter(supported -> supported.group() == SupportedServer.Group.REPOSITORIES)
-                .or(() -> catalogue.through(server.address()))
-                .map(supported -> hosts.get(supported.id())).orElse(null);
+        RepositoryTools tools = server == null ? null : tools(server);
         if (tools == null) {
             throw new NotFound("repo.connection-not-found", "This repository connection is no longer in this workspace.");
         }
@@ -233,6 +286,14 @@ public final class BrowseRepositories {
             throw signInNeeded(server);
         }
         return new Source(server, tools);
+    }
+
+    /** Its own code host's tools, or those of the one it reads through (ADR 0065); null for a server of neither. */
+    private RepositoryTools tools(McpServer server) {
+        return catalogue.at(server.address())
+                .filter(supported -> supported.group() == SupportedServer.Group.REPOSITORIES)
+                .or(() -> catalogue.through(server.address()))
+                .map(supported -> hosts.get(supported.id())).orElse(null);
     }
 
     private RepositoryTools.Caller caller(Source source) {

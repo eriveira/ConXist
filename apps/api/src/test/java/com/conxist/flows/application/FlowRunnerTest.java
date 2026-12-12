@@ -32,6 +32,7 @@ import com.conxist.flows.domain.BoxState;
 import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowRun;
 import com.conxist.flows.domain.Line;
+import com.conxist.flows.domain.RepositoryRead;
 import com.conxist.flows.domain.RunEvent;
 import com.conxist.flows.domain.RunStatus;
 import com.conxist.flows.domain.SaveSettings;
@@ -56,6 +57,7 @@ class FlowRunnerTest {
     private final FlowRunFakes.Agents agents = new FlowRunFakes.Agents();
     private final FlowRunFakes.Files files = new FlowRunFakes.Files();
     private final FlowRunFakes.Library library = new FlowRunFakes.Library();
+    private final FlowRunFakes.Repos repos = new FlowRunFakes.Repos();
     private ExecutorService pool;
 
     @AfterEach
@@ -144,6 +146,36 @@ class FlowRunnerTest {
                 agent("ag", READER)), List.of(new Line("src", "ag"))), Runnable::run);
         assertThat(runs.status(live)).isEqualTo(RunStatus.DONE);
         assertThat(agents.handed.getLast()).isEqualTo("Standup|Bo: ship Friday.");
+    }
+
+    @Test
+    void a_repository_box_reads_the_newest_open_pull_request_or_the_newest_commits_of_its_branch() {
+        FlowRun pull = start(new FlowGraph(List.of(repository("src", RepositoryRead.Reads.PULL_REQUESTS, null),
+                agent("ag", READER), save("save")), List.of(new Line("src", "ag"), new Line("ag", "save"))), Runnable::run);
+        assertThat(runs.status(pull)).isEqualTo(RunStatus.DONE);
+        assertThat(agents.handed.getLast()).isEqualTo("Pull request #142|Pull request #142: Add CSV export");
+        // The log names the item by its number only, never what the repository says.
+        assertThat(runs.event(pull, "src", RunEvent.Kind.SOURCE_READ).detail()).containsEntry("item", "pull:142");
+        assertThat(files.saved).containsExactly("requirements/2026-12-08 Pull request #142.md=Answer of " + READER);
+
+        FlowRun commits = start(new FlowGraph(List.of(repository("src", RepositoryRead.Reads.COMMITS, "main"),
+                agent("ag", READER)), List.of(new Line("src", "ag"))), Runnable::run);
+        assertThat(runs.status(commits)).isEqualTo(RunStatus.DONE);
+        assertThat(agents.handed.getLast()).isEqualTo("Commits on main up to 1f3a9c2|Commit 1f3a9c2 · sam");
+    }
+
+    @Test
+    void a_repository_with_no_open_pull_request_or_none_picked_fails_its_box_with_a_reason() {
+        repos.noOpenPull = true;
+        FlowRun none = start(new FlowGraph(List.of(repository("src", RepositoryRead.Reads.PULL_REQUESTS, null),
+                agent("ag", READER)), List.of(new Line("src", "ag"))), Runnable::run);
+        assertThat(runs.boxes.get(none.id()).get("src").failure()).isEqualTo("flow-run.no-open-pull");
+
+        FlowRun unpicked = start(new FlowGraph(List.of(Box.source("src", 20, 100,
+                SourceSettings.repository(FlowRunFakes.REPOS, RepositoryRead.NOT_PICKED)), agent("ag", READER)),
+                List.of(new Line("src", "ag"))), Runnable::run);
+        assertThat(runs.boxes.get(unpicked.id()).get("src").failure()).isEqualTo("flow-run.repository-not-picked");
+        assertThat(agents.handed).isEmpty();
     }
 
     @Test
@@ -259,6 +291,12 @@ class FlowRunnerTest {
                 Map.of("src", BoxState.DONE, "a", BoxState.RUNNING), "f0");
         resume(live);
         assertThat(agents.handed.getLast()).isEqualTo("Kickoff|Bo: an older standup.");
+
+        FlowRun pull = cutShort(new FlowGraph(List.of(repository("src", RepositoryRead.Reads.PULL_REQUESTS, null),
+                        agent("a", READER)), List.of(new Line("src", "a"))),
+                Map.of("src", BoxState.DONE, "a", BoxState.RUNNING), "pull:141");
+        resume(pull);
+        assertThat(agents.handed.getLast()).isEqualTo("Kickoff|Pull request #141: Fix totals");
     }
 
     @Test
@@ -333,8 +371,13 @@ class FlowRunnerTest {
     }
 
     private FlowRunner runner(java.util.concurrent.Executor executor) {
-        return new FlowRunner(runs, runs, agents, library, new FlowRunFakes.Live(), new FlowRunFakes.NoFolders(), files, executor,
+        return new FlowRunner(runs, runs, agents, library, new FlowRunFakes.Live(), repos, new FlowRunFakes.NoFolders(), files, executor,
                 Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static Box repository(String id, RepositoryRead.Reads reads, String branch) {
+        return Box.source(id, 20, 100, SourceSettings.repository(FlowRunFakes.REPOS,
+                new RepositoryRead("acme/web-app", reads, branch)));
     }
 
     private static Box source(String id) {

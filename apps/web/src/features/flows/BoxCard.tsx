@@ -1,10 +1,13 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type AnimationEvent, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { type StorageFolderEntry, folderPath } from '../../domain/storage';
 import {
-  type Box, DEFAULT_GATE, type FlowGraph, GATE_WAITS, type GateSettings, type Line, MAX_GATE_LOOK_FOR, MAX_GATE_NAME, boxOf,
-  changeBox, disconnect, saveFolderProblem,
+  type Box, DEFAULT_GATE, type FlowGraph, GATE_WAITS, type GateSettings, type Line, MAX_GATE_LOOK_FOR, MAX_GATE_NAME,
+  REPOSITORY_READS, type RepositoryRead, boxOf, changeBox, disconnect, sameSource, saveFolderProblem,
 } from '../../domain/flows';
+import type { Repository } from '../../domain/repositories';
+import { repositoryApi } from '../../api/repositories';
+import { problemMessage } from '../../i18n/problems';
 import { useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { FieldError } from '../../components/FormParts';
@@ -67,6 +70,11 @@ function Card({ title, kind, style, inline = false, onClose, children, footer }:
     card?.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true });
   }, [title]);
 
+  // The box grows while the card unfolds: once both end, the whole card is brought into view (a phone's canvas).
+  function onUnfolded(event: AnimationEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget) root.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -75,6 +83,7 @@ function Card({ title, kind, style, inline = false, onClose, children, footer }:
 
   return (
     <div ref={root} className={inline ? 'flow-card fbox-body' : 'flow-card'} role="dialog" aria-labelledby={titleId} style={style}
+      onAnimationEnd={onUnfolded}
       onKeyDown={onKeyDown}>
       {!inline && <p className="k">{kind}</p>}
       <h2 id={titleId} tabIndex={-1} className={inline ? 'sr-only' : undefined}>{title}</h2>
@@ -129,10 +138,16 @@ function BoxSettings(props: BoxCardProps & { box: Box }) {
   );
 }
 
-function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
+function SourceFields(props: BoxCardProps & { box: Box }) {
+  const { box, context } = props;
   const t = useT();
   const source = box.source;
   if (!source) return null;
+  if (source.repository) {
+    return (context.repositories?.some((each) => each.id === source.connectionId) ?? true)
+      ? <RepositoryFields {...props} />
+      : <p className="alert info"><Icon name="info" /> {t('flows.panel.repositoryConnectionGone')}</p>;
+  }
   if (source.folder) {
     // While the folders could not load, the card says what the box reads, not that agents can't read it.
     return (context.readingFolders?.some((each) => each.folder === source.folder) ?? true) ? null
@@ -144,6 +159,100 @@ function SourceFields({ box, context }: BoxCardProps & { box: Box }) {
   }
   const gone = !context.sources.some((each) => each.id === source.sourceId);
   return gone ? <p className="alert info"><Icon name="info" /> {t('flows.panel.sourceGone')}</p> : null;
+}
+
+type RepositoryList = { state: 'loading' } | { state: 'failed'; problem: string } | { state: 'ready'; found: Repository[] };
+
+/**
+ * A repository box's settings (ADR 0068): the repository, read live from what the connection was given, its pull
+ * requests or the commits of a branch, and that branch. A change that would read what another box reads is refused
+ * here, as the API refuses it.
+ */
+function RepositoryFields({ graph, box, onChange }: BoxCardProps & { box: Box }) {
+  const t = useT();
+  const ids = { repository: useId(), reads: useId(), branch: useId(), error: useId() };
+  const source = box.source!;
+  const read = source.repository!;
+  const connectionId = source.connectionId ?? '';
+  const [list, setList] = useState<RepositoryList>({ state: 'loading' });
+  const [branches, setBranches] = useState<string[] | null>(null);
+  const [branchProblem, setBranchProblem] = useState<string | null>(null);
+  const [taken, setTaken] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    setList({ state: 'loading' });
+    repositoryApi.repositories(connectionId)
+      .then((found) => { if (current) setList({ state: 'ready', found: found.repositories }); })
+      .catch((error: unknown) => { if (current) setList({ state: 'failed', problem: problemMessage(error, t) }); });
+    return () => { current = false; };
+  }, [connectionId, t]);
+
+  useEffect(() => {
+    if (!read.name || read.reads !== 'COMMITS') return undefined;
+    let current = true;
+    setBranches(null);
+    setBranchProblem(null);
+    repositoryApi.branches(connectionId, read.name)
+      .then((found) => { if (current) setBranches(found); })
+      .catch((error: unknown) => { if (current) { setBranches([]); setBranchProblem(problemMessage(error, t)); } });
+    return () => { current = false; };
+  }, [connectionId, read.name, read.reads, t]);
+
+  const change = (next: Partial<RepositoryRead>) => {
+    const repository = { ...read, ...next };
+    if (repository.reads === 'PULL_REQUESTS') repository.branch = null;
+    const changed = { ...source, repository };
+    if (graph.boxes.some((other) => other.id !== box.id && other.source && sameSource(other.source, changed))) {
+      setTaken(true);
+      return;
+    }
+    setTaken(false);
+    onChange(changeBox(graph, box.id, { source: changed }));
+  };
+
+  const names = list.state === 'ready' ? list.found.map((one) => one.fullName) : [];
+  const own = list.state === 'ready' ? list.found.find((one) => one.fullName === read.name)?.defaultBranch : undefined;
+  // Once the list is read, a saved repository missing from it is one the connection is no longer given.
+  const notGiven = list.state === 'ready' && !!read.name && !names.includes(read.name);
+  const repositoryError = list.state === 'failed' ? `${ids.error}-list` : notGiven ? `${ids.error}-gone` : undefined;
+  const described = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' ') || undefined;
+  return (
+    <>
+      <div className="field">
+        <label htmlFor={ids.repository}>{t('flows.repo.repository')}</label>
+        <Select id={ids.repository} value={read.name ?? ''} disabled={list.state !== 'ready'}
+          placeholder={list.state === 'loading' ? t('flows.repo.loading') : t('flows.box.pickRepository')}
+          aria-describedby={described(repositoryError, taken ? ids.error : undefined)}
+          aria-invalid={notGiven || taken || undefined}
+          options={[...names, ...(read.name && !names.includes(read.name) ? [read.name] : [])]
+            .map((name) => ({ value: name, label: name }))}
+          onChange={(name) => change({ name, branch: null })} />
+        {list.state === 'failed' && <FieldError id={`${ids.error}-list`}>{list.problem}</FieldError>}
+        {notGiven && <FieldError id={`${ids.error}-gone`}>{t('flows.repo.notGiven')}</FieldError>}
+        {list.state === 'ready' && names.length === 0 && <p className="muted">{t('flows.repo.none')}</p>}
+      </div>
+      <div className="field">
+        <label htmlFor={ids.reads}>{t('flows.repo.reads')}</label>
+        <Select id={ids.reads} value={read.reads} aria-describedby={taken ? ids.error : undefined}
+          options={REPOSITORY_READS.map((reads) => ({ value: reads, label: t(`flows.repo.reads.${reads}` as MessageKey) }))}
+          onChange={(reads) => change({ reads })} />
+      </div>
+      {read.reads === 'COMMITS' && (
+        <div className="field">
+          <label htmlFor={ids.branch}>{t('flows.repo.branch')}</label>
+          <Select id={ids.branch} value={read.branch ?? ''} disabled={!read.name || branches === null}
+            aria-describedby={described(branchProblem ? `${ids.error}-branches` : undefined, taken ? ids.error : undefined)}
+            options={[{ value: '', label: own ? t('flows.repo.ownBranchNamed', { branch: own }) : t('flows.repo.ownBranch') },
+              ...[...(branches ?? []), ...(read.branch && !(branches ?? []).includes(read.branch) ? [read.branch] : [])]
+                .filter((name) => name !== own).map((name) => ({ value: name, label: name }))]}
+            onChange={(branch) => change({ branch: branch || null })} />
+          {branchProblem && <FieldError id={`${ids.error}-branches`}>{branchProblem}</FieldError>}
+        </div>
+      )}
+      {taken && <FieldError id={ids.error}>{t('flows.repo.taken')}</FieldError>}
+    </>
+  );
 }
 
 function AgentFields({ box, context, onOpenAgent }: BoxCardProps & { box: Box }) {

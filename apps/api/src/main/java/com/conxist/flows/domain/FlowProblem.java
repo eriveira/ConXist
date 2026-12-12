@@ -15,6 +15,8 @@ public record FlowProblem(String code, String boxId) {
     public static final String AGENT_UNAVAILABLE = "agent-unavailable";
     /** The agent is there but can't run as it is saved, for example without instructions (ADR 0066). */
     public static final String AGENT_NOT_READY = "agent-not-ready";
+    /** A repository box with no repository picked yet (ADR 0068). */
+    public static final String REPOSITORY_NOT_PICKED = "repository-not-picked";
     public static final String FOLDER_NOT_PICKED = "folder-not-picked";
     /** A gate with nothing after it holds nothing back. */
     public static final String NOTHING_AFTER = "nothing-after";

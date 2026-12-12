@@ -134,6 +134,10 @@ public record FlowGraph(FlowRuns runs, List<Box> boxes, List<Line> lines) {
             problems.add(new FlowProblem(FlowProblem.SOURCE_MISSING, null));
         }
         for (Box box : boxes) {
+            if (box.kind() == BoxKind.SOURCE && box.source().repository() != null
+                    && box.source().repository().name() == null) {
+                problems.add(new FlowProblem(FlowProblem.REPOSITORY_NOT_PICKED, box.id()));
+            }
             if (box.kind() != BoxKind.SOURCE && lines.stream().noneMatch(line -> line.to().equals(box.id()))) {
                 problems.add(new FlowProblem(FlowProblem.NOTHING_IN, box.id()));
             }

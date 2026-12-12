@@ -34,6 +34,28 @@ describe('addChoices', () => {
     expect(keys(withSources)).toEqual(['f:inbox/', 'f:0b6f…/', 'a:a1', 'a:a2', 'gate', 'save']);
   });
 
+  it('offers each code host once as Repositories, again once its box picked a repository (ADR 0068)', () => {
+    const withRepos = { ...context, repositories: [{ id: 'gh', name: 'GitHub', icon: null }] };
+    const offered = (graph: FlowGraph) => addChoices(graph, withRepos, undefined, t).choices.map((choice) => choice.key);
+    expect(offered(empty)).toEqual(['s:s1', 'c:c1', 'r:gh', 'f:inbox/', 'f:0b6f…/', 'a:a1', 'a:a2', 'gate', 'save']);
+    const github = addChoices(empty, withRepos, undefined, t).choices.find((choice) => choice.key === 'r:gh');
+    expect(github).toMatchObject({ group: 'repositories', sub: 'Pull requests or commits',
+      source: { connectionId: 'gh', repository: { name: null, reads: 'PULL_REQUESTS', branch: null } } });
+
+    const waiting = newBox('b1', 'SOURCE', 0, 0, { source: { sourceId: null, folder: null, connectionId: 'gh',
+      repository: { name: null, reads: 'PULL_REQUESTS', branch: null } } });
+    expect(offered({ ...empty, boxes: [waiting] })).not.toContain('r:gh');
+    const picked = { ...waiting, source: { ...waiting.source!, repository: { name: 'acme/web-app', reads: 'PULL_REQUESTS' as const, branch: null } } };
+    // A repository box never hides a meeting connection, and the host is offered for the next repository.
+    expect(offered({ ...empty, boxes: [picked] })).toEqual(expect.arrayContaining(['c:c1', 'r:gh']));
+  });
+
+  it('names a code host reached through another connection of its service after the host (ADR 0065)', () => {
+    const through = { ...context, repositories: [{ id: 'at', name: 'Bitbucket', icon: null, through: 'atlassian-mcp-server' }] };
+    expect(addChoices(empty, through, undefined, t).choices.find((choice) => choice.key === 'r:at'))
+      .toMatchObject({ name: 'Bitbucket', sub: 'Through atlassian-mcp-server · pull requests or commits' });
+  });
+
   it('after a box offers only what can follow it', () => {
     const src = newBox('b1', 'SOURCE', 0, 0, { source: { sourceId: 's1', folder: null } });
     const step = newBox('b2', 'AGENT', 0, 0, { agent: { agentId: 'a1' } });

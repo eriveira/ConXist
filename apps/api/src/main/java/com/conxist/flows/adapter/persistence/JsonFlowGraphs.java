@@ -14,6 +14,7 @@ import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowRuns;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.GateSettings;
+import com.conxist.flows.domain.RepositoryRead;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
 import com.conxist.flows.domain.SourceSettings;
@@ -73,7 +74,7 @@ final class JsonFlowGraphs {
     private static StoredBox stored(Box box) {
         return new StoredBox(box.id(), box.kind().name(), box.x(), box.y(),
                 box.source() == null ? null : new StoredSource(box.source().sourceId(), box.source().folder(),
-                        box.source().connectionId()),
+                        box.source().connectionId(), stored(box.source().repository())),
                 box.agent() == null ? null : new StoredAgent(box.agent().agentId()),
                 box.save() == null ? null
                         : new StoredSave(box.save().folder(), box.save().fileName(), box.save().ifTaken().name()),
@@ -84,9 +85,19 @@ final class JsonFlowGraphs {
     private static Box box(StoredBox stored) {
         return new Box(stored.id(), BoxKind.valueOf(stored.kind()), stored.x(), stored.y(),
                 stored.source() == null ? null : new SourceSettings(stored.source().sourceId(),
-                        stored.source().folder(), stored.source().connectionId()),
+                        stored.source().folder(), stored.source().connectionId(), repository(stored.source().repository())),
                 agent(stored.agent()), save(stored.save()), stored.gate() == null ? null
                         : new GateSettings(stored.gate().name(), stored.gate().lookFor(), stored.gate().waitHours()));
+    }
+
+    private static StoredRepository stored(RepositoryRead repository) {
+        return repository == null ? null
+                : new StoredRepository(repository.name(), repository.reads().name(), repository.branch());
+    }
+
+    private static RepositoryRead repository(StoredRepository stored) {
+        return stored == null ? null
+                : new RepositoryRead(stored.name(), RepositoryRead.Reads.valueOf(stored.reads()), stored.branch());
     }
 
     private static AgentStep agent(StoredAgent agent) {
@@ -156,8 +167,11 @@ final class JsonFlowGraphs {
     record StoredGate(String name, String lookFor, int waitHours) {
     }
 
-    /** {@code connectionId} is new in ADR 0045; drawings saved before have none. */
-    record StoredSource(UUID sourceId, String folder, UUID connectionId) {
+    /** {@code connectionId} is new in ADR 0045 and {@code repository} in ADR 0068; drawings saved before have none. */
+    record StoredSource(UUID sourceId, String folder, UUID connectionId, StoredRepository repository) {
+    }
+
+    record StoredRepository(String name, String reads, String branch) {
     }
 
     /** An agent box stayed on an agent version before ADR 0066; that number is ignored when read. */

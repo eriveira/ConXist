@@ -18,6 +18,7 @@ import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowRuns;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.GateSettings;
+import com.conxist.flows.domain.RepositoryRead;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
 import com.conxist.flows.domain.SourceSettings;
@@ -119,14 +120,21 @@ class FlowsController {
 
         Box toBox() {
             return new Box(id, kind, x, y, source == null ? null : new SourceSettings(source.sourceId(),
-                    source.folder(), source.connectionId()),
+                    source.folder(), source.connectionId(), source.repository() == null ? null
+                            : new RepositoryRead(source.repository().name(), source.repository().reads(),
+                                    source.repository().branch())),
                     agent == null ? null : new AgentStep(agent.agentId()),
                     save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken()),
                     gate == null ? null : new GateSettings(gate.name(), gate.lookFor(), gate.waitHours()));
         }
     }
 
-    record SourceBody(UUID sourceId, @Size(max = MAX_LINE_INPUT) String folder, UUID connectionId) {
+    record SourceBody(UUID sourceId, @Size(max = MAX_LINE_INPUT) String folder, UUID connectionId,
+            @Valid RepositoryBody repository) {
+    }
+
+    record RepositoryBody(@Size(max = MAX_LINE_INPUT) String name, RepositoryRead.Reads reads,
+            @Size(max = MAX_LINE_INPUT) String branch) {
     }
 
     record ScheduleBody(Schedule.Repeats repeats, LocalTime at) {

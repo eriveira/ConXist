@@ -385,7 +385,7 @@ footer img { height: 32px; }
         <div class="win">
           <div class="bar"><i></i><i></i><i></i><span>app.conxist.ai/#/flows/release-notes</span></div>
           <div class="appnav"><img src="assets/conxist-logo-horizontal-reversed.png" alt=""><span>Home</span><b>Flows</b><span>Sources</span><span>Agents</span><em>Waiting for approval</em></div>
-          <div class="flowhead"><h4>Release notes</h4><small>Each merged pull request</small><span class="chip">Build</span><span class="chip">Runs</span><span class="run">Run now</span></div>
+          <div class="flowhead"><h4>Release notes</h4><small>Run by hand</small><span class="chip">Build</span><span class="chip">Runs</span><span class="run">Run now</span></div>
           <div class="body">
             <div class="canvas">
               <svg viewBox="0 0 710 402">
@@ -399,7 +399,7 @@ footer img { height: 32px; }
               <i class="pkt" style="offset-path: path('M174 80 C 210 80, 200 190, 236 190')"></i>
               <i class="pkt" style="offset-path: path('M174 300 C 210 300, 200 190, 236 190'); animation-delay: -1.2s"></i>
               <i class="pkt" style="offset-path: path('M386 190 H 418'); animation-duration: 1.4s"></i>
-              <div class="nd done" style="left:24px; top:52px"><em><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>Source</em>GitHub<small>acme/api · 12 merged PRs</small></div>
+              <div class="nd done" style="left:24px; top:52px"><em><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg>Source</em>GitHub<small>acme/api · pull request 482</small></div>
               <div class="nd done" style="left:24px; top:272px"><em>Source</em>Plaud<small>Release sync meeting</small></div>
               <div class="nd done" style="left:236px; top:162px"><em><svg class="ic" aria-hidden="true"><use href="#i-claude"/></svg>Agent · Claude</em>Release writer<small>v3 · 41 s</small></div>
               <div class="nd now" style="left:418px; top:162px"><em>A person</em>Approve<small>Dana · waits up to 2 days</small></div>
@@ -409,8 +409,8 @@ footer img { height: 32px; }
             <aside class="log">
               <h5>Run 14 <small>Waiting</small></h5>
               <ol>
-                <li style="animation-delay:.6s"><time>13:02</time><span>Started on <span class="ref">PR #482</span> merged</span></li>
-                <li style="animation-delay:.9s"><time>13:02</time><span>Read 12 merged pull requests from <span class="ref">acme/api</span></span></li>
+                <li style="animation-delay:.6s"><time>13:02</time><span>Dana pressed <span class="ref">Run now</span></span></li>
+                <li style="animation-delay:.9s"><time>13:02</time><span>Read pull request <span class="ref">482</span> from <span class="ref">acme/api</span></span></li>
                 <li style="animation-delay:1.2s"><time>13:02</time><span>Read the <span class="ref">Release sync</span> transcript</span></li>
                 <li style="animation-delay:1.5s"><time>13:02</time><span>Release writer started on Claude</span></li>
                 <li style="animation-delay:1.8s"><time>13:03</time><span>Found a request in the transcript and left it undone</span></li>
@@ -507,10 +507,11 @@ footer img { height: 32px; }
         <h2>Draw the work. Watch every step run.</h2>
         <p class="lede">Put sources, agents, people and folders on one canvas and connect them. Press Run now and watch it on the same canvas, with a log of what ConXist did.</p>
         <ul>
+          <li><b>Starts from what you connected.</b> A Plaud meeting, a file in your storage, or the newest pull request or commits of a GitHub or Bitbucket repository.</li>
           <li><b>Runs side by side.</b> Boxes that can work together do, and Show order tells you which step runs when.</li>
           <li><b>A person where it matters.</b> A Gate stops the run until someone approves, edits or rejects the answer.</li>
           <li><b>Picks up where it stopped.</b> A run cut short by a restart continues, and finished steps keep their answers.</li>
-          <li><b>Runs on its own.</b> On each new meeting or file, or on a schedule. <span class="tag soon">Coming soon</span></li>
+          <li><b>Runs on its own.</b> On each new meeting, file, pull request or commit, or on a schedule. <span class="tag soon">Coming soon</span></li>
         </ul>
       </div>
       <div class="shot">
@@ -739,7 +740,7 @@ footer img { height: 32px; }
 
 <script>
 {
-  const uses = [['Release notes', 'from merged pull requests'], ['Specs', 'from planning meetings'], ['Support triage', 'with a person approving'], ['Code review digests', 'every morning'], ['Status reports', 'from repositories'], ['Onboarding answers', 'from your docs'], ['Incident summaries', 'for the whole team'], ['Sales call follow-ups', 'drafted for review']];
+  const uses = [['Release notes', 'from pull requests and commits'], ['Specs', 'from planning meetings'], ['Support triage', 'with a person approving'], ['Code review digests', 'every morning'], ['Status reports', 'from repositories'], ['Onboarding answers', 'from your docs'], ['Incident summaries', 'for the whole team'], ['Sales call follow-ups', 'drafted for review']];
   const row = uses.map(([b, t]) => `<span><b>${b}</b> ${t}</span>`).join('');
   const track = document.querySelector('.track');
   document.getElementById('uses').innerHTML = row;

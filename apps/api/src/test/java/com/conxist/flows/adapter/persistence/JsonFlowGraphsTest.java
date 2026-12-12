@@ -14,6 +14,7 @@ import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowRuns;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.GateSettings;
+import com.conxist.flows.domain.RepositoryRead;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.Schedule;
 import com.conxist.flows.domain.SourceSettings;
@@ -34,11 +35,13 @@ class JsonFlowGraphsTest {
                 List.of(Box.source("meetings", 20, 100, SourceSettings.source(SOURCE)),
                         Box.source("files", 20, 260, SourceSettings.folder("inbox/")),
                         Box.source("live", 20, 420, SourceSettings.connection(AGENT)),
+                        Box.source("repo", 20, 580, SourceSettings.repository(AGENT,
+                                new RepositoryRead("acme/web-app", RepositoryRead.Reads.COMMITS, "release/4.2"))),
                         Box.agent("agent", 260, 100, new AgentStep(AGENT)),
                         Box.gate("check", 380, 100, new GateSettings("Check the requirements",
                                 "Every requirement names who asked for it", 24)),
                         Box.save("save", 500, 100, new SaveSettings("requirements/", "{date}.md", null))),
-                List.of(new Line("meetings", "agent"), new Line("files", "agent"), new Line("live", "agent"),
+                List.of(new Line("meetings", "agent"), new Line("files", "agent"), new Line("live", "agent"), new Line("repo", "agent"),
                         new Line("agent", "check"), new Line("check", "save")));
 
         assertThat(graphs.read(graphs.write(graph))).isEqualTo(graph);
