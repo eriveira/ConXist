@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { Icon } from './Icon';
+import { useDraggable } from './useDraggable';
 import { firstFocusable, useFocusTrap } from './useFocusTrap';
 
 interface DialogProps {
@@ -23,13 +24,15 @@ interface DialogProps {
 
 /**
  * A modal dialog. Focus moves in on open, to each new step's heading, stays inside while open, and returns to the
- * opener on close. Escape closes it; a click outside does not, so typed names and picked files are not lost.
+ * opener on close. Escape closes it; a click outside does not, so typed names and picked files are not lost. Its title
+ * bar drags it aside, to see what is under it.
  */
 export function Dialog({ title, subtitle, icon, closeLabel, onClose, step, closable = true, children, footer, wide = false, focusFirst }: DialogProps) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const subtitleId = useId();
   useFocusTrap(panel, onClose, closable);
+  const { offset, handle } = useDraggable(panel);
 
   useEffect(() => {
     const field = focusFirst ? panel.current?.querySelector<HTMLElement>(focusFirst) : null;
@@ -44,8 +47,9 @@ export function Dialog({ title, subtitle, icon, closeLabel, onClose, step, closa
 
   return (
     <div className="scrim">
-      <div ref={panel} className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={subtitle ? subtitleId : undefined}>
-        <header className="m-head">
+      <div ref={panel} className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={subtitle ? subtitleId : undefined}
+        style={offset.x || offset.y ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}>
+        <header className="m-head drag-handle" {...handle}>
           <span className="nico">{icon}</span>
           <div>
             <h2 id={titleId}>{title}</h2>

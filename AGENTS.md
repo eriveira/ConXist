@@ -375,6 +375,8 @@ does not show it for now, owner decision 2026-11-17).
 - No explanatory lines (owner, 2026-12-09): pages, dialogs and fields carry no lead, subtitle or hint that only
   explains; a placeholder shows the shape. What stays: errors, counters, warnings before a change, empty states, the
   reason a button is disabled, and text for screen readers.
+- Every dialog and Tuga's panel move when their title bar is dragged (owner, 2026-12-12; `components/useDraggable`),
+  kept on screen; not on narrow screens, where they fill the screen.
 - The app shows only what works: no "coming soon" items, menus or pages (owner, 2026-11-27). What is coming is
   described on the product page, marked "coming soon" there.
 - Only supported sources can be added, and each gets its own view; a source joins the list through a mock, the
