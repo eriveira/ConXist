@@ -128,6 +128,10 @@
 @media (max-width: 560px) { .tool-fold-sum { flex-basis: 100%; padding-left: 24px; } }
 .tool-fold > .choice { margin: 0; padding: 0 12px 12px; }
 .tool-fold > .choice[hidden] { display: none; }
+/* Select all, first in a group: lighter than a tool so it does not read as one. */
+.tool-fold > .choice > label.tool-all { align-items: center; border-style: dashed; background: transparent; }
+.tool-fold > .choice > label.tool-all input { margin-top: 0; }
+.tool-fold > .choice > .hint { margin: 0; font-size: 12.5px; color: var(--cx-fg-muted); }
 .tool-fold .mono { font-family: var(--cx-font-mono); overflow-wrap: anywhere; }
 .test-card .alert.test-changes { align-items: flex-start; font-size: 13px; }
 .alert.test-changes svg { flex: none; margin-top: 2px; }

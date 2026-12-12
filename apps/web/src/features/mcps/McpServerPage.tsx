@@ -50,10 +50,14 @@ export function McpServerPage({ serverId, onRemoved }: { serverId: string; onRem
   const allowed = new Set(allowedTools(server).map((tool) => tool.name));
 
   async function toggle(tool: McpTool) {
+    await save([tool.name], !allowed.has(tool.name), tool.name);
+  }
+
+  /** Saves the tools whose tick changes in one call; `saving` names the tool, or the group, being saved. */
+  async function save(names: readonly string[], allow: boolean, what: string) {
     const next = new Set(allowed);
-    if (next.has(tool.name)) next.delete(tool.name);
-    else next.add(tool.name);
-    setSaving(tool.name);
+    names.forEach((name) => (allow ? next.add(name) : next.delete(name)));
+    setSaving(what);
     setSaved(false);
     setProblem(null);
     try {
@@ -119,7 +123,8 @@ export function McpServerPage({ serverId, onRemoved }: { serverId: string; onRem
         <section key={group.name} className="mcp-tool-group" aria-label={group.label ? group.name : undefined}>
           {group.label && <h4>{group.name}</h4>}
           <McpToolTable server={server} tools={group.tools} allowed={allowed} busy={saving}
-            fresh={check.state === 'done' ? new Set(check.check.newTools) : undefined} onToggle={(tool) => void toggle(tool)} />
+            fresh={check.state === 'done' ? new Set(check.check.newTools) : undefined} onToggle={(tool) => void toggle(tool)}
+            onMany={(names, allow) => void save(names, allow, `*${group.name}`)} />
         </section>
       ))}
       {dialog === 'signIn' && (

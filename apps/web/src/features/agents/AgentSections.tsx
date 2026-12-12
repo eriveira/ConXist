@@ -99,7 +99,8 @@ export function AgentSections({ draft, followed, onChange, disabled, choices, on
             return (
           <>
           <AgentToolGroup title={t('agent.tools.conxist')} picked={picked} total={tools.length} changing={0}
-            startOpen={alone || picked > 0} locked={disabled}>
+            startOpen={alone || picked > 0} locked={disabled}
+            onAll={(all) => onChange({ tools: all ? tools.map((tool) => tool.id) : [] })}>
             {tools.map((tool) => {
               const on = draft.tools.includes(tool.id);
               return (

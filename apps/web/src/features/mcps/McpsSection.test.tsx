@@ -367,6 +367,33 @@ describe('Settings › Connections', () => {
     expect(within(dialog).getByRole('button', { name: 'Remove' })).toBeDisabled();
   });
 
+  it('a server’s page allows all its tools that read at once, never one that changes things, and keeps one in use', async () => {
+    const server = { ...SERVER, tools: [SERVER.tools[0], tool('get_doc', true), tool('create_doc', false)] };
+    const calls = stubApi({
+      'GET /api/storage': () => ({ status: 204, body: null }), 'GET /api/mcps': () => ({ body: [server] }),
+      [`GET /api/mcps/${SERVER_ID}`]: () => ({ body: server }),
+      [`PUT /api/mcps/${SERVER_ID}`]: (init) => {
+        const names = (JSON.parse(String(init?.body)) as { allowedTools: string[] }).allowedTools;
+        return { body: { ...server, tools: server.tools.map((each) => ({ ...each, allowed: names.includes(each.name) })) } };
+      },
+    });
+    const { container } = open(`#/settings/mcps/${SERVER_ID}`);
+
+    const all = await screen.findByRole('checkbox', { name: 'Allow all tools that read' });
+    expect(all).toBePartiallyChecked();
+    expect(await accessibilityViolations(container)).toEqual([]);
+
+    await userEvent.click(all);
+    expect(bodyOf(calls, `PUT /api/mcps/${SERVER_ID}`)).toEqual({ name: 'Acme Docs', allowedTools: ['search_docs', 'get_doc'] });
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Allow get_doc' })).toBeChecked());
+    expect(screen.getByRole('checkbox', { name: 'Allow create_doc' })).not.toBeChecked();
+    expect(all).toBeChecked();
+
+    await userEvent.click(all);
+    expect(bodyOf(calls, `PUT /api/mcps/${SERVER_ID}`)).toEqual({ name: 'Acme Docs', allowedTools: ['search_docs'] });
+    expect(calls.filter((call) => call.key === `PUT /api/mcps/${SERVER_ID}`)).toHaveLength(2);
+  });
+
   it('a connection’s page shows its own tools, then those of the code host it reads through', async () => {
     const reading: McpServer = { ...SERVER, name: 'atlassian-mcp-server', view: 'bitbucket',
       tools: [tool('discover', true, true), tool('listBitbucketRepositories', true, true)],

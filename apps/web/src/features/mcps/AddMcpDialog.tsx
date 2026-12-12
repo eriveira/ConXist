@@ -201,6 +201,14 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
     });
   }
 
+  function setMany(names: string[], allow: boolean) {
+    setAllowed((current) => {
+      const next = new Set(current);
+      names.forEach((name) => (allow ? next.add(name) : next.delete(name)));
+      return next;
+    });
+  }
+
   const back = !server && (
     <button type="button" className="btn ghost" disabled={busy}
       onClick={() => { setError(null); setStep({ kind: 'pick' }); }}>
@@ -376,7 +384,7 @@ export function AddMcpDialog({ server, onClose, onAdded, onStorage }: {
           </>
         )}
         {connection.tools.length > 0 && (
-          <McpToolTable server={{ name }} tools={connection.tools} allowed={allowed} onToggle={toggle} />
+          <McpToolTable server={{ name }} tools={connection.tools} allowed={allowed} onToggle={toggle} onMany={setMany} />
         )}
       </div>
     );
