@@ -207,9 +207,11 @@ does not show it for now, owner decision 2026-11-17).
   piece already connected. The Add menu (with a filter) lists Sources (every source the Sources page lists, ADR 0045:
   kept sources but uploads, connections that play Source read live, and folders with "Agents can read" on,
   `GET /api/storage/reading` with each folder's name, each once, with the marks the Sources page shows, ADR 0046),
-  active agents and Save to a folder (any folder of the workspace's own storage, picked from a drop-down under a line
-  naming the storage, Cloudflare R2 and its place or ConXist storage, or a New folder… typed (owner, 2026-12-11), never a
-  source's or `.conxist/`; files named by ConXist after the meeting and date, ADR 0046); skills stay out. A source box
+  active agents and Save to a folder (a "Save to" line with Choose…, which opens a Save-as window, ADR 0067, owner
+  2026-12-11: any folder of the workspace's own storage, never a source's, a reading folder or `.conxist/`, or a folder
+  of the computer ConXist runs on inside `CONXIST_LOCAL_FOLDERS`, the home folder unless set, checked by real path,
+  hidden folders and links left out, `GET`/`POST /api/computer/folders`, `SaveSettings.place` COMPUTER, problem
+  `folder-unavailable`; files named by ConXist after the meeting and date, ADR 0046); skills stay out. A source box
   reads one source, one connection or one folder, each once per flow (`flow.source-twice`); when the flow runs is on the flow, next to its name (`FlowRuns`: each
   new meeting or file, a schedule that repeats at a time, or by hand, and Runs until). Boxes are dragged by their head
   (arrow keys from a keyboard) and lines drawn from a box's right dot to another's left dot. A line carries the answer
@@ -219,7 +221,7 @@ does not show it for now, owner decision 2026-11-17).
   holds only its own settings (folder, file name, Remove, Done), and from a keyboard L starts a line from a box
   to the next box picked with Enter and Tab reaches each line (owner, 2026-12-08). An agent box's Open grows into the agent's own page over the faded flow, one part per tab with Try it last, and Back or Escape shrinks it into the box; the flow then reads its agents again (ADR 0050, owner 2026-12-08). Show order (ADR 0053) puts under each box its step from the lines (`flowOrder`: a source starts, a box runs once all
   boxes into it finish, same step = at the same time, unreachable = Won't run), off to start, nothing saved. Problems (shown once a box is on the canvas; `source-missing`, `source-unavailable`, `nothing-in`, `agent-not-picked`,
-  `agent-unavailable`, `agent-not-ready`, `folder-not-picked`) are listed by name and outlined, not refused, and a flow with any shows "Needs attention" in the list (no counts): a flow saves on its own
+  `agent-unavailable`, `agent-not-ready`, `folder-not-picked`, `folder-unavailable`) are listed by name and outlined, not refused, and a flow with any shows "Needs attention" in the list (no counts): a flow saves on its own
   (`useDraftEditor`, 409 `flow.changed`). A box's corner remove button, its card's Remove and the Delete key ask before it leaves the
   flow (ADR 0045). The list's ⋯ menu opens, renames, duplicates and deletes a flow; the flow
   page has no Delete and no side panel, and its canvas is the page itself: no frame, no scroll of its own (owner, 2026-12-01). An agent box names an agent (`{agentId}`), run as it is saved (ADR 0066), read

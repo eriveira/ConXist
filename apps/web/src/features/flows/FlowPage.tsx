@@ -12,6 +12,7 @@ import { FLOWS_HREF, runIdOf } from '../../navigation';
 import { SaveStatus } from '../agents/SaveStatus';
 import { useDraftEditor } from '../agents/useDraftEditor';
 import { type SaveStorage, NO_SAVE_STORAGE } from './BoxCard';
+import { homeOf } from '../../domain/computer';
 import { FlowBoard, type Selection } from './FlowBoard';
 import { FlowChecks } from './FlowBars';
 import { RunPanel } from './RunPanel';
@@ -86,11 +87,12 @@ export function FlowPage({ flowId }: { flowId: string }) {
       api.readingFolders().catch(() => null),
       api.storage().catch(() => null),
       api.storageFolder('', null).then((top) => top.folders).catch(() => null),
-    ]).then(([agents, sources, connections, readingFolders, connection, topFolders]) => {
+      api.computerFolder(null).then(homeOf).catch(() => null),
+    ]).then(([agents, sources, connections, readingFolders, connection, topFolders, computer]) => {
       if (!live) return;
       const kept = sources && sources.filter((source) => source.provider !== 'UPLOAD').map((source) => source.id);
       setWorkspace({ status: 'ready', agentsFailed: agents === null,
-        storage: { place: connection ? connection.place : null, folders: topFolders },
+        storage: { place: connection ? connection.place : null, folders: topFolders, computer },
         context: { agents: agents ?? [], sources: sources ?? [], connections, readingFolders },
         readable: kept && connections && readingFolders
           ? [...kept, ...connections.map((each) => each.id), ...readingFolders.map((each) => each.folder)] : null });

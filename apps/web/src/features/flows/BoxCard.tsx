@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
-import { type StorageFolderEntry, folderPath } from '../../domain/storage';
+import type { StorageFolderEntry } from '../../domain/storage';
+import { type ComputerHome, shownPath } from '../../domain/computer';
 import {
   type Box, DEFAULT_GATE, type FlowGraph, GATE_WAITS, type GateSettings, type Line, MAX_GATE_LOOK_FOR, MAX_GATE_NAME, boxOf,
-  changeBox, disconnect, saveFolderProblem,
+  changeBox, disconnect,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
-import type { MessageKey } from '../../i18n/messages';
-import { FieldError } from '../../components/FormParts';
 import type { Selection } from './FlowBoard';
 import { boxName, boxText, type FlowContext, waitText } from './flowText';
 import { Select } from '../../components/Select';
+import { SaveAsDialog } from './SaveAsDialog';
 
 /**
  * Where Save to a folder saves (ADR 0046): the workspace's own storage, its R2 bucket and folder (`place`) or, with
@@ -19,9 +19,11 @@ import { Select } from '../../components/Select';
 export interface SaveStorage {
   place: string | null;
   folders: StorageFolderEntry[] | null;
+  /** The computer ConXist runs on (ADR 0067), or null when it offers no folder or could not be asked. */
+  computer: ComputerHome | null;
 }
 
-export const NO_SAVE_STORAGE: SaveStorage = { place: null, folders: null };
+export const NO_SAVE_STORAGE: SaveStorage = { place: null, folders: null, computer: null };
 
 interface BoxCardProps {
   graph: FlowGraph;
@@ -163,59 +165,39 @@ function AgentFields({ box, context, onOpenAgent }: BoxCardProps & { box: Box })
   );
 }
 
-/** The option of the folder list that opens a field for a new folder's name. */
-const NEW_FOLDER = '\u0000new';
-
+/**
+ * Where a Save to a folder box saves (owner, 2026-12-11; ADR 0067): one "Save to" line, and Choose… or Change…, which
+ * opens a Save-as window over the workspace's storage and the folders of the computer ConXist runs on.
+ */
 function SaveFields({ graph, box, storage, onChange }: BoxCardProps & { box: Box }) {
   const t = useT();
-  const ids = { folder: useId(), error: useId() };
+  const label = useId();
+  const [choosing, setChoosing] = useState(false);
   const save = box.save;
-  const [typed, setTyped] = useState(save?.folder ?? '');
-  const [naming, setNaming] = useState(false);
-  useEffect(() => { setTyped(save?.folder ?? ''); setNaming(false); }, [save?.folder]);
   if (!save) return null;
-  // Any folder of the workspace's own, or a new one; never a source's folder or ConXist's own (ADR 0046).
-  const own = storage.folders?.filter((folder) => folder.kind === 'OWN').map((folder) => folder.path) ?? [];
-  const closed = storage.folders?.filter((folder) => folder.kind !== 'OWN').map((folder) => folder.path) ?? [];
-  // While the folders could not load, the folder is typed (owner, 2026-12-11: otherwise a list to pick from).
-  const typing = naming || storage.folders === null;
-  const problem = typing ? saveFolderProblem(typed, closed) : null;
-  const where = storage.place ? t('flows.save.whereR2', { place: storage.place }) : t('storage.conxist.name');
-  const commit = () => {
-    const path = folderPath(typed);
-    if (problem) return;
-    if (path && path !== (save.folder ?? '')) onChange(changeBox(graph, box.id, { save: { ...save, folder: path } }));
-    else if (storage.folders !== null) { setTyped(save.folder ?? ''); setNaming(false); }
-  };
-  const picked = save.folder ?? '';
-  const options = [
-    ...[...own, ...(picked && !own.includes(picked) ? [picked] : [])].map((path) => ({ value: path, label: path })),
-    { value: NEW_FOLDER, label: t('flows.save.newFolder') },
-  ];
+  const onComputer = save.place === 'COMPUTER';
+  const where = !save.folder ? null
+    : onComputer ? t('flows.save.computerWhere', { path: shownPath(save.folder, storage.computer) })
+      : `${storage.place ? t('flows.saveAs.r2', { place: storage.place }) : t('storage.conxist.name')} · ${save.folder}`;
   return (
-    <>
-      <p className="save-where"><Icon name="storage" /> {t('flows.save.savesIn', { where })}</p>
-      <div className="field">
-        <label htmlFor={ids.folder}>{t(typing && storage.folders !== null ? 'flows.save.newFolderName' : 'flows.panel.saveFolder')}</label>
-        {typing ? (
-          <input id={ids.folder} type="text" value={typed} placeholder={t('flows.save.folderExample')}
-            spellCheck={false} autoComplete="off" maxLength={300} aria-invalid={problem !== null}
-            aria-describedby={problem ? ids.error : undefined} autoFocus={naming}
-            onChange={(event) => setTyped(event.target.value)} onBlur={commit}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') { event.preventDefault(); commit(); }
-              if (event.key === 'Escape' && naming) { event.preventDefault(); event.stopPropagation(); setTyped(picked); setNaming(false); }
-            }} />
-        ) : (
-          <Select id={ids.folder} value={picked} options={options} placeholder={t('flows.panel.folderPick')}
-            onChange={(value) => {
-              if (value === NEW_FOLDER) { setTyped(''); setNaming(true); return; }
-              onChange(changeBox(graph, box.id, { save: { ...save, folder: value } }));
-            }} />
-        )}
-        {problem && <FieldError id={ids.error}>{t(`flows.save.folder.${problem}` as MessageKey)}</FieldError>}
+    <div className="field">
+      <span className="label" id={label}>{t('flows.save.to')}</span>
+      <div className="save-loc" role="group" aria-labelledby={label}>
+        <Icon name={onComputer ? 'computer' : 'storage'} />
+        <span className={where ? 'where' : 'where none'}>{where ?? t('flows.save.nowhere')}</span>
+        <button type="button" className={where ? 'btn' : 'btn primary'} onClick={() => setChoosing(true)}>
+          {t(where ? 'flows.save.change' : 'flows.save.choose')}</button>
       </div>
-    </>
+      {choosing && (
+        <SaveAsDialog storage={storage} computer={storage.computer} fileName={save.fileName}
+          current={save.folder ? { place: save.place ?? 'STORAGE', folder: save.folder } : null}
+          onClose={() => setChoosing(false)}
+          onPick={(place, folder) => {
+            setChoosing(false);
+            onChange(changeBox(graph, box.id, { save: { ...save, place, folder } }));
+          }} />
+      )}
+    </div>
   );
 }
 

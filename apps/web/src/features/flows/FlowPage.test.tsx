@@ -27,6 +27,14 @@ const EMPTY: FlowView = {
   createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z',
 };
 
+const PLACES = [{ label: 'alex', path: '/Users/alex/' }, { label: 'Documents', path: '/Users/alex/Documents/' }];
+const HOME = { path: '/Users/alex/', shown: '~/', parent: null, places: PLACES, cut: false, files: [],
+  folders: [{ name: 'Documents', path: '/Users/alex/Documents/' }] };
+const DOCUMENTS = { path: '/Users/alex/Documents/', shown: '~/Documents/', parent: '/Users/alex/', places: PLACES, cut: false,
+  files: ['Q4 plan.docx'], folders: [{ name: 'Meeting notes', path: '/Users/alex/Documents/Meeting notes/' }] };
+const CLIENT_ANSWERS = { ...DOCUMENTS, path: '/Users/alex/Documents/Client answers/', shown: '~/Documents/Client answers/',
+  parent: '/Users/alex/Documents/', folders: [], files: [] };
+
 function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>) => { status?: number; body: unknown }) {
   return stubApi({
     [`GET /api/flows/${FLOW_ID}`]: () => ({ body: view }),
@@ -44,6 +52,13 @@ function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>)
     ] }),
     'GET /api/storage/reading': () => ({ body: [{ folder: 'contracts/', name: 'contracts/' }] }),
     'GET /api/storage': () => ({ body: { id: 's1', place: 'acme-conxist/uploads/' } }),
+    'GET /api/storage/files?path=requirements%2F': () => ({
+      body: { path: 'requirements/', place: 'acme-conxist/uploads/', source: null, writable: true, reading: false, next: null, files: [], folders: [] },
+    }),
+    'GET /api/computer/folders': () => ({ body: HOME }),
+    'GET /api/computer/folders?path=%2FUsers%2Falex%2FDocuments%2F': () => ({ body: DOCUMENTS }),
+    'POST /api/computer/folders': () => ({ body: CLIENT_ANSWERS }),
+    'GET /api/computer/folders?path=%2FUsers%2Falex%2FDocuments%2FClient+answers%2F': () => ({ body: CLIENT_ANSWERS }),
     'GET /api/storage/files?path=': () => ({
       body: { path: '', place: 'acme-conxist/uploads/', source: null, writable: true, reading: false, next: null, files: [], folders: [
         { name: 'requirements', path: 'requirements/', kind: 'OWN', sourceId: null, label: null, reading: false },
@@ -96,16 +111,18 @@ describe('FlowPage', () => {
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Add after Requirements analyst' })).getByRole('button', { name: /Save to a folder/ }));
     const card = screen.getByRole('dialog', { name: 'Pick a folder' });
     expect(within(card).queryByLabelText('File name')).not.toBeInTheDocument();
-    expect(within(card).getByText('Saves in Cloudflare R2 · acme-conxist/uploads/')).toBeInTheDocument();
-    // The workspace's own folders drop down (owner, 2026-12-11); a source's folder is not among them.
-    await userEvent.click(within(card).getByRole('combobox', { name: 'Folder' }));
-    expect(screen.queryByRole('option', { name: 'meetings/' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('option', { name: 'New folder…' }));
-    const folder = within(card).getByLabelText('New folder');
-    await userEvent.type(folder, 'meetings/notes{Enter}');
-    expect(within(card).getByText('That folder belongs to a source or to ConXist. Pick another one.')).toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
-    await choose(within(card).getByRole('combobox', { name: 'Folder' }), 'requirements/');
+    // Save to opens a Save-as window (owner, 2026-12-11): the storage's own folders open; a source's shows but can't be picked.
+    expect(within(card).getByText('No location yet')).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Choose…' }));
+    const saveAs = await screen.findByRole('dialog', { name: 'Choose where to save' });
+    expect(await within(saveAs).findByText('Plaud (Alex)’s folder')).toBeInTheDocument();
+    expect(within(saveAs).queryByRole('button', { name: /meetings/ })).not.toBeInTheDocument();
+    expect(within(saveAs).getByRole('button', { name: 'Save here' })).toBeDisabled();
+    expect(await accessibilityViolations(container.ownerDocument.body)).toEqual([]);
+    await userEvent.click(within(saveAs).getByRole('button', { name: 'requirements' }));
+    await waitFor(() => expect(within(saveAs).getByRole('button', { name: 'Save here' })).toBeEnabled());
+    await userEvent.click(within(saveAs).getByRole('button', { name: 'Save here' }));
+    expect(screen.queryByRole('dialog', { name: 'Choose where to save' })).not.toBeInTheDocument();
     expect(await accessibilityViolations(container)).toEqual([]);
     await userEvent.click(within(screen.getByRole('dialog', { name: 'requirements/' })).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -137,8 +154,48 @@ describe('FlowPage', () => {
     expect(sent.graph.boxes.map((box: { kind: string }) => box.kind)).toEqual(['SOURCE', 'AGENT', 'SAVE']);
     expect(sent.graph.boxes[0].source).toEqual({ sourceId: PLAUD.id, folder: null });
     expect(sent.graph.boxes[1].agent).toEqual({ agentId: ANALYST.id });
-    expect(sent.graph.boxes[2].save).toEqual({ folder: 'requirements/', fileName: '{date} {meeting}.md', ifTaken: 'KEEP_BOTH' });
+    expect(sent.graph.boxes[2].save).toEqual({ folder: 'requirements/', fileName: '{date} {meeting}.md', ifTaken: 'KEEP_BOTH', place: 'STORAGE' });
     expect(sent.graph.runs).toEqual({ on: 'NEW_ITEMS', schedule: null, until: null });
+  });
+
+  it('saves to a folder of this computer chosen in the Save-as window, and makes a new folder there', async () => {
+    const drawnFlow: FlowView = { ...EMPTY, graph: { runs: NEW_FLOW_RUNS, lines: [{ from: 'b1', to: 'b2' }, { from: 'b2', to: 'b3' }], boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 80, y: 120, source: { sourceId: PLAUD.id, folder: null }, agent: null, save: null },
+      { id: 'b2', kind: 'AGENT', x: 380, y: 120, source: null, agent: { agentId: ANALYST.id }, save: null },
+      { id: 'b3', kind: 'SAVE', x: 680, y: 120, source: null, agent: null,
+        save: { folder: null, fileName: '{date} {meeting}.md', ifTaken: 'KEEP_BOTH' } },
+    ] }, problems: [{ code: 'folder-not-picked', boxId: 'b3' }] };
+    const calls = stubFlow(drawnFlow);
+    render(<FlowPage flowId={FLOW_ID} />);
+
+    await userEvent.click(await screen.findByRole('button', { name: /^End: / }));
+    const card = screen.getByRole('dialog', { name: 'Pick a folder' });
+    await userEvent.click(within(card).getByRole('button', { name: 'Choose…' }));
+    const saveAs = await screen.findByRole('dialog', { name: 'Choose where to save' });
+    await userEvent.click(await within(saveAs).findByRole('button', { name: 'Documents' }));
+    expect(await within(saveAs).findByText('Q4 plan.docx')).toBeInTheDocument();
+    expect(within(saveAs).getByText('Saves as {date} {meeting}.md in ~/Documents/')).toBeInTheDocument();
+
+    // A new folder is made on the computer and opened; Escape in its name only stops naming.
+    await userEvent.click(within(saveAs).getByRole('button', { name: 'New folder' }));
+    await userEvent.type(within(saveAs).getByLabelText('New folder name'), '.hidden');
+    expect(within(saveAs).getByText(/doesn’t start with a dot/)).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.getByRole('dialog', { name: 'Choose where to save' })).toBeInTheDocument();
+    await userEvent.click(within(saveAs).getByRole('button', { name: 'New folder' }));
+    await userEvent.type(within(saveAs).getByLabelText('New folder name'), 'Client answers{Enter}');
+    expect(await within(saveAs).findByText('This folder is empty.')).toBeInTheDocument();
+    expect(JSON.parse(String(calls.find((call) => call.key === 'POST /api/computer/folders')?.init?.body)))
+      .toEqual({ parent: '/Users/alex/Documents/', name: 'Client answers' });
+    await userEvent.click(within(saveAs).getByRole('button', { name: 'Save here' }));
+
+    const named = screen.getByRole('dialog', { name: 'Client answers' });
+    expect(within(named).getByText('This computer · ~/Documents/Client answers/')).toBeInTheDocument();
+    expect(within(named).getByRole('button', { name: 'Change…' })).toBeInTheDocument();
+    await waitFor(() => expect(calls.some((call) => call.key.startsWith('PUT'))).toBe(true));
+    const sent = JSON.parse(String(calls.filter((call) => call.key.startsWith('PUT')).at(-1)?.init?.body));
+    expect(sent.graph.boxes[2].save).toEqual({ folder: '/Users/alex/Documents/Client answers/', fileName: '{date} {meeting}.md',
+      ifTaken: 'KEEP_BOTH', place: 'COMPUTER' });
   });
 
   it('adds a gate after an agent, opens its card to name it, and saves what the person is asked', async () => {

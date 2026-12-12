@@ -1,5 +1,7 @@
 package com.conxist.flows.application;
 
+import com.conxist.flows.domain.SaveSettings;
+import com.conxist.connectors.FolderFiles;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -36,17 +38,20 @@ public final class FlowBook {
     private final SourceCatalog sources;
     private final PlaudAccess connections;
     private final StoredFileLabels folders;
+    private final FolderFiles files;
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
     public FlowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents,
-            SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders, UnitOfWork unitOfWork, Clock clock) {
+            SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders, FolderFiles files,
+            UnitOfWork unitOfWork, Clock clock) {
         this.flows = flows;
         this.workspace = workspace;
         this.agents = agents;
         this.sources = sources;
         this.connections = connections;
         this.folders = folders;
+        this.files = files;
         this.unitOfWork = unitOfWork;
         this.clock = clock;
     }
@@ -109,6 +114,11 @@ public final class FlowBook {
         List<String> paths = read.stream().flatMap(flow -> flow.graph().boxes().stream())
                 .filter(box -> box.kind() == BoxKind.SOURCE && box.source().folder() != null)
                 .map(box -> box.source().folder()).distinct().toList();
+        Set<String> onComputer = read.stream().flatMap(flow -> flow.graph().boxes().stream())
+                .filter(box -> box.kind() == BoxKind.SAVE && box.save().place() == SaveSettings.Place.COMPUTER
+                        && box.save().folder() != null)
+                .map(box -> box.save().folder()).distinct().filter(files::reachableOnComputer)
+                .collect(Collectors.toUnmodifiableSet());
         return new Uses(agents.all().stream().collect(Collectors.toMap(AgentCard::id, Function.identity(), (a, b) -> a)),
                 sources.list().stream().filter(source -> source.provider() != Provider.UPLOAD).map(SourceSummary::id)
                         .collect(Collectors.toUnmodifiableSet()),
@@ -116,10 +126,13 @@ public final class FlowBook {
                         .collect(Collectors.toUnmodifiableSet()),
                 folders.readingFolders(workspaceId, paths).values().stream()
                         .filter(StoredFileLabels.ReadingFolder::reading).map(StoredFileLabels.ReadingFolder::folder)
-                        .collect(Collectors.toUnmodifiableSet()));
+                        .collect(Collectors.toUnmodifiableSet()),
+                onComputer);
     }
 
-    record Uses(Map<UUID, AgentCard> agents, Set<UUID> sources, Set<UUID> connections, Set<String> folders) {
+    /** {@code computerFolders}: the folders on this computer that Save boxes name and a flow can save in now. */
+    record Uses(Map<UUID, AgentCard> agents, Set<UUID> sources, Set<UUID> connections, Set<String> folders,
+            Set<String> computerFolders) {
 
         boolean reads(SourceSettings source) {
             if (source.sourceId() != null) {
@@ -141,6 +154,10 @@ public final class FlowBook {
         for (Box box : flow.graph().boxes()) {
             if (box.kind() == BoxKind.SOURCE && !uses.reads(box.source())) {
                 problems.add(new FlowProblem(FlowProblem.SOURCE_UNAVAILABLE, box.id()));
+            }
+            if (box.kind() == BoxKind.SAVE && box.save().place() == SaveSettings.Place.COMPUTER
+                    && box.save().folder() != null && !uses.computerFolders().contains(box.save().folder())) {
+                problems.add(new FlowProblem(FlowProblem.FOLDER_UNAVAILABLE, box.id()));
             }
             if (box.kind() == BoxKind.AGENT && box.agent().agentId() != null) {
                 AgentCard card = uses.agents().get(box.agent().agentId());

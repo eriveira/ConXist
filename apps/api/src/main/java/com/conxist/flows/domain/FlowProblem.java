@@ -16,6 +16,8 @@ public record FlowProblem(String code, String boxId) {
     /** The agent is there but can't run as it is saved, for example without instructions (ADR 0066). */
     public static final String AGENT_NOT_READY = "agent-not-ready";
     public static final String FOLDER_NOT_PICKED = "folder-not-picked";
+    /** A folder on the computer ConXist runs on that it can't reach now, or may no longer save in (ADR 0067). */
+    public static final String FOLDER_UNAVAILABLE = "folder-unavailable";
     /** A gate with nothing after it holds nothing back. */
     public static final String NOTHING_AFTER = "nothing-after";
 }

@@ -699,14 +699,19 @@ public final class FlowRunner {
             LocalDateTime at = LocalDateTime.ofInstant(run.startedAt(), ZoneOffset.UTC);
             String name = SaveName.of(settings, at, flowName, ranOn);
             boolean replace = settings.ifTaken() == SaveSettings.IfTaken.REPLACE;
-            if (!replace && files.taken(settings.folder(), name)) {
+            boolean computer = settings.place() == SaveSettings.Place.COMPUTER;
+            if (!replace && (computer ? files.takenOnComputer(settings.folder(), name)
+                    : files.taken(settings.folder(), name))) {
                 name = SaveName.withTime(name, LocalDateTime.ofInstant(clock.instant(), ZoneOffset.UTC));
             }
             if (gone()) {
                 throw new IllegalStateException("The run was deleted");
             }
-            String path = files.put(settings.folder(), name, in.text().getBytes(StandardCharsets.UTF_8), replace);
-            event(box.id(), RunEvent.Kind.FILE_SAVED, Map.of("path", path));
+            byte[] content = in.text().getBytes(StandardCharsets.UTF_8);
+            String path = computer ? files.putOnComputer(settings.folder(), name, content, replace)
+                    : files.put(settings.folder(), name, content, replace);
+            event(box.id(), RunEvent.Kind.FILE_SAVED, computer ? Map.of("path", path, "place", "COMPUTER")
+                    : Map.of("path", path));
             return null;
         }
 

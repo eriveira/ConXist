@@ -92,6 +92,10 @@ conxist:
       mcp-url: ${CONXIST_PLAUD_MCP_URL:https://mcp.plaud.ai/mcp}
       # Where Plaud's sign-in page sends the person back: this API's callback, on this machine.
       redirect-uri: ${CONXIST_PLAUD_REDIRECT_URI:http://127.0.0.1:${server.port}/api/recorders/plaud/callback}
+  computer:
+    # Folders of this computer a flow's Save box may save in (ADR 0067), comma-separated; the home folder unless set,
+    # blank for none. The API listens on this computer only (LoopbackOnlyGuard): revisit when ConXist is hosted.
+    folders: ${CONXIST_LOCAL_FOLDERS:${user.home}}
   connectors:
     # Outside MCP servers a workspace adds for its agents (ADR 0017). Where a server's sign-in page sends the person
     # back: this API's callback, on this machine.
