@@ -23,6 +23,7 @@ import type { Agent, AgentModel, AgentDefinition, AgentSummary, AgentUse, AgentT
 import type { Skill, SkillDefinition, SkillSummary } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 import type { FlowDraft, FlowSummary, FlowView } from '../domain/flows';
+import type { ComputerFolder } from '../domain/computer';
 import type { GateView, RunSummary, RunView, WaitingGate } from '../domain/flowRuns';
 
 /** A request the API refused. `detail` is plain language written for the person using the app. */
@@ -230,6 +231,10 @@ export const api = {
     if (cursor) query.set('cursor', cursor);
     return request<StorageFolder>(`/api/storage/files?${query.toString()}`);
   },
+  /** A folder of the computer ConXist runs on (ADR 0067), or the first it allows; 404 computer.off when none. */
+  computerFolder: (path: string | null) =>
+    request<ComputerFolder>(`/api/computer/folders${path ? `?${new URLSearchParams({ path }).toString()}` : ''}`),
+  createComputerFolder: (parent: string, name: string) => postJson<ComputerFolder>('/api/computer/folders', { parent, name }),
   storageText: (path: string) => request<StorageText>(`/api/storage/files/text?${new URLSearchParams({ path }).toString()}`),
   /** The file as it is kept, for the browser to save. */
   storageDownload: (path: string) => download(`/api/storage/files/download?${new URLSearchParams({ path }).toString()}`),

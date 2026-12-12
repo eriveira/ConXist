@@ -76,7 +76,8 @@ final class JsonFlowGraphs {
                         box.source().connectionId()),
                 box.agent() == null ? null : new StoredAgent(box.agent().agentId()),
                 box.save() == null ? null
-                        : new StoredSave(box.save().folder(), box.save().fileName(), box.save().ifTaken().name()),
+                        : new StoredSave(box.save().folder(), box.save().fileName(), box.save().ifTaken().name(),
+                                box.save().place() == SaveSettings.Place.COMPUTER ? box.save().place().name() : null),
                 box.gate() == null ? null
                         : new StoredGate(box.gate().name(), box.gate().lookFor(), box.gate().waitHours()));
     }
@@ -95,7 +96,8 @@ final class JsonFlowGraphs {
 
     private static SaveSettings save(StoredSave save) {
         return save == null ? null
-                : new SaveSettings(save.folder(), save.fileName(), SaveSettings.IfTaken.valueOf(save.ifTaken()));
+                : new SaveSettings(save.folder(), save.fileName(), SaveSettings.IfTaken.valueOf(save.ifTaken()),
+                        save.place() == null ? SaveSettings.Place.STORAGE : SaveSettings.Place.valueOf(save.place()));
     }
 
     /**
@@ -165,7 +167,8 @@ final class JsonFlowGraphs {
     record StoredAgent(UUID agentId) {
     }
 
-    record StoredSave(String folder, String fileName, String ifTaken) {
+    /** {@code place} is new in ADR 0067; drawings saved before have none, which is the workspace's storage. */
+    record StoredSave(String folder, String fileName, String ifTaken, String place) {
     }
 
     record StoredLine(String from, String to) {

@@ -16,6 +16,7 @@ import com.conxist.connectors.adapter.mcp.PresetSignIn;
 import com.conxist.connectors.adapter.openapi.OpenApiReader;
 import com.conxist.connectors.adapter.plaud.JacksonPlaudAnswers;
 import com.conxist.connectors.adapter.storage.LocalObjectStore;
+import com.conxist.connectors.adapter.storage.NioComputerDisk;
 import com.conxist.connectors.adapter.storage.R2ObjectStore;
 import com.conxist.connectors.application.AllowedMcpTools;
 import com.conxist.connectors.application.ApiDescriptions;
@@ -31,6 +32,7 @@ import com.conxist.connectors.application.ManageMcpServers;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.connectors.application.BrowseStorage;
 import com.conxist.connectors.application.SaveForFlows;
+import com.conxist.connectors.application.ComputerFolders;
 import com.conxist.connectors.application.ManageStorage;
 import com.conxist.connectors.application.AgentStorageRepository;
 import com.conxist.connectors.application.AllowedAgentStorage;
@@ -276,7 +278,17 @@ class ConnectorsConfiguration {
 
     /** Where a flow's Save box writes (ADR 0054). */
     @Bean
-    SaveForFlows saveForFlows(BrowseStorage storage, AllowedAgentStorage allowed, CurrentWorkspace workspace) {
-        return new SaveForFlows(storage, allowed, workspace);
+    SaveForFlows saveForFlows(BrowseStorage storage, AllowedAgentStorage allowed, CurrentWorkspace workspace,
+            ComputerFolders computer) {
+        return new SaveForFlows(storage, allowed, workspace, computer);
+    }
+
+    /**
+     * The folders of this computer a flow may save in (ADR 0067): {@code conxist.computer.folders}, comma-separated,
+     * the home folder unless set; blank offers none.
+     */
+    @Bean
+    ComputerFolders computerFolders(@Value("${conxist.computer.folders:}") List<String> folders) {
+        return new ComputerFolders(new NioComputerDisk(), folders, System.getProperty("user.home"));
     }
 }

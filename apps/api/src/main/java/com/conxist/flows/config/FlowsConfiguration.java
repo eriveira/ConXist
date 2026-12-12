@@ -36,8 +36,8 @@ class FlowsConfiguration {
     @Bean
     FlowBook flowBook(FlowRepository flows, CurrentWorkspace workspace,
             AgentCards agents, SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders,
-            UnitOfWork unitOfWork, Clock clock) {
-        return new FlowBook(flows, workspace, agents, sources, connections, folders, unitOfWork, clock);
+            FolderFiles files, UnitOfWork unitOfWork, Clock clock) {
+        return new FlowBook(flows, workspace, agents, sources, connections, folders, files, unitOfWork, clock);
     }
 
     @Bean

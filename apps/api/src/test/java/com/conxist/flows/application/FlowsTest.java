@@ -20,6 +20,7 @@ import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.Flow;
 import com.conxist.flows.domain.FlowGraph;
 import com.conxist.flows.domain.FlowProblem;
+import com.conxist.flows.domain.InvalidFlow;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.FlowRuns;
@@ -57,6 +58,9 @@ class FlowsTest {
             new SourceSummary(UPLOADS, SourceCategory.CAPTURE, Provider.UPLOAD, "Uploads", "", Instant.EPOCH)));
     private final List<UUID> connections = new ArrayList<>(List.of(PLAUD_LIVE));
     private final Map<String, Boolean> reading = new HashMap<>(Map.of("contracts/", true, "old/", false));
+    /** Folders on this computer a flow can save in now (ADR 0067). */
+    private final java.util.Set<String> reachable = new java.util.HashSet<>(java.util.Set.of("/Users/alex/Documents/"));
+    private final FlowRunFakes.Files computerFiles = new FlowRunFakes.Files(reachable);
     private final FlowBook book = new FlowBook(repository, () -> workspace.id(), () -> List.copyOf(cards),
             new SourceCatalog() {
                 @Override
@@ -96,7 +100,7 @@ class FlowsTest {
                 public Map<String, Document> documents(UUID workspaceId, java.util.Collection<String> references) {
                     return Map.of();
                 }
-            }, new ImmediateUnitOfWork(), clock);
+            }, computerFiles, new ImmediateUnitOfWork(), clock);
     private final CreateFlow create = new CreateFlow(book);
     private final ListFlows list = new ListFlows(book);
     private final ReadFlow read = new ReadFlow(book);
@@ -144,6 +148,31 @@ class FlowsTest {
         FlowView notReady = save.save(flow.id(), read.get(flow.id()).revision(), "Checks", "", drawing(NOT_READY));
         assertThat(notReady.problems()).extracting(FlowProblem::code, FlowProblem::boxId)
                 .containsExactly(tuple("agent-not-ready", "agent"));
+    }
+
+    @Test
+    void a_save_box_on_this_computer_needs_a_folder_it_can_reach_now() {
+        FlowView flow = create.create("To my Mac", null);
+        FlowGraph toMac = new FlowGraph(List.of(
+                Box.source("start", 20, 100, SourceSettings.source(PLAUD)),
+                Box.agent("agent", 260, 100, new AgentStep(SUMMARIZER)),
+                Box.save("save", 500, 100, new SaveSettings("/Users/alex/Documents", null, null,
+                        SaveSettings.Place.COMPUTER))),
+                List.of(new Line("start", "agent"), new Line("agent", "save")));
+
+        FlowView saved = save.save(flow.id(), 1, "To my Mac", "", toMac);
+        assertThat(saved.problems()).isEmpty();
+        assertThat(saved.graph().boxes().get(2).save().folder()).isEqualTo("/Users/alex/Documents/");
+
+        // Moved, deleted, or no longer allowed: the box needs attention and the flow can't run.
+        reachable.clear();
+        assertThat(read.get(flow.id()).problems()).extracting(FlowProblem::code, FlowProblem::boxId)
+                .containsExactly(tuple("folder-unavailable", "save"));
+        // A hidden folder or a relative path is never taken as a folder on the computer.
+        for (String folder : List.of("/Users/alex/.ssh/", "Documents/", "/Users/alex/../root/")) {
+            assertThatThrownBy(() -> new SaveSettings(folder, null, null, SaveSettings.Place.COMPUTER))
+                    .isInstanceOf(InvalidFlow.class).hasFieldOrPropertyWithValue("code", "flow.folder-invalid");
+        }
     }
 
     @Test

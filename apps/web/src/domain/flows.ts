@@ -1,4 +1,3 @@
-import { folderPath } from './storage';
 
 /**
  * A flow (ADR 0043, simplified in ADR 0044): boxes on a canvas joined by lines. Source boxes say what it reads, agent
@@ -50,10 +49,16 @@ export interface AgentStep {
   agentId: string | null;
 }
 
+/** The workspace's storage (its R2 bucket, else ConXist's), or a folder of the computer ConXist runs on (ADR 0067). */
+export type SavePlace = 'STORAGE' | 'COMPUTER';
+
 export interface SaveSettings {
+  /** Relative to the workspace's storage, or absolute on the computer; ends in "/". */
   folder: string | null;
   fileName: string;
   ifTaken: IfTaken;
+  /** Drawings saved before ADR 0067 have none: the workspace's storage. */
+  place?: SavePlace;
 }
 
 /**
@@ -392,23 +397,6 @@ export function draftBlockedBy(draft: FlowDraft): string | null {
   if (draft.graph.boxes.some((box) => box.gate && ([...box.gate.name.trim()].length > MAX_GATE_NAME
     || [...box.gate.lookFor.trim()].length > MAX_GATE_LOOK_FOR))) return 'flows.gate.fix';
   return null;
-}
-
-/**
- * Why a folder typed for Save to a folder can't be used (ADR 0046), as the API checks it (`Folders`): `invalid` for
- * "..", ".conxist/", control characters or a name too long; `closed` for a source's folder or ConXist's own, which only
- * ConXist writes. Empty is no problem: nothing is picked yet.
- */
-export function saveFolderProblem(typed: string, closed: readonly string[]): 'invalid' | 'closed' | null {
-  const path = folderPath(typed);
-  if (!path) return null;
-  const parts = path.slice(0, -1).split('/');
-  // eslint-disable-next-line no-control-regex
-  if (path.length > 300 || /[\u0000-\u001f\u007f-\u009f\\]/.test(path) || parts.some((part) => part === '.' || part === '..')
-    || path.toLowerCase().startsWith('.conxist/') || parts.some((part) => part.length > 255)) {
-    return 'invalid';
-  }
-  return closed.some((folder) => path.startsWith(folder)) ? 'closed' : null;
 }
 
 /**
