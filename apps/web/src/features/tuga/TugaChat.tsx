@@ -1,6 +1,7 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { Icon } from '../../components/Icon';
+import { useDraggable } from '../../components/useDraggable';
 import { type ChatLine, chatToSend, type TugaAnswer, type TugaFileChange } from '../../domain/tuga';
 import { characterCount, limitCharacters } from '../../domain/workspaces';
 import { useT } from '../../i18n/i18n';
@@ -48,6 +49,7 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
   const pressing = useRef(new Set<number>());
   const ids = { title: useId(), count: useId() };
   const panel = useRef<HTMLElement>(null);
+  const { offset, handle } = useDraggable(panel, 760);
   const narrow = useNarrow();
 
   // On a phone the panel covers the page, so it acts as a modal dialog: the page behind it can't be reached.
@@ -186,8 +188,9 @@ export function TugaChat({ workspaceName }: { workspaceName: string }) {
 
   return (
     <section ref={panel} className="tuga" role="dialog" aria-labelledby={ids.title} aria-modal={narrow || undefined}
+      style={offset.x || offset.y ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}
       onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
-      <header className="tuga-h">
+      <header className="tuga-h drag-handle" {...handle}>
         <span className="tuga-mark" aria-hidden="true"><Icon name="chat" /></span>
         <div className="grow">
           <h2 id={ids.title}>{t('tuga.title')}</h2>

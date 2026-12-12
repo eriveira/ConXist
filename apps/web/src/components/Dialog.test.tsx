@@ -2,6 +2,18 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Dialog } from './Dialog';
 
+// jsdom has no PointerEvent: without one, a pointer event carries no position.
+if (!('PointerEvent' in window)) {
+  class PointerEvent extends MouseEvent {
+    readonly pointerId: number;
+    constructor(type: string, init: PointerEventInit = {}) {
+      super(type, init);
+      this.pointerId = init.pointerId ?? 0;
+    }
+  }
+  Object.assign(window, { PointerEvent });
+}
+
 function renderDialog({ closable = true, step = 'one', onClose = vi.fn() } = {}) {
   const view = render(
     <Dialog title="Title" subtitle="Subtitle" icon={null} closeLabel="Close" onClose={onClose} step={step} closable={closable}
@@ -52,5 +64,29 @@ describe('Dialog', () => {
   it('is described by its subtitle', () => {
     renderDialog();
     expect(screen.getByRole('dialog', { name: 'Title' })).toHaveAccessibleDescription('Subtitle');
+  });
+
+  it('moves when its title bar is dragged', () => {
+    renderDialog();
+    const dialog = screen.getByRole('dialog');
+    const bar = screen.getByRole('heading', { name: 'Title' }).closest('header')!;
+
+    fireEvent.pointerDown(bar, { button: 0, clientX: 300, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(bar, { clientX: 400, clientY: 250, pointerId: 1 });
+    fireEvent.pointerUp(bar, { clientX: 400, clientY: 250, pointerId: 1 });
+    fireEvent.pointerMove(bar, { clientX: 600, clientY: 400, pointerId: 1 });
+
+    expect(dialog.style.transform).toBe('translate(100px, 50px)');
+  });
+
+  it('does not move when the close button is pressed', () => {
+    renderDialog();
+    const dialog = screen.getByRole('dialog');
+    const close = screen.getByRole('button', { name: 'Close' });
+
+    fireEvent.pointerDown(close, { button: 0, clientX: 300, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(close, { clientX: 400, clientY: 250, pointerId: 1 });
+
+    expect(dialog.style.transform).toBe('');
   });
 });

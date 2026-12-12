@@ -196,6 +196,10 @@ a.tab { display: inline-flex; align-items: center; text-decoration: none; }
 @keyframes rise { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .menu, .modal, .select-panel, .flow-more-menu, .roles-menu { animation: none; } }
 .m-head { display: flex; gap: 14px; align-items: flex-start; padding: 20px 20px 14px; }
+.drag-handle { cursor: grab; touch-action: none; user-select: none; }
+.drag-handle:active { cursor: grabbing; }
+@media (max-width: 700px) { .drag-handle { cursor: auto; touch-action: auto; } }
+@media (max-width: 760px) { .tuga-h.drag-handle { cursor: auto; touch-action: auto; } }
 .m-head .nico { width: 46px; height: 46px; border-radius: var(--cx-radius-md); }
 .m-head h2 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; }
 .m-head p { margin: 3px 0 0; font-size: 13.5px; color: var(--cx-fg-muted); }
