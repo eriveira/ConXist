@@ -29,20 +29,61 @@ export interface FlowRuns {
   until: string | null;
 }
 
+export const REPOSITORY_READS = ['PULL_REQUESTS', 'COMMITS'] as const;
+export type RepositoryReads = (typeof REPOSITORY_READS)[number];
+
 /**
- * What a source box reads, one of three (ADR 0045): a source ConXist keeps, a connection that plays Source and is read
- * live (such as Plaud), or a folder of the workspace's storage that agents can read.
+ * What a source box reads from a repository of a connection that plays Repository (ADR 0068): its newest open pull
+ * request, or the newest commits of a branch. `name` ("owner/name") is null until the person picks one in the box.
+ */
+export interface RepositoryRead {
+  name: string | null;
+  reads: RepositoryReads;
+  /** For commits, the branch read, or null for the repository's own; none for pull requests. */
+  branch: string | null;
+}
+
+/** A repository box as the Add menu puts it on the canvas: the repository is picked in the box. */
+export const NO_REPOSITORY: RepositoryRead = { name: null, reads: 'PULL_REQUESTS', branch: null };
+
+/**
+ * What a source box reads, one of three (ADR 0045): a source ConXist keeps, a connection read live (the meetings of
+ * one that plays Source, such as Plaud, or with `repository` a repository of one that plays Repository, ADR 0068), or
+ * a folder of the workspace's storage that agents can read.
  */
 export interface SourceSettings {
   sourceId: string | null;
   /** A folder of the workspace's storage, ending in "/". */
   folder: string | null;
   connectionId?: string | null;
+  repository?: RepositoryRead | null;
 }
 
 /** What a source box reads, as one key: a source's or a connection's id, or a folder's path. */
 export function sourceKey(source: SourceSettings): string {
   return source.sourceId ?? source.connectionId ?? source.folder ?? '';
+}
+
+/** How `readable` names what a source box reads: a repository's connection is one that plays Repository. */
+/** The key a connection that plays Repository is known by among what flows may read. */
+export function repositoryKey(connectionId: string): string {
+  return `repo:${connectionId}`;
+}
+
+export function readableKey(source: SourceSettings): string {
+  return source.repository ? repositoryKey(source.connectionId ?? '') : sourceKey(source);
+}
+
+/**
+ * Whether two source boxes read the same thing, which a flow refuses (`flow.source-twice`): a repository is read once
+ * for its pull requests and once for the commits of each branch, as the API compares them.
+ */
+export function sameSource(a: SourceSettings, b: SourceSettings): boolean {
+  if (sourceKey(a) !== sourceKey(b) || Boolean(a.repository) !== Boolean(b.repository)) return false;
+  if (!a.repository || !b.repository) return true;
+  const branch = (read: RepositoryRead) => (read.reads === 'COMMITS' ? read.branch : null);
+  return a.repository.name === b.repository.name && a.repository.reads === b.repository.reads
+    && branch(a.repository) === branch(b.repository);
 }
 
 export interface AgentStep {
@@ -342,15 +383,19 @@ export interface AgentCard {
 /**
  * What to fix before the flow can run, as the API lists it (`FlowGraph.problems` and `FlowBook.problems`), so the
  * page says it at once while the person draws. Without the agents, or what flows can read (`readable`: the kept sources
- * but uploads, the connections that play Source and the folders agents can read, by `sourceKey`), their check is left
+ * but uploads, the connections that play Source and the folders agents can read, by `sourceKey`, and the connections
+ * that play Repository, by {@link readableKey}), their check is left
  * to the API.
  */
 export function flowProblems(graph: FlowGraph, agents: AgentCard[] | null, readable: string[] | null = null): FlowProblem[] {
   const problems: FlowProblem[] = [];
   if (!graph.boxes.some((box) => box.kind === 'SOURCE')) problems.push({ code: 'source-missing', boxId: null });
   for (const box of graph.boxes) {
-    if (box.source && readable && !readable.includes(sourceKey(box.source))) {
+    if (box.source && readable && !readable.includes(readableKey(box.source))) {
       problems.push({ code: 'source-unavailable', boxId: box.id });
+    }
+    if (box.source?.repository && !box.source.repository.name) {
+      problems.push({ code: 'repository-not-picked', boxId: box.id });
     }
     if (box.kind !== 'SOURCE' && !graph.lines.some((line) => line.to === box.id)) {
       problems.push({ code: 'nothing-in', boxId: box.id });

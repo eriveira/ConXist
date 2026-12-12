@@ -10,6 +10,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -20,6 +21,7 @@ import com.conxist.capture.DocumentOrigin;
 import com.conxist.capture.MeetingLibrary;
 import com.conxist.connectors.FolderFiles;
 import com.conxist.connectors.LiveMeetings;
+import com.conxist.connectors.LiveRepositories;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.domain.BoxRun;
 import com.conxist.flows.domain.BoxState;
@@ -36,6 +38,7 @@ final class FlowRunFakes {
     static final UUID WORKSPACE = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
     static final UUID SOURCE = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     static final UUID LIVE = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    static final UUID REPOS = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
     static final UUID READER = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
     static final UUID WRITER = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
     static final UUID JOINER = UUID.fromString("00000000-0000-0000-0000-0000000000a3");
@@ -100,6 +103,37 @@ final class FlowRunFakes {
         public Optional<String> text(UUID connectionId, String meetingId) {
             return LIVE.equals(connectionId) && "f0".equals(meetingId) ? Optional.of("Bo: an older standup.")
                     : Optional.empty();
+        }
+    }
+
+    /** One GitHub connection, {@link #REPOS}, reading acme/web-app: one open pull request, and two commits on main. */
+    static final class Repos implements LiveRepositories {
+
+        volatile boolean noOpenPull;
+
+        @Override
+        public Set<UUID> connections(UUID workspaceId) {
+            return Set.of(REPOS);
+        }
+
+        @Override
+        public Optional<Item> newestPullRequest(UUID connectionId, String repository) {
+            return REPOS.equals(connectionId) && "acme/web-app".equals(repository) && !noOpenPull
+                    ? Optional.of(new Item("pull:142", "Pull request #142", "Pull request #142: Add CSV export"))
+                    : Optional.empty();
+        }
+
+        @Override
+        public Optional<Item> newestCommits(UUID connectionId, String repository, String branch) {
+            return REPOS.equals(connectionId) && "acme/web-app".equals(repository) && "main".equals(branch)
+                    ? Optional.of(new Item("commits:1f3a9c2", "Commits on main up to 1f3a9c2", "Commit 1f3a9c2 · sam"))
+                    : Optional.empty();
+        }
+
+        @Override
+        public Optional<String> text(UUID connectionId, String repository, String itemId) {
+            return REPOS.equals(connectionId) && "pull:141".equals(itemId)
+                    ? Optional.of("Pull request #141: Fix totals") : Optional.empty();
         }
     }
 

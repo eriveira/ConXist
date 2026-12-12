@@ -14,6 +14,7 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import com.conxist.agents.AgentCards;
 import com.conxist.agents.AgentCards.AgentCard;
+import com.conxist.connectors.LiveRepositories;
 import com.conxist.connectors.PlaudAccess;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.domain.Box;
@@ -37,19 +38,22 @@ public final class FlowBook {
     private final AgentCards agents;
     private final SourceCatalog sources;
     private final PlaudAccess connections;
+    private final LiveRepositories repositories;
     private final StoredFileLabels folders;
     private final FolderFiles files;
     private final UnitOfWork unitOfWork;
     private final Clock clock;
 
     public FlowBook(FlowRepository flows, CurrentWorkspace workspace, AgentCards agents,
-            SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders, FolderFiles files,
+            SourceCatalog sources, PlaudAccess connections, LiveRepositories repositories, StoredFileLabels folders,
+            FolderFiles files,
             UnitOfWork unitOfWork, Clock clock) {
         this.flows = flows;
         this.workspace = workspace;
         this.agents = agents;
         this.sources = sources;
         this.connections = connections;
+        this.repositories = repositories;
         this.folders = folders;
         this.files = files;
         this.unitOfWork = unitOfWork;
@@ -106,8 +110,8 @@ public final class FlowBook {
 
     /**
      * What these flows of the workspace may use now (ADR 0045): its agents, the sources a flow can read (not upload
-     * sources, which are read as their folders), the connections that play Source, and which of the folders the flows
-     * read agents can read.
+     * sources, which are read as their folders), the connections that play Source, those that play Repository (ADR
+     * 0068), and which of the folders the flows read agents can read.
      */
     Uses uses(Collection<Flow> read) {
         UUID workspaceId = workspace.id();
@@ -124,6 +128,7 @@ public final class FlowBook {
                         .collect(Collectors.toUnmodifiableSet()),
                 connections.connections(workspaceId).stream().map(PlaudAccess.PlaudConnection::id)
                         .collect(Collectors.toUnmodifiableSet()),
+                repositories.connections(workspaceId),
                 folders.readingFolders(workspaceId, paths).values().stream()
                         .filter(StoredFileLabels.ReadingFolder::reading).map(StoredFileLabels.ReadingFolder::folder)
                         .collect(Collectors.toUnmodifiableSet()),
@@ -131,12 +136,15 @@ public final class FlowBook {
     }
 
     /** {@code computerFolders}: the folders on this computer that Save boxes name and a flow can save in now. */
-    record Uses(Map<UUID, AgentCard> agents, Set<UUID> sources, Set<UUID> connections, Set<String> folders,
-            Set<String> computerFolders) {
+    record Uses(Map<UUID, AgentCard> agents, Set<UUID> sources, Set<UUID> connections, Set<UUID> repositories,
+            Set<String> folders, Set<String> computerFolders) {
 
         boolean reads(SourceSettings source) {
             if (source.sourceId() != null) {
                 return sources.contains(source.sourceId());
+            }
+            if (source.repository() != null) {
+                return repositories.contains(source.connectionId());
             }
             if (source.connectionId() != null) {
                 return connections.contains(source.connectionId());

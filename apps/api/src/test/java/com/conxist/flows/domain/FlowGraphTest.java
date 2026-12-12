@@ -62,6 +62,29 @@ class FlowGraphTest {
     }
 
     @Test
+    void a_repository_is_read_once_for_its_pull_requests_and_once_for_the_commits_of_each_branch() {
+        UUID github = UUID.randomUUID();
+        RepositoryRead pulls = new RepositoryRead("acme/web-app", RepositoryRead.Reads.PULL_REQUESTS, null);
+        RepositoryRead main = new RepositoryRead("acme/web-app", RepositoryRead.Reads.COMMITS, "main");
+        RepositoryRead release = new RepositoryRead("acme/web-app", RepositoryRead.Reads.COMMITS, "release/4.2");
+        FlowGraph graph = new FlowGraph(List.of(Box.source("a", 0, 0, SourceSettings.repository(github, pulls)),
+                Box.source("b", 0, 200, SourceSettings.repository(github, main)),
+                Box.source("c", 0, 400, SourceSettings.repository(github, release))), List.of());
+        assertThat(graph.problems()).isEmpty();
+        assertThatThrownBy(() -> new FlowGraph(List.of(Box.source("a", 0, 0, SourceSettings.repository(github, main)),
+                Box.source("b", 0, 200, SourceSettings.repository(github, main))), List.of()))
+                .hasFieldOrPropertyWithValue("code", "flow.source-twice");
+        assertThatThrownBy(() -> SourceSettings.repository(null, pulls)).hasFieldOrPropertyWithValue("code", "flow.source-invalid");
+        for (String name : List.of("acme", "acme/../web", "acme/web app", "/web-app")) {
+            assertThatThrownBy(() -> new RepositoryRead(name, RepositoryRead.Reads.PULL_REQUESTS, null))
+                    .hasFieldOrPropertyWithValue("code", "flow.repository-invalid");
+        }
+        assertThatThrownBy(() -> new RepositoryRead("acme/web-app", RepositoryRead.Reads.COMMITS, "../main"))
+                .hasFieldOrPropertyWithValue("code", "flow.branch-invalid");
+        assertThat(new RepositoryRead(" ", null, "main")).isEqualTo(RepositoryRead.NOT_PICKED);
+    }
+
+    @Test
     void a_gate_checks_one_agents_answer_and_holds_back_what_comes_after() {
         Box check = Box.gate("check", 400, 0, null);
         List<Box> boxes = List.of(start, summarizer, check, save);

@@ -3,7 +3,7 @@ import { api } from '../../api/client';
 import { Icon } from '../../components/Icon';
 import { type RunView, goesOn } from '../../domain/flowRuns';
 import {
-  type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, sameDraft,
+  type FlowDraft, type FlowGraph, type FlowView, boxOf, flowOrder, draftBlockedBy, draftOf, flowProblems, repositoryKey, sameDraft,
 } from '../../domain/flows';
 import { useT } from '../../i18n/i18n';
 import { problemMessage } from '../../i18n/problems';
@@ -82,20 +82,27 @@ export function FlowPage({ flowId }: { flowId: string }) {
     Promise.all([
       api.agents().catch(() => null),
       api.sources().catch(() => null),
-      api.mcps().then((servers) => servers.filter((server) => server.roles.includes('SOURCE'))
-        .map(({ id, name, icon }) => ({ id, name, icon }))).catch(() => null),
+      api.mcps().catch(() => null),
       api.readingFolders().catch(() => null),
       api.storage().catch(() => null),
       api.storageFolder('', null).then((top) => top.folders).catch(() => null),
       api.computerFolder(null).then(homeOf).catch(() => null),
-    ]).then(([agents, sources, connections, readingFolders, connection, topFolders, computer]) => {
+    ]).then(([agents, sources, servers, readingFolders, connection, topFolders, computer]) => {
       if (!live) return;
       const kept = sources && sources.filter((source) => source.provider !== 'UPLOAD').map((source) => source.id);
+      const playing = (role: 'SOURCE' | 'REPOSITORY') => servers && servers.filter((server) => server.roles.includes(role))
+        .map(({ id, name, icon }) => ({ id, name, icon }));
+      const connections = playing('SOURCE');
+      // A code host reached through another address of its service shows as that host (ADR 0065).
+      const repositories = servers && servers.filter((server) => server.roles.includes('REPOSITORY'))
+        .map(({ id, name, icon, through }) => (through
+          ? { id, name: through.name, icon, through: name } : { id, name, icon, through: null }));
       setWorkspace({ status: 'ready', agentsFailed: agents === null,
         storage: { place: connection ? connection.place : null, folders: topFolders, computer },
-        context: { agents: agents ?? [], sources: sources ?? [], connections, readingFolders },
-        readable: kept && connections && readingFolders
-          ? [...kept, ...connections.map((each) => each.id), ...readingFolders.map((each) => each.folder)] : null });
+        context: { agents: agents ?? [], sources: sources ?? [], connections, repositories, readingFolders },
+        readable: kept && connections && repositories && readingFolders
+          ? [...kept, ...connections.map((each) => each.id), ...repositories.map((each) => repositoryKey(each.id)),
+            ...readingFolders.map((each) => each.folder)] : null });
     });
     return () => { live = false; };
   }, []);

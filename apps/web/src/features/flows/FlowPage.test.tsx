@@ -35,7 +35,8 @@ const DOCUMENTS = { path: '/Users/alex/Documents/', shown: '~/Documents/', paren
 const CLIENT_ANSWERS = { ...DOCUMENTS, path: '/Users/alex/Documents/Client answers/', shown: '~/Documents/Client answers/',
   parent: '/Users/alex/Documents/', folders: [], files: [] };
 
-function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>) => { status?: number; body: unknown }) {
+function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>) => { status?: number; body: unknown },
+  more: Parameters<typeof stubApi>[0] = {}) {
   return stubApi({
     [`GET /api/flows/${FLOW_ID}`]: () => ({ body: view }),
     [`PUT /api/flows/${FLOW_ID}`]: (init) => {
@@ -65,6 +66,7 @@ function stubFlow(view: FlowView = EMPTY, save?: (body: Record<string, unknown>)
         { name: 'meetings', path: 'meetings/', kind: 'SOURCE', sourceId: PLAUD.id, label: 'Plaud (Alex)', reading: false },
       ] },
     }),
+    ...more,
   });
 }
 
@@ -500,6 +502,82 @@ describe('FlowPage', () => {
     // Removing the only box leaves the blank canvas, with focus on its Add.
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Add/ })).toHaveFocus();
+  });
+
+  it('adds a repository of a code host, picks what it reads and saves it, never twice (ADR 0068)', async () => {
+    const GITHUB = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+    const calls = stubFlow(EMPTY, undefined, {
+      'GET /api/mcps': () => ({ body: [
+        { id: '88888888-8888-8888-8888-888888888888', name: 'Plaud recorder', roles: ['SOURCE', 'TOOL'] },
+        { id: GITHUB, name: 'GitHub', roles: ['REPOSITORY', 'TOOL'] },
+      ] }),
+      [`GET /api/mcps/${GITHUB}/repo`]: () => ({ body: { chooseAddress: '', repositories: [
+        { fullName: 'acme/web-app', privateRepository: true, defaultBranch: 'main', description: '' },
+        { fullName: 'acme/api', privateRepository: true, defaultBranch: 'main', description: '' }] } }),
+      [`GET /api/mcps/${GITHUB}/repo/branches?repo=acme%2Fweb-app`]: () => ({ body: ['main', 'release/4.2'] }),
+    });
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+    await screen.findByRole('heading', { name: 'Client requirements', level: 1 });
+
+    await userEvent.click(screen.getByRole('button', { name: /^Add/ }));
+    const sources = within(screen.getByRole('dialog', { name: 'Add' })).getByRole('group', { name: 'Sources' });
+    expect(sources).toHaveTextContent(/Meetings.*Plaud recorder.*Repositories.*GitHub.*Pull requests or commits.*Files.*contracts\//);
+    await userEvent.click(within(sources).getByRole('button', { name: /GitHub/ }));
+
+    // The box opens to pick its repository from what GitHub gave ConXist.
+    const card = screen.getByRole('dialog', { name: 'Pick a repository' });
+    await choose(within(card).getByRole('combobox', { name: 'Repository' }), 'acme/web-app');
+    const box = await screen.findByRole('dialog', { name: 'acme/web-app' });
+    expect(within(box).queryByRole('combobox', { name: 'Branch' })).not.toBeInTheDocument();
+    await choose(within(box).getByRole('combobox', { name: 'Reads' }), 'Commits');
+    await waitFor(() => expect(within(box).getByRole('combobox', { name: 'Branch' })).toBeEnabled());
+    await choose(within(box).getByRole('combobox', { name: 'Branch' }), 'release/4.2');
+    expect(await accessibilityViolations(container)).toEqual([]);
+    await waitFor(() => {
+      const saved = calls.filter((call) => call.key === `PUT /api/flows/${FLOW_ID}`).at(-1);
+      expect(JSON.parse(String(saved?.init?.body)).graph.boxes[0].source).toEqual({ sourceId: null, folder: null,
+        connectionId: GITHUB, repository: { name: 'acme/web-app', reads: 'COMMITS', branch: 'release/4.2' } });
+    });
+    await userEvent.click(within(box).getByRole('button', { name: 'Done' }));
+    expect(screen.getByRole('button', { name: 'Source · GitHub: acme/web-app' })).toHaveTextContent('Newest commits on release/4.2');
+
+    // A second box of the same repository reads something else, or says it is on the canvas already.
+    await userEvent.click(screen.getByRole('button', { name: /^Add$/ }));
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Add' })).getByRole('button', { name: /GitHub/ }));
+    const second = screen.getByRole('dialog', { name: 'Pick a repository' });
+    await choose(within(second).getByRole('combobox', { name: 'Repository' }), 'acme/web-app');
+    const pulls = await screen.findByRole('dialog', { name: 'acme/web-app' });
+    await choose(within(pulls).getByRole('combobox', { name: 'Reads' }), 'Commits');
+    await waitFor(() => expect(within(pulls).getByRole('combobox', { name: 'Branch' })).toBeEnabled());
+    await choose(within(pulls).getByRole('combobox', { name: 'Branch' }), 'release/4.2');
+    expect(within(pulls).getByText('This is on the canvas already.')).toBeInTheDocument();
+  });
+
+  it('says when a box reads a repository no longer given to ConXist, or its branches could not be read', async () => {
+    const BITBUCKET = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+    const drawn: FlowView = { ...EMPTY, graph: { runs: NEW_FLOW_RUNS, boxes: [
+      { id: 'b1', kind: 'SOURCE', x: 40, y: 120, source: { sourceId: null, folder: null, connectionId: BITBUCKET,
+        repository: { name: 'acme/old', reads: 'COMMITS', branch: null } }, agent: null, save: null },
+    ], lines: [] } };
+    stubFlow(drawn, undefined, {
+      'GET /api/mcps': () => ({ body: [
+        { id: BITBUCKET, name: 'atlassian-mcp-server', roles: ['REPOSITORY', 'TOOL'], through: { name: 'Bitbucket', tools: [] } },
+      ] }),
+      [`GET /api/mcps/${BITBUCKET}/repo`]: () => ({ body: { chooseAddress: '', repositories: [
+        { fullName: 'acme/web-app', privateRepository: true, defaultBranch: 'main', description: '' }] } }),
+      [`GET /api/mcps/${BITBUCKET}/repo/branches?repo=acme%2Fold`]: () => ({ status: 404, body: { code: 'repo.not-found', detail: 'gone' } }),
+    });
+    const { container } = render(<FlowPage flowId={FLOW_ID} />);
+
+    // A code host reached through another connection of its service shows as that host (ADR 0065).
+    await userEvent.click(await screen.findByRole('button', { name: 'Source · Bitbucket: acme/old' }));
+    const card = screen.getByRole('dialog', { name: 'acme/old' });
+    const repository = within(card).getByRole('combobox', { name: 'Repository' });
+    expect(await within(card).findByText('Not given to ConXist. Pick another repository.')).toBeInTheDocument();
+    expect(repository).toHaveAttribute('aria-invalid', 'true');
+    expect(repository).toHaveAccessibleDescription('Not given to ConXist. Pick another repository.');
+    await waitFor(() => expect(within(card).getByRole('combobox', { name: 'Branch' })).toHaveAccessibleDescription(/.+/));
+    expect(await accessibilityViolations(container)).toEqual([]);
   });
 
   it('reads a connection live, names what is left to fix, and asks before an agent leaves the flow', async () => {

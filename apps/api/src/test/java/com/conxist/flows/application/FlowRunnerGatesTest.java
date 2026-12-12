@@ -38,6 +38,7 @@ class FlowRunnerGatesTest {
     private final FlowRunFakes.Agents agents = new FlowRunFakes.Agents();
     private final FlowRunFakes.Files files = new FlowRunFakes.Files();
     private final FlowRunFakes.Library library = new FlowRunFakes.Library();
+    private final FlowRunFakes.Repos repos = new FlowRunFakes.Repos();
 
     @Test
     void a_run_waits_at_a_gate_with_nothing_running_and_nothing_after_it_done() {
@@ -302,7 +303,7 @@ class FlowRunnerGatesTest {
     }
 
     private FlowRunner runner() {
-        return new FlowRunner(runs, runs, agents, library, new FlowRunFakes.Live(), new FlowRunFakes.NoFolders(), files,
+        return new FlowRunner(runs, runs, agents, library, new FlowRunFakes.Live(), repos, new FlowRunFakes.NoFolders(), files,
                 Runnable::run, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 

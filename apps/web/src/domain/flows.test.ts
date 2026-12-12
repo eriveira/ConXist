@@ -1,6 +1,6 @@
 import {
   type FlowGraph, NEW_FLOW_RUNS, addAfter, addBox, changeBox, connect, draftBlockedBy, draftOf, fileNameProblem, flowProblems,
-  freeSpot, makeRoom, newBox, outPort, placed, removeBox, runsOf, flowOrder,
+  freeSpot, makeRoom, newBox, outPort, placed, readableKey, removeBox, runsOf, sameSource, flowOrder,
 } from './flows';
 
 const start = newBox('b1', 'SOURCE', 40, 120, { source: { sourceId: 's1', folder: null } });
@@ -162,5 +162,26 @@ describe('flowOrder', () => {
     expect(order.has('b3')).toBe(false);
     expect(order.has('b4')).toBe(false);
     expect(flowOrder(EMPTY).size).toBe(0);
+  });
+});
+
+describe('repository boxes (ADR 0068)', () => {
+  const repo = (name: string | null, reads: 'PULL_REQUESTS' | 'COMMITS' = 'PULL_REQUESTS', branch: string | null = null) => (
+    { sourceId: null, folder: null, connectionId: 'gh', repository: { name, reads, branch } });
+
+  it('reads a repository once for its pull requests and once for the commits of each branch', () => {
+    expect(sameSource(repo('acme/web-app'), repo('acme/web-app'))).toBe(true);
+    expect(sameSource(repo('acme/web-app'), repo('acme/web-app', 'COMMITS'))).toBe(false);
+    expect(sameSource(repo('acme/web-app', 'COMMITS', 'main'), repo('acme/web-app', 'COMMITS', 'dev'))).toBe(false);
+    expect(sameSource(repo('acme/web-app', 'PULL_REQUESTS', 'main'), repo('acme/web-app'))).toBe(true);
+    expect(sameSource(repo('acme/web-app'), { sourceId: null, folder: null, connectionId: 'gh' })).toBe(false);
+  });
+
+  it('needs a repository picked and a connection that plays Repository', () => {
+    const graph: FlowGraph = { runs: NEW_FLOW_RUNS, boxes: [newBox('src', 'SOURCE', 0, 0, { source: repo(null) })], lines: [] };
+    expect(flowProblems(graph, [], ['gh'])).toEqual([
+      { code: 'source-unavailable', boxId: 'src' }, { code: 'repository-not-picked', boxId: 'src' }]);
+    expect(flowProblems(graph, [], ['repo:gh'])).toEqual([{ code: 'repository-not-picked', boxId: 'src' }]);
+    expect(readableKey(repo('acme/web-app'))).toBe('repo:gh');
   });
 });

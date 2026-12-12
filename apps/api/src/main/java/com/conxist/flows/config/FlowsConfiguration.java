@@ -8,6 +8,7 @@ import com.conxist.agents.AgentUsers;
 import com.conxist.capture.MeetingLibrary;
 import com.conxist.connectors.FolderFiles;
 import com.conxist.connectors.LiveMeetings;
+import com.conxist.connectors.LiveRepositories;
 import com.conxist.connectors.PlaudAccess;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.application.CreateFlow;
@@ -35,9 +36,10 @@ class FlowsConfiguration {
 
     @Bean
     FlowBook flowBook(FlowRepository flows, CurrentWorkspace workspace,
-            AgentCards agents, SourceCatalog sources, PlaudAccess connections, StoredFileLabels folders,
-            FolderFiles files, UnitOfWork unitOfWork, Clock clock) {
-        return new FlowBook(flows, workspace, agents, sources, connections, folders, files, unitOfWork, clock);
+            AgentCards agents, SourceCatalog sources, PlaudAccess connections, LiveRepositories repositories,
+            StoredFileLabels folders, FolderFiles files, UnitOfWork unitOfWork, Clock clock) {
+        return new FlowBook(flows, workspace, agents, sources, connections, repositories, folders, files, unitOfWork,
+                clock);
     }
 
     @Bean
@@ -73,8 +75,9 @@ class FlowsConfiguration {
 
     @Bean
     FlowRunner flowRunner(FlowRunRepository runs, GateChecks gates, AgentRuns agents, MeetingLibrary library, LiveMeetings live,
+            LiveRepositories repositories,
             StoredFileLabels folders, FolderFiles files, ExecutorService flowRunThreads, Clock clock) {
-        return new FlowRunner(runs, gates, agents, library, live, folders, files, flowRunThreads, clock);
+        return new FlowRunner(runs, gates, agents, library, live, repositories, folders, files, flowRunThreads, clock);
     }
 
     @Bean

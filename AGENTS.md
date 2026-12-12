@@ -46,7 +46,7 @@ does not show it for now, owner decision 2026-11-17).
   browser `<select>`. Parts two features share (form sections, settings cards, connection parts, the logo box) live in
   `components`, and no two features import each other (`architecture.test.ts`).
 
-## Current state (2026-12-11)
+## Current state (2026-12-12)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -206,13 +206,17 @@ does not show it for now, owner decision 2026-11-17).
   with one Add in the middle; then Add sits in the corner and a box that leads nowhere has a "+" that adds the next
   piece already connected. The Add menu (with a filter) lists Sources (every source the Sources page lists, ADR 0045:
   kept sources but uploads, connections that play Source read live, and folders with "Agents can read" on,
-  `GET /api/storage/reading` with each folder's name, each once, with the marks the Sources page shows, ADR 0046),
-  active agents and Save to a folder (a "Save to" line with Choose…, which opens a Save-as window, ADR 0067, owner
+  `GET /api/storage/reading` with each folder's name, each once, with the marks the Sources page shows, ADR 0046;
+  and, under Repositories, each connection that plays Repository, ADR 0068; headed Meetings, Repositories and Files
+  when more than one kind is there), active agents and Save to a folder (a "Save to" line with Choose…, which opens a Save-as window, ADR 0067, owner
   2026-12-11: any folder of the workspace's own storage, never a source's, a reading folder or `.conxist/`, or a folder
   of the computer ConXist runs on inside `CONXIST_LOCAL_FOLDERS`, the home folder unless set, checked by real path,
   hidden folders and links left out, `GET`/`POST /api/computer/folders`, `SaveSettings.place` COMPUTER, problem
   `folder-unavailable`; files named by ConXist after the meeting and date, ADR 0046); skills stay out. A source box
-  reads one source, one connection or one folder, each once per flow (`flow.source-twice`); when the flow runs is on the flow, next to its name (`FlowRuns`: each
+  reads one source, one connection or one folder, each once per flow (`flow.source-twice`); a repository box
+  (`RepositoryRead`, ADR 0068) opens at once to pick a repository the connection was given, Pull requests or Commits,
+  and for commits a branch, and is once per repository and what it reads (`repository-not-picked` until picked); when
+  the flow runs is on the flow, next to its name (`FlowRuns`: each
   new meeting or file, a schedule that repeats at a time, or by hand, and Runs until). Boxes are dragged by their head
   (arrow keys from a keyboard) and lines drawn from a box's right dot to another's left dot. A line carries the answer
   as plain text (ADR 0023), so only its ends are checked: `FlowGraph` refuses a line into a source, out of a save, from
@@ -239,7 +243,8 @@ does not show it for now, owner decision 2026-11-17).
   feeds "Waiting for approval" at the top of Flows, each card's count and the Flows menu badge; Check opens
   `#/flows/{id}/runs/{run}`, whose dialog names what each choice does next from the drawing (`afterGate`). Run now (ADR 0054, V40 `flow_runs`, `flow_box_runs`, `flow_run_events`, sealed, kept 90 days) runs the saved
   drawing once on each source's newest item (`LiveMeetings` for a live Plaud connection: the newest transcribed
-  recording), one run at a time and only when nothing needs attention: `RunPlan` runs boxes ready together at the same
+  recording; `LiveRepositories` for a repository: its newest open pull request with the diff, cut at 100,000 characters
+  without lock files, or its newest 20 commits, the run named by number only, ADR 0068), one run at a time and only when nothing needs attention: `RunPlan` runs boxes ready together at the same
   time on virtual threads, as their workspace (`platform.WorkspaceScope`), an agent box runs the saved agent through
   the root port `runs.AgentRuns` with only ConXist's own tools that read (no MCP or API tool, nothing that changes files;
   the log names those left out), Save writes through `connectors.FolderFiles` (`SaveForFlows`: never a source's or reading

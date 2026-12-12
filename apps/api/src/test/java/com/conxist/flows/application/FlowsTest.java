@@ -11,8 +11,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import com.conxist.agents.AgentCards.AgentCard;
+import com.conxist.connectors.LiveRepositories;
 import com.conxist.connectors.PlaudAccess;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.domain.AgentStep;
@@ -24,6 +26,7 @@ import com.conxist.flows.domain.InvalidFlow;
 import com.conxist.flows.domain.Line;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.FlowRuns;
+import com.conxist.flows.domain.RepositoryRead;
 import com.conxist.flows.domain.SourceSettings;
 import com.conxist.platform.Conflict;
 import com.conxist.sources.Provider;
@@ -44,6 +47,7 @@ class FlowsTest {
     private static final UUID PLAUD = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     private static final UUID UPLOADS = UUID.fromString("00000000-0000-0000-0000-0000000000b2");
     private static final UUID PLAUD_LIVE = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    private static final UUID GITHUB = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
     private static final UUID NOT_READY = UUID.fromString("00000000-0000-0000-0000-0000000000a3");
 
     private final InMemoryFlows repository = new InMemoryFlows();
@@ -57,6 +61,7 @@ class FlowsTest {
             new SourceSummary(PLAUD, SourceCategory.CAPTURE, Provider.PLAUD, "Plaud (Alex)", "alex", Instant.EPOCH),
             new SourceSummary(UPLOADS, SourceCategory.CAPTURE, Provider.UPLOAD, "Uploads", "", Instant.EPOCH)));
     private final List<UUID> connections = new ArrayList<>(List.of(PLAUD_LIVE));
+    private final List<UUID> repositories = new ArrayList<>(List.of(GITHUB));
     private final Map<String, Boolean> reading = new HashMap<>(Map.of("contracts/", true, "old/", false));
     /** Folders on this computer a flow can save in now (ADR 0067). */
     private final java.util.Set<String> reachable = new java.util.HashSet<>(java.util.Set.of("/Users/alex/Documents/"));
@@ -80,6 +85,26 @@ class FlowsTest {
 
                 @Override
                 public String call(UUID workspaceId, UUID connectionId, String tool, Map<String, Object> arguments) {
+                    throw new UnsupportedOperationException();
+                }
+            }, new LiveRepositories() {
+                @Override
+                public Set<UUID> connections(UUID workspaceId) {
+                    return Set.copyOf(repositories);
+                }
+
+                @Override
+                public Optional<Item> newestPullRequest(UUID connectionId, String repository) {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public Optional<Item> newestCommits(UUID connectionId, String repository, String branch) {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public Optional<String> text(UUID connectionId, String repository, String itemId) {
                     throw new UnsupportedOperationException();
                 }
             }, new StoredFileLabels() {
@@ -245,6 +270,28 @@ class FlowsTest {
                     .extracting(FlowProblem::code).containsExactly("source-unavailable");
         }
         assertThat(list.list()).extracting(FlowSummary::problems).containsExactly(1);
+    }
+
+    @Test
+    void a_flow_reads_a_repository_of_a_connection_that_plays_repository_once_it_is_picked() {
+        FlowView flow = create.create("Pull requests", null);
+        FlowView unpicked = save.save(flow.id(), 1, "Pull requests", "",
+                drawing(SourceSettings.repository(GITHUB, RepositoryRead.NOT_PICKED), SUMMARIZER));
+        assertThat(unpicked.problems()).extracting(FlowProblem::code).containsExactly("repository-not-picked");
+
+        SourceSettings pulls = SourceSettings.repository(GITHUB,
+                new RepositoryRead("acme/web-app", RepositoryRead.Reads.PULL_REQUESTS, "ignored"));
+        FlowView picked = save.save(flow.id(), unpicked.revision(), "Pull requests", "", drawing(pulls, SUMMARIZER));
+        assertThat(picked.problems()).isEmpty();
+        // A branch is only for commits.
+        assertThat(read.get(flow.id()).graph().boxes().getFirst().source().repository().branch()).isNull();
+
+        // A connection that is gone or no longer plays Repository, or a Plaud connection, is not one to read.
+        repositories.clear();
+        assertThat(read.get(flow.id()).problems()).extracting(FlowProblem::code).containsExactly("source-unavailable");
+        FlowView throughPlaud = save.save(flow.id(), picked.revision(), "Pull requests", "",
+                drawing(SourceSettings.repository(PLAUD_LIVE, pulls.repository()), SUMMARIZER));
+        assertThat(throughPlaud.problems()).extracting(FlowProblem::code).containsExactly("source-unavailable");
     }
 
     @Test

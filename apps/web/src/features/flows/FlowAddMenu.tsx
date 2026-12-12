@@ -1,16 +1,20 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Icon, type IconName } from '../../components/Icon';
-import { type Box, type FlowGraph, type SourceSettings, sourceKey } from '../../domain/flows';
+import { type Box, type FlowGraph, NO_REPOSITORY, type SourceSettings, sameSource, sourceKey } from '../../domain/flows';
 import { type Translate, useT } from '../../i18n/i18n';
 import { McpLogo } from '../../components/McpParts';
 import type { FlowContext } from './flowText';
+import type { MessageKey } from '../../i18n/messages';
 
 /** One thing the Add menu can put on the canvas. */
 /** What a choice shows beside its name: the same mark as on the Sources page (ADR 0046). */
 export type ChoiceMark = { icon: IconName } | { logo: string | null };
 
+/** Where a source sits in the Sources group: its meetings, a code host's repositories, or files. */
+export type SourceGroup = 'meetings' | 'repositories' | 'files';
+
 export type AddChoice =
-  | { kind: 'SOURCE'; key: string; source: SourceSettings; name: string; sub: string; mark: ChoiceMark }
+  | { kind: 'SOURCE'; key: string; source: SourceSettings; name: string; sub: string; mark: ChoiceMark; group: SourceGroup }
   | { kind: 'AGENT'; key: string; agentId: string; name: string; sub: string }
   | { kind: 'GATE'; key: string; name: string; sub: string }
   | { kind: 'SAVE'; key: string; name: string; sub: string };
@@ -39,18 +43,26 @@ export function addChoices(graph: FlowGraph, context: FlowContext, after: Box | 
   const choices: AddChoice[] = [];
   const notes: string[] = [];
   if (!after) {
-    const onCanvas = graph.boxes.flatMap((box) => (box.source ? [sourceKey(box.source)] : []));
+    const sources = graph.boxes.flatMap((box) => (box.source ? [box.source] : []));
+    const onCanvas = sources.filter((source) => !source.repository).map(sourceKey);
     context.sources.filter((source) => source.provider !== 'UPLOAD' && !onCanvas.includes(source.id)).forEach((source) => {
       choices.push({ kind: 'SOURCE', key: `s:${source.id}`, source: { sourceId: source.id, folder: null }, name: source.name,
-        sub: t('flows.add.sourceSub'), mark: { icon: 'mic' } });
+        sub: t('flows.add.sourceSub'), mark: { icon: 'mic' }, group: 'meetings' });
     });
     (context.connections ?? []).filter((connection) => !onCanvas.includes(connection.id)).forEach((connection) => {
       choices.push({ kind: 'SOURCE', key: `c:${connection.id}`, source: { sourceId: null, folder: null, connectionId: connection.id },
-        name: connection.name, sub: t('flows.add.liveSub'), mark: { logo: connection.icon } });
+        name: connection.name, sub: t('flows.add.liveSub'), mark: { logo: connection.icon }, group: 'meetings' });
+    });
+    // A repository is picked in its box (ADR 0068), so a code host is offered again until a box of it waits for one.
+    (context.repositories ?? []).forEach((connection) => {
+      const source = { sourceId: null, folder: null, connectionId: connection.id, repository: { ...NO_REPOSITORY } };
+      if (sources.some((each) => sameSource(each, source))) return;
+      choices.push({ kind: 'SOURCE', key: `r:${connection.id}`, source, name: connection.name,
+        sub: connection.through ? t('flows.add.repositoryThrough', { name: connection.through }) : t('flows.add.repositorySub'), mark: { logo: connection.icon }, group: 'repositories' });
     });
     (context.readingFolders ?? []).filter(({ folder }) => !onCanvas.includes(folder)).forEach(({ folder, name }) => {
       choices.push({ kind: 'SOURCE', key: `f:${folder}`, source: { sourceId: null, folder }, name,
-        sub: t('flows.add.folderSub'), mark: { icon: 'storage' } });
+        sub: t('flows.add.folderSub'), mark: { icon: 'storage' }, group: 'files' });
     });
   }
   const agents = context.agents.filter((agent) => agent.status === 'ACTIVE');
@@ -124,11 +136,16 @@ export function FlowAddMenu({ choices, notes, label, style, onPick, onClose }: F
         const items = shown.filter((choice) => choice.kind === group.kind);
         if (items.length === 0) return null;
         const headingId = `${filterId}-${group.kind}`;
+        // Meetings, repositories and files get their own heading once the sources are of more than one of them.
+        const subheads = new Set(items.map((choice) => (choice.kind === 'SOURCE' ? choice.group : null))).size > 1;
         return (
           <div key={group.kind} role="group" aria-labelledby={headingId}>
             <div id={headingId} className="menu-h">{t(group.heading)}</div>
-            {items.map((choice) => (
-              <button key={choice.key} type="button" className={`mitem ${choice.kind.toLowerCase()}`} onClick={() => onPick(choice)}>
+            {items.map((choice, at) => (
+              <Fragment key={choice.key}>
+              {choice.kind === 'SOURCE' && subheads && choice.group !== (items[at - 1] as typeof choice | undefined)?.group
+                && <div className="menu-sub">{t(`flows.add.group.${choice.group}` as MessageKey)}</div>}
+              <button type="button" className={`mitem ${choice.kind.toLowerCase()}`} onClick={() => onPick(choice)}>
                 {choice.kind === 'SOURCE' && 'logo' in choice.mark
                   ? <McpLogo name={choice.name} icon={choice.mark.logo} size="sm" />
                   : (
@@ -138,6 +155,7 @@ export function FlowAddMenu({ choices, notes, label, style, onPick, onClose }: F
                   )}
                 <span className="mtext"><span className="mname">{choice.name}</span><span className="mdesc">{choice.sub}</span></span>
               </button>
+              </Fragment>
             ))}
           </div>
         );

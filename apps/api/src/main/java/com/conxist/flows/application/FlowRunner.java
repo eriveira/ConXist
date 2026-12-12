@@ -20,6 +20,7 @@ import java.util.stream.Collectors;
 import com.conxist.capture.MeetingLibrary;
 import com.conxist.connectors.FolderFiles;
 import com.conxist.connectors.LiveMeetings;
+import com.conxist.connectors.LiveRepositories;
 import com.conxist.connectors.StoredFileLabels;
 import com.conxist.flows.domain.Box;
 import com.conxist.flows.domain.BoxKind;
@@ -31,6 +32,7 @@ import com.conxist.flows.domain.RunEvent;
 import com.conxist.flows.domain.RunPlan;
 import com.conxist.flows.domain.RunStatus;
 import com.conxist.flows.domain.SaveName;
+import com.conxist.flows.domain.RepositoryRead;
 import com.conxist.flows.domain.SaveSettings;
 import com.conxist.flows.domain.SourceSettings;
 import com.conxist.platform.Conflict;
@@ -63,6 +65,7 @@ public final class FlowRunner {
     private final AgentRuns agents;
     private final MeetingLibrary library;
     private final LiveMeetings live;
+    private final LiveRepositories repositories;
     private final StoredFileLabels folders;
     private final FolderFiles files;
     private final Executor executor;
@@ -72,12 +75,13 @@ public final class FlowRunner {
     private final Object[] locks = new Object[LOCKS];
 
     public FlowRunner(FlowRunRepository runs, GateChecks gates, AgentRuns agents, MeetingLibrary library, LiveMeetings live,
-            StoredFileLabels folders, FolderFiles files, Executor executor, Clock clock) {
+            LiveRepositories repositories, StoredFileLabels folders, FolderFiles files, Executor executor, Clock clock) {
         this.runs = runs;
         this.gates = gates;
         this.agents = agents;
         this.library = library;
         this.live = live;
+        this.repositories = repositories;
         this.folders = folders;
         this.files = files;
         this.executor = executor;
@@ -591,12 +595,27 @@ public final class FlowRunner {
             log.info("Workspace {}: flow run {} waits for a person", run.workspaceId(), run.id());
         }
 
-        /** A source's newest item: a meeting it keeps, a live connection's newest recording, or a folder's newest file. */
+        /**
+         * A source's newest item: a meeting it keeps, a live connection's newest recording, a repository's newest open
+         * pull request or newest commits (ADR 0068), or a folder's newest file.
+         */
         private Given read(Box box) {
             SourceSettings source = box.source();
             Given read;
             Map<String, Object> item;
-            if (source.connectionId() != null) {
+            if (source.repository() != null) {
+                RepositoryRead repository = source.repository();
+                if (repository.name() == null) {
+                    throw new RuleViolation("flow-run.repository-not-picked", "Pick a repository for this box.");
+                }
+                LiveRepositories.Item newest = (repository.reads() == RepositoryRead.Reads.COMMITS
+                        ? repositories.newestCommits(source.connectionId(), repository.name(), repository.branch())
+                        : repositories.newestPullRequest(source.connectionId(), repository.name()))
+                        .orElseThrow(() -> repository.reads() == RepositoryRead.Reads.COMMITS ? empty()
+                                : new RuleViolation("flow-run.no-open-pull", "This repository has no open pull request."));
+                read = new Given(newest.label(), newest.text());
+                item = Map.of("item", newest.id());
+            } else if (source.connectionId() != null) {
                 LiveMeetings.Meeting meeting = live.newest(source.connectionId()).orElseThrow(FlowRunner::empty);
                 read = new Given(meeting.title(), meeting.text());
                 item = Map.of("item", meeting.id());
@@ -643,7 +662,10 @@ public final class FlowRunner {
                 throw cannotReread();
             }
             String text;
-            if (box.source().connectionId() != null) {
+            if (box.source().repository() != null) {
+                text = repositories.text(box.source().connectionId(), box.source().repository().name(), itemId)
+                        .orElse(null);
+            } else if (box.source().connectionId() != null) {
                 text = live.text(box.source().connectionId(), itemId).orElse(null);
             } else {
                 UUID sourceId = keptSource(box.source());

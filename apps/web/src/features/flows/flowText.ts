@@ -13,6 +13,8 @@ export interface FlowContext {
   /** The connections that play Source, read live (ADR 0045), such as a Plaud connection, with their logo; null when
    * they could not load. */
   connections: { id: string; name: string; icon: string | null }[] | null;
+  /** The connections that play Repository (ADR 0068), such as GitHub, with their logo; null when they could not load. */
+  repositories?: { id: string; name: string; icon: string | null; through?: string | null }[] | null;
   /** The folders of the workspace's storage agents can read, each ending in "/", with the name people know them by
    * (ADR 0046); null when they could not load. */
   readingFolders: { folder: string; name: string }[] | null;
@@ -27,7 +29,14 @@ export interface BoxText {
 
 export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
   if (box.kind === 'SOURCE' && box.source) {
-    const { sourceId, folder, connectionId } = box.source;
+    const { sourceId, folder, connectionId, repository } = box.source;
+    if (repository) {
+      const connection = context.repositories?.find((each) => each.id === connectionId);
+      const kind = connection ? t('flows.box.sourceFrom', { name: connection.name }) : t('flows.box.source');
+      const sub = repository.reads === 'PULL_REQUESTS' ? t('flows.box.pulls')
+        : repository.branch ? t('flows.box.commitsOn', { branch: repository.branch }) : t('flows.box.commits');
+      return { kind, title: repository.name ?? t('flows.box.pickRepository'), sub };
+    }
     if (folder) {
       const named = context.readingFolders?.find((each) => each.folder === folder);
       return { kind: t('flows.box.source'), title: named?.name ?? folder, sub: t('flows.box.files') };
@@ -70,6 +79,12 @@ export function waitText(hours: number, t: Translate): string {
 /** A box's name in sentences, such as in "Meeting summarizer has nothing coming in". */
 export function boxName(box: Box | undefined, context: FlowContext, t: Translate): string {
   if (!box) return '';
+  // A repository box waiting for its repository is named after its connection, such as "GitHub added."
+  const repository = box.source?.repository;
+  if (repository && !repository.name) {
+    const connection = context.repositories?.find((each) => each.id === box.source?.connectionId);
+    if (connection) return connection.name;
+  }
   const text = boxText(box, context, t);
   if (box.kind !== 'SAVE') return text.title;
   return box.save?.folder ? t('flows.box.saveNamed', { folder: text.title }) : t('flows.box.saveTitle');

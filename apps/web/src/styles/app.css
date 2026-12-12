@@ -174,6 +174,7 @@ a.tab { display: inline-flex; align-items: center; text-decoration: none; }
   display: grid; place-items: center; color: var(--cx-fg); margin-left: -4px;
 }
 .menu-h .back:hover { background: var(--cx-surface); }
+.menu-sub { padding: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--cx-fg-muted); }
 .mitem {
   width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px; border: 0; background: transparent;
   border-radius: var(--cx-radius-sm); text-align: left; min-height: 56px;

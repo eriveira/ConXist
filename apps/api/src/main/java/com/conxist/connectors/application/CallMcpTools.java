@@ -33,6 +33,8 @@ public final class CallMcpTools implements McpToolbox {
 
     private static final Logger log = LoggerFactory.getLogger(CallMcpTools.class);
     static final int MAX_ANSWER_CHARACTERS = 100_000;
+    /** Ends an answer cut at its limit. */
+    static final String CUT_NOTE = "\n(The answer was cut here.)";
     /** What a custom API's answer may hold for the model (ADR 0027): enough for a page of results. */
     static final int MAX_API_ANSWER_CHARACTERS = 20_000;
     /** An error says what went wrong in a few lines; more is not resent to the model turn after turn. */
@@ -252,6 +254,6 @@ public final class CallMcpTools implements McpToolbox {
 
     private static String capped(String text, int max) {
         String value = text == null ? "" : text;
-        return value.length() <= max ? value : value.substring(0, max) + "\n(The answer was cut here.)";
+        return value.length() <= max ? value : value.substring(0, max) + CUT_NOTE;
     }
 }

@@ -147,8 +147,9 @@ export function FlowBoard(props: FlowBoardProps) {
     onChange(added.graph, added.connected ? t('flows.addedAfter', { box: name(box), after: name(after) })
       : t('flows.added', { box: name(box) }));
     setAdding(null);
-    // Save to a folder needs its folder and a gate its name, so their card opens; anything else is ready, and takes focus.
-    if (box.kind === 'SAVE' || box.kind === 'GATE') onSelect({ box: id });
+    // Save to a folder needs its folder, a gate its name and a repository box its repository, so their card opens;
+    // anything else is ready, and takes focus.
+    if (box.kind === 'SAVE' || box.kind === 'GATE' || box.source?.repository) onSelect({ box: id });
     else focusNext.current = id;
   }
 
