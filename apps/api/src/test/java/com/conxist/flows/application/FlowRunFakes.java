@@ -158,6 +158,35 @@ final class FlowRunFakes {
 
         final List<String> saved = new CopyOnWriteArrayList<>();
         final List<String> taken = new ArrayList<>();
+        /** Folders on this computer that can be reached; none unless a test says so. */
+        final java.util.Set<String> reachable;
+
+        Files() {
+            this(java.util.Set.of());
+        }
+
+        Files(java.util.Set<String> reachable) {
+            this.reachable = reachable;
+        }
+
+        @Override
+        public String putOnComputer(String folder, String name, byte[] content, boolean replace) {
+            if (!reachable.contains(folder)) {
+                throw new com.conxist.platform.RuleViolation("storage.computer-folder-gone", "gone");
+            }
+            saved.add("computer:" + folder + name + "=" + new String(content, java.nio.charset.StandardCharsets.UTF_8));
+            return folder + name;
+        }
+
+        @Override
+        public boolean takenOnComputer(String folder, String name) {
+            return taken.contains(folder + name);
+        }
+
+        @Override
+        public boolean reachableOnComputer(String folder) {
+            return reachable.contains(folder);
+        }
 
         @Override
         public String put(String folder, String name, byte[] content, boolean replace) {

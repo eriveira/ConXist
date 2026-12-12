@@ -124,7 +124,7 @@ class FlowsController {
                             : new RepositoryRead(source.repository().name(), source.repository().reads(),
                                     source.repository().branch())),
                     agent == null ? null : new AgentStep(agent.agentId()),
-                    save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken()),
+                    save == null ? null : new SaveSettings(save.folder(), save.fileName(), save.ifTaken(), save.place()),
                     gate == null ? null : new GateSettings(gate.name(), gate.lookFor(), gate.waitHours()));
         }
     }
@@ -144,7 +144,7 @@ class FlowsController {
     }
 
     record SaveBody(@Size(max = MAX_LINE_INPUT) String folder, @Size(max = MAX_LINE_INPUT) String fileName,
-            SaveSettings.IfTaken ifTaken) {
+            SaveSettings.IfTaken ifTaken, SaveSettings.Place place) {
     }
 
     record GateBody(@Size(max = MAX_LINE_INPUT) String name, @Size(max = MAX_TEXT_INPUT) String lookFor, int waitHours) {

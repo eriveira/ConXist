@@ -55,7 +55,7 @@ class FlowRunnerTest {
 
     private final FlowRunFakes.Runs runs = new FlowRunFakes.Runs();
     private final FlowRunFakes.Agents agents = new FlowRunFakes.Agents();
-    private final FlowRunFakes.Files files = new FlowRunFakes.Files();
+    private final FlowRunFakes.Files files = new FlowRunFakes.Files(java.util.Set.of("/Users/alex/Notes/"));
     private final FlowRunFakes.Library library = new FlowRunFakes.Library();
     private final FlowRunFakes.Repos repos = new FlowRunFakes.Repos();
     private ExecutorService pool;
@@ -85,6 +85,17 @@ class FlowRunnerTest {
         assertThat(runs.boxes.get(run.id()).get("ag").answer()).isEqualTo("Answer of " + READER);
         assertThat(runs.boxes.get(run.id()).get("ag").toolCalls()).isEqualTo(1);
         assertThat(agents.workspacesSeen).isNotEmpty().allMatch(WORKSPACE::equals);
+    }
+
+    @Test
+    void a_save_box_on_this_computer_writes_its_file_there() {
+        FlowRun run = start(new FlowGraph(List.of(source("src"), agent("ag", READER),
+                Box.save("save", 500, 100, new SaveSettings("/Users/alex/Notes/", null, null, SaveSettings.Place.COMPUTER))),
+                List.of(new Line("src", "ag"), new Line("ag", "save"))), Runnable::run);
+
+        assertThat(runs.status(run)).isEqualTo(RunStatus.DONE);
+        assertThat(files.saved).containsExactly("computer:/Users/alex/Notes/2026-12-08 Kickoff.md=Answer of " + READER);
+        assertThat(runs.event(run, "save", RunEvent.Kind.FILE_SAVED).detail()).containsEntry("place", "COMPUTER");
     }
 
     @Test

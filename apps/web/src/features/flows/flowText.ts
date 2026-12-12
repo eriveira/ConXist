@@ -1,3 +1,4 @@
+import { lastName } from '../../domain/computer';
 import type { AgentSummary } from '../../domain/agents';
 import { type Box, DEFAULT_GATE, type FlowProblem, type FlowRuns, type OrderStep } from '../../domain/flows';
 import type { Source } from '../../domain/model';
@@ -61,7 +62,12 @@ export function boxText(box: Box, context: FlowContext, t: Translate): BoxText {
   }
   const save = box.save;
   // The file name is ConXist's (ADR 0046), so the box says what it keeps rather than a pattern.
-  return { kind: t('flows.box.save'), title: save?.folder ?? t('flows.box.pickFolder'), sub: t('flows.box.saveSub') };
+  const onComputer = save?.place === 'COMPUTER';
+  return {
+    kind: t('flows.box.save'),
+    title: save?.folder ? (onComputer ? lastName(save.folder) : save.folder) : t('flows.box.pickFolder'),
+    sub: t(onComputer ? 'flows.box.saveSubComputer' : 'flows.box.saveSub'),
+  };
 }
 
 /** How long a gate waits, as "4 hours" or "2 days". */
@@ -81,7 +87,7 @@ export function boxName(box: Box | undefined, context: FlowContext, t: Translate
   }
   const text = boxText(box, context, t);
   if (box.kind !== 'SAVE') return text.title;
-  return box.save?.folder ? t('flows.box.saveNamed', { folder: box.save.folder }) : t('flows.box.saveTitle');
+  return box.save?.folder ? t('flows.box.saveNamed', { folder: text.title }) : t('flows.box.saveTitle');
 }
 
 /** A problem in the person's language, naming its box. */

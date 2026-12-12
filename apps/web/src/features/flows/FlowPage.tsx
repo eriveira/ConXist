@@ -12,6 +12,7 @@ import { FLOWS_HREF, runIdOf } from '../../navigation';
 import { SaveStatus } from '../agents/SaveStatus';
 import { useDraftEditor } from '../agents/useDraftEditor';
 import { type SaveStorage, NO_SAVE_STORAGE } from './BoxCard';
+import { homeOf } from '../../domain/computer';
 import { FlowBoard, type Selection } from './FlowBoard';
 import { FlowChecks } from './FlowBars';
 import { RunPanel } from './RunPanel';
@@ -85,7 +86,8 @@ export function FlowPage({ flowId }: { flowId: string }) {
       api.readingFolders().catch(() => null),
       api.storage().catch(() => null),
       api.storageFolder('', null).then((top) => top.folders).catch(() => null),
-    ]).then(([agents, sources, servers, readingFolders, connection, topFolders]) => {
+      api.computerFolder(null).then(homeOf).catch(() => null),
+    ]).then(([agents, sources, servers, readingFolders, connection, topFolders, computer]) => {
       if (!live) return;
       const kept = sources && sources.filter((source) => source.provider !== 'UPLOAD').map((source) => source.id);
       const playing = (role: 'SOURCE' | 'REPOSITORY') => servers && servers.filter((server) => server.roles.includes(role))
@@ -96,7 +98,7 @@ export function FlowPage({ flowId }: { flowId: string }) {
         .map(({ id, name, icon, through }) => (through
           ? { id, name: through.name, icon, through: name } : { id, name, icon, through: null }));
       setWorkspace({ status: 'ready', agentsFailed: agents === null,
-        storage: { place: connection ? connection.place : null, folders: topFolders },
+        storage: { place: connection ? connection.place : null, folders: topFolders, computer },
         context: { agents: agents ?? [], sources: sources ?? [], connections, repositories, readingFolders },
         readable: kept && connections && repositories && readingFolders
           ? [...kept, ...connections.map((each) => each.id), ...repositories.map((each) => repositoryKey(each.id)),

@@ -18,6 +18,8 @@ public record FlowProblem(String code, String boxId) {
     /** A repository box with no repository picked yet (ADR 0068). */
     public static final String REPOSITORY_NOT_PICKED = "repository-not-picked";
     public static final String FOLDER_NOT_PICKED = "folder-not-picked";
+    /** A folder on the computer ConXist runs on that it can't reach now, or may no longer save in (ADR 0067). */
+    public static final String FOLDER_UNAVAILABLE = "folder-unavailable";
     /** A gate with nothing after it holds nothing back. */
     public static final String NOTHING_AFTER = "nothing-after";
 }
