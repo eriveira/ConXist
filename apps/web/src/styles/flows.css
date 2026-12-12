@@ -349,19 +349,19 @@ textarea.gate-text { max-height: none; min-height: 220px; resize: vertical; }
 .field > .label { font-size: 13px; font-weight: 700; }
 
 /* Choose where to save: a Save-as window (ADR 0067). */
-.save-as { display: grid; grid-template-columns: 200px minmax(0, 1fr); min-height: 340px; max-height: 60vh; }
+.save-as { display: grid; grid-template-columns: 200px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 auto; min-height: 0; height: min(520px, 60vh); }
 .save-as-places { background: var(--cx-surface); border-right: 1px solid var(--cx-border); padding: 8px; overflow: auto; }
 .save-as-group { margin: 10px 8px 4px; font-size: 12px; font-weight: 800; color: var(--cx-fg-muted); }
 .save-as-places button { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 6px 8px; border: 0; border-radius: var(--cx-radius-sm); background: none; color: inherit; font: inherit; font-size: 14px; text-align: start; cursor: pointer; overflow-wrap: anywhere; }
 .save-as-places button svg { flex: none; }
 .save-as-places button:hover { background: var(--cx-surface-raised); }
 .save-as-places button.on { background: var(--cx-accent-soft); color: var(--cx-accent-text); font-weight: 700; }
-.save-as-main { display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+.save-as-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 .save-as-bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--cx-border); flex-wrap: wrap; }
 .save-as-crumbs { flex: 1; min-width: 0; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; font-size: 14px; color: var(--cx-fg-muted); }
 .save-as-crumbs span { display: inline-flex; align-items: center; gap: 2px; overflow-wrap: anywhere; }
 .save-as-crumbs .here { color: var(--cx-fg); font-weight: 700; }
-.save-as-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+.save-as-list { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1 1 auto; min-height: 0; overscroll-behavior: contain; }
 .save-as-list li { border-bottom: 1px solid var(--cx-border); }
 .save-as-row { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 40px; padding: 8px 14px; border: 0; background: none; color: inherit; font: inherit; font-size: 14.5px; text-align: start; overflow-wrap: anywhere; }
 .save-as-row svg { flex: none; }
@@ -375,8 +375,9 @@ button.save-as-row:hover { background: var(--cx-accent-soft); }
 .save-as-empty { padding: 14px; margin: 0; color: var(--cx-fg-muted); font-size: 14px; }
 .save-as-what { margin: 0; font-size: 13.5px; color: var(--cx-fg-muted); min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
-  .save-as { grid-template-columns: minmax(0, 1fr); max-height: none; }
+  .save-as { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; }
   .save-as-places { border-right: 0; border-bottom: 1px solid var(--cx-border); display: flex; flex-wrap: wrap; gap: 4px; }
   .save-as-places button { width: auto; }
   .save-as-group { flex-basis: 100%; }
+  .m-foot > .save-as-what { flex-basis: 100%; }
 }
