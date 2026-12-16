@@ -294,8 +294,8 @@ does not show it for now, owner decision 2026-11-17).
   meetings): a `knowledge` module (V46: `create extension vector`, `knowledge_settings`, `knowledge_sources_off`,
   `knowledge_documents`, `knowledge_passages` with the words sealed per passage and `vector(1536)`; PostgreSQL is the
   `pgvector/pgvector:pg16` image in compose and tests). Passes every 30 s (`conxist.knowledge.index-interval`) cut each
-  kept Plaud meeting into passages by speaker turns (`Passages`) and embed them with the workspace's model on its OpenAI
-  key (`text-embedding-3-small` to start; `runs` implements the root port `Embedder` with Spring AI's
+  kept Plaud meeting into passages by speaker turns (`Passages`) and embed them with the workspace's model on its own OpenAI
+  key, never the computer's (`text-embedding-3-small` to start; `runs` implements the root port `Embedder` with Spring AI's
   `OpenAiEmbeddingModel`); an edit forgets a meeting (`DocumentEdited`), a delete or a source turned off removes its
   passages. Search (`KnowledgeSearch`) is exact cosine per workspace (no HNSW yet), with the question embedded by the
   model of most passages so the old index answers during a re-index. The Knowledge page (`#/knowledge`, a menu item):

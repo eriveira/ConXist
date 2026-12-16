@@ -128,6 +128,13 @@ class JdbcKnowledgeStore implements KnowledgeStore, WorkspaceData {
         unitOfWork.inTransaction(() -> {
             jdbc.sql("delete from knowledge_passages where workspace_id = :workspace and document_id = :document")
                     .param("workspace", workspaceId).param("document", documentId).update();
+            // A person may have turned the source off while the pass embedded: what they left out is not written back.
+            boolean off = jdbc.sql("select count(*) from knowledge_sources_off where workspace_id = :workspace"
+                    + " and source_id = :source").param("workspace", workspaceId).param("source", sourceId)
+                    .query(Long.class).single() > 0;
+            if (off) {
+                return null;
+            }
             for (Vectored vectored : passages) {
                 UUID id = UUID.randomUUID();
                 jdbc.sql("""
@@ -208,6 +215,7 @@ class JdbcKnowledgeStore implements KnowledgeStore, WorkspaceData {
                 select id, source_id, document_id, starts_at, ends_at, text_sealed,
                     1 - (embedding <=> cast(:vector as vector)) as score
                 from knowledge_passages where workspace_id = :workspace and model = :model
+                    and source_id not in (select source_id from knowledge_sources_off where workspace_id = :workspace)
                 order by embedding <=> cast(:vector as vector) limit :limit""")
                 .param("vector", literal(vector)).param("workspace", workspaceId).param("model", model)
                 .param("limit", limit)

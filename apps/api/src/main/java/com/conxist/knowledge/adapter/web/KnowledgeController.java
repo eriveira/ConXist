@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -72,9 +71,10 @@ class KnowledgeController {
         knowledge.reindex();
     }
 
-    @GetMapping("/search")
-    KnowledgeSearch.Found search(@RequestParam("q") String question) {
-        return search.search(question, 0);
+    /** A POST, so the question never sits in an address, an access log or the browser's history. */
+    @PostMapping("/search")
+    KnowledgeSearch.Found search(@Valid @RequestBody Question request) {
+        return search.search(request.question(), 0);
     }
 
     private static SettingsView view(KnowledgeStore.Saved saved) {
@@ -99,5 +99,13 @@ class KnowledgeController {
     }
 
     record Searched(boolean searched) {
+    }
+
+    record Question(@NotNull @Size(max = SearchKnowledge.MAX_QUESTION) String question) {
+
+        @Override
+        public String toString() {
+            return "Question[" + (question == null ? 0 : question.length()) + " characters]";
+        }
     }
 }

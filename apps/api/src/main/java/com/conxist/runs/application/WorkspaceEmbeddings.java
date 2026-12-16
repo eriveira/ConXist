@@ -19,12 +19,20 @@ public final class WorkspaceEmbeddings implements Embedder {
 
     @Override
     public boolean ready() {
-        return keys.current(port.provider()).isPresent();
+        return ownKey().isPresent();
+    }
+
+    /**
+     * Only the workspace's own key (owner, 2026-12-16: "on the workspace OpenAI key"): indexing sends meetings on its
+     * own, so it never runs on a key set for this computer, which would send every workspace's meetings unasked.
+     */
+    private java.util.Optional<ProviderKeys.Key> ownKey() {
+        return keys.current(port.provider()).filter(key -> key.source() == ProviderKeys.Source.WORKSPACE);
     }
 
     @Override
     public List<float[]> embed(String model, List<String> texts) {
-        ProviderKeys.Key key = keys.current(port.provider()).orElseThrow(() -> new Failure(
+        ProviderKeys.Key key = ownKey().orElseThrow(() -> new Failure(
                 "Connect OpenAI in Settings, LLM providers, to search meetings.", null));
         try {
             List<float[]> vectors = port.embed(key.value(), model, DIMENSIONS, texts);

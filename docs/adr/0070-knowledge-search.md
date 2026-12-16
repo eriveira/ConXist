@@ -49,14 +49,17 @@ there is something to say.
    kept per meeting; a meeting whose recipe differs is indexed again.
 4. **Indexing** runs in passes (`conxist.knowledge.index-interval`, 30 seconds; at most 20 meetings a pass, newest
    first), per workspace in `WorkspaceScope`, only for sources a person did not turn off and only with the workspace's
-   OpenAI key (no key: nothing is indexed, search says so). Meetings are embedded 64 at a time; a meeting that fails is
+   own OpenAI key, never a key set for the computer (`CONXIST_OPENAI_API_KEY`): indexing sends meetings without a
+   person pressing anything, so it runs only where the workspace connected its own key (no key: nothing is indexed,
+   search says so). Every kept source is searched until a person turns it off; passages written for a source turned
+   off during a pass are dropped, and search leaves such a source out. Meetings are embedded 64 at a time; a meeting that fails is
    tried at most 3 times; a refused key stops the pass and the pop-up says why. A correction or Restore forgets the
    meeting until the next pass; a delete, a source turned off, or the workspace's deletion (`WorkspaceData`) deletes
    its passages. Re-index forgets every meeting; until it is done, search embeds the question with the model that made
    most passages, so the old index keeps answering.
 5. **Search** embeds the question (at most 1,000 characters) and returns the closest passages by cosine similarity,
    only of the workspace's own, at least the lowest match (0.30 to start) and at most the results per search (10, up to
-   20), each with its meeting's title, date and times. Vectors never leave the API.
+   20), each with its meeting's title, date and times. Vectors never leave the API; the question travels in a POST body, never in an address.
 6. **Use.**
    - The Knowledge page (a new menu item): an ask box, recent questions kept in the browser, the sources searched and
      the latest meetings; an answer written by Tuga's model (`KnowledgeAnswers`, `POST /api/knowledge/ask`) from the
@@ -72,6 +75,10 @@ there is something to say.
    `report_request`. Search reads only the workspace's own passages, the same meetings its agents can already read.
 
 ## Consequences
+
+- Accepted risk: vectors are stored unsealed (pgvector must read them), and embedding-inversion can recover part of
+  a passage's words from its vector. The words themselves stay sealed (ADR 0004); the vectors are as private as the
+  database.
 
 - A workspace with an OpenAI key gets its kept meetings indexed within minutes; a 1-hour meeting costs about $0.0003
   to embed at OpenAI's listed price for `text-embedding-3-small`.
