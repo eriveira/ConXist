@@ -24,7 +24,6 @@ import type { Skill, SkillDefinition, SkillSummary } from '../domain/skills';
 import type { TestRunResult, TestRunStatus } from '../domain/testRuns';
 import type { FlowDraft, FlowSummary, FlowView } from '../domain/flows';
 import type { ComputerFolder } from '../domain/computer';
-import type { KnowledgeAnswer, KnowledgeChange, KnowledgeSettings, KnowledgeStatus } from '../domain/knowledge';
 import type { GateView, RunSummary, RunView, WaitingGate } from '../domain/flowRuns';
 
 /** A request the API refused. `detail` is plain language written for the person using the app. */
@@ -168,16 +167,6 @@ export const api = {
   deleteWorkspace: (workspaceId: string, name: string) =>
     request<void>(`/api/workspaces/${encodeURIComponent(workspaceId)}`, {
       method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
-    }),
-  knowledgeSettings: () => request<KnowledgeSettings>('/api/knowledge/settings'),
-  saveKnowledgeSettings: (change: KnowledgeChange) => putJson<KnowledgeSettings>('/api/knowledge/settings', change),
-  knowledgeStatus: () => request<KnowledgeStatus>('/api/knowledge/status'),
-  searchSource: (sourceId: string, searched: boolean) =>
-    putJson<void>(`/api/knowledge/sources/${encodeURIComponent(sourceId)}`, { searched }),
-  reindexKnowledge: () => postJson<void>('/api/knowledge/reindex', {}),
-  askKnowledge: (question: string, earlier: { fromPerson: boolean; text: string }[], signal?: AbortSignal) =>
-    request<KnowledgeAnswer>('/api/knowledge/ask', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question, earlier }), signal,
     }),
   runLimits: () => request<RunLimits>('/api/run-limits'),
   saveRunLimits: (limits: RunLimits) => putJson<RunLimits>('/api/run-limits', limits),

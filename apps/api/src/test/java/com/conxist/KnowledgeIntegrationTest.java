@@ -146,8 +146,26 @@ class KnowledgeIntegrationTest {
         assertThat(sent).doesNotContain("ship it.</data>");
 
         // An edit forgets the meeting until the next pass indexes it again; a delete takes it out.
-        jdbc.sql("update knowledge_documents set recipe = 'old' where document_id = :d").param("d", hiring.id()).update();
+        mvc.perform(put("/api/sources/{s}/documents/{d}/meeting", source, hiring.id()).header(HEADER, workspaceId)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"editedAt\": null, \"title\": \"Hiring plan\"}"))
+                .andExpect(status().isOk());
+        assertThat(indexedSoon(hiring.id())).isFalse();
         assertThat(WorkspaceScope.run(workspace, index::pass)).isOne();
+
+        // A provider that fails stops the pass; the pop-up says why, and the next pass carries on.
+        jdbc.sql("delete from knowledge_documents where document_id = :d").param("d", hiring.id()).update();
+        openAi.failEmbeddingsWith(500);
+        try {
+            assertThat(WorkspaceScope.run(workspace, index::pass)).isZero();
+            mvc.perform(get("/api/knowledge/status").header(HEADER, workspaceId))
+                    .andExpect(jsonPath("$.waiting").value(1))
+                    .andExpect(jsonPath("$.stopped").isNotEmpty());
+        } finally {
+            openAi.failEmbeddingsWith(0);
+        }
+        assertThat(WorkspaceScope.run(workspace, index::pass)).isOne();
+        mvc.perform(get("/api/knowledge/status").header(HEADER, workspaceId))
+                .andExpect(jsonPath("$.stopped").doesNotExist());
         mvc.perform(delete("/api/sources/{s}/documents/{d}", source, launch.id()).header(HEADER, workspaceId))
                 .andExpect(status().isNoContent());
         assertThat(passagesSoon(launch.id(), 0)).isZero();
@@ -192,6 +210,17 @@ class KnowledgeIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"apiKey\":\"" + FakeOpenAiServer.ANY_KEY_PREFIX + "knowledge-k3Ab\"}"))
                 .andExpect(status().isOk());
+    }
+
+    /** An edit is heard after it commits, on its own thread: the meeting is forgotten soon after. */
+    private boolean indexedSoon(UUID document) throws InterruptedException {
+        boolean indexed = true;
+        for (int attempt = 0; attempt < 50 && indexed; attempt++) {
+            Thread.sleep(100);
+            indexed = jdbc.sql("select count(*) from knowledge_documents where document_id = :d").param("d", document)
+                    .query(Long.class).single() > 0;
+        }
+        return indexed;
     }
 
     private long passagesSoon(UUID document, long expected) throws InterruptedException {

@@ -93,6 +93,9 @@ public final class IndexMeetings {
     private boolean index(UUID workspaceId, MeetingLibrary.Entry meeting, KnowledgeSettings current) {
         MeetingLibrary.Text text = library.read(meeting.sourceId(), meeting.id()).orElse(null);
         if (text == null) {
+            // Kept as a failure, so a meeting ConXist can't read stops being tried after a few passes.
+            store.failed(workspaceId, meeting.sourceId(), meeting.id(), current.recipe(),
+                    "ConXist could not read this meeting.", clock.instant());
             return false;
         }
         List<Passages.Passage> passages = Passages.of(text.text(),

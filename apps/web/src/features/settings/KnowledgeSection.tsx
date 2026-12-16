@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { api } from '../../api/client';
+import { knowledgeApi } from '../../api/knowledge';
 import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { Select } from '../../components/Select';
@@ -34,7 +34,7 @@ export function KnowledgeSection() {
   const load = useCallback(() => {
     const count = ++loads.current;
     setState({ status: 'loading' });
-    Promise.all([api.knowledgeSettings(), api.knowledgeStatus()])
+    Promise.all([knowledgeApi.settings(), knowledgeApi.status()])
       .then(([saved, status]) => {
         if (count !== loads.current) return;
         setState({ status: 'ready', saved, sources: status.sources });
@@ -44,7 +44,7 @@ export function KnowledgeSection() {
   }, []);
   useEffect(load, [load]);
 
-  const save = useCardSave(api.saveKnowledgeSettings, (next: KnowledgeSettings) => {
+  const save = useCardSave(knowledgeApi.saveSettings, (next: KnowledgeSettings) => {
     setState((current) => current.status === 'ready' ? { ...current, saved: next } : current);
     setDraft(changeOf(next));
   });
@@ -73,7 +73,7 @@ export function KnowledgeSection() {
 
   function setSearched(source: KnowledgeSourceStatus, searched: boolean) {
     void act(async () => {
-      await api.searchSource(source.sourceId, searched);
+      await knowledgeApi.searchSource(source.sourceId, searched);
       setState((current) => current.status !== 'ready' ? current : {
         ...current,
         sources: current.sources.map((each) => each.sourceId === source.sourceId ? { ...each, searched } : each),
@@ -161,7 +161,7 @@ export function KnowledgeSection() {
           onCancel={() => { setAsking(null); setProblem(null); }}
           onGo={() => {
             if (asking.kind === 'save') void save.run(draft).then((done) => { if (done) setAsking(null); });
-            else if (asking.kind === 'reindex') void act(() => api.reindexKnowledge());
+            else if (asking.kind === 'reindex') void act(() => knowledgeApi.reindex());
             else setSearched(asking.source, false);
           }} />
       )}

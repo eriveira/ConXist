@@ -70,4 +70,21 @@ public final class KnowledgePrompt {
     public static String message(String question, List<KnowledgeSearch.Passage> passages) {
         return "Question: " + question.strip() + "\n\nPassages found for it:\n\n" + passages(passages);
     }
+
+    /** What the Search knowledge tool gives back (it is then marked as data): each passage under its meeting line. */
+    public static String toolAnswer(List<KnowledgeSearch.Passage> passages) {
+        StringBuilder text = new StringBuilder();
+        for (KnowledgeSearch.Passage passage : passages) {
+            text.append("- meeting: ").append(passage.title()).append(", meeting_id: ").append(passage.meetingId())
+                    .append(", source_id: ").append(passage.sourceId());
+            if (passage.recordedAt() != null) {
+                text.append(", date: ").append(DAY.format(passage.recordedAt()));
+            }
+            if (!passage.from().isEmpty()) {
+                text.append(", from ").append(passage.from()).append(" to ").append(passage.to());
+            }
+            text.append('\n').append(passage.text()).append("\n\n");
+        }
+        return text.toString().strip();
+    }
 }

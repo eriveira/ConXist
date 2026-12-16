@@ -15,6 +15,8 @@ import com.conxist.capture.MeetingLibrary;
 import com.conxist.connectors.AgentFiles;
 import com.conxist.connectors.McpToolbox;
 import com.conxist.knowledge.KnowledgeSearch;
+import com.conxist.runs.domain.KnowledgePrompt;
+import com.conxist.platform.RuleViolation;
 import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunPrompt;
 import com.conxist.sources.Provider;
@@ -299,7 +301,7 @@ public final class RunTools {
         KnowledgeSearch.Found found;
         try {
             found = knowledge.search(asked, 0);
-        } catch (com.conxist.platform.RuleViolation refused) {
+        } catch (RuleViolation refused) {
             throw new ToolError("search-failed", refused.getMessage());
         }
         if (!found.ready()) {
@@ -309,23 +311,8 @@ public final class RunTools {
         if (found.passages().isEmpty()) {
             return new Answer("No passage of this workspace's meetings matches.", null);
         }
-        StringBuilder text = new StringBuilder();
-        List<String> titles = new ArrayList<>();
-        found.passages().forEach(passage -> {
-            text.append("- meeting: ").append(passage.title()).append(", meeting_id: ").append(passage.meetingId())
-                    .append(", source_id: ").append(passage.sourceId());
-            if (passage.recordedAt() != null) {
-                text.append(", date: ").append(passage.recordedAt().toString(), 0, 10);
-            }
-            if (!passage.from().isEmpty()) {
-                text.append(", from ").append(passage.from()).append(" to ").append(passage.to());
-            }
-            text.append("\n").append(passage.text()).append("\n\n");
-            if (!titles.contains(passage.title())) {
-                titles.add(passage.title());
-            }
-        });
-        return new Answer(text.toString().strip(), String.join(", ", titles));
+        return new Answer(KnowledgePrompt.toolAnswer(found.passages()), String.join(", ",
+                found.passages().stream().map(KnowledgeSearch.Passage::title).distinct().toList()));
     }
 
     /** A source of this workspace; any other id is refused the same way, whether it exists elsewhere or not. */

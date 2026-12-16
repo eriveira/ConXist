@@ -50,16 +50,18 @@ class PassagesTest {
     }
 
     @Test
-    void without_the_title_in_front_only_the_words_are_embedded_and_one_huge_line_is_cut() {
+    void without_the_title_in_front_only_the_words_are_embedded_and_one_huge_line_is_split_not_cut() {
         KnowledgeSettings plain = new KnowledgeSettings("text-embedding-3-small", 200, 0, 10, 0.3, false);
         String text = "> A summary line.\n[00:00:01] Ana: " + "x".repeat(10_000);
 
         List<Passages.Passage> passages = Passages.of(text, "Title", plain);
 
-        assertThat(passages).hasSize(2);
+        assertThat(passages).hasSize(3);
         assertThat(passages.get(0).text()).isEqualTo("A summary line.");
         assertThat(passages.get(0).from()).isEmpty();
-        assertThat(passages.get(1).text()).hasSize(Passages.MAX_TURN_CHARACTERS);
+        assertThat(passages.get(1).text()).hasSize(Passages.MAX_TURN_CHARACTERS).startsWith("Ana: ");
+        assertThat(passages.get(2).text()).hasSize(10_005 - Passages.MAX_TURN_CHARACTERS);
+        assertThat(passages.get(2).from()).isEqualTo("00:00:01");
         assertThat(passages.get(1).embedded()).isEqualTo(passages.get(1).text());
     }
 

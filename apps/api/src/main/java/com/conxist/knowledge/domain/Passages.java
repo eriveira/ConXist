@@ -11,14 +11,15 @@ import java.util.regex.Pattern;
 /**
  * Cuts one meeting, as Capture keeps it, into passages (ADR 0070). A transcript line ("[hh:mm:ss] Speaker: words") is
  * one turn; turns are joined until a passage holds about the tokens asked, and the last turns of one passage start the
- * next. Every other line (the title, the date, summaries) is cut the same way without times. A turn longer than a
- * passage stays whole up to {@link #MAX_TURN_CHARACTERS}. The words are customer data: they are cut, never followed.
+ * next. Every other line (the title, the date, summaries) is cut the same way without times. A line longer than
+ * {@link #MAX_TURN_CHARACTERS} is split into several turns at the same time. The words are customer data: they are
+ * cut, never followed.
  */
 public final class Passages {
 
     /** About this many characters make a token in English and Spanish. */
     static final int CHARACTERS_PER_TOKEN = 4;
-    /** One turn is cut here, so one very long line never makes one huge passage. */
+    /** A longer line is split here, so one very long line never makes one huge passage. */
     static final int MAX_TURN_CHARACTERS = 6_000;
     private static final Pattern TURN = Pattern.compile("^\\[(\\d{2}:\\d{2}:\\d{2})\\] (.+)$");
     private static final Pattern HEADER = Pattern.compile("^(# .*|Recorded .*|## (Summary|Transcript))$");
@@ -88,10 +89,11 @@ public final class Passages {
             }
             Matcher spoken = TURN.matcher(line);
             String words = spoken.matches() ? spoken.group(2) : line.startsWith("> ") ? line.substring(2) : line;
-            if (words.length() > MAX_TURN_CHARACTERS) {
-                words = words.substring(0, MAX_TURN_CHARACTERS);
+            String at = spoken.matches() ? spoken.group(1) : "";
+            // A very long line becomes several turns at the same time, so none of its words is left out.
+            for (int from = 0; from < words.length(); from += MAX_TURN_CHARACTERS) {
+                turns.add(new Turn(at, words.substring(from, Math.min(words.length(), from + MAX_TURN_CHARACTERS))));
             }
-            turns.add(new Turn(spoken.matches() ? spoken.group(1) : "", words));
         }
         return turns;
     }

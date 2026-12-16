@@ -10,7 +10,7 @@ create table knowledge_settings (
     passage_tokens  integer     not null,
     overlap_turns   integer     not null,
     results         integer     not null,
-    lowest_match    real        not null,
+    lowest_match    double precision        not null,
     title_in_front  boolean     not null,
     revision        bigint      not null,
     updated_at      timestamptz not null

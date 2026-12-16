@@ -1,5 +1,6 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { api, requestWorkspace } from '../../api/client';
+import { knowledgeApi } from '../../api/knowledge';
 import { Icon } from '../../components/Icon';
 import {
   type KnowledgeAnswer, type KnowledgeSourceStatus, rememberQuestion, recentQuestions,
@@ -51,7 +52,7 @@ export function KnowledgePage() {
       ...(turn.answer.answer ? [{ fromPerson: false, text: turn.answer.answer }] : []),
     ]);
     try {
-      const answer = await api.askKnowledge(asked, earlier, controller.signal);
+      const answer = await knowledgeApi.ask(asked, earlier, controller.signal);
       setConversation((current) => [...current, { question: asked, answer }]);
       setRecent(rememberQuestion(workspaceId, asked));
       setDraft('');

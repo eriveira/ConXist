@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../../api/client';
+import { knowledgeApi } from '../../api/knowledge';
 import { indexing, type KnowledgeStatus } from '../../domain/knowledge';
 
 /** How often the page asks again while meetings are being indexed, and when nothing is. */
@@ -20,7 +20,7 @@ export function useKnowledgeStatus(): { state: StatusState; reload: () => void }
   const load = useCallback(() => {
     const count = ++loads.current;
     window.clearTimeout(timer.current);
-    api.knowledgeStatus()
+    knowledgeApi.status()
       .then((value) => {
         if (count !== loads.current) return;
         setState({ status: 'ready', value });

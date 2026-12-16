@@ -65,8 +65,8 @@ does not show it for now, owner decision 2026-11-17).
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
   Home, Flows, Sources, Agents, Knowledge (ADR 0070) (Skills is a tab under Agents, ADR 0051); the app opens on Agents. Home is empty, only its title (ADR 0035, owner
-  2026-11-29); flows have their own menu item (ADR 0043, owner 2026-12-01). Knowledge and Memories come back when they
-  work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
+  2026-11-29); flows have their own menu item (ADR 0043, owner 2026-12-01). Knowledge is back as a menu item (ADR 0070);
+  Memories come back when they work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
   deletes its rows through the platform port `WorkspaceData`, in one transaction).
 - Agents (ADR 0010, step 1 of 4 the owner set: Agents, Skills, Test run, Schedules): an `agents` module and the
