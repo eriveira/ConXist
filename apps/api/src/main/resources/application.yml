@@ -77,6 +77,10 @@ conxist:
       - text/plain
       - text/markdown
       - text/x-web-markdown
+  knowledge:
+    # Knowledge search (ADR 0070): how often new and edited meetings are indexed, and how many one pass takes per workspace.
+    index-interval: ${CONXIST_KNOWLEDGE_INDEX_INTERVAL:30s}
+    meetings-per-pass: 20
   plaud:
     # Plaud Enterprise API (Team workspaces), read-only. See docs/adr/0003-plaud-team-source.md.
     api-base-url: ${CONXIST_PLAUD_API_URL:https://api.plaud.ai/enterprise/v1}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-export const PAGES = ['home', 'flows', 'sources', 'agents'] as const;
+export const PAGES = ['home', 'flows', 'sources', 'agents', 'knowledge'] as const;
 export type Page = (typeof PAGES)[number];
 /**
  * The pages in the address: the menu's, Skills (a tab under Agents, ADR 0053) and Settings (opened from the workspace

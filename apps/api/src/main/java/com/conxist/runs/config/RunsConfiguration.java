@@ -7,9 +7,12 @@ import com.conxist.capture.MeetingLibrary;
 import com.conxist.agents.ConxistTools;
 import com.conxist.connectors.AgentFiles;
 import com.conxist.connectors.McpToolbox;
+import com.conxist.knowledge.Embedder;
+import com.conxist.knowledge.KnowledgeSearch;
 import com.conxist.platform.CurrentWorkspace;
 import com.conxist.platform.WorkspaceVariables;
 import com.conxist.runs.adapter.model.ClaudeModel;
+import com.conxist.runs.adapter.model.OpenAiEmbeddings;
 import com.conxist.runs.adapter.model.OpenAiModel;
 import com.conxist.runs.adapter.model.SpringAiToolRunner;
 import com.conxist.runs.application.AllowModel;
@@ -21,7 +24,9 @@ import com.conxist.runs.application.ModelPort;
 import com.conxist.runs.application.LlmProviders;
 import com.conxist.runs.application.ModelDefaultsRepository;
 import com.conxist.runs.application.ProviderModelLists;
+import com.conxist.runs.application.KnowledgeAnswers;
 import com.conxist.runs.application.RunTools;
+import com.conxist.runs.application.WorkspaceEmbeddings;
 import com.conxist.runs.application.RunLimitsRepository;
 import com.conxist.runs.AgentRuns;
 import com.conxist.runs.application.RunAgentForFlows;
@@ -64,8 +69,14 @@ class RunsConfiguration {
 
     @Bean
     RunTools runTools(SourceCatalog sources, MeetingLibrary library, McpToolbox mcp, AgentFiles files,
-            ConxistTools conxistTools) {
-        return new RunTools(sources, library, mcp, files, conxistTools);
+            ConxistTools conxistTools, KnowledgeSearch knowledge) {
+        return new RunTools(sources, library, mcp, files, conxistTools, knowledge);
+    }
+
+    /** The embeddings knowledge search makes, on the workspace's OpenAI key (ADR 0070). */
+    @Bean
+    Embedder embedder(RunsProperties properties, ProviderKeys keys) {
+        return new WorkspaceEmbeddings(new OpenAiEmbeddings(properties.openaiBaseUrl()), keys);
     }
 
     @Bean
@@ -141,5 +152,13 @@ class RunsConfiguration {
     @Bean
     WorkspaceRunLimits workspaceRunLimits(RunLimitsRepository limits, CurrentWorkspace workspace, Clock clock) {
         return new WorkspaceRunLimits(limits, workspace, clock);
+    }
+
+    @Bean
+    KnowledgeAnswers knowledgeAnswers(KnowledgeSearch search, Tuga tuga, LlmProviders providers,
+            WorkspaceRunLimits limits, WorkspaceGuardrails guardrails, CurrentWorkspace workspace,
+            WorkspaceVariables variables, RunTools tools, Clock clock, ToolRunner runner) {
+        return new KnowledgeAnswers(search, tuga, providers, limits, guardrails, workspace, variables, tools, clock,
+                runner);
     }
 }

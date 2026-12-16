@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import com.conxist.capture.DocumentEdited;
 import com.conxist.capture.DocumentOrigin;
 import com.conxist.capture.DocumentRetitled;
 import com.conxist.capture.application.ReadDocument.DocumentView;
@@ -58,6 +59,9 @@ public final class EditMeeting {
                 context.events().publish(new DocumentRetitled(before.id(), before.workspaceId(), before.sourceId(),
                         newTitle.value(), at));
             }
+            if (changed) {
+                context.events().publish(new DocumentEdited(before.id(), before.workspaceId(), before.sourceId(), at));
+            }
             return changed;
         });
         if (!saved) {
@@ -81,6 +85,9 @@ public final class EditMeeting {
             if (after != null && !after.title().equals(before.title())) {
                 context.events().publish(new DocumentRetitled(after.id(), after.workspaceId(), after.sourceId(),
                         after.title().value(), at));
+            }
+            if (after != null) {
+                context.events().publish(new DocumentEdited(after.id(), after.workspaceId(), after.sourceId(), at));
             }
             return after;
         });

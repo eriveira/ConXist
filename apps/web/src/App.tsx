@@ -12,6 +12,7 @@ import { FlowPage } from './features/flows/FlowPage';
 import { waitingChanged } from './features/flows/useWaiting';
 import { FlowsPage } from './features/flows/FlowsPage';
 import { HomePage } from './features/home/HomePage';
+import { KnowledgePage } from './features/knowledge/KnowledgePage';
 import { SourcesPage } from './features/sources/SourcesPage';
 import { useRoute } from './features/shell/useRoute';
 import { SourcePage } from './features/source/SourcePage';
@@ -139,6 +140,7 @@ function Workspaces({ me, onSignOut, ...settings }: SettingsProps & { me: Me | n
           : <SourcesPage explore={sourceRoute.page === 'explore' ? sourceRoute.serverId : null}
             storage={sourceRoute.page === 'storage'} />)}
         {(page === 'agents' || page === 'skills') && <AgentsArea route={agentsRoute} />}
+        {page === 'knowledge' && <KnowledgePage />}
         {page === 'settings' && (
           <SettingsPage workspace={state.current} onSaved={updated} canDelete={state.workspaces.length > 1}
             onDeleted={(gone) => { deleted(gone.id); setNotice(t('workspace.deleted', { name: gone.name })); go('agents'); }} />

@@ -75,6 +75,7 @@ export const runEn = {
   'run.tool.list_sources': 'Listed the sources',
   'run.tool.list_meetings': 'Listed meetings',
   'run.tool.get_transcript': 'Read a transcript',
+  'run.tool.search_knowledge': 'Searched knowledge',
 
 
   'api.run.agent-not-ready': 'Fix what the page lists, then try it.',
@@ -163,6 +164,7 @@ export const runEs: Record<keyof typeof runEn, string> = {
   'run.tool.list_sources': 'Listó las fuentes',
   'run.tool.list_meetings': 'Listó reuniones',
   'run.tool.get_transcript': 'Leyó una transcripción',
+  'run.tool.search_knowledge': 'Buscó en el conocimiento',
 
 
   'api.run.agent-not-ready': 'Corrige lo que indica la página y luego ejecuta una prueba.',

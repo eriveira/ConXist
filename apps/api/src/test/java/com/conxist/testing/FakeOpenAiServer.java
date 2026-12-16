@@ -42,6 +42,8 @@ public final class FakeOpenAiServer implements AutoCloseable {
     private final HttpServer server;
     private final JsonMapper json = JsonMapper.builder().build();
     private final List<JsonNode> requests = Collections.synchronizedList(new ArrayList<>());
+    private final java.util.concurrent.atomic.AtomicInteger embedded = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile int embeddingsFailStatus;
     private volatile boolean declining;
     private volatile int failStatus;
     private volatile java.time.Duration wait;
@@ -53,6 +55,7 @@ public final class FakeOpenAiServer implements AutoCloseable {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/v1/chat/completions", this::completions);
         server.createContext("/v1/models", this::models);
+        server.createContext("/v1/embeddings", this::embeddings);
         server.start();
     }
 
@@ -93,6 +96,85 @@ public final class FakeOpenAiServer implements AutoCloseable {
     /** From now on an answer has no choices at all. */
     public void noChoices() {
         noChoices = true;
+    }
+
+    /** How many texts the fake has embedded so far. */
+    public int embedded() {
+        return embedded.get();
+    }
+
+    /** From now on every embeddings answer is this HTTP error, such as 429; 0 answers again. */
+    public void failEmbeddingsWith(int status) {
+        embeddingsFailStatus = status;
+    }
+
+    /**
+     * The fake's vector for a text: each word counts in one of the dimensions its hash picks, then the vector is made
+     * one long. Texts that share words come out close, which is all a search test needs.
+     */
+    public static float[] vectorOf(String text, int dimensions) {
+        float[] vector = new float[dimensions];
+        for (String word : text.toLowerCase(java.util.Locale.ROOT).split("[^\\p{L}\\p{N}]+")) {
+            if (!word.isEmpty()) {
+                vector[Math.floorMod(word.hashCode(), dimensions)] += 1;
+            }
+        }
+        double length = 0;
+        for (float value : vector) {
+            length += value * value;
+        }
+        if (length == 0) {
+            vector[0] = 1;
+            return vector;
+        }
+        for (int i = 0; i < dimensions; i++) {
+            vector[i] = (float) (vector[i] / Math.sqrt(length));
+        }
+        return vector;
+    }
+
+    private void embeddings(HttpExchange exchange) throws IOException {
+        if (!accepted(exchange)) {
+            refuse(exchange);
+            return;
+        }
+        if (embeddingsFailStatus != 0) {
+            send(exchange, embeddingsFailStatus, Map.of("error", Map.of("message", "The fake is failing on purpose.",
+                    "type", "server_error")));
+            return;
+        }
+        JsonNode request = json.readTree(exchange.getRequestBody().readAllBytes());
+        int dimensions = request.path("dimensions").asInt(1536);
+        boolean base64 = "base64".equals(request.path("encoding_format").asString(""));
+        List<String> texts = new ArrayList<>();
+        if (request.path("input").isArray()) {
+            request.path("input").forEach(item -> texts.add(item.asString()));
+        } else {
+            texts.add(request.path("input").asString());
+        }
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (int i = 0; i < texts.size(); i++) {
+            float[] vector = vectorOf(texts.get(i), dimensions);
+            Object embedding;
+            if (base64) {
+                java.nio.ByteBuffer bytes = java.nio.ByteBuffer.allocate(dimensions * 4)
+                        .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                for (float value : vector) {
+                    bytes.putFloat(value);
+                }
+                embedding = java.util.Base64.getEncoder().encodeToString(bytes.array());
+            } else {
+                List<Float> values = new ArrayList<>(dimensions);
+                for (float value : vector) {
+                    values.add(value);
+                }
+                embedding = values;
+            }
+            data.add(Map.of("object", "embedding", "index", i, "embedding", embedding));
+        }
+        embedded.addAndGet(texts.size());
+        send(exchange, 200, Map.of("object", "list", "data", data, "model", request.path("model").asString(),
+                "usage", Map.of("prompt_tokens", 10 * texts.size(), "total_tokens", 10 * texts.size())));
     }
 
     private static boolean accepted(HttpExchange exchange) {

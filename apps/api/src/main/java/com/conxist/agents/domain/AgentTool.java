@@ -8,7 +8,9 @@ package com.conxist.agents.domain;
 public enum AgentTool {
     LIST_SOURCES("conxist.list_sources", true),
     LIST_MEETINGS("conxist.list_meetings", true),
-    GET_TRANSCRIPT("conxist.get_transcript", true);
+    GET_TRANSCRIPT("conxist.get_transcript", true),
+    /** The passages of the workspace's kept meetings closest to a question (ADR 0070). */
+    SEARCH_KNOWLEDGE("conxist.search_knowledge", true);
 
     private final String toolName;
     private final boolean readOnly;

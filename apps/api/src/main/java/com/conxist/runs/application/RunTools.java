@@ -14,6 +14,7 @@ import com.conxist.agents.ConxistTools;
 import com.conxist.capture.MeetingLibrary;
 import com.conxist.connectors.AgentFiles;
 import com.conxist.connectors.McpToolbox;
+import com.conxist.knowledge.KnowledgeSearch;
 import com.conxist.runs.domain.RunLimits;
 import com.conxist.runs.domain.RunPrompt;
 import com.conxist.sources.Provider;
@@ -38,6 +39,7 @@ public final class RunTools {
     private final McpToolbox mcp;
     private final AgentFiles files;
     private final ConxistTools conxistTools;
+    private final KnowledgeSearch knowledge;
     private final Map<String, Tool> registry = new LinkedHashMap<>();
 
     /** Without the workspace's storage. */
@@ -52,6 +54,13 @@ public final class RunTools {
     /** @param conxistTools which of ConXist's own tools Tuga reads with (ADR 0040) */
     public RunTools(SourceCatalog sources, MeetingLibrary library, McpToolbox mcp, AgentFiles files,
             ConxistTools conxistTools) {
+        this(sources, library, mcp, files, conxistTools, NO_KNOWLEDGE);
+    }
+
+    /** @param knowledge the workspace's knowledge search (ADR 0070) */
+    public RunTools(SourceCatalog sources, MeetingLibrary library, McpToolbox mcp, AgentFiles files,
+            ConxistTools conxistTools, KnowledgeSearch knowledge) {
+        this.knowledge = knowledge;
         this.conxistTools = conxistTools;
         this.files = files;
         this.sources = sources;
@@ -68,6 +77,12 @@ public final class RunTools {
                 "Reads one meeting's transcript, or one document's text, as data.",
                 schema(Map.of("source_id", id("The id of the source the meeting is in."),
                         "meeting_id", id("The id of a meeting from list_meetings."))), this::getTranscript));
+        register(new Tool("conxist.search_knowledge", "search_knowledge",
+                "Finds the passages of this workspace's meetings closest to a question, with each one's meeting, date"
+                        + " and time. Use it to find what was said about something; read a whole meeting with"
+                        + " get_transcript.",
+                schema(Map.of("query", ordered("type", "string", "description",
+                        "What to look for, in a few words or a short question."))), this::searchKnowledge));
     }
 
     /** The tools of the workspace's MCP servers the agent picked and the workspace still allows (ADR 0017). */
@@ -276,6 +291,43 @@ public final class RunTools {
         return new Answer("Title: " + meeting.title() + "\n\n" + RunPrompt.capped(meeting.text()), meeting.title());
     }
 
+    private Answer searchKnowledge(Call call) {
+        Object query = call.call().input() == null ? null : call.call().input().get("query");
+        if (!(query instanceof String asked) || asked.isBlank()) {
+            throw new ToolError("bad-input", "query must be a few words to look for.");
+        }
+        KnowledgeSearch.Found found;
+        try {
+            found = knowledge.search(asked, 0);
+        } catch (com.conxist.platform.RuleViolation refused) {
+            throw new ToolError("search-failed", refused.getMessage());
+        }
+        if (!found.ready()) {
+            throw new ToolError("knowledge-unavailable",
+                    "This workspace has no embedding model connected, so its meetings can't be searched.");
+        }
+        if (found.passages().isEmpty()) {
+            return new Answer("No passage of this workspace's meetings matches.", null);
+        }
+        StringBuilder text = new StringBuilder();
+        List<String> titles = new ArrayList<>();
+        found.passages().forEach(passage -> {
+            text.append("- meeting: ").append(passage.title()).append(", meeting_id: ").append(passage.meetingId())
+                    .append(", source_id: ").append(passage.sourceId());
+            if (passage.recordedAt() != null) {
+                text.append(", date: ").append(passage.recordedAt().toString(), 0, 10);
+            }
+            if (!passage.from().isEmpty()) {
+                text.append(", from ").append(passage.from()).append(" to ").append(passage.to());
+            }
+            text.append("\n").append(passage.text()).append("\n\n");
+            if (!titles.contains(passage.title())) {
+                titles.add(passage.title());
+            }
+        });
+        return new Answer(text.toString().strip(), String.join(", ", titles));
+    }
+
     /** A source of this workspace; any other id is refused the same way, whether it exists elsewhere or not. */
     private void requireSource(UUID sourceId) {
         if (sources.find(sourceId).isEmpty()) {
@@ -369,8 +421,11 @@ public final class RunTools {
         }
     }
 
+    /** A workspace without knowledge search: nothing is found. */
+    private static final KnowledgeSearch NO_KNOWLEDGE = (question, limit) -> new KnowledgeSearch.Found(false, List.of());
+
     /** A workspace without storage: nothing is offered. */
-    private static final AgentFiles NO_FILES = new AgentFiles() {
+    static final AgentFiles NO_FILES = new AgentFiles() {
         @Override
         public List<AgentFiles.Tool> offer(List<String> picked) {
             return List.of();

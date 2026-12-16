@@ -131,7 +131,7 @@ public final class OpenAiModel implements ModelPort, SpringAiModel {
     }
 
     /** What the person sees when a call fails. The library's own message can quote the answer, so it stays out. */
-    private static RuntimeException failure(RuntimeException thrown, String doing) {
+    static RuntimeException failure(RuntimeException thrown, String doing) {
         return switch (thrown) {
             case UnauthorizedException rejected -> new Failure(Failure.Reason.KEY_REJECTED, KEY_REFUSED, rejected);
             case PermissionDeniedException rejected -> new Failure(Failure.Reason.KEY_REJECTED, KEY_REFUSED, rejected);

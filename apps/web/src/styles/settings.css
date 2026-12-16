@@ -400,3 +400,16 @@
 /* A connection's own tools, then a code host's it reads through (ADR 0065). */
 .mcp-tool-group { display: grid; gap: 8px; min-width: 0; }
 .mcp-tool-group h4 { margin: 8px 0 0; font-size: 14px; }
+/* Settings › Knowledge (ADR 0070). */
+.knowledge-settings { display: grid; gap: 16px; }
+.knowledge-settings form { display: grid; gap: 16px; }
+.knowledge-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; }
+.knowledge-fields .select, .knowledge-settings .field .select { width: 100%; }
+.knowledge-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px;
+  border-top: 1px solid var(--cx-border); font-weight: 600; }
+.knowledge-sources { list-style: none; margin: 0; padding: 0; }
+.knowledge-sources li { display: flex; align-items: center; gap: 12px; padding: 10px 0; }
+.knowledge-sources li + li { border-top: 1px solid var(--cx-border); }
+.knowledge-sources .grow { flex: 1; min-width: 0; }
+.knowledge-sources b { display: block; overflow-wrap: anywhere; }
+.knowledge-sources small { color: var(--cx-fg-muted); font-size: 13px; }

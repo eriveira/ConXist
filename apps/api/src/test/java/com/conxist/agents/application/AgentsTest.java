@@ -326,7 +326,7 @@ class AgentsTest {
         SwitchConxistTools tools = new SwitchConxistTools(book, switches, new ListToolUses(book));
         assertThat(tools.view()).allSatisfy(view -> assertThat(view.agents() && view.tuga()).isTrue());
         assertThat(tools.forTuga()).containsExactly("conxist.list_sources", "conxist.list_meetings",
-                "conxist.get_transcript");
+                "conxist.get_transcript", "conxist.search_knowledge");
 
         AgentView notes = ready("Notes");
         assertThatThrownBy(() -> tools.set(AgentTool.GET_TRANSCRIPT, new ToolSwitch(false, true)))
@@ -339,7 +339,8 @@ class AgentsTest {
                     assertThat(view.agents()).isFalse();
                     assertThat(view.tuga()).isFalse();
                 });
-        assertThat(tools.forTuga()).containsExactly("conxist.list_meetings", "conxist.get_transcript");
+        assertThat(tools.forTuga()).containsExactly("conxist.list_meetings", "conxist.get_transcript",
+                "conxist.search_knowledge");
 
         AgentDefinition d = notes.definition();
         AgentView picked = save.save(notes.id(), notes.revision(), new AgentDefinition(d.name(), d.purpose(),
@@ -348,7 +349,7 @@ class AgentsTest {
         assertThat(picked.problems()).containsExactly("conxist-tool-unavailable");
 
         workspace = new FixedWorkspace(UUID.randomUUID());
-        assertThat(tools.forTuga()).hasSize(3);
+        assertThat(tools.forTuga()).hasSize(4);
     }
 
     @Test

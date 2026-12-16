@@ -6,11 +6,11 @@ import { useWaiting } from '../flows/useWaiting';
 import { hrefOf, menuItemOf, PAGES, type Page, type RoutePage } from './useRoute';
 
 const ICONS: Record<Page, IconName> = {
-  home: 'home', flows: 'flow', sources: 'sources', agents: 'agents',
+  home: 'home', flows: 'flow', sources: 'sources', agents: 'agents', knowledge: 'knowledge',
 };
 
 /**
- * Home, Flows, Sources, Agents. The current page is underlined; a source's page and view are under Sources, skills under
+ * Home, Flows, Sources, Agents, Knowledge (ADR 0070). The current page is underlined; a source's page and view are under Sources, skills under
  * Agents. Flows counts what waits for approval (ADR 0059).
  */
 export function MainNav({ page }: { page: RoutePage }) {

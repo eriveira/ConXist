@@ -6,6 +6,7 @@ import { SETTINGS_MENU, settingsHref, useSettingsSection } from '../../navigatio
 import { ConxistToolsSection } from './ConxistToolsSection';
 import { GeneralSection } from './GeneralSection';
 import { GuardrailsSection } from './GuardrailsSection';
+import { KnowledgeSection } from './KnowledgeSection';
 import { LlmProvidersSection } from './LlmProvidersSection';
 import { TugaSection } from './TugaSection';
 import { VariablesSection } from './VariablesSection';
@@ -13,7 +14,7 @@ import { IntegrationsSection } from '../integrations/IntegrationsSection';
 import { McpsSection } from '../mcps/McpsSection';
 
 /**
- * A workspace's Settings, opened from the workspace menu: General, LLM providers, Tuga, Connections, ConXist tools,
+ * A workspace's Settings, opened from the workspace menu: General, LLM providers, Knowledge (ADR 0070), Tuga, Connections, ConXist tools,
  * Variables and Guardrails. An API's page opens under Connections, where its card is (ADR 0032).
  */
 export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
@@ -54,6 +55,7 @@ export function SettingsPage({ workspace, onSaved, canDelete, onDeleted }: {
             <GeneralSection workspace={workspace} onSaved={onSaved} canDelete={canDelete} onDeleted={onDeleted} />
           )}
           {section === 'llm' && <LlmProvidersSection />}
+          {section === 'knowledge' && <KnowledgeSection />}
           {section === 'tuga' && <TugaSection workspace={workspace} />}
           {section === 'mcps' && <McpsSection />}
           {section === 'tools' && <ConxistToolsSection />}

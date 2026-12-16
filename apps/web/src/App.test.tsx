@@ -51,7 +51,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Agents', level: 1 });
 
     const menu = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Flows', 'Sources', 'Agents']);
+    expect(within(menu).getAllByRole('link').map((link) => link.textContent)).toEqual(['Home', 'Flows', 'Sources', 'Agents', 'Knowledge']);
     expect(within(menu).getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
 
     await userEvent.click(within(menu).getByRole('link', { name: 'Home' }));

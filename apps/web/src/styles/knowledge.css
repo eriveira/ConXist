@@ -1,0 +1,75 @@
+/* Knowledge (ADR 0070): an ask box first, then what can be asked about; answers with numbered passages. */
+.kn-page { max-width: 1040px; margin: 0 auto; }
+.kn-hero { background-color: var(--cx-surface-raised); background-image: radial-gradient(var(--cx-canvas-dot) 1px, transparent 1px);
+  background-size: 20px 20px; border: 1px solid var(--cx-border); border-radius: var(--cx-radius-lg); padding: 36px 28px 26px;
+  margin-bottom: 22px; text-align: center; }
+.kn-hero-h { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.kn-hero h1 { margin: 0 0 18px; font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; }
+.kn-hero.small { padding: 16px 22px; text-align: left; }
+.kn-hero.small .kn-hero-h { justify-content: space-between; }
+.kn-hero.small h1 { font-size: 26px; margin: 0; }
+.kn-ask { display: flex; gap: 10px; align-items: center; background: var(--cx-surface-raised); border: 2px solid var(--cx-accent);
+  border-radius: var(--cx-radius-lg); padding: 6px 6px 6px 16px; max-width: 760px; margin: 0 auto; box-shadow: var(--cx-shadow-card);
+  color: var(--cx-fg-muted); }
+.kn-ask:focus-within { box-shadow: var(--cx-shadow-glow); }
+.kn-ask input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 17px; color: var(--cx-fg); padding: 8px 0; }
+.kn-ask input:focus { outline: none; }
+.kn-conversation + .kn-ask, .kn-busy + .kn-ask, .alert + .kn-ask { margin: 18px 0 0; max-width: none; }
+.kn-recent { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+.kn-recent .chip { border: 1px solid var(--cx-border); background: var(--cx-surface-raised); color: var(--cx-fg); border-radius: var(--cx-radius-pill);
+  padding: 6px 12px; font: inherit; font-size: 13.5px; cursor: pointer; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kn-recent .chip:hover:not(:disabled) { border-color: var(--cx-accent); }
+.kn-empty { display: grid; justify-items: center; gap: 12px; padding: 8px 0; }
+.kn-empty h2 { margin: 0; font-size: 18px; }
+.kn-empty p { margin: 0; color: var(--cx-fg-muted); }
+.kn-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 22px; }
+.kn-h { font-size: 17px; margin: 0 0 10px; }
+.kn-cards, .kn-list, .kn-from ol, .kn-failed ul { list-style: none; margin: 0; padding: 0; }
+.kn-card { display: flex; gap: 12px; align-items: center; background: var(--cx-surface-raised); border: 1px solid var(--cx-border);
+  border-radius: var(--cx-radius-md); padding: 14px 16px; margin-bottom: 10px; color: var(--cx-fg); text-decoration: none; }
+.kn-card:hover { border-color: var(--cx-accent); }
+.kn-card .grow { flex: 1; min-width: 0; }
+.kn-card b, .kn-list b { display: block; overflow-wrap: anywhere; }
+.kn-card small, .kn-list small { color: var(--cx-fg-muted); font-size: 13px; }
+.kn-list { background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-md); padding: 4px 18px; }
+.kn-list li + li { border-top: 1px solid var(--cx-border); }
+.kn-list a { display: block; padding: 11px 0; color: var(--cx-fg); text-decoration: none; }
+.kn-list a:hover b { color: var(--cx-accent-text); }
+.kn-conversation { display: grid; gap: 18px; }
+.kn-answer { background: var(--cx-surface-raised); border: 1px solid var(--cx-border); border-radius: var(--cx-radius-lg); padding: 20px 22px; }
+.kn-question { margin: 0 0 12px; font-size: 18px; }
+.kn-text p { font-size: 16px; line-height: 1.6; margin: 0 0 10px; max-width: 72ch; }
+.kn-cite { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; margin: 0 2px; border-radius: var(--cx-radius-pill);
+  background: var(--cx-accent-soft); color: var(--cx-accent-text); font-size: 11.5px; font-weight: 800; text-decoration: none; vertical-align: 1px; }
+.kn-cite:hover { background: var(--cx-accent); color: var(--cx-on-action); }
+.kn-from { margin-top: 16px; border-top: 1px solid var(--cx-border); padding-top: 12px; }
+.kn-from h3 { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--cx-fg-muted); }
+.kn-from li { display: flex; gap: 10px; padding: 8px; border-radius: var(--cx-radius-md); }
+.kn-from li:focus { outline: 2px solid var(--cx-accent); outline-offset: 0; background: var(--cx-accent-soft); }
+.kn-from li > div { min-width: 0; }
+.kn-from a { color: var(--cx-fg); text-decoration: none; }
+.kn-from a:hover b { color: var(--cx-accent-text); }
+.kn-from small { color: var(--cx-fg-muted); }
+.kn-from p { margin: 4px 0 0; font-size: 13.5px; color: var(--cx-fg-muted); white-space: pre-line; display: -webkit-box; -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.kn-n { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--cx-accent-soft);
+  color: var(--cx-accent-text); font-size: 11.5px; font-weight: 800; margin-top: 1px; }
+.kn-busy { display: flex; gap: 10px; align-items: center; color: var(--cx-fg-muted); margin: 16px 0 0; }
+.kn-toast { position: fixed; left: 16px; bottom: 16px; z-index: 30; display: flex; gap: 10px; align-items: center; background: var(--cx-surface-raised);
+  border: 1px solid var(--cx-border); border-radius: var(--cx-radius-pill); padding: 8px 12px 8px 14px; box-shadow: var(--cx-shadow-pop);
+  font-size: 14px; font-weight: 600; color: var(--cx-fg); }
+.kn-bar { height: 8px; border-radius: var(--cx-radius-pill); background: var(--cx-bg-alt); overflow: hidden; margin: 4px 0 12px; }
+.kn-bar i { display: block; height: 100%; background: var(--cx-accent); border-radius: var(--cx-radius-pill); }
+.kn-rows { margin: 0 0 12px; }
+.kn-rows div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--cx-border); font-size: 14.5px; }
+.kn-rows dt { color: var(--cx-fg-muted); }
+.kn-rows dd { margin: 0; font-weight: 700; text-align: right; }
+.kn-failed h3 { font-size: 14px; margin: 0 0 6px; }
+.kn-failed li { font-size: 13.5px; padding: 4px 0; color: var(--cx-fg-muted); }
+.kn-failed b { color: var(--cx-fg); }
+@media (max-width: 860px) {
+  .kn-grid { grid-template-columns: minmax(0, 1fr); }
+  .kn-hero { padding: 24px 16px 18px; }
+  .kn-hero h1 { font-size: 32px; }
+  .kn-toast { right: 16px; }
+}

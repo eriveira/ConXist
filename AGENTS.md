@@ -38,15 +38,15 @@ does not show it for now, owner decision 2026-11-17).
   shared standards.
 
 - `apps/api/`: the API. Spring Boot with Spring Modulith; each top-level package
-  is a module (`platform`, `people`, `sources`, `capture`, `hub`, `workspaces`, `agents`, `runs`, `connectors`, `flows`) with `domain`,
+  is a module (`platform`, `people`, `sources`, `capture`, `hub`, `workspaces`, `agents`, `runs`, `connectors`, `flows`, `knowledge`) with `domain`,
   `application`, `adapter` and `config` inside. Modules talk through their root
   package (API) and events. See `docs/adr/0002-stack.md` (accepted).
-- `apps/web/`: the web app (the Flows, Sources, Agents, Skills and Settings pages and their dialogs). `domain` and `api` stay
+- `apps/web/`: the web app (the Flows, Sources, Agents, Skills, Knowledge and Settings pages and their dialogs). `domain` and `api` stay
   free of React; screens live in `features`. Every pick-one list is `components/Select` (ADR 0052); no
   browser `<select>`. Parts two features share (form sections, settings cards, connection parts, the logo box) live in
   `components`, and no two features import each other (`architecture.test.ts`).
 
-## Current state (2026-12-12)
+## Current state (2026-12-16)
 
 - The owner's rule: **mock first**. New screens are designed as HTML mocks
   (shared folder `App/mocks/`) before app code.
@@ -64,7 +64,7 @@ does not show it for now, owner decision 2026-11-17).
   `mvn spring-boot:test-run` runs a fake Plaud that signs in as `alex@acme.test`.
 - Workspaces (ADR 0007): a person keeps several; first run asks for one (name, optional description up to 500
   characters). Every workspace request sends `X-Workspace-Id`; the app keeps the last one used. The header menu is
-  Home, Flows, Sources, Agents (Skills is a tab under Agents, ADR 0051); the app opens on Agents. Home is empty, only its title (ADR 0035, owner
+  Home, Flows, Sources, Agents, Knowledge (ADR 0070) (Skills is a tab under Agents, ADR 0051); the app opens on Agents. Home is empty, only its title (ADR 0035, owner
   2026-11-29); flows have their own menu item (ADR 0043, owner 2026-12-01). Knowledge and Memories come back when they
   work (owner, 2026-11-27). The workspace menu lists each workspace on one line. Settings › General
   deletes a workspace, and everything in it, once its exact name is typed; the last one stays (ADR 0022: each module
@@ -290,6 +290,21 @@ does not show it for now, owner decision 2026-11-17).
   Sources list, lists the meetings of a Plaud MCP server that plays Source by day and opens one's
   summary and transcript, read live through `McpToolbox` with the tools the workspace allowed (`BrowsePlaud`), nothing
   kept, no model call. `mvn spring-boot:test-run` points the supported Plaud address at the fake Plaud MCP server.
+- Knowledge search (ADR 0070, owner 2026-12-16; mock `App/mocks/knowledge-search-v1/`, step 1 of the plan: kept
+  meetings): a `knowledge` module (V46: `create extension vector`, `knowledge_settings`, `knowledge_sources_off`,
+  `knowledge_documents`, `knowledge_passages` with the words sealed per passage and `vector(1536)`; PostgreSQL is the
+  `pgvector/pgvector:pg16` image in compose and tests). Passes every 30 s (`conxist.knowledge.index-interval`) cut each
+  kept Plaud meeting into passages by speaker turns (`Passages`) and embed them with the workspace's model on its OpenAI
+  key (`text-embedding-3-small` to start; `runs` implements the root port `Embedder` with Spring AI's
+  `OpenAiEmbeddingModel`); an edit forgets a meeting (`DocumentEdited`), a delete or a source turned off removes its
+  passages. Search (`KnowledgeSearch`) is exact cosine per workspace (no HNSW yet), with the question embedded by the
+  model of most passages so the old index answers during a re-index. The Knowledge page (`#/knowledge`, a menu item):
+  ask box, recent questions kept in the browser, sources and latest meetings; answers by Tuga's model from the
+  passages only, cited by number (`runs/application/KnowledgeAnswers`, `POST /api/knowledge/ask`, `KnowledgePrompt`),
+  follow-ups, nothing kept; indexing only as a corner note with Details. Settings › Knowledge: model, passage size,
+  overlap, results per search, lowest match, title and date in front, sources searched, Re-index (a re-indexing change
+  asks first). `conxist.search_knowledge` is one of ConXist's own read tools for agents and Tuga.
+  `mvn spring-boot:test-run`'s fake OpenAI answers `/v1/embeddings` with vectors from hashed words.
 - Tuga (ADR 0028, owner 2026-11-28): ConXist's own assistant, a button in the corner of every page that opens a plain
   chat. It reads with ConXist's own read tools switched on for it (ADR 0040) and the allowed GET tools of the workspace's APIs (no MCP server tools
   yet), never an outside tool that changes things (files only as proposals the person presses for, ADR 0041), and answers in plain text ending with "From:". Nothing is kept: the app sends the chat so far

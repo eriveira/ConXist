@@ -3,7 +3,7 @@
 # Set CONXIST_DB_PASSWORD in your shell first; it is never stored in the repo.
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_DB: conxist
       POSTGRES_USER: conxist

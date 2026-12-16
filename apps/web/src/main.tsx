@@ -11,6 +11,7 @@ import './styles/conxistTools.css';
 import './styles/tuga.css';
 import './styles/flows.css';
 import './styles/signin.css';
+import './styles/knowledge.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(
