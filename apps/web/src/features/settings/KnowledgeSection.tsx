@@ -191,7 +191,7 @@ function Confirm({ asking, working, problem, onCancel, onGo }: {
             disabled={working}>{working ? t('settings.saving') : words.go}</button>
         </>
       )}>
-      {problem && <p className="alert error" role="alert"><Icon name="alert" /> {problem}</p>}
+      {problem && <div className="m-body"><p className="alert error" role="alert"><Icon name="alert" /> {problem}</p></div>}
     </Dialog>
   );
 }

@@ -73,3 +73,4 @@
   .kn-hero h1 { font-size: 32px; }
   .kn-toast { right: 16px; }
 }
+.kn-glued { white-space: nowrap; }

@@ -1,5 +1,5 @@
 import { Fragment } from 'react';
-import { citationsOf, type KnowledgeAnswer, type KnowledgePassage, rangeOf } from '../../domain/knowledge';
+import { type AnswerPart, citationsOf, type KnowledgeAnswer, type KnowledgePassage, rangeOf } from '../../domain/knowledge';
 import { useLanguage, useT } from '../../i18n/i18n';
 import type { MessageKey } from '../../i18n/messages';
 import { sourceHref } from '../../navigation';
@@ -16,10 +16,17 @@ export function AnswerView({ question, answer, index }: { question: string; answ
         <div className="kn-text">
           {answer.answer.split(/\n+/).filter((line) => line.trim()).map((line, row) => (
             <p key={row}>
-              {citationsOf(line, answer.passages.length).map((part, at) => 'cite' in part
-                ? <a key={at} className="kn-cite" href={`#${passageId(part.cite)}`}
-                    onClick={(event) => { event.preventDefault(); document.getElementById(passageId(part.cite))?.focus(); }}
-                    aria-label={t('knowledge.answer.cite', { number: part.cite })}>{part.cite}</a>
+              {glued(citationsOf(line, answer.passages.length)).map((part, at) => 'cite' in part
+                ? (
+                  <span key={at} className="kn-glued">
+                    {part.cite.map((number) => (
+                      <a key={number} className="kn-cite" href={`#${passageId(number)}`}
+                        onClick={(event) => { event.preventDefault(); document.getElementById(passageId(number))?.focus(); }}
+                        aria-label={t('knowledge.answer.cite', { number })}>{number}</a>
+                    ))}
+                    {part.after}
+                  </span>
+                )
                 : <Fragment key={at}>{part.text}</Fragment>)}
             </p>
           ))}
@@ -61,4 +68,25 @@ function PassageItem({ id, number, passage }: { id: string; number: number; pass
       </div>
     </li>
   );
+}
+
+type Glued = { text: string } | { cite: number[]; after: string };
+
+/** Citations side by side, with the punctuation right after them, stay on one line with it. */
+function glued(parts: AnswerPart[]): Glued[] {
+  const out: Glued[] = [];
+  for (const part of parts) {
+    const last = out.at(-1);
+    if ('cite' in part) {
+      if (last && 'cite' in last && last.after === '') last.cite.push(part.cite);
+      else out.push({ cite: [part.cite], after: '' });
+    } else if (last && 'cite' in last && last.after === '') {
+      const punctuation = /^[.,;:!?)\]]+/.exec(part.text)?.[0] ?? '';
+      last.after = punctuation;
+      if (part.text.length > punctuation.length) out.push({ text: part.text.slice(punctuation.length) });
+    } else {
+      out.push(part);
+    }
+  }
+  return out;
 }

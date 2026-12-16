@@ -34,7 +34,8 @@ function IndexingDetails({ status, onClose }: { status: KnowledgeStatus; onClose
   return (
     <Dialog title={t('knowledge.indexing.title')} icon={<Icon name="knowledge" />} closeLabel={t('knowledge.indexing.close')}
       onClose={onClose} step="details"
-      footer={<button type="button" className="btn primary" onClick={onClose}>{t('knowledge.indexing.close')}</button>}>
+      footer={<><span className="grow" /><button type="button" className="btn primary" onClick={onClose}>{t('knowledge.indexing.close')}</button></>}>
+      <div className="m-body">
       <div className="kn-bar" role="progressbar" aria-label={t('knowledge.indexing.progress')} aria-valuemin={0}
         aria-valuemax={status.meetings} aria-valuenow={status.indexed}
         aria-valuetext={t('knowledge.indexing.of', { done: status.indexed, total: status.meetings })}>
@@ -57,6 +58,7 @@ function IndexingDetails({ status, onClose }: { status: KnowledgeStatus; onClose
         </div>
       )}
       {status.waiting > 0 && <p className="alert info"><Icon name="info" /> {t('knowledge.indexing.current')}</p>}
+      </div>
     </Dialog>
   );
 }
