@@ -207,9 +207,10 @@ function NumberField({ label, value, min, max, step = 1, busy, onChange }: {
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <input id={id} type="number" inputMode={step === 1 ? 'numeric' : 'decimal'} min={min} max={max} step={step}
-        readOnly={busy} value={Number.isNaN(value) ? '' : value} aria-invalid={!valid || undefined} aria-describedby={hintId}
+        readOnly={busy} value={Number.isNaN(value) ? '' : value} placeholder={`${min}–${max}`}
+        aria-invalid={!valid || undefined} aria-describedby={valid ? undefined : hintId}
         onChange={(event) => onChange(event.target.value === '' ? Number.NaN : Number(event.target.value))} />
-      <span id={hintId} className={valid ? 'hint' : 'hint error-text'}>{t('settings.knowledge.range', { min, max })}</span>
+      {!valid && <span id={hintId} className="hint error-text">{t('settings.knowledge.range', { min, max })}</span>}
     </div>
   );
 }

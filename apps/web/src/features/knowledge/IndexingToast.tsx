@@ -3,6 +3,7 @@ import { Dialog } from '../../components/Dialog';
 import { Icon } from '../../components/Icon';
 import { indexing, type KnowledgeStatus } from '../../domain/knowledge';
 import { useT } from '../../i18n/i18n';
+import { problemText } from '../../i18n/problems';
 
 /**
  * The index speaks up only when it has something to say (owner, 2026-12-16): a small note in the corner while meetings
@@ -50,11 +51,11 @@ function IndexingDetails({ status, onClose }: { status: KnowledgeStatus; onClose
         ))}
         <div><dt>{t('knowledge.indexing.model')}</dt><dd>{status.model}</dd></div>
       </dl>
-      {status.stopped && <p className="alert error" role="alert"><Icon name="alert" /> {status.stopped}</p>}
+      {status.stopped && <p className="alert error" role="alert"><Icon name="alert" /> {problemText(status.stopped, t)}</p>}
       {status.failed.length > 0 && (
         <div className="kn-failed">
           <h3>{t('knowledge.indexing.failed')}</h3>
-          <ul>{status.failed.map((failed) => <li key={failed.meetingId}><b>{failed.title}</b> {failed.problem}</li>)}</ul>
+          <ul>{status.failed.map((failed) => <li key={failed.meetingId}><b>{failed.title}</b> {problemText(failed.problem, t)}</li>)}</ul>
         </div>
       )}
       {status.waiting > 0 && <p className="alert info"><Icon name="info" /> {t('knowledge.indexing.current')}</p>}

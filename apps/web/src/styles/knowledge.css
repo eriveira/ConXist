@@ -71,6 +71,6 @@
   .kn-grid { grid-template-columns: minmax(0, 1fr); }
   .kn-hero { padding: 24px 16px 18px; }
   .kn-hero h1 { font-size: 32px; }
-  .kn-toast { right: 16px; }
+  .kn-toast { right: 16px; bottom: 92px; }
 }
 .kn-glued { white-space: nowrap; }

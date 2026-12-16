@@ -46,6 +46,11 @@ public final class IndexMeetings {
     private final Map<UUID, String> stopped = new ConcurrentHashMap<>();
 
     /** @param perPass the most meetings one pass indexes */
+    /** Problem codes the app turns into words in the person's language (never a provider's own text). */
+    static final String STOPPED = "knowledge.index-stopped";
+    static final String FAILED = "knowledge.index-failed";
+    static final String UNREADABLE = "knowledge.index-unreadable";
+
     public IndexMeetings(KnowledgeStore store, SourceCatalog sources, MeetingLibrary library, Embedder embedder,
             WorkspaceKnowledge settings, CurrentWorkspace workspace, Clock clock, int perPass) {
         this.store = store;
@@ -75,13 +80,13 @@ public final class IndexMeetings {
                 }
             } catch (Embedder.Failure failure) {
                 // The provider, not the meeting: stop the pass and try again on the next one.
-                stopped.put(workspaceId, failure.getMessage());
+                stopped.put(workspaceId, STOPPED);
                 log.log(System.Logger.Level.WARNING, "Indexing workspace {0} stopped: {1}", workspaceId,
                         failure.getMessage());
                 return done;
             } catch (RuntimeException failure) {
                 store.failed(workspaceId, meeting.sourceId(), meeting.id(), current.recipe(),
-                        "ConXist could not index this meeting.", clock.instant());
+                        FAILED, clock.instant());
                 log.log(System.Logger.Level.WARNING, "Indexing meeting {0} of workspace {1} failed: {2}", meeting.id(),
                         workspaceId, failure.getClass().getSimpleName());
             }
@@ -95,7 +100,7 @@ public final class IndexMeetings {
         if (text == null) {
             // Kept as a failure, so a meeting ConXist can't read stops being tried after a few passes.
             store.failed(workspaceId, meeting.sourceId(), meeting.id(), current.recipe(),
-                    "ConXist could not read this meeting.", clock.instant());
+                    UNREADABLE, clock.instant());
             return false;
         }
         List<Passages.Passage> passages = Passages.of(text.text(),
